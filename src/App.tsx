@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { HomeScreen } from "./home/HomeScreen";
 import { BoardScreen } from "./board/BoardScreen";
+import { DialogHost } from "./ui/dialogs";
 import { requestPersistentStorage } from "./storage/db";
 
 /** Very small hash router: "#/board/<id>" opens a board, anything else is the library. */
@@ -19,14 +20,14 @@ export function App() {
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
 
-  if (route.boardId) {
-    return (
-      <BoardScreen
-        key={route.boardId}
-        boardId={route.boardId}
-        onExit={() => (window.location.hash = "")}
-      />
-    );
-  }
-  return <HomeScreen onOpen={(id) => (window.location.hash = `#/board/${id}`)} />;
+  return (
+    <>
+      {route.boardId ? (
+        <BoardScreen key={route.boardId} boardId={route.boardId} onExit={() => (window.location.hash = "")} />
+      ) : (
+        <HomeScreen onOpen={(id) => (window.location.hash = `#/board/${id}`)} />
+      )}
+      <DialogHost />
+    </>
+  );
 }

@@ -1,4 +1,5 @@
 import type { Page } from "../storage/db";
+import { Icon } from "../ui/icons";
 
 export function PagesPanel({
   pages,
@@ -34,13 +35,13 @@ export function PagesPanel({
       </div>
       <div className="pages-actions">
         <button className="btn primary small" onClick={onAdd} title="עמוד חדש אחרי העמוד הנוכחי">
-          + עמוד
+          <Icon name="plus" size={16} /> עמוד
         </button>
         <div className="pages-actions-row">
-          <button className="icon-btn" onClick={() => onMove(-1)} disabled={current === 0} title="הזז למעלה">▲</button>
-          <button className="icon-btn" onClick={() => onMove(1)} disabled={current === pages.length - 1} title="הזז למטה">▼</button>
-          <button className="icon-btn" onClick={onDuplicate} title="שכפל עמוד">⧉</button>
-          <button className="icon-btn danger" onClick={onDelete} disabled={pages.length <= 1} title="מחק עמוד">🗑</button>
+          <button className="icon-btn" onClick={() => onMove(-1)} disabled={current === 0} title="הזז את העמוד למעלה" aria-label="הזז את העמוד למעלה"><Icon name="up" size={16} /></button>
+          <button className="icon-btn" onClick={() => onMove(1)} disabled={current === pages.length - 1} title="הזז את העמוד למטה" aria-label="הזז את העמוד למטה"><Icon name="down" size={16} /></button>
+          <button className="icon-btn" onClick={onDuplicate} title="שכפל עמוד" aria-label="שכפל עמוד"><Icon name="copy" size={16} /></button>
+          <button className="icon-btn danger" onClick={onDelete} disabled={pages.length <= 1} title="מחק עמוד" aria-label="מחק עמוד"><Icon name="trash" size={16} /></button>
         </div>
       </div>
     </aside>

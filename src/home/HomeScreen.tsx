@@ -1,3 +1,4 @@
+import { Icon } from "../ui/icons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   createBoard,
@@ -366,7 +367,7 @@ function BoardForm({
       >
         <div className="modal-header">
           <h2>{title}</h2>
-          <button type="button" className="icon-btn" onClick={onCancel} aria-label="סגור">✕</button>
+          <button type="button" className="icon-btn" onClick={onCancel} aria-label="סגור"><Icon name="close" /></button>
         </div>
         {templates.length > 0 && (
           <label>

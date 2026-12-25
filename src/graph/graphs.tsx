@@ -10,6 +10,7 @@ import type {
   NonDeleted,
 } from "@excalidraw/excalidraw/element/types";
 import { ensureVisible, placementCenter } from "../board/sceneUtils";
+import { currentTheme, type Theme } from "../theme/theme";
 
 export type GraphEngine = "geogebra" | "desmos";
 export type GgbApp = "graphing" | "3d";
@@ -132,7 +133,7 @@ export function renderEmbeddable(el: NonDeleted<ExcalidrawEmbeddableElement>, ap
         </span>
       </div>
       <iframe
-        className="graph-frame"
+        className={`graph-frame ${engine}`}
         title={ENGINE_LABEL[engine]}
         src={`${PAGES[engine]}?key=${encodeURIComponent(el.id)}&app=${data.app}`}
       />
@@ -201,6 +202,8 @@ declare global {
       getInitial: (key: string) => { engine: GraphEngine; app: GgbApp; base64?: string; state?: string } | null;
       /** `data` is the GeoGebra base64 file or the Desmos state JSON, depending on the engine. */
       onChange: (key: string, data: string, snapshot: string | null) => void;
+      /** Asked again by the iframe whenever a setting changes (it gets a "storage" event). */
+      theme: () => Theme;
     };
   }
 }
@@ -211,6 +214,7 @@ export function installGgbBridge(getApi: () => ExcalidrawImperativeAPI | null) {
     getApi()?.getSceneElementsIncludingDeleted().find((el) => el.id === key) ?? null;
 
   window.mlGgbBridge = {
+    theme: currentTheme,
     getInitial(key) {
       const data = getGraphData(find(key));
       return data ? { engine: engineOf(data), app: data.app, base64: data.base64, state: data.state } : null;

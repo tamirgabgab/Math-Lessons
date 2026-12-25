@@ -1,3 +1,4 @@
+import { Icon } from "../ui/icons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Skeleton } from "./shapes";
 import { buildTree, treeBranches, treeWarnings, type TreeDirection } from "./tree";
@@ -42,14 +43,14 @@ export function ProbabilityDialog({
       <div className="modal prob-dialog" role="dialog" aria-label="כלי הסתברות">
         <div className="modal-header">
           <h2>כלי הסתברות</h2>
-          <button className="icon-btn" onClick={onCancel} aria-label="סגור">✕</button>
+          <button className="icon-btn" onClick={onCancel} aria-label="סגור"><Icon name="close" /></button>
         </div>
         <div className="tabs compact" role="tablist">
           {(
             [
-              ["tree", "🌳 עץ הסתברויות"],
-              ["venn", "◯ דיאגרמת ון"],
-              ["table", "▦ טבלה דו-ממדית"],
+              ["tree", "עץ הסתברויות"],
+              ["venn", "דיאגרמת ון"],
+              ["table", "טבלה דו-ממדית"],
             ] as const
           ).map(([id, label]) => (
             <button
@@ -78,7 +79,7 @@ export function ProbabilityDialog({
             <span className="muted small">תצוגה מקדימה</span>
             <Preview skeletons={skeletons} />
             {warnings.map((w) => (
-              <div key={w} className="prob-warning">⚠ {w}</div>
+              <div key={w} className="prob-warning">{w}</div>
             ))}
           </div>
         </div>

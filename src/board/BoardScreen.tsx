@@ -38,15 +38,25 @@ import {
   installGgbBridge,
   renderEmbeddable,
   validateEmbeddable,
+  getGraphData,
   type GgbApp,
   type GraphEngine,
 } from "../graph/graphs";
-import { GraphMenu } from "./GraphMenu";
 import { ProbabilityDialog } from "../probability/ProbabilityDialog";
 import { insertDiagram } from "../probability/materialize";
 import type { Skeleton } from "../probability/shapes";
 import { makeThumbnail } from "../export/snapshots";
 import { exportBoardPdf } from "../export/exportPdf";
+import { loadSetting } from "../settings";
+import { toggleTheme, useTheme } from "../theme/theme";
+import { ThemeSwitch } from "../theme/ThemeSwitch";
+import { askConfirm, askText, toast } from "../ui/dialogs";
+import { Icon, SigmaIcon } from "../ui/icons";
+import { Menu } from "../ui/Menu";
+import { ContextBar, type ContextAction } from "./ContextBar";
+import { PenBar } from "./PenBar";
+import { ShortcutsDialog } from "./ShortcutsDialog";
+import { getPhotoData, newPhotos, setPhotoColors } from "./photoActions";
 
 type SaveState = "saved" | "dirty" | "saving" | "error";
 
@@ -86,6 +96,15 @@ const HIGHLIGHTER = { currentItemStrokeColor: "#fab005", currentItemStrokeWidth:
 
 const SAVE_DELAY = 1000;
 
+/** Which of our own item types is this? They get the floating actions instead of Excalidraw's properties. */
+function customKind(el: ExcalidrawElement | null | undefined): "math" | "graph" | "photo" | null {
+  if (isMathElement(el)) return "math";
+  if (getGraphData(el)) return "graph";
+  return getPhotoData(el) ? "photo" : null;
+}
+
+const dialogOpen = () => document.querySelector(".modal, .dropdown") !== null;
+
 const isTypingTarget = (t: EventTarget | null) =>
   t instanceof HTMLElement &&
   (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT", "MATH-FIELD"].includes(t.tagName));
@@ -106,7 +125,9 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: () =
   const [saveState, setSaveState] = useState<SaveState>("saved");
   const [eqDialog, setEqDialog] = useState<null | { existing?: ExcalidrawImageElement }>(null);
   const [probDialog, setProbDialog] = useState(false);
-  const [selectedMathId, setSelectedMathId] = useState<string | null>(null);
+  const [selectedKind, setSelectedKind] = useState<ReturnType<typeof customKind>>(null);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const theme = useTheme();
   const [presenting, setPresenting] = useState(false);
   const [exporting, setExporting] = useState(false);
 
@@ -114,6 +135,7 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: () =
   const saveTimerRef = useRef<number | undefined>(undefined);
   const carriedRef = useRef<Partial<AppState>>({});
   const highlighterPrevRef = useRef<Partial<AppState> | null>(null);
+  const convertingRef = useRef(new Set<string>());
 
   // ---------- load ----------
   useEffect(() => {
@@ -199,14 +221,19 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: () =
         scheduleSave();
       }
 
-      // selection → "edit equation" button
       const ids = Object.keys(appState.selectedElementIds);
-      let mathId: string | null = null;
-      if (ids.length === 1) {
-        const el = elements.find((e) => e.id === ids[0]);
-        if (isMathElement(el)) mathId = el.id;
+      setSelectedKind(ids.length === 1 ? customKind(elements.find((e) => e.id === ids[0])) : null);
+
+      // a pasted picture follows the board's colours unless the teacher asked otherwise
+      for (const el of newPhotos(elements, files)) {
+        if (convertingRef.current.has(el.id)) continue;
+        convertingRef.current.add(el.id);
+        const colors = loadSetting("invertImages") ? "board" : "original";
+        queueMicrotask(() => {
+          const api = apiRef.current;
+          if (api) setPhotoColors(api, el, colors).catch((e) => console.error(e));
+        });
       }
-      setSelectedMathId((prev) => (prev === mathId ? prev : mathId));
 
       // leaving the highlighter restores the previous pen settings
       if (highlighterPrevRef.current && appState.activeTool.type !== "freedraw") {
@@ -260,8 +287,18 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: () =
       pages.splice(cur + 1, 0, { ...newPage(), elements: src.elements, view: src.view, thumbnail: src.thumbnail });
       return cur + 1;
     });
-  const deletePage = () => {
-    if (pages.length <= 1 || !window.confirm(`למחוק את עמוד ${pageIndex + 1}?`)) return;
+  const deletePage = async () => {
+    if (pages.length <= 1) return;
+    const empty = !apiRef.current?.getSceneElements().length;
+    const ok =
+      empty ||
+      (await askConfirm({
+        title: `מחיקת עמוד ${pageIndex + 1}`,
+        message: "כל מה שכתוב בעמוד יימחק, ואי אפשר לשחזר אותו.",
+        action: "מחק את העמוד",
+        danger: true,
+      }));
+    if (!ok) return;
     void mutatePages((pages, cur) => {
       pages.splice(cur, 1);
       return Math.min(cur, pages.length - 1);
@@ -285,12 +322,6 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: () =
     setEqDialog(null);
   };
 
-  const editSelectedEquation = () => {
-    if (!api) return;
-    const el = singleSelected(api);
-    if (isMathElement(el)) openEquationEditor(el);
-  };
-
   const activateHighlighter = () => {
     if (!api) return;
     if (!highlighterPrevRef.current) {
@@ -305,20 +336,39 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: () =
     api.setActiveTool({ type: "freedraw" });
   };
 
-  const activatePen = () => {
+  const activatePen = (color: string) => {
     if (!api) return;
-    if (highlighterPrevRef.current) {
-      api.updateScene({ appState: highlighterPrevRef.current as AppState });
-      highlighterPrevRef.current = null;
-    }
+    const previous = highlighterPrevRef.current ?? {};
+    highlighterPrevRef.current = null;
+    api.updateScene({ appState: { currentItemOpacity: 100, ...previous, currentItemStrokeColor: color } as AppState });
     api.setActiveTool({ type: "freedraw" });
   };
-
-  const activateLaser = () => api?.setActiveTool({ type: "laser" });
 
   const onProbabilityInsert = (skeletons: Skeleton[]) => {
     if (api) insertDiagram(api, skeletons);
     setProbDialog(false);
+  };
+
+  /** Floating actions for the selected item. */
+  const contextActions = (el: ExcalidrawElement): ContextAction[] => {
+    if (!api) return [];
+    if (isMathElement(el)) {
+      return [{ id: "edit", label: "ערוך", icon: "edit", title: "עריכת המשוואה (Enter או לחיצה כפולה)", onSelect: () => openEquationEditor(el) }];
+    }
+    const photo = getPhotoData(el);
+    if (photo) {
+      const toOriginal = photo.colors === "board";
+      return [
+        {
+          id: "colors",
+          icon: "image",
+          label: toOriginal ? "הצג בצבעי המקור" : "התאם לרקע כהה",
+          title: "ההבדל נראה רק בצבעים כהים",
+          onSelect: () => void setPhotoColors(api, el as ExcalidrawElement as ExcalidrawImageElement, toOriginal ? "original" : "board"),
+        },
+      ];
+    }
+    return [];
   };
 
   const addGraph = (app: GgbApp = "graphing", engine?: GraphEngine) => {
@@ -338,58 +388,58 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: () =
   // keyboard shortcuts
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (eqDialog || probDialog || isTypingTarget(e.target) || e.ctrlKey || e.metaKey) return;
+      if (dialogOpen() || isTypingTarget(e.target) || e.ctrlKey || e.metaKey) return;
       const api = apiRef.current;
       if (!api) return;
       if (api.getAppState().editingTextElement) return;
       const k = e.key.toLowerCase();
-      if (presenting && (e.key === "PageDown" || e.key === "PageUp")) {
+      const handled = () => {
         e.preventDefault();
+        e.stopPropagation(); // Excalidraw has its own meaning for some of these keys
+      };
+      if (e.key === "?") {
+        handled();
+        setShortcutsOpen(true);
+        return;
+      }
+      if (presenting && (e.key === "PageDown" || e.key === "PageUp")) {
+        handled();
         const next = pageIndexRef.current + (e.key === "PageDown" ? 1 : -1);
         if (next >= 0 && next < (contentRef.current?.pages.length ?? 0)) void switchToPage(next);
         return;
       }
       if (e.altKey && (e.key === "=" || e.code === "Equal")) {
         // same shortcut as Word's "insert equation"
-        e.preventDefault();
+        handled();
         openEquationEditor();
       } else if (e.altKey && (k === "p" || e.code === "KeyP")) {
-        e.preventDefault();
+        handled();
         setProbDialog(true);
       } else if (e.altKey && (e.key === "3" || e.code === "Digit3")) {
-        e.preventDefault();
+        handled();
         insertGraph(api, "3d");
       } else if (e.altKey && (k === "g" || e.code === "KeyG")) {
-        e.preventDefault();
+        handled();
         insertGraph(api, "graphing");
       } else if (!e.altKey && (k === "m" || e.code === "KeyM")) {
-        e.preventDefault();
+        handled();
         const el = singleSelected(api);
         openEquationEditor(isMathElement(el) ? el : undefined);
       } else if (!e.altKey && (k === "u" || e.code === "KeyU")) {
-        e.preventDefault();
+        handled();
         activateHighlighter();
+      } else if (e.key === "Enter") {
+        // Excalidraw would start cropping the image
+        const el = singleSelected(api);
+        if (!isMathElement(el)) return;
+        handled();
+        openEquationEditor(el);
       }
     };
-    // Enter on a selected equation edits it (Excalidraw would start cropping the image),
-    // so this one is caught in the capture phase, before Excalidraw sees it.
-    const onEnterCapture = (e: KeyboardEvent) => {
-      if (e.key !== "Enter" || eqDialog || isTypingTarget(e.target)) return;
-      const api = apiRef.current;
-      const el = api && singleSelected(api);
-      if (!isMathElement(el)) return;
-      e.preventDefault();
-      e.stopPropagation();
-      openEquationEditor(el);
-    };
-    window.addEventListener("keydown", onKey);
-    window.addEventListener("keydown", onEnterCapture, true);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener("keydown", onEnterCapture, true);
-    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [eqDialog, probDialog, presenting, switchToPage, openEquationEditor]);
+  }, [api, presenting, switchToPage, openEquationEditor]);
 
   // ---------- presentation mode ----------
   const togglePresenting = async () => {
@@ -433,7 +483,7 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: () =
       await saveNow();
       await exportBoardPdf(meta.title, contentRef.current);
     } catch (e) {
-      window.alert((e as Error).message);
+      toast((e as Error).message, "error");
     } finally {
       setExporting(false);
     }
@@ -441,11 +491,11 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: () =
 
   const saveTemplate = async () => {
     if (!meta) return;
-    const name = window.prompt("שם התבנית:", meta.title);
+    const name = await askText({ title: "שמירה כתבנית", label: "שם התבנית", initial: meta.title, action: "שמור תבנית" });
     if (name === null) return;
     await saveNow();
     await saveAsTemplate(meta.id, name);
-    window.alert(`התבנית "${name.trim() || meta.title}" נשמרה. אפשר למצוא אותה בספרייה, בלשונית "תבניות".`);
+    toast(`התבנית "${name.trim() || meta.title}" נשמרה. היא מחכה במסך הבית, בלשונית "תבניות".`);
   };
 
   // ---------- render ----------
@@ -485,7 +535,7 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: () =
       {!presenting && (
         <header className="topbar">
           <div className="topbar-group">
-            <button className="btn ghost" onClick={exit} title="חזרה לספריית השיעורים">→ ספרייה</button>
+            <button className="icon-btn" onClick={exit} title="חזרה למסך הבית" aria-label="חזרה למסך הבית"><Icon name="back" /></button>
             <input
               className="title-input"
               defaultValue={meta.title}
@@ -499,45 +549,45 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: () =
           </div>
 
           <div className="topbar-group tools">
-            <button className="tool-btn main" onClick={() => openEquationEditor()} title="הוספת משוואה — עורך בסגנון Word עם קוד LaTeX (M או Alt+=)">
-              <span className="tool-icon serif">∑</span> <span className="tool-label">משוואה</span>
+            <button className="tool-btn" onClick={() => openEquationEditor()} title="משוואה (M)">
+              <SigmaIcon /> <span className="tool-label">משוואה</span>
             </button>
-            <GraphMenu onPick={addGraph} />
-            <button className="tool-btn main" onClick={() => setProbDialog(true)} title="עץ הסתברויות, דיאגרמת ון וטבלה דו-ממדית (Alt+P)">
-              <span className="tool-icon">🎲</span> <span className="tool-label">הסתברות</span>
-            </button>
-            <span className="divider" />
-            <button className="tool-btn" onClick={activatePen} title="עט (P)">
-              <span className="tool-icon">✏️</span> <span className="tool-label secondary">עט</span>
-            </button>
-            <button className="tool-btn" onClick={activateHighlighter} title="מרקר (U)">
-              <span className="tool-icon">🖍️</span> <span className="tool-label secondary">מרקר</span>
-            </button>
-            <button className="tool-btn" onClick={activateLaser} title="מצביע לייזר (K)">
-              <span className="tool-icon">🔴</span> <span className="tool-label secondary">לייזר</span>
-            </button>
-            {selectedMathId && (
-              <>
-                <span className="divider" />
-                <button className="tool-btn accent" onClick={editSelectedEquation} title="ערוך את המשוואה המסומנת (לחיצה כפולה)">
-                  ✎ <span className="tool-label secondary">ערוך משוואה</span>
-                </button>
-              </>
-            )}
+            <Menu
+              title="גרף (Alt+G)"
+              button={<><Icon name="graph" /> <span className="tool-label">גרף</span></>}
+              sections={(["desmos", "geogebra"] as const).map((engine) => ({
+                title: engine === "desmos" ? "Desmos" : "GeoGebra",
+                items: [
+                  { id: "2d", icon: "graph", label: "גרף דו-ממדי", onSelect: () => addGraph("graphing", engine) },
+                  { id: "3d", icon: "cube", label: "גרף תלת-ממדי", onSelect: () => addGraph("3d", engine) },
+                ],
+              }))}
+            />
+            <Menu
+              title="כלים"
+              button={<><Icon name="tools" /> <span className="tool-label">כלים</span></>}
+              sections={[{ items: [{ id: "prob", icon: "tree", label: "הסתברות", description: "עץ, דיאגרמת ון וטבלה דו-ממדית", shortcut: "Alt+P", onSelect: () => setProbDialog(true) }] }]}
+            />
           </div>
 
-          <div className="topbar-group">
-            <span className="page-indicator">עמוד {pageIndex + 1} מתוך {pages.length}</span>
-            {!meta.isTemplate && (
-              <button className="btn" onClick={saveTemplate} title="שמירת עותק של השיעור כתבנית לשימוש חוזר">
-                ☆ <span className="tool-label secondary">שמור כתבנית</span>
-              </button>
-            )}
-            <button className="btn" onClick={exportPdf} disabled={exporting} title="ייצוא כל העמודים לקובץ PDF">
-              {exporting ? "מייצא…" : "⬇ PDF"}
-            </button>
-            <button className="btn primary" onClick={togglePresenting} title="מצב הצגה לשיתוף מסך">
-              ⛶ מצב הצגה
+          <div className="topbar-group end">
+            <ThemeSwitch />
+            <Menu
+              title="עוד פעולות"
+              className="icon-btn"
+              button={<Icon name="more" />}
+              sections={[
+                {
+                  items: [
+                    { id: "pdf", icon: "download", label: exporting ? "מייצא…" : "הורד PDF", description: "כל העמודים, על רקע לבן", disabled: exporting, onSelect: exportPdf },
+                    ...(meta.isTemplate ? [] : [{ id: "tpl", icon: "star" as const, label: "שמור כתבנית", description: "עותק לשימוש חוזר", onSelect: saveTemplate }]),
+                  ],
+                },
+                { items: [{ id: "keys", icon: "keyboard", label: "קיצורי מקלדת", shortcut: "?", onSelect: () => setShortcutsOpen(true) }] },
+              ]}
+            />
+            <button className="btn primary" onClick={togglePresenting} title="מסך מלא בלי סרגלים, לשיתוף מסך">
+              <Icon name="present" /> <span className="tool-label">הצג</span>
             </button>
           </div>
         </header>
@@ -555,13 +605,14 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: () =
             onMove={movePage}
           />
         )}
-        <div className="canvas-wrap" onDoubleClickCapture={onDoubleClickCapture}>
+        <div className="canvas-wrap" data-selected={selectedKind ?? undefined} onDoubleClickCapture={onDoubleClickCapture}>
           <Excalidraw
             key={page.id}
             excalidrawAPI={setApi}
             initialData={initialData}
             onChange={onChange}
             langCode="he-IL"
+            theme={theme}
             autoFocus
             zenModeEnabled={presenting}
             validateEmbeddable={validateEmbeddable}
@@ -574,48 +625,54 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: () =
               <WelcomeScreen.Center>
                 <WelcomeScreen.Center.Heading>עמוד ריק — מה נוסיף?</WelcomeScreen.Center.Heading>
                 <WelcomeScreen.Center.Menu>
-                  <WelcomeScreen.Center.MenuItem onSelect={() => openEquationEditor()} shortcut="M" icon={<span className="welcome-icon serif">∑</span>}>
+                  <WelcomeScreen.Center.MenuItem onSelect={() => openEquationEditor()} shortcut="M" icon={<SigmaIcon />}>
                     משוואה — כמו ב-Word, או בקוד LaTeX
                   </WelcomeScreen.Center.MenuItem>
-                  <WelcomeScreen.Center.MenuItem onSelect={() => addGraph("graphing")} shortcut="Alt+G" icon={<span className="welcome-icon">📈</span>}>
+                  <WelcomeScreen.Center.MenuItem onSelect={() => addGraph("graphing")} shortcut="Alt+G" icon={<Icon name="graph" />}>
                     גרף ומערכת צירים
                   </WelcomeScreen.Center.MenuItem>
-                  <WelcomeScreen.Center.MenuItem onSelect={() => addGraph("3d")} shortcut="Alt+3" icon={<span className="welcome-icon">🧊</span>}>
+                  <WelcomeScreen.Center.MenuItem onSelect={() => addGraph("3d")} shortcut="Alt+3" icon={<Icon name="cube" />}>
                     גרף תלת-ממדי
                   </WelcomeScreen.Center.MenuItem>
-                  <WelcomeScreen.Center.MenuItem onSelect={() => setProbDialog(true)} shortcut="Alt+P" icon={<span className="welcome-icon">🎲</span>}>
+                  <WelcomeScreen.Center.MenuItem onSelect={() => setProbDialog(true)} shortcut="Alt+P" icon={<Icon name="tree" />}>
                     עץ הסתברויות, דיאגרמת ון וטבלה
                   </WelcomeScreen.Center.MenuItem>
                 </WelcomeScreen.Center.Menu>
               </WelcomeScreen.Center>
-              <WelcomeScreen.Hints.ToolbarHint />
             </WelcomeScreen>
             <MainMenu>
-              <MainMenu.Item onSelect={exit}>חזרה לספריית השיעורים</MainMenu.Item>
               <MainMenu.DefaultItems.SaveAsImage />
               <MainMenu.DefaultItems.ClearCanvas />
               <MainMenu.DefaultItems.ChangeCanvasBackground />
-              <MainMenu.DefaultItems.Help />
+              <MainMenu.Item onSelect={toggleTheme}>החלף בין כהה לבהיר</MainMenu.Item>
             </MainMenu>
           </Excalidraw>
+          {api && <ContextBar api={api} actionsFor={contextActions} />}
+          <PenBar
+            api={api}
+            onSelect={() => api?.setActiveTool({ type: "selection" })}
+            onPen={activatePen}
+            onMarker={activateHighlighter}
+            onEraser={() => api?.setActiveTool({ type: "eraser" })}
+            onLaser={() => api?.setActiveTool({ type: "laser" })}
+          >
+            {presenting && (
+              <>
+                <span className="divider" />
+                <button className="icon-btn" onClick={() => openEquationEditor()} title="משוואה (M)" aria-label="משוואה"><SigmaIcon /></button>
+                <span className="divider" />
+                <button className="icon-btn" onClick={() => switchToPage(pageIndex - 1)} disabled={pageIndex === 0} title="עמוד קודם (PageUp)" aria-label="עמוד קודם"><Icon name="back" /></button>
+                <span className="page-indicator">{pageIndex + 1} מתוך {pages.length}</span>
+                <button className="icon-btn" onClick={() => switchToPage(pageIndex + 1)} disabled={pageIndex === pages.length - 1} title="עמוד הבא (PageDown)" aria-label="עמוד הבא"><Icon name="forward" /></button>
+                <span className="divider" />
+                <button className="btn small" onClick={togglePresenting}>סיים הצגה</button>
+              </>
+            )}
+          </PenBar>
         </div>
       </div>
 
-      {presenting && (
-        <div className="present-bar">
-          <button className="icon-btn" onClick={() => switchToPage(pageIndex - 1)} disabled={pageIndex === 0} title="עמוד קודם (PageUp)">▶</button>
-          <span>{pageIndex + 1} מתוך {pages.length}</span>
-          <button className="icon-btn" onClick={() => switchToPage(pageIndex + 1)} disabled={pageIndex === pages.length - 1} title="עמוד הבא (PageDown)">◀</button>
-          <span className="divider" />
-          <button className="icon-btn" onClick={() => openEquationEditor()} title="משוואה (M)">∑</button>
-          <button className="icon-btn" onClick={() => setProbDialog(true)} title="הסתברות (Alt+P)">🎲</button>
-          <button className="icon-btn" onClick={activateHighlighter} title="מרקר (U)">🖍️</button>
-          <button className="icon-btn" onClick={activateLaser} title="לייזר (K)">🔴</button>
-          <span className="divider" />
-          <button className="btn small" onClick={togglePresenting}>יציאה</button>
-        </div>
-      )}
-
+      {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
       {probDialog && <ProbabilityDialog onInsert={onProbabilityInsert} onCancel={() => setProbDialog(false)} />}
 
       {eqDialog && (
@@ -630,6 +687,6 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: () =
 }
 
 function SaveIndicator({ state }: { state: SaveState }) {
-  const text = { saved: "✓ נשמר", dirty: "• שינויים", saving: "שומר…", error: "⚠ שגיאת שמירה" }[state];
+  const text = { saved: "נשמר", dirty: "שומר…", saving: "שומר…", error: "השמירה נכשלה" }[state];
   return <span className={`save-indicator ${state}`}>{text}</span>;
 }

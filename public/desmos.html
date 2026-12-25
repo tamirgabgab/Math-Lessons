@@ -59,6 +59,15 @@
           }
           status.style.display = "none";
           window.calculator = calc;
+          function applyTheme() {
+            var dark = !!bridge && bridge.theme() === "dark";
+            document.body.style.background = dark ? "#121212" : "#fff";
+            calc.updateSettings({ invertedColors: dark });
+          }
+          applyTheme();
+          window.addEventListener("storage", function (e) {
+            if (e.key === "math-lessons:theme") applyTheme();
+          });
           if (init.state) {
             try { calc.setState(JSON.parse(init.state)); } catch (e) {}
           }

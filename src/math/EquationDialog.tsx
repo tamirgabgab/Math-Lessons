@@ -1,3 +1,4 @@
+import { Icon } from "../ui/icons";
 import { useEffect, useRef, useState } from "react";
 import { MathfieldElement } from "mathlive";
 import { latexToSvg } from "./latexToSvg";
@@ -218,7 +219,7 @@ export function EquationDialog({
       <div className="modal eq-dialog" role="dialog" aria-label="עורך משוואות">
         <div className="modal-header">
           <h2>{initial ? "עריכת משוואה" : "משוואה חדשה"}</h2>
-          <button className="icon-btn" onClick={onCancel} aria-label="סגור">✕</button>
+          <button className="icon-btn" onClick={onCancel} aria-label="סגור"><Icon name="close" /></button>
         </div>
 
         <div className="eq-palette">

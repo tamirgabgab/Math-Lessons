@@ -1,0 +1,56 @@
+import { Modal } from "../ui/Modal";
+
+const GROUPS: { title: string; items: [string, string][] }[] = [
+  {
+    title: "הוספה ללוח",
+    items: [
+      ["M", "משוואה (גם Alt+=)"],
+      ["Alt+G", "גרף"],
+      ["Alt+3", "גרף תלת-ממדי"],
+      ["Alt+P", "כלי הסתברות"],
+    ],
+  },
+  {
+    title: "עטים",
+    items: [
+      ["V", "בחירה והזזה"],
+      ["P", "עט"],
+      ["U", "מרקר"],
+      ["E", "מחק"],
+      ["K", "מצביע לייזר"],
+      ["T", "טקסט חופשי"],
+    ],
+  },
+  {
+    title: "לוח ועמודים",
+    items: [
+      ["Enter", "עריכת הפריט המסומן"],
+      ["Ctrl+Z", "ביטול פעולה"],
+      ["Ctrl+D", "שכפול הפריט המסומן"],
+      ["Space + גרירה", "הזזת הלוח"],
+      ["Ctrl + גלגלת", "הגדלה והקטנה"],
+      ["PageUp / PageDown", "עמוד קודם או הבא, במצב הצגה"],
+      ["?", "החלון הזה"],
+    ],
+  },
+];
+
+export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
+  return (
+    <Modal title="קיצורי מקלדת" onClose={onClose} className="shortcuts-dialog">
+      {GROUPS.map((g) => (
+        <section key={g.title}>
+          <h3>{g.title}</h3>
+          <dl>
+            {g.items.map(([keys, what]) => (
+              <div key={keys}>
+                <dt>{what}</dt>
+                <dd><kbd dir="ltr">{keys}</kbd></dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      ))}
+    </Modal>
+  );
+}

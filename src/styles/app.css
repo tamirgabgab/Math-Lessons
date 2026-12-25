@@ -1,18 +1,31 @@
+/* Design tokens. Every colour in the app comes from here; the values follow <html data-theme>. */
 :root {
-  --bg: #f6f7fb;
-  --surface: #ffffff;
-  --border: #e3e6ee;
-  --text: #1f2430;
-  --muted: #6b7385;
-  --primary: #2f5bea;
-  --primary-hover: #2449c4;
-  --primary-soft: #e8eefe;
-  --danger: #d6336c;
+  --bg: #f4f5f9; --canvas: #ffffff;
+  --surface: #ffffff; --raised: #f3f5fa; --border: #dfe3ec;
+  --text: #1f2430; --muted: #5d6578;
+  --primary: #2f5bea; --primary-hover: #2449c4; --on-primary: #ffffff; --primary-soft: #e8eefe;
+  --danger: #c92a2a; --danger-soft: #ffe9e9; --ok: #2b8a3e; --warn: #a65200; --warn-soft: #fff4e0; --warn-border: #ffd8a8;
+  --accent: #0c8599; --accent-soft: #e0f4f7;
+  --shadow: 0 1px 2px rgba(20, 30, 60, 0.08), 0 8px 24px rgba(20, 30, 60, 0.1);
+  --backdrop: rgba(20, 25, 40, 0.35);
+  /* pictures drawn in black on white (formulas, thumbnails) are inverted in the dark theme */
+  --ink-filter: none;
   --radius: 10px;
-  --shadow: 0 1px 2px rgba(20, 30, 60, 0.06), 0 4px 16px rgba(20, 30, 60, 0.06);
   /* MathLive virtual keyboard above our dialogs */
   --keyboard-zindex: 3000;
   color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --bg: #121212; --canvas: #121212;
+  --surface: #1e1e23; --raised: #28282f; --border: #3a3a44;
+  --text: #e6e6ec; --muted: #a3a3b0;
+  --primary: #8aa4ff; --primary-hover: #a3b8ff; --on-primary: #10131f; --primary-soft: #2a3152;
+  --danger: #ff8787; --danger-soft: #45262a; --ok: #69db7c; --warn: #ffc078; --warn-soft: #38291a; --warn-border: #6b4a22;
+  --accent: #3bc9db; --accent-soft: #173a41;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.45);
+  --backdrop: rgba(0, 0, 0, 0.55);
+  --ink-filter: invert(93%) hue-rotate(180deg);
+  color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
@@ -38,11 +51,11 @@ button, input, select { font: inherit; color: inherit; }
   border: 1px solid var(--border); background: var(--surface);
   cursor: pointer; white-space: nowrap;
 }
-.btn:hover { background: #f0f2f7; }
-.btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+.btn:hover { background: var(--raised); }
+.btn.primary { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
 .btn.primary:hover { background: var(--primary-hover); }
 .btn.ghost { border-color: transparent; background: transparent; }
-.btn.ghost:hover { background: #eef0f5; }
+.btn.ghost:hover { background: var(--raised); }
 .btn.small { padding: 4px 10px; font-size: 13px; }
 
 .icon-btn {
@@ -50,16 +63,16 @@ button, input, select { font: inherit; color: inherit; }
   min-width: 32px; height: 32px; padding: 0 6px;
   border: 1px solid transparent; border-radius: 8px; background: transparent; cursor: pointer;
 }
-.icon-btn:hover:not(:disabled) { background: #eef0f5; }
+.icon-btn:hover:not(:disabled) { background: var(--raised); }
 .icon-btn:disabled { opacity: 0.35; cursor: default; }
-.icon-btn.danger:hover:not(:disabled) { background: #fde7ef; color: var(--danger); }
+.icon-btn.danger:hover:not(:disabled) { background: var(--danger-soft); color: var(--danger); }
 
 .divider { width: 1px; height: 24px; background: var(--border); margin: 0 4px; }
 
 /* ---------- modal ---------- */
 .modal-backdrop {
   position: fixed; inset: 0; z-index: 2000;
-  background: rgba(20, 25, 40, 0.35);
+  background: var(--backdrop);
   display: flex; align-items: center; justify-content: center; padding: 16px;
 }
 .modal {
@@ -103,7 +116,7 @@ button, input, select { font: inherit; color: inherit; }
   box-shadow: var(--shadow); overflow: hidden; display: flex; flex-direction: column; position: relative;
 }
 .board-card-preview {
-  height: 150px; border: 0; border-bottom: 1px solid var(--border); background: #fbfbfd;
+  height: 150px; border: 0; border-bottom: 1px solid var(--border); background: var(--raised);
   display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 8px;
 }
 .board-card-preview img { max-width: 100%; max-height: 100%; object-fit: contain; }
@@ -113,16 +126,16 @@ button, input, select { font: inherit; color: inherit; }
 .board-card-preview { position: relative; }
 .badge {
   position: absolute; top: 8px; inset-inline-end: 8px; padding: 2px 8px; border-radius: 999px;
-  background: #fff4e6; color: #d9480f; font-size: 12px; font-weight: 500; border: 1px solid #ffd8a8;
+  background: var(--warn-soft); color: var(--warn); font-size: 12px; font-weight: 500; border: 1px solid var(--warn-border);
 }
-.board-card.template { border-color: #ffd8a8; }
+.board-card.template { border-color: var(--warn-border); }
 .use-template { margin-top: 8px; }
 .board-card-actions .icon-btn { font-size: 12px; font-weight: 500; }
 
 .banner {
   display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
   margin-top: 18px; padding: 10px 14px; border-radius: var(--radius);
-  background: #fff9db; border: 1px solid #ffec99; color: #5c4400;
+  background: var(--warn-soft); border: 1px solid var(--warn-border); color: var(--text);
 }
 
 .tabs { display: flex; gap: 4px; margin-top: 22px; border-bottom: 1px solid var(--border); }
@@ -133,21 +146,21 @@ button, input, select { font: inherit; color: inherit; }
 .tabs button.active { color: var(--primary); border-bottom-color: var(--primary); }
 .tabs .count {
   display: inline-block; min-width: 20px; padding: 0 6px; margin-inline-start: 4px; border-radius: 999px;
-  background: #eef0f5; font-size: 12px; color: var(--muted);
+  background: var(--raised); font-size: 12px; color: var(--muted);
 }
 .tabs button.active .count { background: var(--primary-soft); color: var(--primary); }
 
 .form-dialog select {
-  padding: 9px 11px; border: 1px solid var(--border); border-radius: 8px; font-weight: 400; background: #fff;
+  padding: 9px 11px; border: 1px solid var(--border); border-radius: 8px; font-weight: 400; background: var(--surface);
 }
 
 .template-badge {
-  padding: 2px 8px; border-radius: 999px; background: #fff4e6; color: #d9480f; font-size: 12px; white-space: nowrap;
+  padding: 2px 8px; border-radius: 999px; background: var(--warn-soft); color: var(--warn); font-size: 12px; white-space: nowrap;
 }
 
 .board-card-actions {
   position: absolute; top: 6px; inset-inline-start: 6px; display: flex; gap: 2px;
-  background: rgba(255, 255, 255, 0.92); border-radius: 8px; opacity: 0; transition: opacity 0.15s;
+  background: var(--surface); border-radius: 8px; opacity: 0; transition: opacity 0.15s;
 }
 .board-card:hover .board-card-actions, .board-card:focus-within .board-card-actions { opacity: 1; }
 
@@ -164,9 +177,9 @@ button, input, select { font: inherit; color: inherit; }
   width: 220px; background: transparent;
 }
 .title-input:hover { border-color: var(--border); }
-.title-input:focus { border-color: var(--primary); outline: none; background: #fff; }
+.title-input:focus { border-color: var(--primary); background: var(--surface); }
 .save-indicator { font-size: 13px; color: var(--muted); white-space: nowrap; }
-.save-indicator.saved { color: #2f9e44; }
+.save-indicator.saved { color: var(--ok); }
 .save-indicator.error { color: var(--danger); }
 .page-indicator { font-size: 13px; color: var(--muted); white-space: nowrap; }
 
@@ -189,7 +202,7 @@ button, input, select { font: inherit; color: inherit; }
 .pages-list { flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 10px; }
 .page-thumb {
   position: relative; width: 100%; aspect-ratio: 4 / 3; flex: none;
-  border: 2px solid var(--border); border-radius: 8px; background: #fff; cursor: pointer; padding: 4px;
+  border: 2px solid var(--border); border-radius: 8px; background: var(--surface); cursor: pointer; padding: 4px;
   display: flex; align-items: center; justify-content: center;
 }
 .page-thumb img { max-width: 100%; max-height: 100%; object-fit: contain; }
@@ -205,7 +218,7 @@ button, input, select { font: inherit; color: inherit; }
 .present-bar {
   position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 50;
   display: flex; align-items: center; gap: 6px; padding: 5px 10px;
-  background: rgba(255, 255, 255, 0.95); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow);
+  background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow);
   font-size: 14px;
 }
 
@@ -227,25 +240,25 @@ button, input, select { font: inherit; color: inherit; }
 .eq-palette-items { display: flex; flex-wrap: wrap; gap: 4px; }
 .eq-key {
   min-width: 40px; height: 34px; padding: 0 6px; border: 1px solid var(--border); border-radius: 7px;
-  background: #fafbfd; cursor: pointer; font-family: "Cambria Math", "Times New Roman", serif; font-size: 16px;
+  background: var(--raised); cursor: pointer; font-family: "Cambria Math", "Times New Roman", serif; font-size: 16px;
 }
-.eq-key:hover { background: var(--primary-soft); border-color: #c5d3fb; }
+.eq-key:hover { background: var(--primary-soft); border-color: var(--primary); }
 .eq-field-wrap math-field {
   display: block; width: 100%; min-height: 72px; padding: 10px 12px;
-  border: 2px solid var(--border); border-radius: 10px; background: #fff;
+  border: 2px solid var(--border); border-radius: 10px; background: var(--surface);
 }
-.eq-field-wrap math-field:focus-within { border-color: var(--primary); outline: none; }
+.eq-field-wrap math-field:focus-within { border-color: var(--primary); }
 .eq-error { color: var(--danger); font-size: 14px; }
 .eq-options { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
 .eq-options label { display: flex; align-items: center; gap: 6px; }
 .eq-options select { padding: 5px 8px; border: 1px solid var(--border); border-radius: 7px; }
 .swatches { display: flex; gap: 6px; }
-.swatch { width: 24px; height: 24px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px var(--border); cursor: pointer; }
+.swatch { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--surface); box-shadow: 0 0 0 1px var(--border); cursor: pointer; }
 .swatch.selected { box-shadow: 0 0 0 2px var(--primary); }
 
 /* ---------- prominent insert tools + responsive top bar ---------- */
-.tool-btn.main { background: var(--primary-soft); color: #1d3fb8; font-weight: 500; margin-inline-end: 4px; }
-.tool-btn.main:hover { background: #d9e3fd; }
+.tool-btn.main { background: var(--primary-soft); color: var(--primary); font-weight: 500; margin-inline-end: 4px; }
+.tool-btn.main:hover { background: var(--primary-soft); }
 .board-screen { overflow: hidden; }
 .topbar { overflow: hidden; }
 @media (max-width: 1440px) {
@@ -265,12 +278,12 @@ button, input, select { font: inherit; color: inherit; }
 
 /* ---------- LaTeX code box in the equation dialog ---------- */
 .eq-latex { display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
-.eq-latex code { background: #f1f3f5; padding: 1px 5px; border-radius: 4px; font-size: 13px; }
+.eq-latex code { background: var(--raised); padding: 1px 5px; border-radius: 4px; font-size: 13px; }
 .eq-latex textarea {
   font: 15px/1.5 Consolas, "Courier New", monospace; padding: 8px 10px; resize: vertical;
-  border: 1px solid var(--border); border-radius: 8px; background: #fbfbfd;
+  border: 1px solid var(--border); border-radius: 8px; background: var(--raised);
 }
-.eq-latex textarea:focus { outline: none; border-color: var(--primary); background: #fff; }
+.eq-latex textarea:focus { border-color: var(--primary); background: var(--surface); }
 
 /* ---------- probability dialog ---------- */
 .prob-dialog { width: min(1080px, 100%); max-height: calc(100vh - 32px); }
@@ -280,19 +293,19 @@ button, input, select { font: inherit; color: inherit; }
 .prob-preview-wrap { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .prob-preview {
   flex: 1; min-height: 280px; max-height: calc(100vh - 280px); border: 1px dashed var(--border); border-radius: var(--radius);
-  background: #fff; display: flex; align-items: center; justify-content: center; padding: 10px; overflow: hidden;
+  background: var(--surface); display: flex; align-items: center; justify-content: center; padding: 10px; overflow: hidden;
 }
 .prob-preview svg { max-width: 100%; max-height: 100%; width: auto; height: auto; }
-.prob-warning { color: #c92a2a; font-size: 13px; }
+.prob-warning { color: var(--danger); font-size: 13px; }
 .form-grid { display: flex; flex-direction: column; gap: 12px; }
 .form-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
 .form-grid label.row { flex-direction: row; align-items: center; gap: 8px; }
 .form-grid label.check { flex-direction: row; align-items: flex-start; gap: 8px; }
 .form-grid label.check input { margin-top: 3px; }
 .form-grid input:not([type="checkbox"]), .form-grid select {
-  padding: 6px 9px; border: 1px solid var(--border); border-radius: 7px; background: #fff;
+  padding: 6px 9px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface);
 }
-.stage-block { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--border); border-radius: 8px; background: #fbfbfd; }
+.stage-block { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--raised); }
 .prob-inputs { display: flex; flex-wrap: wrap; gap: 8px; }
 .prob-inputs label.mini { width: 96px; font-size: 13px; }
 .prob-inputs label.mini input { width: 100%; }
@@ -301,7 +314,7 @@ button, input, select { font: inherit; color: inherit; }
 .table-editor { border-collapse: collapse; }
 .table-editor th, .table-editor td { padding: 2px; }
 .table-editor input { width: 86px; }
-.table-editor th input { background: #f1f3f5 !important; font-weight: 500; }
+.table-editor th input { background: var(--raised) !important; font-weight: 500; }
 
 /* welcome hint on empty pages: keep the shortcut apart from the (RTL) label */
 .excalidraw .welcome-screen-menu-item__shortcut { margin-inline-start: 24px; direction: ltr; unicode-bidi: isolate; }
@@ -325,7 +338,7 @@ button, input, select { font: inherit; color: inherit; }
 .dropdown kbd { margin-inline-start: auto; font: 12px Rubik, sans-serif; color: var(--muted); }
 
 /* ---------- quick solve (equation dialog) ---------- */
-.quick-solve { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 10px; background: #f8f9fc; border: 1px solid var(--border); }
+.quick-solve { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 10px; background: var(--raised); border: 1px solid var(--border); }
 .quick-solve-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .quick-solve-title { font-weight: 500; margin-inline-end: 4px; }
 .quick-solve-row .btn.active { border-color: var(--primary); background: var(--primary-soft); }
@@ -333,9 +346,9 @@ button, input, select { font: inherit; color: inherit; }
 .quick-solve-params label { display: flex; align-items: center; gap: 6px; font-size: 14px; }
 .quick-solve-params input { width: 80px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; }
 .quick-solve-result { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-.quick-solve-answer { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 6px 12px; max-width: 100%; overflow-x: auto; }
+.quick-solve-answer { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 6px 12px; max-width: 100%; overflow-x: auto; }
 .quick-solve-answer img { display: block; max-width: none; }
-.quick-solve-note { color: #e67700; font-size: 13px; }
+.quick-solve-note { color: var(--warn); font-size: 13px; }
 .quick-solve-actions { display: flex; gap: 6px; }
 
 /* ---------- graphs: always-interactive frame with a drag bar ---------- */
@@ -344,17 +357,17 @@ button, input, select { font: inherit; color: inherit; }
 .excalidraw .excalidraw__embeddable__outer { position: relative; }
 .graph-embed {
   position: absolute; top: 0; left: 0; transform-origin: 0 0;
-  display: flex; flex-direction: column; pointer-events: none; background: #fff;
+  display: flex; flex-direction: column; pointer-events: none; background: var(--surface);
 }
 .graph-embed-header {
   height: 28px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 10px;
-  background: #eef1f6; border-bottom: 1px solid #dee2e6; color: #495057; font: 12px Rubik, Arial, sans-serif;
+  background: var(--raised); border-bottom: 1px solid var(--border); color: var(--text); font: 12px Rubik, Arial, sans-serif;
   user-select: none; white-space: nowrap; overflow: hidden;
 }
-.graph-grip { font-size: 15px; color: #868e96; letter-spacing: -1px; }
+.graph-grip { font-size: 15px; color: var(--muted); letter-spacing: -1px; }
 .graph-name { font-weight: 500; }
-.graph-hint { color: #868e96; overflow: hidden; text-overflow: ellipsis; }
-.graph-frame { flex: 1; width: 100%; border: 0; display: block; background: #fff; pointer-events: auto; }
+.graph-hint { color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+.graph-frame { flex: 1; width: 100%; border: 0; display: block; background: var(--surface); pointer-events: auto; }
 
 .dropdown-section + .dropdown-section { border-top: 1px solid var(--border); margin-top: 4px; padding-top: 4px; }
 .dropdown-group { padding: 4px 10px 2px; font-size: 12px; font-weight: 500; color: var(--muted); }
@@ -363,8 +376,105 @@ button, input, select { font: inherit; color: inherit; }
 .graph-zoom { margin-inline-start: auto; display: flex; align-items: center; gap: 4px; pointer-events: auto; flex: none; }
 .graph-zoom span { min-width: 38px; text-align: center; font-variant-numeric: tabular-nums; }
 .graph-zoom button {
-  height: 22px; min-width: 30px; padding: 0 6px; border: 1px solid #ced4da; border-radius: 6px;
-  background: #fff; cursor: pointer; font: 600 12px Rubik, Arial, sans-serif; color: #343a40;
+  height: 22px; min-width: 30px; padding: 0 6px; border: 1px solid var(--border); border-radius: 6px;
+  background: var(--surface); cursor: pointer; font: 600 12px Rubik, Arial, sans-serif; color: var(--text);
 }
-.graph-zoom button:hover:not(:disabled) { background: var(--primary-soft); border-color: #a5b8f5; }
+.graph-zoom button:hover:not(:disabled) { background: var(--primary-soft); border-color: var(--primary); }
 .graph-zoom button:disabled { opacity: 0.4; cursor: default; }
+
+/* ---------- shared bits of the redesign ---------- */
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.icon { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.sigma { font: 20px/1 "Cambria Math", "Times New Roman", serif; }
+.icon-btn.on { background: var(--primary-soft); color: var(--primary); }
+.btn.danger { background: var(--danger); border-color: var(--danger); color: var(--surface); }
+kbd { font: 12px Rubik, "Segoe UI", sans-serif; color: var(--muted); border: 1px solid var(--border); border-radius: 5px; padding: 1px 6px; white-space: nowrap; }
+.math-img { filter: var(--ink-filter); display: block; height: auto; }
+
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 9px; padding: 2px; background: var(--raised); flex: none; }
+.seg button { height: 28px; padding: 0 10px; font-size: 13px; border: 0; border-radius: 7px; background: transparent; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.seg button:hover { color: var(--text); }
+.seg button.on { background: var(--surface); color: var(--text); box-shadow: 0 0 0 1px var(--border); }
+
+.chips { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.chip-btn { height: 28px; padding: 0 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); cursor: pointer; font-size: 13px; }
+.chip-btn:hover { border-color: var(--primary); }
+.chip-btn.on { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); }
+
+.field { display: flex; flex-direction: column; gap: 5px; font-weight: 500; }
+.field input, .field select, .field textarea { padding: 9px 11px; border: 1px solid var(--border); border-radius: 8px; font-weight: 400; background: var(--surface); color: var(--text); }
+.modal-body { display: flex; flex-direction: column; gap: 14px; min-height: 0; overflow-y: auto; }
+.modal-body p { margin: 0; }
+.modal { max-height: calc(100vh - 32px); }
+.small-dialog { width: min(420px, 100%); }
+.small-dialog form { display: flex; flex-direction: column; gap: 18px; }
+
+.toasts { position: fixed; bottom: 84px; left: 50%; transform: translateX(-50%); z-index: 4000; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+.toast { padding: 10px 16px; border-radius: 10px; background: var(--text); color: var(--bg); box-shadow: var(--shadow); max-width: 480px; }
+.toast.error { background: var(--danger); }
+
+.shortcuts-dialog { width: min(560px, 100%); }
+.shortcuts-dialog h3 { margin: 0 0 4px; font-size: 14px; color: var(--muted); font-weight: 500; }
+.shortcuts-dialog dl { margin: 0; }
+.shortcuts-dialog dl div { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid var(--border); }
+.shortcuts-dialog dd { margin: 0; }
+
+/* menus */
+.dropdown { min-width: 250px; max-height: calc(100vh - 80px); overflow-y: auto; }
+.dropdown button:focus-visible { background: var(--primary-soft); outline: none; }
+.dropdown button:disabled { opacity: 0.5; cursor: default; }
+.dropdown-label { display: flex; flex-direction: column; }
+.dropdown-label small { color: var(--muted); font-size: 12px; white-space: normal; }
+
+/* ---------- top bar: three fixed zones, so selecting something never moves a button ---------- */
+.topbar { display: grid; grid-template-columns: 1fr auto 1fr; }
+.topbar-group.end { justify-content: flex-end; }
+.tool-btn { height: 36px; }
+.title-input { min-width: 80px; flex: 0 1 240px; }
+
+.pen-bar {
+  position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 5;
+  display: flex; align-items: center; gap: 2px; padding: 4px 6px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow);
+}
+.pen-slot { display: contents; }
+.pen-dot { width: 18px; height: 18px; border-radius: 50%; display: block; filter: var(--ink-filter); }
+
+.context-bar {
+  position: absolute; z-index: 6; transform: translateX(-50%); display: flex; gap: 2px; padding: 4px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow); font-size: 14px;
+}
+.context-bar button {
+  display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border: 0; border-radius: 7px;
+  background: transparent; cursor: pointer; white-space: nowrap;
+}
+.context-bar button:hover { background: var(--raised); }
+
+/* ---------- Excalidraw ---------- */
+/* our own items have their own actions: Excalidraw's colour panel and its (English) crop hint don't apply */
+.canvas-wrap[data-selected] .App-menu__left, .canvas-wrap[data-selected] .HintViewer { display: none; }
+/* the knowledge panel replaces Excalidraw's shape library */
+.excalidraw .default-sidebar-trigger { display: none; }
+/* the slider's value bubble is placed from the left */
+.excalidraw .range-wrapper { direction: ltr; }
+.excalidraw .welcome-screen-menu-item { grid-template-columns: 2rem 1fr auto; max-width: 440px; }
+.excalidraw .welcome-screen-menu-item__text { margin-right: 0; margin-left: auto; text-align: right; }
+.excalidraw .welcome-screen-menu-item__shortcut { margin-left: 0; }
+
+/* light pictures shown on dark surfaces */
+.page-thumb, .board-card-preview { background: var(--canvas); }
+.page-thumb img, .board-card-preview img { filter: var(--ink-filter); }
+.prob-preview { background: var(--canvas); }
+.prob-preview svg { filter: var(--ink-filter); }
+.graph-frame.geogebra { background: #fff; filter: var(--ink-filter); }
+.quick-solve-hidden {
+  padding: 8px 14px; border: 1px dashed var(--primary); border-radius: 8px; background: var(--primary-soft); color: var(--primary); cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
+/* the field is edited in the equation's own colour, so it is inverted like the board */
+math-field { background: #fff !important; filter: var(--ink-filter); }
+.excalidraw .help-icon { display: none; }
+.swatch { filter: var(--ink-filter); }
