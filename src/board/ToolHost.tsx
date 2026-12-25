@@ -1,5 +1,9 @@
 import { useMemo, useState, type ComponentType } from "react";
 import type { ToolId } from "../profiles/profiles";
+import { AnalyticPanel } from "../analytic/ui/AnalyticPanel";
+import { InductionPanel } from "../induction/ui/InductionPanel";
+import { OptimumPanel } from "../optimum/ui/OptimumPanel";
+import { WordsPanel } from "../words/ui/WordsPanel";
 import { InvestigatePanel } from "../investigate/InvestigatePanel";
 import { BinomialPanel, GrowthPanel, SequencePanel, TablePanel, TrianglePanel, VectorsPanel } from "../draw/CalcPanels";
 import { GaussPanel, GeometryPanel, SolidsPanel, UnitCirclePanel } from "../draw/FigurePanels";
@@ -41,6 +45,10 @@ const PANELS: Partial<Record<ToolId, ComponentType<ToolProps>>> = {
   investigate: InvestigatePanel,
   steps: StepsPanel,
   related: RelatedPanel,
+  optimum: OptimumPanel,
+  words: WordsPanel,
+  induction: InductionPanel,
+  analytic: AnalyticPanel,
   geometry: GeometryPanel,
   proof: ProofPanel,
   solids: SolidsPanel,

@@ -95,12 +95,12 @@ export function solveSystem(pairs: readonly Pair[]): Solved {
     const good = answers.filter(([a, b]) => holds(a.value, b.value)).sort((p, q) => p[0].value - q[0].value);
     if (!good.length) {
       notes.tell("**למערכת אין פתרון.**");
-      return { steps: notes.steps, answer: "אין פתרון", verified: !answers.length };
+      return { steps: notes.steps, answer: "אין פתרון", verified: !answers.length, solutions: [] };
     }
     const approx = good.flat().some((r) => r.approx);
     const latex = good.map(([a, b]) => `\\left(${tex(a.expr)},\\ ${tex(b.expr)}\\right)`).join(",\\quad ");
     notes.say(`התשובה, כזוגות $(${x},${y})$`, `(${x},${y})${approx ? "\\approx " : "="}${latex}`);
-    return { steps: notes.steps, answer: rounded(`(${x},${y})=${latex}`), verified: good.length === answers.length, note: approx ? "הפתרונות מקורבים." : undefined };
+    return { steps: notes.steps, answer: rounded(`(${x},${y})=${latex}`), verified: good.length === answers.length, solutions: good.map(([a, b]) => ({ [x]: a, [y]: b })), note: approx ? "הפתרונות מקורבים." : undefined };
   }
 
   function linear(p: [number, number, number], q: [number, number, number]): Solved {

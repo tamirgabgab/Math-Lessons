@@ -26,6 +26,8 @@ export interface Solved {
   verified: boolean;
   /** Said under the solution, for example that the values are approximate. */
   note?: string;
+  /** The value of every unknown in each solution, when there are only a few. */
+  solutions?: Record<string, { expr: Expr; value: number }>[];
 }
 
 const LONG = /\d+\.\d{5,}/g;

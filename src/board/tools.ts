@@ -6,6 +6,10 @@ export const TOOLS: Partial<Record<ToolId, { title: string; description: string;
   investigate: { title: "חוקר הפונקציות", description: "תחום, אסימפטוטות, קיצון, פיתול, טבלה וגרף", icon: "function", shortcut: "Alt+I" },
   steps: { title: "פתרון בצעדים", description: "משוואה, אי־שוויון, מערכת, גבול ונגזרת, שלב אחרי שלב", icon: "list" },
   related: { title: "פונקציות קשורות", description: "הנגזרת, ‎1/f, ערך מוחלט ועוד, עם כללי המעבר", icon: "graph" },
+  optimum: { title: "בעיות קיצון", description: "מלבן, קופסה, גליל ומרחק: ציור שגוררים, גרף ופתרון בנגזרת", icon: "function" },
+  words: { title: "בעיות תנועה והספק", description: "טבלה, שרטוט המסלול, המשוואה והפתרון", icon: "table" },
+  induction: { title: "אינדוקציה", description: "סכום, אי־שוויון, התחלקות וכלל נסיגה, שלב אחרי שלב", icon: "list" },
+  analytic: { title: "גאומטריה אנליטית", description: "ישר, מעגל, פרבולה ואליפסה: חיתוך, משיק ומקום גאומטרי בצעדים", icon: "graph" },
   prob: { title: "הסתברות", description: "עץ, דיאגרמת ון וטבלה דו-ממדית", icon: "tree", shortcut: "Alt+P" },
   table: { title: "טבלה משלימה", description: "משלימה טבלת הסתברות, גם עם נעלם", icon: "table" },
   binomial: { title: "התפלגות בינומית", description: "ההסתברות ל-k הצלחות, עמודות ותנאי", icon: "bars" },
@@ -49,13 +53,13 @@ export const TOOLS: Partial<Record<ToolId, { title: string; description: string;
 /** All the tools by subject. The graph has its own button. */
 export const TOOL_GROUPS: { title: string; tools: ToolId[] }[] = [
   { title: "המחשה", tools: ["sims", "dynamic", "graphs"] },
-  { title: "פונקציות וסדרות", tools: ["steps", "investigate", "related", "sequence", "growth"] },
+  { title: "פונקציות וסדרות", tools: ["steps", "investigate", "related", "optimum", "words", "sequence", "induction", "growth"] },
   { title: "חדו״א 1", tools: ["series", "epsilon", "taylor", "integral", "riemann"] },
   { title: "חדו״א 2", tools: ["surface", "double"] },
   { title: "משוואות דיפרנציאליות", tools: ["ode"] },
   { title: "הסתברות", tools: ["prob", "table", "binomial", "distribution", "counting", "transform", "joint", "clt"] },
   { title: "סטטיסטיקה", tools: ["data", "interval", "hypothesis"] },
-  { title: "גאומטריה וטריגונומטריה", tools: ["geometry", "proof", "triangle", "unit-circle"] },
+  { title: "גאומטריה וטריגונומטריה", tools: ["geometry", "proof", "analytic", "triangle", "unit-circle"] },
   { title: "אלגברה לינארית", tools: ["rowreduce", "matrix", "space", "linmap", "eigen", "gramschmidt"] },
   { title: "מרחב, וקטורים ומרוכבים", tools: ["solids", "vectors", "gauss"] },
 ];
