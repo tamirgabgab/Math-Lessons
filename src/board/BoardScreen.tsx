@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   CaptureUpdateAction,
   Excalidraw,
-  FONT_FAMILY,
   MainMenu,
   hashElementsVersion,
 } from "@excalidraw/excalidraw";
@@ -44,16 +43,13 @@ import { loadSetting, saveSetting } from "../settings";
 import { toolGroups, TOOLS } from "./tools";
 import { PagesPanel } from "./PagesPanel";
 import { elementAtClientPoint, singleSelected } from "./sceneUtils";
-import { holdsMatrix } from "../linalg/input";
 import { EquationEditor, type SubmitMode } from "../math/EquationEditor";
-import { EQUATION_DEFAULTS, getMathData, isMathElement, upsertEquation, type EquationValue } from "../math/insertEquation";
-import { getParaData, isParaElement, PARA_DEFAULTS, upsertParagraph, type ParagraphValue } from "../para/insertParagraph";
+import { EQUATION_DEFAULTS, getMathData, upsertEquation, type EquationValue } from "../math/insertEquation";
+import { getParaData, PARA_DEFAULTS, upsertParagraph, type ParagraphValue } from "../para/insertParagraph";
 import { ParagraphEditor } from "../para/ParagraphEditor";
 import {
   insertGraph,
   installGgbBridge,
-  renderEmbeddable,
-  validateEmbeddable,
   getGraphData,
   onGraphFocus,
   onGraphFreeze,
@@ -62,27 +58,21 @@ import {
   visibleGraph,
   linkGraph,
   freezeGraph,
-  thawGraph,
-  getFrozenGraph,
   dockGraph,
   useDocked,
   flushGraphs,
   type GgbApp,
   changeGraph,
-  engineOf,
   readGraph,
   type GraphData,
 } from "../graph/graphs";
 import { ProbabilityDialog } from "../probability/ProbabilityDialog";
-import { insertDiagram, selectedFigure } from "../probability/materialize";
+import { insertDiagram } from "../probability/materialize";
 import { graphExpressions, mergeExpressions } from "../graph/fromLatex";
 import { listOf } from "../graph/list";
-import { GEOMETRY } from "../draw/geometry";
-import { buildDynamic } from "../geo/templates";
 import { restoreKept } from "../draw/ui";
-import { SIMS } from "../sim";
 import { fieldsOf } from "../sim/edit";
-import { getSimData, insertSim, installSims, isSimLink, renderSim, SimFocus, updateSim } from "../sim/simElement";
+import { getSimData, insertSim, installSims, SimFocus, updateSim } from "../sim/simElement";
 import { flushSims } from "../sim/store";
 import type { Skeleton } from "../probability/shapes";
 import { makeThumbnail } from "../export/snapshots";
@@ -90,7 +80,10 @@ import { exportBoardPdf } from "../export/exportPdf";
 import { toggleTheme, useTheme } from "../theme/theme";
 import { askConfirm, askText, toast } from "../ui/dialogs";
 import type { MenuItem, MenuSection } from "../ui/Menu";
-import { ContextBar, type ContextAction } from "./ContextBar";
+import { CARRIED_KEYS, DEFAULT_APP_STATE, HIGHLIGHTER } from "./boardDefaults";
+import { customKind, dialogOpen, isEditable, isKnownEmbed, isTypingTarget, renderEmbed, simTitle } from "./boardItems";
+import { ContextBar } from "./ContextBar";
+import { contextActions } from "./contextActions";
 import { BoardWelcome } from "./BoardWelcome";
 import { PenBar } from "./PenBar";
 import { PresentBar } from "./PresentBar";
@@ -101,78 +94,17 @@ import { upsertSvg } from "./svgElement";
 import { DockedGraph } from "../graph/DockedGraph";
 import { GraphFocus } from "../graph/GraphFocus";
 import { ShortcutsDialog } from "./ShortcutsDialog";
-import { getPhotoData, insertPicture, newPhotos, setPhotoColors } from "./photoActions";
+import { insertPicture, newPhotos, setPhotoColors } from "./photoActions";
 import { PdfDialog } from "../pdf/PdfDialog";
 import { boardChannel, openTeacherWindow, type BoardState, type ToBoard, type ToTeacher } from "../teacher/channel";
 
-/** Clean, "math notebook" defaults instead of Excalidraw's hand-drawn look. */
-const DEFAULT_APP_STATE: Partial<AppState> = {
-  viewBackgroundColor: "#ffffff",
-  currentItemRoughness: 0,
-  currentItemFontFamily: FONT_FAMILY.Nunito,
-  currentItemStrokeWidth: 2,
-  currentItemArrowType: "sharp",
-  currentItemRoundness: "sharp",
-  currentItemTextAlign: "right",
-  gridModeEnabled: true,
-  gridSize: 20,
-  gridStep: 5,
-};
-
-/** Tool settings carried over when switching pages. */
-const CARRIED_KEYS = [
-  "currentItemStrokeColor",
-  "currentItemBackgroundColor",
-  "currentItemStrokeWidth",
-  "currentItemStrokeStyle",
-  "currentItemFillStyle",
-  "currentItemFontSize",
-  "currentItemFontFamily",
-  "currentItemTextAlign",
-  "currentItemOpacity",
-  "currentItemRoughness",
-  "currentItemArrowType",
-  "currentItemRoundness",
-  "gridModeEnabled",
-  "objectsSnapModeEnabled",
-] as const satisfies readonly (keyof AppState)[];
-
-const HIGHLIGHTER = { currentItemStrokeColor: "#fab005", currentItemStrokeWidth: 4, currentItemOpacity: 40 };
-
 const SAVE_DELAY = 1000;
-
-/** Which of our own item types is this? They get the floating actions instead of Excalidraw's properties. */
-function customKind(el: ExcalidrawElement | null | undefined): "math" | "para" | "graph" | "sim" | "photo" | "picture" | null {
-  if (isMathElement(el)) return "math";
-  if (isParaElement(el)) return "para";
-  if (getGraphData(el)) return "graph";
-  if (getSimData(el)) return "sim";
-  if ((el?.customData as { kind?: string } | undefined)?.kind === "picture") return "picture";
-  return getPhotoData(el) ? "photo" : null;
-}
 
 /** What the editor under the board is working on. A new `key` starts a fresh editor. */
 type EditorState = { key: number; existing?: ExcalidrawImageElement } & (
   | { kind: "math"; initial?: Partial<EquationValue> }
   | { kind: "para"; initial?: Partial<ParagraphValue> }
 );
-
-/** Graphs and simulations are both live items inside the board. */
-const isKnownEmbed = (link: string) => isSimLink(link) || validateEmbeddable(link);
-const renderEmbed: typeof renderEmbeddable = (el, appState) => renderSim(el, appState) ?? renderEmbeddable(el, appState);
-
-const simTitle = (api: ExcalidrawImperativeAPI | null, id: string) => {
-  const data = getSimData(api?.getSceneElements().find((el) => el.id === id));
-  return data ? SIMS[data.sim].title : "הדמיה";
-};
-
-const canGraph = (latex: string) => {
-  try {
-    return graphExpressions(latex).length > 0;
-  } catch {
-    return false;
-  }
-};
 
 /** A tool that is open beside the board. `replace` is the item it was opened from: a group of a figure, or a simulation. */
 interface OpenTool {
@@ -183,14 +115,6 @@ interface OpenTool {
   /** The graph that the tool made and goes on changing. */
   linked?: string;
 }
-
-const isEditable = (el: ExcalidrawElement | null | undefined): el is ExcalidrawImageElement => isMathElement(el) || isParaElement(el);
-
-const dialogOpen = () => document.querySelector(".modal, .dropdown, .graph-focus") !== null;
-
-const isTypingTarget = (t: EventTarget | null) =>
-  t instanceof HTMLElement &&
-  (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT", "MATH-FIELD"].includes(t.tagName));
 
 export function BoardScreen({ boardId, onExit, onRestored }: { boardId: string; onExit: (studentId?: string) => void; onRestored: () => void }) {
   const [meta, setMeta] = useState<BoardMeta | null>(null);
@@ -553,67 +477,6 @@ export function BoardScreen({ boardId, onExit, onRestored }: { boardId: string; 
     if (!api) return;
     restoreKept({ "graphs.list": listOf(readGraph(api, id)) });
     setTool({ id: "graphs", key: Date.now(), replace: id });
-  };
-
-  /** Floating actions for the selected item. */
-  const contextActions = (el: ExcalidrawElement): ContextAction[] => {
-    if (!api) return [];
-    if (isEditable(el)) {
-      const actions: ContextAction[] = [
-        { id: "edit", label: "ערוך", icon: "edit", title: "עריכה (Enter או לחיצה כפולה)", onSelect: () => openEditorFor(el) },
-      ];
-      const math = getMathData(el);
-      if (math) {
-        const { latex, fontSize, color } = math;
-        if (canGraph(latex)) actions.push({ id: "graph", label: "הצג בגרף", icon: "graph", title: "מוסיף לגרף שעל המסך, או פותח גרף חדש", onSelect: () => showInGraph(latex) });
-        if (holdsMatrix(latex)) actions.push({ id: "reduce", label: "פתח בדירוג", icon: "matrix", title: "דירוג, פתרון המערכת וחקירת פרמטר, צעד אחר צעד", onSelect: () => openTool("rowreduce") });
-        actions.push({
-          id: "next",
-          label: "שורה הבאה",
-          icon: "nextLine",
-          title: "פותח את אותו ביטוי כשורה חדשה מתחת",
-          onSelect: () => openEquationEditor({ latex, fontSize, color }),
-        });
-      }
-      actions.push({ id: "save", label: "שמור לספרייה", icon: "star", title: "שומר לשימוש בשיעורים אחרים", onSelect: () => saveToLibrary(el) });
-      return actions;
-    }
-    const figure = selectedFigure(api);
-    if (figure && (figure.data.tool === "prob" || hasPanel(figure.data.tool))) {
-      const actions: ContextAction[] = [{ id: "figure", label: "ערוך ציור", icon: "edit", title: "פותח את הכלי עם הנתונים של הציור הזה", onSelect: () => editFigure(figure.groupId, figure.data) }];
-      const config = figure.data.config;
-      const template = figure.data.tool === "geometry" ? GEOMETRY.find((g) => g.id === config["geometry.id"]) : undefined;
-      if (template)
-        actions.push({
-          id: "dynamic",
-          label: "פתח כדינמי",
-          icon: "play",
-          title: "מוסיף ליד הציור עותק שאפשר לגרור את הנקודות שלו",
-          onSelect: () => boardActions.simulation("geo", { doc: JSON.stringify(buildDynamic(template.id, String(config["geometry.letters"] ?? ""), template.letters)) }),
-        });
-      return actions;
-    }
-    const graph = getGraphData(el);
-    if (graph && engineOf(graph) === "desmos" && graph.app === "graphing")
-      return [{ id: "functions", label: "ערוך פונקציות", icon: "edit", title: "רשימת הפונקציות והמחוונים של הגרף, בעברית", onSelect: () => editGraph(el.id) }];
-    if (getFrozenGraph(el))
-      return [{ id: "thaw", label: "חזור לגרף חי", icon: "graph", title: "מה שציירת נשאר בלוח, מתחת לגרף", onSelect: () => thawGraph(api, el) }];
-    if (getSimData(el)?.state?.latex !== undefined)
-      return [{ id: "sim", label: "החלף פונקציה", icon: "edit", title: "פונקציה אחרת או קטע אחר, באותה הדמיה", onSelect: () => editSim(el) }];
-    const photo = getPhotoData(el);
-    if (photo) {
-      const toOriginal = photo.colors === "board";
-      return [
-        {
-          id: "colors",
-          icon: "image",
-          label: toOriginal ? "הצג בצבעי המקור" : "התאם לרקע כהה",
-          title: "ההבדל נראה רק בצבעים כהים",
-          onSelect: () => void setPhotoColors(api, el as ExcalidrawElement as ExcalidrawImageElement, toOriginal ? "original" : "board"),
-        },
-      ];
-    }
-    return [];
   };
 
   // Excalidraw keeps the left edge in place when the canvas changes width. Hebrew work starts on the right,
@@ -1069,7 +932,24 @@ export function BoardScreen({ boardId, onExit, onRestored }: { boardId: string; 
               <MainMenu.Item onSelect={toggleTheme}>החלף בין כהה לבהיר</MainMenu.Item>
             </MainMenu>
           </Excalidraw>
-          {api && <ContextBar api={api} actionsFor={contextActions} />}
+          {api && (
+            <ContextBar
+              api={api}
+              actionsFor={(el) =>
+                contextActions(api, el, {
+                  edit: openEditorFor,
+                  nextLine: openEquationEditor,
+                  save: saveToLibrary,
+                  graph: showInGraph,
+                  tool: openTool,
+                  simulation: boardActions.simulation,
+                  editFigure,
+                  editGraph,
+                  editSim,
+                })
+              }
+            />
+          )}
           <PenBar
             api={api}
             onSelect={() => api?.setActiveTool({ type: "selection" })}
