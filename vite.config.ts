@@ -13,7 +13,7 @@ export default defineConfig({
       manifest: {
         name: "לוח שיעורים — מתמטיקה, פיזיקה והסתברות",
         short_name: "לוח שיעורים",
-        description: "לוח לשיעורים פרטיים: ציור, משוואות LaTeX וגרפים של GeoGebra ו-Desmos",
+        description: "לוח לשיעורים פרטיים: ציור, פסקאות ומשוואות LaTeX, וגרפים של Desmos",
         lang: "he",
         dir: "rtl",
         theme_color: "#2f5bea",
