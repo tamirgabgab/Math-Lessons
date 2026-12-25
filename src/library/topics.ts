@@ -9,6 +9,7 @@ export interface Topic {
 const ONLY_581 = "581/582";
 const ONLY_571 = "571";
 const EXTRA = "הרחבה";
+const INFI = "אינפי";
 
 /** Every topic in the app. Profiles are ordered selections of these, so content can be shared between them. */
 export const TOPICS: Record<TopicId, Topic> = {
@@ -70,12 +71,40 @@ export const TOPICS: Record<TopicId, Topic> = {
   "linalg.jordan": { title: "צורת ז'ורדן" },
   "linalg.forms": { title: "תבניות בילינאריות" },
   // calculus 1
+  "inf.functions": { title: "פונקציות" },
+  "inf.reals": { title: "חסמים ומספרים ממשיים" },
+  "inf.sequences": { title: "גבול של סדרה" },
+  "inf.cauchy": { title: "תתי-סדרות וקושי" },
+  "inf.series": { title: "התכנסות וסכומים" },
+  "inf.tests": { title: "מבחני התכנסות" },
   "inf.limits": { title: "גבולות" },
   "inf.continuity": { title: "רציפות ומשפטים" },
+  "inf.uniform": { title: "רציפות במידה שווה", tag: INFI },
+  "inf.derivative": { title: "גזירות ושיטות גזירה" },
+  "inf.mvt": { title: "משפטי הערך הממוצע" },
+  "inf.lhopital": { title: "לופיטל" },
   "inf.taylor": { title: "טיילור" },
   "inf.integration": { title: "שיטות אינטגרציה" },
+  "inf.riemann": { title: "האינטגרל המסוים" },
+  "inf.applications": { title: "שימושי האינטגרל" },
+  "inf.improper": { title: "אינטגרל לא אמיתי" },
+  "inf.proofs": { title: "איך כותבים הוכחה" },
   // university probability
-  "prob.variables": { title: "משתנים מקריים" },
+  "prob.space": { title: "מרחב הסתברות" },
+  "prob.counting": { title: "קומבינטוריקה" },
+  "prob.independence": { title: "אי-תלות והסתברות שלמה" },
+  "prob.discrete": { title: "משתנה מקרי בדיד" },
+  "prob.discrete-dist": { title: "התפלגויות בדידות" },
+  "prob.continuous": { title: "משתנה מקרי רציף" },
+  "prob.continuous-dist": { title: "התפלגויות רציפות" },
+  "prob.transform": { title: "טרנספורמציות" },
+  "prob.variables": { title: "דף נוסחאות" },
+  "prob.moments": { title: "תוחלת, שונות ואי-שוויונות" },
+  "prob.mgf": { title: "פונקציה יוצרת מומנטים", tag: EXTRA },
+  "prob.joint": { title: "התפלגות משותפת" },
+  "prob.condexp": { title: "תוחלת מותנית" },
+  "prob.sums": { title: "סכום של משתנים" },
+  "prob.limits": { title: "משפטי גבול" },
 };
 
 export const topicTitle = (id: TopicId) => TOPICS[id]?.title ?? id;

@@ -50,7 +50,7 @@ export function KnowledgePanel({
   useEffect(() => setViewed(profileId), [profileId]);
   const profile = PROFILES[viewed];
 
-  const [filter, setFilter] = useState("");
+  const [filter, setFilter] = useState(profile.defaultFilter ?? "");
   const [tabId, setTabId] = useState(lastTab.get(viewed) ?? profile.tabs[0].id);
   const [topicId, setTopicId] = useState<TopicId | null>(null);
   const [query, setQuery] = useState("");
@@ -62,7 +62,7 @@ export function KnowledgePanel({
 
   const switchProfile = (id: ProfileId) => {
     setViewed(id);
-    setFilter("");
+    setFilter(PROFILES[id].defaultFilter ?? "");
     setTopicId(null);
     setTabId(lastTab.get(id) ?? PROFILES[id].tabs[0].id);
   };
@@ -82,7 +82,7 @@ export function KnowledgePanel({
     searchRef.current?.select();
   }, [focusSearch]);
 
-  const tabs = profile.tabs.filter((t) => !filter || t.filter === filter);
+  const tabs = profile.tabs.filter((t) => !filter || t.filters?.includes(filter));
   const tab = tabs.find((t) => t.id === tabId) ?? tabs[0];
   const showPinned = tabId === PINNED && pinned.length > 0;
   const results = useMemo(() => searchLibrary(items, query, viewed), [items, query, viewed]);
@@ -162,7 +162,7 @@ export function KnowledgePanel({
           ))}
         </select>
         {profile.filters.length > 0 && (
-          <div className="seg" role="group" aria-label="סינון לפי שאלון">
+          <div className="seg" role="group" aria-label="סינון הלשוניות">
             <button className={filter === "" ? "on" : ""} aria-pressed={filter === ""} onClick={() => setFilter("")}>הכול</button>
             {profile.filters.map((f) => (
               <button key={f.id} className={filter === f.id ? "on" : ""} aria-pressed={filter === f.id} title={f.hint} onClick={() => setFilter(f.id)}>{f.title}</button>

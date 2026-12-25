@@ -15,14 +15,23 @@ describe("built-in content", () => {
     for (const i of BUILTIN) expect(TOPICS[i.topic], i.id).toBeDefined();
   });
 
-  it("every topic of the 5-unit profile has content", () => {
-    for (const t of PROFILES.u5.tabs.flatMap((x) => x.topics)) {
+  it("every topic of the finished profiles has content", () => {
+    for (const t of [PROFILES.u5, PROFILES.calc1, PROFILES.prob].flatMap((p) => p.tabs.flatMap((x) => x.topics))) {
       expect(BUILTIN.filter((i) => i.topic === t).length, t).toBeGreaterThan(2);
     }
   });
 
   it("every topic of every profile exists", () => {
     for (const t of PROFILE_LIST.flatMap((p) => p.tabs.flatMap((x) => x.topics))) expect(TOPICS[t], t).toBeDefined();
+  });
+
+  it("every tab filter exists, and every filter shows some tab", () => {
+    for (const p of PROFILE_LIST) {
+      const ids = p.filters.map((f) => f.id);
+      for (const t of p.tabs) for (const f of t.filters ?? []) expect(ids, `${p.id}/${t.id}`).toContain(f);
+      for (const f of ids) expect(p.tabs.some((t) => t.filters?.includes(f)), `${p.id}: ${f}`).toBe(true);
+      if (p.defaultFilter) expect(ids).toContain(p.defaultFilter);
+    }
   });
 
   it("every formula renders, with no Hebrew inside LaTeX", () => {

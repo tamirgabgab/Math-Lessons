@@ -50,13 +50,21 @@ export const PALETTE: { id: string; title: string; items: PaletteItem[] }[] = [
       { label: "tan", latex: r`\tan` },
       { label: "sin²", latex: r`\sin^{2}` },
       { label: "∂", latex: r`\frac{\partial #?}{\partial #?}`, hint: "נגזרת חלקית" },
+      { label: "[ ]ₐᵇ", latex: r`\left[#0\right]_{#?}^{#?}`, hint: "הצבת גבולות אינטגרציה" },
+      { label: "lim ₙ", latex: r`\lim_{n\to\infty}`, hint: "גבול של סדרה" },
+      { label: "Σ∞", latex: r`\sum_{n=1}^{\infty}`, hint: "טור אינסופי" },
+      { label: "sup", latex: r`\sup`, hint: "סופרמום" },
+      { label: "inf", latex: r`\inf`, hint: "אינפימום" },
+      { label: "limsup", latex: r`\limsup_{n\to\infty}`, hint: "גבול עליון" },
+      { label: "liminf", latex: r`\liminf_{n\to\infty}`, hint: "גבול תחתון" },
+      { label: "o(xⁿ)", latex: r`o\left(x^{#?}\right)`, hint: "או קטן, שארית פאנו" },
     ],
   },
   {
     id: "letters",
     title: "אותיות וקבוצות",
     items: [
-      ...(["alpha α", "beta β", "gamma γ", "delta δ", "theta θ", "lambda λ", "pi π", "varphi φ", "Delta Δ"].map((x) => {
+      ...(["alpha α", "beta β", "gamma γ", "delta δ", "varepsilon ε", "theta θ", "lambda λ", "mu μ", "pi π", "rho ρ", "sigma σ", "varphi φ", "Delta Δ"].map((x) => {
         const [name, label] = x.split(" ");
         return { label, latex: `\\${name}` };
       })),
@@ -65,6 +73,8 @@ export const PALETTE: { id: string; title: string; items: PaletteItem[] }[] = [
       { label: "△", latex: r`\triangle`, hint: "משולש" },
       { label: "⟂", latex: r`\perp`, hint: "מאונך" },
       { label: "∥", latex: r`\parallel`, hint: "מקביל" },
+      { label: "∀", latex: r`\forall`, hint: "לכל" },
+      { label: "∃", latex: r`\exists`, hint: "קיים" },
       { label: "∈", latex: r`\in` },
       { label: "∪", latex: r`\cup` },
       { label: "∩", latex: r`\cap` },
@@ -88,6 +98,24 @@ export const PALETTE: { id: string; title: string; items: PaletteItem[] }[] = [
       { label: "|3×3|", latex: r`\begin{vmatrix}#? & #? & #?\\#? & #? & #?\\#? & #? & #?\end{vmatrix}`, hint: "דטרמיננטה 3×3" },
       { label: "‖v‖", latex: r`\lVert #0 \rVert`, hint: "נורמה" },
       { label: "(ⁿₖ)", latex: r`\binom{#?}{#?}`, hint: "מקדם בינומי" },
+    ],
+  },
+  {
+    id: "prob",
+    title: "הסתברות",
+    items: [
+      { label: "P( )", latex: r`P\left(#0\right)`, hint: "הסתברות" },
+      { label: "P(A|B)", latex: r`P\left(#?\mid #?\right)`, hint: "הסתברות מותנית" },
+      { label: "Ā", latex: r`\overline{#0}`, hint: "מאורע משלים" },
+      { label: "(ⁿₖ)", latex: r`\binom{#?}{#?}`, hint: "מקדם בינומי" },
+      { label: "E( )", latex: r`E\left(#0\right)`, hint: "תוחלת" },
+      { label: "V( )", latex: r`V\left(#0\right)`, hint: "שונות" },
+      { label: "Cov", latex: r`\operatorname{Cov}\left(#?,#?\right)`, hint: "שונות משותפת" },
+      { label: "ρ", latex: r`\rho`, hint: "מקדם מתאם" },
+      { label: "∼", latex: r`\sim`, hint: "מתפלג" },
+      { label: "Φ", latex: r`\Phi`, hint: "התפלגות נורמלית סטנדרטית מצטברת" },
+      { label: "X̄ₙ", latex: r`\overline{X}_{n}`, hint: "ממוצע מדגם" },
+      { label: "Ω", latex: r`\Omega`, hint: "מרחב המדגם" },
     ],
   },
 ];
