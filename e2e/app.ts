@@ -1,4 +1,4 @@
-import { test as base, expect, type Page } from "@playwright/test";
+import { test as base, expect, type BrowserContext, type Page } from "@playwright/test";
 
 /** Stands in for Desmos, so that the tests don't depend on the internet. */
 const FAKE_DESMOS = `window.Desmos = { GraphingCalculator(el) {
@@ -17,6 +17,12 @@ const FAKE_DESMOS = `window.Desmos = { GraphingCalculator(el) {
   };
 } };`;
 
+/** The tests never reach the sites of the graphs. */
+export async function fakeSites(context: BrowserContext) {
+  await context.route("https://www.geogebra.org/**", (r) => r.abort());
+  await context.route("https://www.desmos.com/**", (r) => r.fulfill({ contentType: "text/javascript", body: FAKE_DESMOS }));
+}
+
 /** A page of the app that fails the test on any uncaught error. */
 export const test = base.extend({
   page: async ({ page, context }, use) => {
@@ -24,8 +30,7 @@ export const test = base.extend({
     page.on("pageerror", (e) => {
       if (e.message !== "offline") errors.push(e.message); // GeoGebra's engine without the internet (cas.html)
     });
-    await context.route("https://www.geogebra.org/**", (r) => r.abort());
-    await context.route("https://www.desmos.com/**", (r) => r.fulfill({ contentType: "text/javascript", body: FAKE_DESMOS }));
+    await fakeSites(context);
     await use(page);
     expect(errors).toEqual([]);
   },
