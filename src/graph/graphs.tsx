@@ -9,6 +9,7 @@ import { insertEmbed } from "../board/embed";
 import { currentTheme, type Theme } from "../theme/theme";
 import { Icon } from "../ui/icons";
 import { mergeExpressions, type GraphExpression } from "./fromLatex";
+import type { DesmosItem } from "./list";
 import type { GraphSeed } from "./seed";
 import { viewBox } from "../board/sceneUtils";
 import { overlaps } from "../board/placement";
@@ -175,8 +176,16 @@ export function insertGraph(api: ExcalidrawImperativeAPI, app: GgbApp = "graphin
 }
 
 interface DesmosState {
-  expressions?: { list?: { type?: string; id?: string; latex?: string; color?: string; label?: string; showLabel?: boolean }[] };
+  expressions?: { list?: DesmosItem[] };
 }
+/** The calculator inside a graph on the board, once it has loaded. */
+interface Calculator {
+  getState: () => DesmosState;
+  setExpression: (e: object) => void;
+  removeExpression: (e: { id: string }) => void;
+}
+const calculatorOf = (key: string): Calculator | undefined =>
+  (document.querySelector<HTMLIFrameElement>(`iframe.graph-frame[data-key="${CSS.escape(key)}"]`)?.contentWindow as { calculator?: Calculator } | null)?.calculator;
 
 /** The 2D Desmos graph that is on the screen now (the top one, if there are several). */
 export function visibleGraph(api: ExcalidrawImperativeAPI): string | null {
@@ -190,8 +199,7 @@ export function visibleGraph(api: ExcalidrawImperativeAPI): string | null {
 
 /** Adds expressions to a graph on the board. false: they were all there already. */
 export function addToGraph(api: ExcalidrawImperativeAPI, key: string, added: readonly GraphExpression[]): boolean {
-  const frame = document.querySelector<HTMLIFrameElement>(`iframe.graph-frame[data-key="${CSS.escape(key)}"]`);
-  const live = (frame?.contentWindow as { calculator?: { getState: () => DesmosState; setExpression: (e: object) => void } } | null)?.calculator;
+  const live = calculatorOf(key);
   const data = getGraphData(api.getSceneElements().find((el) => el.id === key));
   if (!data) return false;
   const saved: DesmosState | null = live ? live.getState() : data.state ? (JSON.parse(data.state) as DesmosState) : null;
@@ -213,6 +221,33 @@ export function addToGraph(api: ExcalidrawImperativeAPI, key: string, added: rea
     captureUpdate: CaptureUpdateAction.IMMEDIATELY,
   });
   return true;
+}
+
+const savedList = (data: GraphData): DesmosItem[] => {
+  const state = data.state ? (JSON.parse(data.state) as DesmosState) : null;
+  // the ids that desmos.html gives to a seed
+  return state ? (state.expressions?.list ?? []) : (data.seed?.expressions ?? []).map((e, i) => ({ type: "expression", id: e.id ?? `seed${i}`, latex: e.latex, color: e.color, ...(e.slider ? { slider: { min: String(e.slider.min), max: String(e.slider.max) } } : {}) }));
+};
+/** The rows of a graph as they are now. */
+export function readGraph(api: ExcalidrawImperativeAPI, key: string): DesmosItem[] {
+  const data = getGraphData(api.getSceneElements().find((el) => el.id === key));
+  return calculatorOf(key)?.getState().expressions?.list ?? (data ? savedList(data) : []);
+}
+
+/** Changes, adds and removes rows by their id. Everything else in the graph stays as it is. */
+export function changeGraph(key: string, seed: GraphSeed) {
+  const live = calculatorOf(key);
+  if (!live) throw new Error("הגרף עוד לא נטען. אפשר לנסות שוב כשהוא מופיע על המסך");
+  const known = new Set((live.getState().expressions?.list ?? []).map((e) => e.id));
+  for (const id of seed.removed ?? []) if (known.has(id)) live.removeExpression({ id });
+  for (const e of seed.expressions) {
+    live.setExpression({
+      id: e.id, latex: e.latex,
+      ...(e.color ? { color: e.color } : {}),
+      ...(e.label && !known.has(e.id) ? { label: e.label, showLabel: true } : {}),
+      ...(e.slider ? { sliderBounds: { min: String(e.slider.min), max: String(e.slider.max), step: e.slider.step ? String(e.slider.step) : "" } } : {}),
+    });
+  }
 }
 
 /** Shows a state that was changed in full screen in the small graph on the board. */

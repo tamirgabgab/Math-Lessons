@@ -98,16 +98,21 @@
           if (init.state) {
             try { calc.setState(JSON.parse(init.state)); } catch (e) {}
           } else if (init.seed) {
+            var sliders = false;
             init.seed.expressions.forEach(function (x, i) {
-              var expression = { id: "seed" + i, latex: x.latex };
+              var expression = { id: x.id || "seed" + i, latex: x.latex };
               if (x.color) expression.color = x.color;
               if (x.label) { expression.label = x.label; expression.showLabel = true; }
               if (x.dashed) expression.lineStyle = "DASHED";
               if (x.open) expression.pointStyle = "OPEN";
+              if (x.slider) {
+                sliders = true;
+                expression.sliderBounds = { min: String(x.slider.min), max: String(x.slider.max), step: x.slider.step ? String(x.slider.step) : "" };
+              }
               calc.setExpression(expression);
             });
-            // the formulas are already on the board; the graph gets the room
-            calc.updateSettings({ expressionsCollapsed: true });
+            // the formulas are already on the board, so the graph gets the room. Sliders are in the list, so it stays open for them
+            calc.updateSettings({ expressionsCollapsed: !sliders });
             if (init.seed.bounds) calc.setMathBounds(init.seed.bounds);
           }
           if (params.get("focus")) {

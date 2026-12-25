@@ -696,6 +696,15 @@ button.lib-title { width: 100%; padding: 0; border: 0; background: none; color: 
 .sim-body .sim-slider input { width: 140px; padding: 0; border: 0; background: transparent; accent-color: var(--primary); }
 .sim-slider output { min-width: 3em; font-variant-numeric: tabular-nums; }
 .sim-play { min-width: 84px; justify-content: center; }
+.graph-row { display: flex; align-items: center; gap: 6px; }
+.graph-row .math-input { flex: 1; min-width: 0; }
+.graph-row input[type="color"] { flex: none; width: 28px; height: 28px; padding: 2px; border: 1px solid var(--border); border-radius: 6px; background: transparent; cursor: pointer; }
+.graph-slider { display: flex; align-items: center; gap: 8px; }
+.graph-slider .math-img { width: auto; min-width: 16px; }
+.graph-slider .mini-field input { width: 62px; }
+.sim-hint { flex: none; margin: 0; color: var(--muted); font-size: 14px; }
+.sim-tools { flex-basis: 100%; }
+.sim-body .sim-text { width: 70px; }
 .sim-preview { width: 100%; border-radius: 8px; background: #fff; filter: var(--ink-filter); }
 .graph-focus .sim-body { padding: 14px 24px 18px; font-size: 17px; }
-.graph-focus .sim-fact, .graph-focus .sim-body .mini-field, .graph-focus .sim-body .check-label { font-size: 17px; }
+.graph-focus .sim-hint, .graph-focus .sim-fact, .graph-focus .sim-body .mini-field, .graph-focus .sim-body .check-label { font-size: 17px; }

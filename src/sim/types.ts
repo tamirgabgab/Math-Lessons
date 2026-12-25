@@ -2,7 +2,11 @@
  * A simulation is a pure description: its state is plain JSON, and `draw` turns a state into a picture.
  * The same picture is used on the board, over the whole screen and in the PDF, so nothing here touches the DOM.
  */
-export type SimId = "inscribed" | "secant" | "riemann" | "unit-wave" | "trials";
+export type SimId =
+  | "inscribed" | "secant" | "riemann" | "unit-wave" | "trials" | "geo"
+  | "limit" | "taylor" | "mean-value" | "solid"
+  | "clt" | "bayes" | "normal"
+  | "linear-map" | "det" | "eigen" | "projection";
 
 export type SimState = Record<string, string | number | boolean>;
 
@@ -33,12 +37,16 @@ export interface SimView {
   facts: Fact[];
   /** Something the teacher should know, such as a function that isn't defined there. */
   note?: string;
+  /** What to do next, while something is being built. */
+  hint?: string;
 }
 
 export type Control<S> =
   | { kind: "choice"; label: string; value: string; options: readonly (readonly [string, string])[]; set: (value: string) => S }
   | { kind: "slider"; label: string; value: number; text: string; min: number; max: number; step: number; set: (value: number) => S }
   | { kind: "check"; label: string; value: boolean; set: (value: boolean) => S }
+  | { kind: "tools"; label: string; value: string; options: readonly (readonly [string, string])[]; set: (value: string) => S }
+  | { kind: "text"; label: string; value: string; set: (value: string) => S }
   | { kind: "button"; label: string; apply: () => S };
 
 export interface Sim<S extends SimState> {
@@ -52,6 +60,8 @@ export interface Sim<S extends SimState> {
   draw: (s: S, shown: (fact: string) => boolean) => SimView;
   controls: (s: S) => Control<S>[];
   drag: (s: S, handle: string, x: number, y: number) => S;
+  /** A press anywhere on the picture. null: nothing special, so points are dragged as usual. */
+  press?: (s: S, x: number, y: number) => S | null;
   /** Before playing, e.g. back to the beginning when the last run has ended. */
   start?: (s: S) => S;
   step: (s: S, dt: number) => { state: S; done: boolean };

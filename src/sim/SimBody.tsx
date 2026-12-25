@@ -40,6 +40,13 @@ export function SimBody({ id }: { id: string }) {
         viewBox={`0 0 ${W} ${H}`}
         direction="ltr"
         aria-label={sim.title}
+        style={sim.press && view.handles.length === 0 ? { cursor: "crosshair" } : undefined}
+        onPointerDown={(e) => {
+          const next = e.button === 0 && sim.press ? sim.press(state, ...place(e)) : null;
+          if (!next) return;
+          e.preventDefault();
+          set(next);
+        }}
         onPointerMove={(e) => dragging.current && set(sim.drag(state, dragging.current, ...place(e)))}
         onPointerUp={() => (dragging.current = null)}
         onPointerCancel={() => (dragging.current = null)}
@@ -65,6 +72,7 @@ export function SimBody({ id }: { id: string }) {
           </g>
         ))}
       </svg>
+      {view.hint && <p className="sim-hint" role="status">{view.hint}</p>}
       {view.note && <p className="tool-warning" role="status">{view.note}</p>}
       {view.facts.length > 0 && (
         <div className="sim-facts">
@@ -78,7 +86,7 @@ export function SimBody({ id }: { id: string }) {
         </div>
       )}
       <div className="sim-controls">
-        <button className="btn primary small sim-play" onClick={() => playSim(id, !open.playing)} title={sim.play} disabled={controls.length === 0}>
+        <button className="btn primary small sim-play" onClick={() => playSim(id, !open.playing)} title={sim.play} disabled={!view.svg}>
           <Icon name={open.playing ? "pause" : "play"} size={15} /> {open.playing ? "עצור" : "הפעל"}
         </button>
         {controls.map((c) =>
@@ -97,6 +105,12 @@ export function SimBody({ id }: { id: string }) {
             </label>
           ) : c.kind === "check" ? (
             <label key={c.label} className="check-label"><input type="checkbox" checked={c.value} onChange={(e) => set(c.set(e.target.checked))} /> {c.label}</label>
+          ) : c.kind === "tools" ? (
+            <div key={c.label} className="chips sim-tools" role="group" aria-label={c.label}>
+              {c.options.map(([value, title]) => <button key={value} className={`chip-btn ${value === c.value ? "on" : ""}`} aria-pressed={value === c.value} onClick={() => set(c.set(value))}>{title}</button>)}
+            </div>
+          ) : c.kind === "text" ? (
+            <label key={c.label} className="mini-field">{c.label}<input className="sim-text" dir="auto" value={c.value} onChange={(e) => set(c.set(e.target.value))} /></label>
           ) : (
             <button key={c.label} className="btn small" onClick={() => set(c.apply())}>{c.label}</button>
           ),

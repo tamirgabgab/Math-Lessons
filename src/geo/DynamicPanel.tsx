@@ -1,0 +1,42 @@
+import { useMemo } from "react";
+import type { ToolProps } from "../board/boardActions";
+import { Field, useKept } from "../draw/ui";
+import { svgToDataURL } from "../math/latexToSvg";
+import { answersHidden } from "../settings";
+import { ALL, simPicture } from "../sim";
+import { ToolPanel } from "../ui/ToolPanel";
+import { buildDynamic, DYNAMIC, dynamicById, GROUPS } from "./templates";
+
+/** Ready figures whose points can be dragged, and an empty board to build on. */
+export function DynamicPanel({ board, onClose }: ToolProps) {
+  const [kept, setId] = useKept("dynamic.id", "medians");
+  const [names, setNames] = useKept("dynamic.letters", "");
+  const template = dynamicById(kept) ?? DYNAMIC[0];
+  const { id } = template;
+  const state = useMemo(() => ({ doc: JSON.stringify(buildDynamic(id, names)) }), [id, names]);
+  const picture = useMemo(() => svgToDataURL(simPicture("geo", state, answersHidden() ? [] : [ALL]).svg), [state]);
+  return (
+    <ToolPanel
+      title="גאומטריה דינמית"
+      onClose={onClose}
+      footer={<>
+        <button className="btn primary" onClick={() => board.simulation("geo", state)}>הוסף את הסרטוט</button>
+        <button className="btn" onClick={() => board.simulation("geo", { doc: "[]", build: true, tool: "point" })} title="לוח ריק עם כלי הבנייה">בנייה חופשית</button>
+      </>}
+    >
+      <img className="sim-preview" src={picture} alt={`תצוגה מקדימה: ${template.title}`} />
+      <p className="tool-hint">{template.about}. אחרי ההוספה גוררים את הנקודות הכחולות והכתומות, ו״בנייה חופשית״ מתחת לסרטוט מוסיפה עליו.</p>
+      {Object.entries(GROUPS).map(([group, title]) => (
+        <div key={group} className="tool-section" role="group" aria-label={title}>
+          <h3>{title}</h3>
+          <div className="chips">
+            {DYNAMIC.filter((t) => t.group === group).map((t) => (
+              <button key={t.id} type="button" className={`chip-btn ${t.id === id ? "on" : ""}`} aria-pressed={t.id === id} onClick={() => { setId(t.id); setNames(""); }}>{t.title}</button>
+            ))}
+          </div>
+        </div>
+      ))}
+      <Field label={`אותיות, לפי הסדר (${template.letters.split(" ").length})`} value={names} onChange={setNames} hint={template.letters} />
+    </ToolPanel>
+  );
+}

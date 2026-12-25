@@ -7,7 +7,7 @@ export type ToolId =
   | "gauss" | "sequence" | "binomial" | "table" | "growth" | "graph" | "vectors"
   | "series" | "epsilon" | "taylor" | "riemann" | "integral"
   | "distribution" | "counting" | "transform" | "joint" | "clt"
-  | "sims";
+  | "sims" | "dynamic" | "graphs";
 
 export interface TabDef {
   id: string;
@@ -42,14 +42,14 @@ export const PROFILES: Record<ProfileId, Profile> = {
       { id: "words", title: "בעיות מילוליות", filters: ["first"], topics: ["word.motion", "word.work"], tools: [] },
       { id: "sequences", title: "סדרות ואינדוקציה", filters: ["first"], topics: ["seq.arithmetic", "seq.geometric", "seq.general", "seq.induction"], tools: ["sequence"] },
       { id: "probability", title: "הסתברות", filters: ["first"], topics: ["prob.basics", "prob.conditional", "prob.binomial", "prob.normal"], tools: ["sims", "prob", "table", "binomial"] },
-      { id: "geometry", title: "גאומטריה", filters: ["first"], topics: ["geo.triangles", "geo.quads", "geo.similarity", "geo.circle"], tools: ["sims", "geometry", "proof"] },
+      { id: "geometry", title: "גאומטריה", filters: ["first"], topics: ["geo.triangles", "geo.quads", "geo.similarity", "geo.circle"], tools: ["dynamic", "geometry", "proof"] },
       { id: "trig", title: "טריגונומטריה", filters: ["first"], topics: ["trig.identities", "trig.equations", "trig.plane"], tools: ["sims", "unit-circle", "triangle"] },
-      { id: "calculus", title: "חדו״א", filters: ["first"], topics: ["calc.derivative", "calc.investigation", "calc.related", "calc.optimization", "calc.integral", "calc.volume"], tools: ["sims", "investigate", "related"] },
+      { id: "calculus", title: "חדו״א", filters: ["first"], topics: ["calc.derivative", "calc.investigation", "calc.related", "calc.optimization", "calc.integral", "calc.volume"], tools: ["sims", "investigate", "related", "graphs"] },
       { id: "powers", title: "חזקות, לוג וגדילה", filters: ["second"], topics: ["exp.powers", "exp.logs", "exp.growth"], tools: ["growth"] },
       { id: "explog", title: "חדו״א מעריכית ולוג", filters: ["second"], topics: ["explog.derivative", "explog.integral"], tools: ["investigate", "related"] },
-      { id: "analytic", title: "אנליטית", filters: ["second"], topics: ["ana.line", "ana.circle", "ana.parabola", "ana.ellipse", "ana.locus"], tools: ["graph"] },
+      { id: "analytic", title: "אנליטית", filters: ["second"], topics: ["ana.line", "ana.circle", "ana.parabola", "ana.ellipse", "ana.locus"], tools: ["graphs", "graph"] },
       { id: "space", title: "טריגו במרחב", filters: ["second"], topics: ["space.angles", "space.solids", "space.round"], tools: ["solids", "triangle"] },
-      { id: "vectors", title: "וקטורים", filters: ["second"], topics: ["vec.basics", "vec.lines", "vec.planes"], tools: ["vectors", "solids"] },
+      { id: "vectors", title: "וקטורים", filters: ["second"], topics: ["vec.basics", "vec.lines", "vec.planes"], tools: ["sims", "vectors", "solids"] },
       { id: "complex", title: "מרוכבים", filters: ["second"], topics: ["cx.algebra", "cx.polar", "cx.locus"], tools: ["gauss"] },
     ],
   },
@@ -60,13 +60,13 @@ export const PROFILES: Record<ProfileId, Profile> = {
     filters: [],
     tabs: [
       { id: "systems", title: "מערכות ודירוג", topics: ["linalg.systems"], tools: [] },
-      { id: "matrices", title: "מטריצות", topics: ["linalg.matrices", "linalg.det"], tools: [] },
+      { id: "matrices", title: "מטריצות", topics: ["linalg.matrices", "linalg.det"], tools: ["sims"] },
       { id: "spaces", title: "מרחבים ובסיס", topics: ["linalg.spaces", "linalg.basis", "linalg.proofs"], tools: [] },
-      { id: "maps", title: "העתקות", topics: ["linalg.maps"], tools: [] },
-      { id: "eigen", title: "ערכים עצמיים", topics: ["linalg.eigen"], tools: [] },
-      { id: "inner", title: "מכפלה פנימית", topics: ["linalg.inner"], tools: [] },
+      { id: "maps", title: "העתקות", topics: ["linalg.maps"], tools: ["sims"] },
+      { id: "eigen", title: "ערכים עצמיים", topics: ["linalg.eigen"], tools: ["sims"] },
+      { id: "inner", title: "מכפלה פנימית", topics: ["linalg.inner"], tools: ["sims"] },
       { id: "jordan", title: "ז׳ורדן ותבניות", topics: ["linalg.jordan", "linalg.bilinear"], tools: [] },
-      { id: "geometry3", title: "וקטורים במרחב", topics: ["vec.basics", "vec.lines", "vec.planes"], tools: ["vectors", "solids"] },
+      { id: "geometry3", title: "וקטורים במרחב", topics: ["vec.basics", "vec.lines", "vec.planes"], tools: ["sims", "vectors", "solids"] },
       { id: "complex", title: "מרוכבים ושדות", topics: ["linalg.complex", "linalg.fields", "cx.algebra", "cx.polar"], tools: ["gauss"] },
     ],
   },
@@ -80,12 +80,12 @@ export const PROFILES: Record<ProfileId, Profile> = {
     ],
     defaultFilter: "calc",
     tabs: [
-      { id: "reals", title: "ממשיים ופונקציות", filters: ["calc", "infi"], topics: ["inf.functions", "inf.sup"], tools: ["graph"] },
+      { id: "reals", title: "ממשיים ופונקציות", filters: ["calc", "infi"], topics: ["inf.functions", "inf.sup"], tools: ["graphs", "graph"] },
       { id: "sequences", title: "סדרות", filters: ["calc", "infi"], topics: ["inf.sequences", "inf.cauchy"], tools: ["series", "epsilon"] },
       { id: "series", title: "טורים", filters: ["calc", "infi"], topics: ["inf.series", "inf.tests"], tools: ["series"] },
-      { id: "limits", title: "גבולות ורציפות", filters: ["calc", "infi"], topics: ["inf.limits", "inf.continuity", "inf.uniform"], tools: ["epsilon", "investigate"] },
+      { id: "limits", title: "גבולות ורציפות", filters: ["calc", "infi"], topics: ["inf.limits", "inf.continuity", "inf.uniform"], tools: ["sims", "epsilon", "investigate"] },
       { id: "derivative", title: "נגזרות וערך ממוצע", filters: ["calc", "infi"], topics: ["inf.derivative", "inf.mvt", "inf.lhopital", "calc.derivative", "explog.derivative"], tools: ["sims", "investigate", "related"] },
-      { id: "investigation", title: "טיילור וחקירה", filters: ["calc", "infi"], topics: ["inf.taylor", "calc.investigation", "calc.related", "calc.optimization"], tools: ["taylor", "investigate", "related"] },
+      { id: "investigation", title: "טיילור וחקירה", filters: ["calc", "infi"], topics: ["inf.taylor", "calc.investigation", "calc.related", "calc.optimization"], tools: ["sims", "taylor", "investigate", "related"] },
       { id: "integral", title: "אינטגרלים", filters: ["calc", "infi"], topics: ["inf.integration", "inf.riemann", "inf.applications", "inf.improper", "calc.integral", "explog.integral", "calc.volume"], tools: ["sims", "integral", "riemann"] },
       { id: "proofs", title: "תבניות הוכחה", filters: ["infi"], topics: ["inf.proofs", "seq.induction"], tools: ["proof"] },
       { id: "base", title: "בסיס", filters: ["calc"], topics: ["trig.identities", "exp.powers", "exp.logs", "alg.inequalities"], tools: ["sims", "unit-circle"] },
@@ -98,9 +98,9 @@ export const PROFILES: Record<ProfileId, Profile> = {
     filters: [],
     tabs: [
       { id: "basics", title: "מרחב וקומבינטוריקה", topics: ["prob.space", "prob.counting", "prob.basics"], tools: ["counting", "prob"] },
-      { id: "conditional", title: "מותנית ובייס", topics: ["prob.conditional", "prob.independence"], tools: ["prob", "table"] },
+      { id: "conditional", title: "מותנית ובייס", topics: ["prob.conditional", "prob.independence"], tools: ["sims", "prob", "table"] },
       { id: "discrete", title: "משתנים בדידים", topics: ["prob.discrete", "prob.discrete-dist", "prob.binomial"], tools: ["sims", "distribution", "binomial"] },
-      { id: "continuous", title: "משתנים רציפים", topics: ["prob.continuous", "prob.continuous-dist", "prob.normal", "prob.transform"], tools: ["distribution", "transform"] },
+      { id: "continuous", title: "משתנים רציפים", topics: ["prob.continuous", "prob.continuous-dist", "prob.normal", "prob.transform"], tools: ["sims", "distribution", "transform"] },
       { id: "variables", title: "תוחלת ומומנטים", topics: ["prob.moments", "prob.mgf", "prob.variables"], tools: ["distribution"] },
       { id: "joint", title: "דו-ממדיים", topics: ["prob.joint", "prob.condexp", "prob.sums"], tools: ["joint"] },
       { id: "limits", title: "משפטי גבול", topics: ["prob.limits"], tools: ["sims", "clt", "distribution"] },

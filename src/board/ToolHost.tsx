@@ -16,6 +16,8 @@ import { DistributionPanel } from "../stats/ui/DistributionPanel";
 import { JointPanel } from "../stats/ui/JointPanel";
 import { TransformPanel } from "../stats/ui/TransformPanel";
 import { KeptScope } from "../draw/ui";
+import { DynamicPanel } from "../geo/DynamicPanel";
+import { GraphsPanel } from "../graph/GraphsPanel";
 import { SimsPanel } from "../sim/SimsPanel";
 import { PanelNote } from "../ui/ToolPanel";
 import type { BoardActions, ToolProps } from "./boardActions";
@@ -46,6 +48,8 @@ const PANELS: Partial<Record<ToolId, ComponentType<ToolProps>>> = {
   joint: JointPanel,
   clt: CltPanel,
   sims: SimsPanel,
+  dynamic: DynamicPanel,
+  graphs: GraphsPanel,
 };
 
 export const hasPanel = (id: ToolId) => id in PANELS;
@@ -58,7 +62,7 @@ export function ToolHost({ id, board, ...props }: ToolProps & { id: ToolId }) {
   return Panel ? (
     <KeptScope.Provider value={kept}>
       {/* some tools have a few buttons that add a drawing, so what they do now is said once for all of them */}
-      <PanelNote.Provider value={props.editing && id !== "sims" ? "הכלי נפתח מציור שעל הלוח. הוספה של ציור תחליף אותו. כדי להוסיף ציור נפרד, פותחים את הכלי מהתפריט." : null}>
+      <PanelNote.Provider value={props.editing && id !== "sims" && id !== "graphs" ? "הכלי נפתח מציור שעל הלוח. הוספה של ציור תחליף אותו. כדי להוסיף ציור נפרד, פותחים את הכלי מהתפריט." : null}>
         <Panel board={actions} {...props} />
       </PanelNote.Provider>
     </KeptScope.Provider>

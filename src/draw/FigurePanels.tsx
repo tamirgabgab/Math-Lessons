@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import type { ToolProps } from "../board/boardActions";
 import { AnswerList } from "../ui/AnswerList";
+import { buildDynamic } from "../geo/templates";
 import { ToolPanel } from "../ui/ToolPanel";
 import type { Answer } from "./answers";
 import { abs, algebraic, buildGauss, parseComplex, polarForm, roots, type Complex, type GaussConfig } from "./complex";
@@ -17,7 +18,7 @@ export function GeometryPanel({ board, onClose, editing }: ToolProps) {
   const template = GEOMETRY.find((g) => g.id === id)!;
   const figure = useMemo(() => buildGeometry(id, names, marks), [id, names, marks]);
   return (
-    <ToolPanel title="סרטוטי גאומטריה" onClose={onClose} footer={<button className="btn primary" onClick={() => board.diagram(figure)}>{editing ? "עדכן את הסרטוט" : "הוסף את הסרטוט"}</button>}>
+    <ToolPanel title="סרטוטי גאומטריה" onClose={onClose} footer={<><button className="btn primary" onClick={() => board.diagram(figure)}>{editing ? "עדכן את הסרטוט" : "הוסף את הסרטוט"}</button><button className="btn" onClick={() => board.simulation("geo", { doc: JSON.stringify(buildDynamic(id, names, template.letters)) })} title="אותו סרטוט, עם נקודות שאפשר לגרור">הוסף סרטוט דינמי</button></>}>
       <Preview skeletons={figure} />
       <Choice label="הצורה" value={id} onChange={(v) => { setId(v); setNames(""); }} options={GEOMETRY.map((g) => [g.id, g.title] as const)} />
       <Field label={`אותיות, לפי הסדר (${template.letters.split(" ").length})`} value={names} onChange={setNames} hint={template.letters} />

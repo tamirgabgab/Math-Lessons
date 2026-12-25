@@ -59,10 +59,16 @@ import {
   addToGraph,
   visibleGraph,
   type GgbApp,
+  changeGraph,
+  engineOf,
+  readGraph,
 } from "../graph/graphs";
 import { ProbabilityDialog } from "../probability/ProbabilityDialog";
 import { insertDiagram, selectedFigure } from "../probability/materialize";
 import { graphExpressions, mergeExpressions } from "../graph/fromLatex";
+import { listOf } from "../graph/list";
+import { GEOMETRY } from "../draw/geometry";
+import { buildDynamic } from "../geo/templates";
 import { restoreKept } from "../draw/ui";
 import { SIMS } from "../sim";
 import { getSimData, insertSim, installSims, isSimLink, renderSim, SimFocus, updateSim } from "../sim/simElement";
@@ -473,10 +479,19 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
     flushSims();
     const data = getSimData(apiRef.current?.getSceneElements().find((e) => e.id === el.id));
     if (!data?.state) return;
-    const { latex, left, right, a = left, b = right } = data.state;
+    const { latex, left, right, a, b, at } = data.state;
+    // in two of them the state holds the axis and one point, and in the others the interval itself
+    const onAxis = data.sim === "limit" || data.sim === "taylor" || a === undefined;
     const short = (x: unknown) => String(Number(Number(x).toPrecision(6)));
-    restoreKept({ "sims.id": data.sim, "sims.f": latex, "sims.from": short(a), "sims.to": short(b) });
+    restoreKept({ "sims.id": data.sim, "sims.f": latex, "sims.from": short(onAxis ? left : a), "sims.to": short(onAxis ? right : b), ...(onAxis && (a ?? at) !== undefined ? { "sims.point": short(a ?? at) } : {}) });
     setTool({ id: "sims", key: Date.now(), replace: el.id });
+  };
+
+  const editGraph = (id: string) => {
+    const api = apiRef.current;
+    if (!api) return;
+    restoreKept({ "graphs.list": listOf(readGraph(api, id)) });
+    setTool({ id: "graphs", key: Date.now(), replace: id });
   };
 
   /** Floating actions for the selected item. */
@@ -502,8 +517,23 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
       return actions;
     }
     const figure = selectedFigure(api);
-    if (figure && (figure.data.tool === "prob" || hasPanel(figure.data.tool)))
-      return [{ id: "figure", label: "ערוך ציור", icon: "edit", title: "פותח את הכלי עם הנתונים של הציור הזה", onSelect: () => editFigure(figure.groupId, figure.data) }];
+    if (figure && (figure.data.tool === "prob" || hasPanel(figure.data.tool))) {
+      const actions: ContextAction[] = [{ id: "figure", label: "ערוך ציור", icon: "edit", title: "פותח את הכלי עם הנתונים של הציור הזה", onSelect: () => editFigure(figure.groupId, figure.data) }];
+      const config = figure.data.config;
+      const template = figure.data.tool === "geometry" ? GEOMETRY.find((g) => g.id === config["geometry.id"]) : undefined;
+      if (template)
+        actions.push({
+          id: "dynamic",
+          label: "פתח כדינמי",
+          icon: "play",
+          title: "מוסיף ליד הציור עותק שאפשר לגרור את הנקודות שלו",
+          onSelect: () => boardActions.simulation("geo", { doc: JSON.stringify(buildDynamic(template.id, String(config["geometry.letters"] ?? ""), template.letters)) }),
+        });
+      return actions;
+    }
+    const graph = getGraphData(el);
+    if (graph && engineOf(graph) === "desmos" && graph.app === "graphing")
+      return [{ id: "functions", label: "ערוך פונקציות", icon: "edit", title: "רשימת הפונקציות והמחוונים של הגרף, בעברית", onSelect: () => editGraph(el.id) }];
     if (getSimData(el)?.state?.latex !== undefined)
       return [{ id: "sim", label: "החלף פונקציה", icon: "edit", title: "פונקציה אחרת או קטע אחר, באותה הדמיה", onSelect: () => editSim(el) }];
     const photo = getPhotoData(el);
@@ -627,6 +657,12 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
     ? {
         ...boardActions,
         diagram: (skeletons, source) => insertSafely((api) => insertDiagram(api, skeletons, source, replace)),
+        graph: (seed, app = "graphing") =>
+          insertSafely((api) => {
+            // other tools offer a new graph next to the item they were opened from
+            if (tool?.id === "graphs" && getGraphData(api.getSceneElements().find((el) => el.id === replace))) changeGraph(replace, seed);
+            else insertGraph(api, app, "desmos", seed);
+          }),
         simulation: (sim, state) =>
           insertSafely((api) => {
             const target = getSimData(api.getSceneElements().find((el) => el.id === replace));
@@ -835,6 +871,7 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
   const graphItems: MenuItem[] = [
     { id: "2d", icon: "graph", label: "גרף דו-ממדי", shortcut: "Alt+G", onSelect: () => addGraph("graphing") },
     { id: "3d", icon: "cube", label: "גרף תלת-ממדי", shortcut: "Alt+3", onSelect: () => addGraph("3d") },
+    { id: "ready", icon: "function", label: "פונקציות וגרפים מוכנים", description: "כמה פונקציות יחד, עם מחוונים", onSelect: () => openTool("graphs") },
   ];
   const toolSections: MenuSection[] = TOOL_GROUPS.map((g) => ({
     title: g.title,

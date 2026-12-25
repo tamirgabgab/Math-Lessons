@@ -34,11 +34,21 @@ const small = (v: number) => {
 
 const base = (v: string, at: number) => (at === 0 ? v : `\\left(${v}${at < 0 ? "+" : "-"}${exact(Math.abs(at)).latex}\\right)`);
 
+/** 1/120 rather than 0.008: a coefficient is a derivative over k!, and the derivative is usually simple. */
+function coefficient(c: number, k: number): string {
+  const e = exact(c);
+  const top = Math.round(c * factorial(k));
+  if (e.exact || top < 1 || Math.abs(c * factorial(k) - top) > 1e-9 * top) return e.latex;
+  const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
+  const g = gcd(top, factorial(k));
+  return `\\frac{${top / g}}{${factorial(k) / g}}`;
+}
+
 /** Σ cₖ (x − a)ᵏ, without the zero terms. `exactly` false writes decimals, for Desmos. */
 export function polynomial(coefs: readonly number[], v: string, at: number, exactly = true): string {
   const parts = coefs.flatMap((c, k) => {
     if (Math.abs(c) < 1e-14) return [];
-    const size = exactly ? exact(Math.abs(c)).latex : String(Number(Math.abs(c).toPrecision(15))).replace(/e(-?\d+)/, " \\cdot 10^{$1}");
+    const size = exactly ? coefficient(Math.abs(c), k) : String(Number(Math.abs(c).toPrecision(15))).replace(/e(-?\d+)/, " \\cdot 10^{$1}");
     const x = k === 0 ? "" : `${exactly ? base(v, at) : at === 0 ? v : `\\left(${v}-\\left(${at}\\right)\\right)`}${k === 1 ? "" : `^{${k}}`}`;
     return [`${c < 0 ? "-" : "+"}${size === "1" && k > 0 ? "" : size}${x}`];
   });
