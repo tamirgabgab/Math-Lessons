@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { deleteBoard, duplicateBoard, getBoard, type BoardMeta } from "../storage/db";
-import { exportBoardPdf } from "../export/exportPdf";
 import { askConfirm, toast } from "../ui/dialogs";
 import { Icon } from "../ui/icons";
 
@@ -42,6 +41,7 @@ export function LessonGrid({
     setBusyId(b.id);
     try {
       const board = await getBoard(b.id);
+      const { exportBoardPdf } = await import("../export/exportPdf"); // needs Excalidraw
       if (board) await exportBoardPdf(board.meta, board.content);
     } catch (e) {
       toast((e as Error).message, "error");

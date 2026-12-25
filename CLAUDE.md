@@ -27,7 +27,7 @@ npm run deploy         # manual fallback: npx vercel --prod (needs an interactiv
 
 ## Architecture
 
-**Routing and screens.** `App.tsx` is a tiny hash router: `#/board/<id>` shows `BoardScreen`, `#/student/<id>` shows `StudentPage`, `#/teacher/<board id>` shows `TeacherScreen`, anything else shows `HomeScreen` (students, lessons, templates). Backup/restore is in `SettingsDialog`.
+**Routing and screens.** `App.tsx` is a tiny hash router: `#/board/<id>` shows `BoardScreen`, `#/student/<id>` shows `StudentPage`, `#/teacher/<board id>` shows `TeacherScreen`, anything else shows `HomeScreen` (students, lessons, templates). The screens other than home are loaded lazily (`screen()`), and the board is fetched in the background right after the home screen shows. Nothing that the home screen imports may import Excalidraw or MathJax. Backup/restore is in `SettingsDialog`.
 
 **Storage (`storage/db.ts`, Dexie, schema version 3).** There are four tables:
 - `boards` holds light metadata for the library list.
@@ -105,7 +105,7 @@ Templates are boards with `isTemplate: true`. Backup and restore is a JSON dump 
 **PDF export (`export/exportPdf.ts`).** Each non-empty page is rendered once through `exportToCanvas`, and `splitOnA4` (`pdfLayout.ts`, pure) puts it on one A4 sheet, or cuts a long page between its items into several. The lesson, student and date are on the first sheet only. Hebrew text is drawn on a canvas and added as an image, because jsPDF can't render it without an embedded font.
 
 **PWA and deploy.**
-- `vite-plugin-pwa` (`vite.config.ts`) precaches the app shell but excludes the 13 MB Xiaolai CJK font.
+- `vite-plugin-pwa` (`vite.config.ts`) precaches the app shell, so that every tool works offline after one visit. It excludes the 13 MB Xiaolai CJK font and the chunks that only unused parts of Excalidraw need (Mermaid diagrams, other languages; `findUnusedChunks`).
 - `src/pwa.ts` captures `beforeinstallprompt` for the "Install app" button.
 - The GitHub repo is connected to the Vercel project `math-lessons`: a push to `main` goes live, other branches get previews. `vercel.json` and `.vercelignore` configure a Vite static deploy.
 - `base` is `"./"`, so the build also works under a sub-path. Files from `public/` are addressed with `import.meta.env.BASE_URL`, or with `assetUrl()` when a library resolves the path itself (MathLive, the PDF worker). Such mistakes show up only in the production build: check with `npm run build`, then `npm run preview`.

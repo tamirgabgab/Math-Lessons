@@ -1,10 +1,32 @@
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
+
+/** Parts of Excalidraw that the app never opens: diagrams from Mermaid code, and the languages other than Hebrew. */
+const UNUSED = /mermaid-to-excalidraw|excalidraw[\\/]dist[\\/]prod[\\/]locales[\\/](?!he-IL|en-)/;
+
+/** Chunks that only the unused parts need. They are not downloaded in advance for working offline. */
+const unusedChunks = new Set<string>();
+const findUnusedChunks: Plugin = {
+  name: "find-unused-chunks",
+  generateBundle(_, bundle) {
+    const needed = new Set<string>();
+    const visit = (file: string) => {
+      const chunk = bundle[file];
+      if (needed.has(file) || chunk?.type !== "chunk" || (chunk.isDynamicEntry && UNUSED.test(chunk.facadeModuleId ?? ""))) return;
+      needed.add(file);
+      [...chunk.imports, ...chunk.dynamicImports].forEach(visit);
+    };
+    const chunks = Object.values(bundle).filter((c) => c.type === "chunk");
+    chunks.filter((c) => c.isEntry).forEach((c) => visit(c.fileName));
+    for (const c of chunks) if (!needed.has(c.fileName)) unusedChunks.add(c.fileName);
+  },
+};
 
 export default defineConfig({
   plugins: [
     react(),
+    findUnusedChunks,
     // Installable app ("Install" in Chrome/Edge) that keeps working offline for drawing and
     // equations. GeoGebra/Desmos graphs always need the internet.
     VitePWA({
@@ -33,6 +55,7 @@ export default defineConfig({
         globPatterns: ["**/*.{js,mjs,css,html,svg,png,woff2,wasm}"],
         // the Chinese/Japanese fallback font is 13 MB — only download it if ever needed
         globIgnores: ["**/Xiaolai/**"],
+        manifestTransforms: [(entries) => ({ manifest: entries.filter((e) => !unusedChunks.has(e.url)), warnings: [] })],
         navigateFallback: "/index.html",
         navigateFallbackDenylist: [/^\/(ggb|desmos|cas)\.html/],
         runtimeCaching: [
