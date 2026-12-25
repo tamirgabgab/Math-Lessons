@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A Hebrew (RTL) whiteboard for private math/physics/probability tutoring. The teacher uses it alone (mouse + keyboard) and screen-shares it over Zoom. Lessons are notebooks of pages that combine Excalidraw drawing, LaTeX equations, GeoGebra/Desmos graphs, probability diagrams, and a "quick solve" that uses GeoGebra's CAS. It is a static site with no backend: all data lives in the browser's IndexedDB. The owner knows only Python, so UI text and the README are in Hebrew.
+A Hebrew (RTL) whiteboard for private math/physics/probability tutoring. The teacher uses it alone (mouse + keyboard) and screen-shares it over Zoom. Lessons are notebooks of pages that combine Excalidraw drawing, LaTeX equations, Hebrew paragraphs with formulas, Desmos graphs, ready-made figures, and tools that compute with GeoGebra's CAS. Every student has a profile (5-unit Bagrut, linear algebra, calculus 1, probability) that decides what the knowledge panel shows. Plans and decisions are in `docs/PHASE-U5.md` (done) and `docs/PHASE-AL.md` (next). It is a static site with no backend: all data lives in the browser's IndexedDB. The owner knows only Python, so UI text and the README are in Hebrew.
 
 ## Commands
 
@@ -18,20 +18,22 @@ npx tsc --noEmit -p .  # type-check only
 npm run deploy         # npx vercel --prod (needs an interactive Vercel login by the user)
 ```
 
-- `predev`/`prebuild` run `scripts/copy-assets.mjs`, which copies the MathLive and Excalidraw fonts from `node_modules` into `public/` (gitignored). The app needs them to work offline.
+- `predev`/`prebuild` run `scripts/copy-assets.mjs`, which copies the MathLive and Excalidraw fonts, and the PDF.js decoders and fonts, from `node_modules` into `public/` (gitignored). The app needs them to work offline.
 - `start.bat` is the double-click launcher for the owner.
 - The port is fixed at 5173 on purpose. IndexedDB is per origin, including the port, so a different port means the lessons seem to "disappear".
-- Unit tests run in Node. Anything that imports `@excalidraw/excalidraw` at runtime fails under Vitest (JSON import error), so pure logic is kept in separate modules: `probability/{tree,venn,table,fraction,shapes}.ts`, `solve/{latexToGgb,ggbToLatex,quickSolve}.ts`, `export/{pdfLayout,png}.ts`. `storage/db.test.ts` uses `fake-indexeddb`.
+- Unit tests run in Node. Anything that imports `@excalidraw/excalidraw` at runtime fails under Vitest (JSON import error), so pure logic is kept in separate modules: `probability/{tree,venn,table,fraction,shapes}.ts`, `draw/*.ts`, `investigate/*.ts`, `solve/{latexToGgb,ggbToLatex,quickSolve}.ts`, `para/{parse,slashInsert}.ts`, `board/{placement,photo}.ts`, `pdf/crop.ts`, `export/{pdfLayout,png}.ts`. `library/library.test.ts` renders every formula of the built-in content. `storage/db.test.ts` uses `fake-indexeddb`.
 
 ## Architecture
 
-**Routing and screens.** `App.tsx` is a tiny hash router: `#/board/<id>` shows `BoardScreen`, anything else shows `HomeScreen` (the lesson library, templates, backup/restore).
+**Routing and screens.** `App.tsx` is a tiny hash router: `#/board/<id>` shows `BoardScreen`, `#/student/<id>` shows `StudentPage`, `#/teacher/<board id>` shows `TeacherScreen`, anything else shows `HomeScreen` (students, lessons, templates). Backup/restore is in `SettingsDialog`.
 
-**Storage (`storage/db.ts`, Dexie).** There are two tables:
+**Storage (`storage/db.ts`, Dexie, schema version 2).** There are four tables:
 - `boards` holds light metadata for the library list.
 - `contents` holds `pages[]` (each page has Excalidraw elements and a saved view) plus a single board-level `files` map that all pages share. Saving prunes files that no page references.
+- `students` holds name, profile, pinned item ids, topic progress and notes. The v1→v2 upgrade creates them from the free-text student names.
+- `snippets` holds the teacher's own library items.
 
-Templates are boards with `isTemplate: true`. Backup and restore is a JSON dump of both tables.
+Templates are boards with `isTemplate: true`. Backup and restore is a JSON dump of all tables (version 1 files still load). Per-browser preferences are in `settings.ts` (localStorage).
 
 **Board (`board/BoardScreen.tsx`).**
 - Each page is its own Excalidraw scene. The `<Excalidraw key={page.id}>` remounts on every page switch, so `initialData` is only read at mount.
@@ -42,20 +44,37 @@ Templates are boards with `isTemplate: true`. Backup and restore is a JSON dump 
 
 **Custom element types** are plain Excalidraw elements, marked by `customData`:
 - **Equations** (`math/`) are `image` elements with `customData.kind === "math"`, an SVG rendered from LaTeX by MathJax (`latexToSvg.ts`).
-  - They are edited in `EquationDialog`, which syncs a MathLive visual field with a raw-LaTeX textarea.
+  - They are edited in `EquationEditor`, docked under the board, which syncs a MathLive visual field with a raw-LaTeX textarea. Shift+Enter inserts and keeps the editor open for the next line.
   - Double-click and Enter on an equation are intercepted in the capture phase, because Excalidraw would otherwise start image cropping.
-  - A new equation is placed under the currently selected element ("next line").
-- **Graphs** (`graph/graphs.tsx`) are `embeddable` elements with `customData.kind === "ggb"`. The `engine` field is `geogebra` or `desmos` (missing means GeoGebra) and `app` is `graphing` or `3d`.
+  - A new item is placed under the currently selected element ("next line"), see `board/placement.ts` and `board/svgElement.ts`.
+  - Hebrew inside `\text{}` is joined into one RTL `<text>` per run (`joinHebrew`).
+- **Paragraphs** (`para/`) have `kind === "para"`: Hebrew text with `$...$` formulas, rendered as an SVG with `foreignObject`. `/` opens the slash menu.
+- **Photos** (`board/photo.ts`, `photoActions.ts`) have `kind === "photo"`. A pasted or imported raster is wrapped in an SVG so that it can follow the dark board; PDF export stays light.
+- **Graphs** (`graph/graphs.tsx`) are `embeddable` elements with `customData.kind === "ggb"`. The `engine` field is `geogebra` or `desmos` (missing means GeoGebra; new graphs are always Desmos, old GeoGebra ones must keep opening) and `app` is `graphing` or `3d`.
   - `renderEmbeddable` returns a same-origin iframe: `public/ggb.html` or `public/desmos.html`.
   - The iframe pages talk to the board through `window.mlGgbBridge` (`getInitial` / `onChange`). They save the engine state (`base64` for GeoGebra, `state` JSON for Desmos) plus a PNG `snapshot`.
   - State updates use `CaptureUpdateAction.NEVER`, so graph edits don't fill the board's undo history.
   - The snapshot is used for thumbnails and PDF export (`export/snapshots.ts` swaps graphs for images, keeping their proportions).
 - **Probability diagrams** (`probability/`): generators build Excalidraw *skeletons*. `materialize.ts` converts them, applies the text anchors from `customData.anchor`, groups the elements, and places them on the board.
+- **Figures** (`draw/`) use the same skeletons and `materialize.ts`: geometry templates, solids, unit circle, Gauss plane, tables.
+
+**Theme (`theme/theme.ts`).** The setting is auto/dark/light, and `resolveTheme` is the only place that says what Auto means (dark). Colours are CSS variables on `html[data-theme]`. Elements are always stored in light colours; Excalidraw and `.math-img` invert them. Graph snapshots, thumbnails and PDF are always light.
+
+**Knowledge panel (`library/`, `profiles/profiles.ts`).** Content is stored by topic (`content/*.ts`), not by profile. A profile is a list of tabs, each with topics and tools, so any student can borrow any topic. The content is written by us; no exam questions are copied (copyright).
+
+**Tools (`board/tools.ts`, `board/ToolHost.tsx`).** A tool is a side panel that takes the place of the knowledge panel and acts only through `BoardActions` (paragraph, equation, diagram, graph, picture). To add one: an id in `profiles.ts`, an entry in `TOOLS` and `TOOL_GROUPS`, a panel in `ToolHost`.
+- `investigate/` finds domain, asymptotes, extrema and inflections with the CAS and checks each result numerically. What it can't confirm is shown as "לא אומת, בדוק ידנית".
+- Answers are covered until clicked (`answersHidden()` in `settings.ts`), because the student sees the screen.
+
+**Teacher window (`teacher/`).** Off by default (setting). It is a second window of the same site that talks to the board over a `BroadcastChannel` per board (`channel.ts`); `remoteActions` implements `BoardActions` by sending messages, so every tool panel works there unchanged. Answers are always visible in it.
+
+**PDF import (`pdf/`).** PDF.js is loaded only when a file is opened. The marked part of a page is added as a normal photo element.
 
 **Graph embed details.**
 - Graphs are always interactive. The wrapper has `pointer-events: none` and the iframe has `auto`, so the grey header bar lets clicks fall through to the canvas (to drag or select) while the graph itself gets the mouse directly.
 - Excalidraw scales embeds by the board zoom. `renderEmbeddable` counter-scales the content (`scale(uiScale / zoom)`), so the graph UI stays readable at any zoom. `uiScale` is the per-graph A−/A+ setting.
 - Embeds always render above canvas content. `board/sceneUtils.placementCenter` avoids putting new items under a graph, and `ensureVisible` scrolls to new items.
+- "Full screen" opens the same graph in `GraphFocus`; edits are written back when it closes.
 - RTL fixes live in `styles/app.css`: embed containers need `left: 0`.
 
 **Quick solve (`solve/`).**
@@ -76,6 +95,8 @@ Templates are boards with `isTemplate: true`. Backup and restore is a JSON dump 
 ## Gotchas
 
 - GeoGebra and Desmos load from the internet. Drawing and equations work offline.
-- Desmos uses its public demo API key unless a key is stored in `localStorage["math-lessons:desmosApiKey"]` (set from the "⚙ Desmos" button). The Desmos UI has no Hebrew. `Calculator3D.asyncScreenshot` throws, so `desmos.html` falls back to `screenshot()`.
+- Desmos uses its public demo API key unless a key is stored in `localStorage["math-lessons:desmosApiKey"]` (set in the settings dialog). Never commit a key: the repo is public. The Desmos UI has no Hebrew. `Calculator3D.asyncScreenshot` throws, so `desmos.html` falls back to `screenshot()`, which keeps the dark colours and is inverted there.
+- Under 500px of height Excalidraw switches to its phone layout and its buttons move. `.canvas-wrap > .excalidraw` therefore has a minimum height, and an open editor covers its bottom part (`viewBox` accounts for this).
+- Excalidraw's Nunito font has no √, Greek or Hebrew; `materialize.ts` uses Helvetica for such labels.
 - When generating files that contain LaTeX, don't pass it through Python or shell string literals. `\f`, `\r` and `\i` turn into control characters or warnings. Use the Edit/Write tools, or `String.raw` in TS.
 - `hi.txt` in the root belongs to the user. Leave it alone.
