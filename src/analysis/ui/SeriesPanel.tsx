@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import type { ToolProps } from "../../board/boardActions";
+import { GraphButton } from "../../graph/GraphButton";
 import { grid } from "../../draw/grid";
 import { decimal, need } from "../../draw/nice";
 import { attempt, Choice, Field, Problem, useKept } from "../../draw/ui";
@@ -73,8 +74,8 @@ export function SeriesPanel({ board, onClose, selected }: ToolProps) {
         <>
           <div className="tool-row">
             {mode === "series" && <button className="btn small" onClick={() => board.equation(`\\sum_{n=${value.from}}^{\\infty}${latex}`)}>הוסף את הטור</button>}
-            <button className="btn small" onClick={() => board.graph(pointsSeed(value.terms, "a", value.limit))}>גרף האיברים</button>
-            {mode === "series" && <button className="btn small" onClick={() => board.graph(pointsSeed(value.terms, "sum", null))}>גרף הסכומים החלקיים</button>}
+            <GraphButton board={board} slot="terms" seed={pointsSeed(value.terms, "a", value.limit)}>גרף האיברים</GraphButton>
+            {mode === "series" && <GraphButton board={board} slot="sums" seed={pointsSeed(value.terms, "sum", null)}>גרף הסכומים החלקיים</GraphButton>}
             <button className="btn small" onClick={() => board.diagram(grid([["n", ...table.map((t) => String(t.n))], ["aₙ", ...table.map((t) => cell(t.a))], ...(mode === "series" ? [["Sₙ", ...table.map((t) => cell(t.sum))]] : [])], { headerColumn: true }))}>טבלת ערכים</button>
           </div>
           <AnswerList title="הבדיקה, שלב אחר שלב" answers={value.answers} board={board} resetKey={value} />

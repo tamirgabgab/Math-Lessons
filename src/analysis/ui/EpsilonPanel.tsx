@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import type { ToolProps } from "../../board/boardActions";
+import { GraphButton } from "../../graph/GraphButton";
 import { need } from "../../draw/nice";
 import { attempt, Choice, Field, Problem, useKept } from "../../draw/ui";
 import { readFunction } from "../../investigate/investigate";
@@ -40,7 +41,7 @@ export function EpsilonPanel({ board, onClose, selected }: ToolProps) {
       {error && <Problem text={error} />}
       {value && (
         <>
-          <button className="btn small self-start" onClick={() => board.graph(value.seed)}>גרף עם רצועת ε</button>
+          <GraphButton board={board} seed={value.seed}>גרף עם מחוון ל-ε</GraphButton>
           <AnswerList title="תשובות" answers={value.answers} board={board} resetKey={value} />
         </>
       )}

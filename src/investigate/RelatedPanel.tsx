@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import type { ToolProps } from "../board/boardActions";
+import { GraphButton } from "../graph/GraphButton";
 import { MathView } from "../math/MathView";
 import { ParaView } from "../para/ParaView";
 import { ToolPanel } from "../ui/ToolPanel";
@@ -66,8 +67,8 @@ export function RelatedPanel({ board, onClose, selected }: ToolProps) {
           <section className="tool-section">
             <h3>הוספה ללוח</h3>
             <div className="tool-row">
-              <button className="btn small primary" disabled={!built} onClick={() => built && board.graph(graphSeed(result, { marks: false, extra: [{ expr: built }] }))}>שני הגרפים יחד</button>
-              <button className="btn small" onClick={() => board.graph(graphSeed(result, { marks: false }))}>רק הגרף של f</button>
+              {built && <GraphButton board={board} slot="both" seed={graphSeed(result, { marks: false, extra: [{ expr: built }] })}>שני הגרפים יחד</GraphButton>}
+              <GraphButton board={board} slot="f" seed={graphSeed(result, { marks: false })}>רק הגרף של f</GraphButton>
               <button className="btn small" onClick={() => board.paragraph(kind.rules.map((r) => `- ${r}`).join("\n"))}>כללי המעבר</button>
               <button className="btn small" disabled={!built} onClick={addQuiz}>שאלת זיהוי עם ארבעה גרפים</button>
             </div>

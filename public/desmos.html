@@ -4,17 +4,41 @@
     <meta charset="UTF-8" />
     <title>Desmos</title>
     <style>
-      html, body { margin: 0; height: 100%; overflow: hidden; background: #fff; }
-      #calc { position: absolute; inset: 0; }
+      html {
+        --bg: #fff; --text: #1f2430; --muted: #666; --border: #d5d9e2; --raised: #f6f7fb; --primary: #2f5bea;
+      }
+      html.dark {
+        --bg: #1b1b21; --text: #e9eaf0; --muted: #a3a7b5; --border: #3b3d49; --raised: #26272f; --primary: #8ea2ff;
+      }
+      html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); }
+      body { display: flex; flex-direction: column; font: 15px Rubik, Arial, sans-serif; color: var(--text); }
+      #calc { flex: 1; min-height: 0; position: relative; }
       #status {
         position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-        font: 15px Rubik, Arial, sans-serif; color: #666; direction: rtl; text-align: center; padding: 12px;
+        color: var(--muted); direction: rtl; text-align: center; padding: 12px;
       }
+      #status button { margin-top: 10px; padding: 4px 14px; }
+      button { font: inherit; border: 1px solid var(--border); border-radius: 8px; background: var(--raised); color: var(--text); cursor: pointer; }
+      button:hover { border-color: var(--primary); }
+      :focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+      /* sliders and values under the graph, big enough to follow over Zoom */
+      #bar { flex: none; direction: rtl; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; padding: 8px 12px; border-top: 1px solid var(--border); }
+      #bar[hidden] { display: none; }
+      .slider { flex: 1 1 440px; display: flex; align-items: center; gap: 8px; min-width: min(100%, 440px); }
+      .slider .name { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .slider .value { flex: none; min-width: 3.2em; direction: ltr; text-align: center; font-weight: 600; font-size: 17px; font-variant-numeric: tabular-nums; }
+      .slider input { flex: 1; min-width: 60px; direction: ltr; accent-color: var(--primary); height: 26px; }
+      .slider button { flex: none; height: 30px; padding: 0 12px; }
+      .slider .step { width: 30px; padding: 0; }
+      .fact { min-height: 30px; padding: 3px 12px; border-style: dashed; background: transparent; color: var(--muted); }
+      .fact.on { border-style: solid; background: var(--raised); color: var(--text); }
+      .fact b { display: inline-block; min-width: 1.5em; direction: ltr; font-variant-numeric: tabular-nums; }
     </style>
   </head>
   <body>
-    <div id="status">טוען גרף…</div>
     <div id="calc"></div>
+    <div id="bar" hidden></div>
+    <div id="status">טוען גרף…</div>
     <script>
       // Runs one Desmos calculator inside an iframe placed on the board. Same bridge as ggb.html:
       //   window.parent.mlGgbBridge.getInitial(key) -> { app, state }   and   onChange(key, stateJson, pngDataUrl)
@@ -32,6 +56,16 @@
         var app = init.app || params.get("app") || "graphing";
         var status = document.getElementById("status");
 
+        function applyTheme() {
+          var dark = !!bridge && bridge.theme() === "dark";
+          document.documentElement.classList.toggle("dark", dark);
+          if (window.calculator) window.calculator.updateSettings({ invertedColors: dark });
+        }
+        applyTheme();
+        window.addEventListener("storage", function (e) {
+          if (e.key === "math-lessons:theme") applyTheme();
+        });
+
         // A hosting page's Content-Security-Policy (e.g. a preview that only allows its own
         // scripts) blocks desmos.com silently; this event tells it apart from a network failure.
         var blockedByPolicy = false;
@@ -46,7 +80,6 @@
             : "לא הצלחתי לטעון את Desmos. כדאי לבדוק את החיבור לאינטרנט, ואם יש חוסם פרסומות שחוסם את desmos.com. אם שמרת מפתח API משלך בהגדרות, כדאי לבדוק שהוא תקין.";
           var retry = document.createElement("button");
           retry.textContent = "נסה שוב";
-          retry.style.cssText = "margin-top:10px;font:inherit;padding:4px 14px;border:1px solid #bbb;border-radius:6px;background:#f6f7fb;color:#222;cursor:pointer";
           retry.onclick = loadScript;
           var box = document.createElement("div");
           box.append(text, retry);
@@ -86,35 +119,187 @@
           }
           status.style.display = "none";
           window.calculator = calc;
-          function applyTheme() {
-            var dark = !!bridge && bridge.theme() === "dark";
-            document.body.style.background = dark ? "#121212" : "#fff";
-            calc.updateSettings({ invertedColors: dark });
-          }
           applyTheme();
-          window.addEventListener("storage", function (e) {
-            if (e.key === "math-lessons:theme") applyTheme();
-          });
-          if (init.state) {
-            try { calc.setState(JSON.parse(init.state)); } catch (e) {}
-          } else if (init.seed) {
-            var sliders = false;
-            init.seed.expressions.forEach(function (x, i) {
-              var expression = { id: x.id || "seed" + i, latex: x.latex };
+          // the tool may have changed the graph while Desmos was loading
+          init = (bridge && bridge.getInitial(key)) || init;
+
+          // ---------- the part of the graph that a tool of the board made ----------
+          var seed = null;
+          var bar = document.getElementById("bar");
+          var rows = [];
+          var facts = [];
+          var shown = {};
+
+          var idOf = function (x, i) { return x.id || "seed" + i; };
+
+          /** Sets what the tool drew. What the teacher added, and a slider that was moved, stay as they are. */
+          function applySeed(next) {
+            var before = seed;
+            seed = next;
+            next.expressions.forEach(function (x, i) {
+              var old = before && before.expressions[i];
+              var expression = {
+                id: idOf(x, i),
+                lineStyle: x.dashed ? "DASHED" : "SOLID",
+                pointStyle: x.open ? "OPEN" : "POINT",
+                label: x.label || "",
+                showLabel: !!x.label,
+              };
+              if (!(x.slider && old && old.slider && old.latex === x.latex)) expression.latex = x.latex;
               if (x.color) expression.color = x.color;
-              if (x.label) { expression.label = x.label; expression.showLabel = true; }
-              if (x.dashed) expression.lineStyle = "DASHED";
-              if (x.open) expression.pointStyle = "OPEN";
-              if (x.slider) {
-                sliders = true;
-                expression.sliderBounds = { min: String(x.slider.min), max: String(x.slider.max), step: x.slider.step ? String(x.slider.step) : "" };
-              }
+              if (x.slider) expression.sliderBounds = { min: x.slider.min, max: x.slider.max, step: x.slider.step || "" };
               calc.setExpression(expression);
             });
-            // the formulas are already on the board, so the graph gets the room. Sliders are in the list, so it stays open for them
-            calc.updateSettings({ expressionsCollapsed: !sliders });
-            if (init.seed.bounds) calc.setMathBounds(init.seed.bounds);
+            var kept = next.expressions.map(idOf);
+            if (before) before.expressions.map(idOf).forEach(function (id) { if (kept.indexOf(id) < 0) calc.removeExpression({ id: id }); });
+            if (next.bounds && !(before && JSON.stringify(before.bounds) === JSON.stringify(next.bounds))) calc.setMathBounds(next.bounds);
+            // the formulas are already on the board; the graph gets the room
+            if (!before) calc.updateSettings({ expressionsCollapsed: true });
+            buildFacts();
+            refreshBar();
           }
+          window.applySeed = applySeed;
+
+          // ---------- sliders under the graph ----------
+          var NUMBER = /^((?:[a-zA-Z]|\\[a-z]+)(?:_\{?\w+\}?)?)\s*=\s*(-?\d*\.?\d+)$/;
+          var GREEK = { alpha: "α", beta: "β", gamma: "γ", delta: "δ", epsilon: "ε", theta: "θ", lambda: "λ", mu: "μ", rho: "ρ", sigma: "σ", phi: "φ", omega: "ω" };
+          var pretty = function (name) {
+            return name.replace(/\\([a-z]+)/, function (m, g) { return GREEK[g] || g; }).replace(/_\{?(\w+)\}?/, "$1");
+          };
+          var element = function (tag, className, text) {
+            var el = document.createElement(tag);
+            if (className) el.className = className;
+            if (text) el.textContent = text;
+            return el;
+          };
+
+          /** Every number that can be moved: the tool's own sliders, and letters that were added to its graph. */
+          function sliders() {
+            if (!seed) return [];
+            var out = [];
+            calc.getExpressions().forEach(function (e) {
+              var m = NUMBER.exec(e.latex || "");
+              if (!m) return;
+              var made = seed.expressions.filter(function (x, i) { return idOf(x, i) === e.id; })[0];
+              var own = made ? made.slider : null;
+              if (made && !own) return; // a constant of the tool, such as the ends of the interval
+              var b = e.sliderBounds || {};
+              var number = function (s, other) { return s === undefined || s === "" || !isFinite(s) ? other : Number(s); };
+              var min = number(b.min, own ? own.min : -10);
+              var max = number(b.max, own ? own.max : 10);
+              out.push({ id: e.id, name: m[1], value: Number(m[2]), min: min, max: max, step: number(b.step, own ? own.step : 0) || (max - min) / 200, caption: own && own.caption, down: own && own.down, log: own && own.log && min > 0 });
+            });
+            return out.slice(0, 4);
+          }
+
+          function setValue(row, v) {
+            var s = row.data;
+            var steps = Math.round((v - s.min) / s.step);
+            var value = Math.min(s.max, Math.max(s.min, s.min + steps * s.step));
+            var text = String(Number(value.toFixed(8)));
+            if (/e/.test(text)) text = value.toFixed(12);
+            calc.setExpression({ id: s.id, latex: s.name + "=" + text });
+          }
+
+          function play(row) {
+            if (row.stop) return row.stop();
+            var s = row.data;
+            var at = s.log ? Math.log(s.value / s.min) / Math.log(s.max / s.min) : (s.value - s.min) / (s.max - s.min);
+            var from = s.down ? 1 - at : at;
+            if (!(from < 0.999)) from = 0; // it is at the end: play again
+            var last = null;
+            var p = from;
+            var request;
+            row.stop = function () {
+              cancelAnimationFrame(request);
+              row.stop = null;
+              row.playButton.textContent = "▶ הפעל";
+            };
+            row.playButton.textContent = "⏸ עצור";
+            request = requestAnimationFrame(function tick(now) {
+              if (last !== null) p = Math.min(1, p + (now - last) / 9000);
+              last = now;
+              var t = s.down ? 1 - p : p;
+              setValue(row, s.log ? s.min * Math.pow(s.max / s.min, t) : s.min + (s.max - s.min) * t);
+              if (p >= 1) row.stop();
+              else request = requestAnimationFrame(tick);
+            });
+          }
+
+          function buildRow(s) {
+            var row = { data: s, box: element("div", "slider") };
+            row.name = element("span", "name", s.caption ? s.caption + " (" + pretty(s.name) + ")" : pretty(s.name));
+            row.value = element("span", "value");
+            row.playButton = element("button", "", "▶ הפעל");
+            row.playButton.onclick = function () { play(row); };
+            row.input = element("input");
+            row.input.type = "range";
+            row.input.setAttribute("aria-label", row.name.textContent);
+            row.input.oninput = function () { if (row.stop) row.stop(); setValue(row, Number(row.input.value)); };
+            var step = function (dir, text, label) {
+              var b = element("button", "step", text);
+              b.setAttribute("aria-label", label);
+              b.title = label;
+              b.onclick = function () { if (row.stop) row.stop(); setValue(row, row.data.value + dir * row.data.step); };
+              return b;
+            };
+            row.box.append(row.playButton, row.name, row.value, step(1, "+", "צעד קדימה"), row.input, step(-1, "−", "צעד אחורה"));
+            return row;
+          }
+
+          function buildFacts() {
+            facts.forEach(function (f) { f.box.remove(); f.helper.unobserve("numericValue"); });
+            facts = (seed.readouts || []).map(function (r) {
+              var fact = { box: element("button", "fact"), helper: calc.HelperExpression({ latex: r.latex }) };
+              var number = element("b");
+              fact.box.append(r.label + " ", number);
+              var show = function () {
+                var on = shown[r.label] !== undefined ? shown[r.label] : !init.covered;
+                var v = fact.helper.numericValue;
+                fact.box.className = on ? "fact on" : "fact";
+                fact.box.title = on ? "לחיצה מכסה" : "לחיצה חושפת";
+                number.textContent = !on ? "?" : isFinite(v) ? String(Number(v.toPrecision(5))) : "-";
+              };
+              fact.box.onclick = function () { shown[r.label] = !fact.box.classList.contains("on"); show(); };
+              fact.helper.observe("numericValue", show);
+              show();
+              return fact;
+            });
+          }
+
+          function refreshBar() {
+            if (!seed) return;
+            var list = sliders();
+            var same = list.length === rows.length && list.every(function (s, i) { return s.id === rows[i].data.id && s.name === rows[i].data.name; });
+            if (!same) {
+              rows.forEach(function (r) { if (r.stop) r.stop(); });
+              rows = list.map(buildRow);
+            }
+            rows.forEach(function (row, i) {
+              var s = (row.data = list[i]);
+              row.input.min = s.min;
+              row.input.max = s.max;
+              row.input.step = s.step;
+              row.input.value = s.value;
+              row.value.textContent = String(s.value);
+            });
+            if (!same || bar.childElementCount !== rows.length + facts.length) bar.replaceChildren.apply(bar, rows.concat(facts).map(function (r) { return r.box; }));
+            var hidden = bar.childElementCount === 0;
+            if (bar.hidden !== hidden) { bar.hidden = hidden; calc.resize(); }
+          }
+
+          if (init.state) {
+            try { calc.setState(JSON.parse(init.state)); } catch (e) {}
+          }
+          if (init.seed) {
+            if (init.state && !init.pending) {
+              seed = init.seed; // the saved state already has it
+              buildFacts();
+            } else applySeed(init.seed);
+          }
+          refreshBar();
+          if (typeof calc.observeEvent === "function") calc.observeEvent("change", refreshBar);
+
           if (params.get("focus")) {
             // capture phase: Desmos keeps some keys to itself
             window.addEventListener("keydown", function (e) {
@@ -140,8 +325,24 @@
             img.src = png;
           }
 
+          /** A light PNG of the graph alone. Its text is as big as in the projector mode of the live graph. */
+          window.takePicture = function (width, height) {
+            return new Promise(function (resolve, reject) {
+              try {
+                calc.asyncScreenshot({ mode: "contain", width: width / 1.4, height: height / 1.4, targetPixelRatio: 2.8 }, resolve);
+                return;
+              } catch (e) {} // 3D
+              try {
+                lightCopy(calc.screenshot({ width: width, height: height, targetPixelRatio: 2 }), resolve);
+              } catch (e) {
+                reject(e);
+              }
+            });
+          };
+
           var timer = null;
           function save() {
+            timer = null;
             if (!bridge) return;
             var state = JSON.stringify(calc.getState());
             function send(png) { bridge.onChange(key, state, png || null); }
@@ -160,6 +361,10 @@
             clearTimeout(timer);
             timer = setTimeout(save, 700);
           }
+          /** Hands over a change that is still waiting to be saved. The picture follows if the graph stays open. */
+          window.flushSave = function () {
+            if (timer !== null && bridge) bridge.onChange(key, JSON.stringify(calc.getState()), null);
+          };
           if (typeof calc.observeEvent === "function") calc.observeEvent("change", scheduleSave);
           // fresh snapshot on every load, so thumbnails and PDF export always match the graph
           scheduleSave();

@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import type { ToolProps } from "../../board/boardActions";
+import { GraphButton } from "../../graph/GraphButton";
 import { need } from "../../draw/nice";
 import { attempt, Field, Problem, useKept } from "../../draw/ui";
 import { readFunction } from "../../investigate/investigate";
@@ -35,7 +36,7 @@ export function TaylorPanel({ board, onClose, selected }: ToolProps) {
       {problem && <Problem text={problem} />}
       {value && (
         <>
-          <button className="btn small self-start" onClick={() => board.graph(value.seed)}>גרף: הפונקציה מול הפולינום</button>
+          <GraphButton board={board} seed={value.seed}>גרף עם מחוון לסדר</GraphButton>
           <AnswerList title="תשובות" answers={value.answers} board={board} resetKey={value} />
         </>
       )}

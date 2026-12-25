@@ -46,6 +46,7 @@ const PATHS = {
   bars: "M5 20V11M10 20V6M15 20v-7M20 20v-4M3 20h19",
   file: "M6 3h8l4 4v14H6zM14 3v4h4",
   play: "M8 5l11 7-11 7z",
+  columns: "M4 5h16v14H4zM12 5v14",
   pause: "M8 5v14M16 5v14",
 } as const;
 
