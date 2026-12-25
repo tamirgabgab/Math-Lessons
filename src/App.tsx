@@ -2,15 +2,16 @@ import { useEffect, useState } from "react";
 import { HomeScreen } from "./home/HomeScreen";
 import { StudentPage } from "./home/StudentPage";
 import { BoardScreen } from "./board/BoardScreen";
+import { TeacherScreen } from "./teacher/TeacherScreen";
 import { DialogHost } from "./ui/dialogs";
 import { requestPersistentStorage } from "./storage/db";
 
-type Route = { screen: "home" } | { screen: "board" | "student"; id: string };
+type Route = { screen: "home" } | { screen: "board" | "student" | "teacher"; id: string };
 
-/** Very small hash router: "#/board/<id>", "#/student/<id>", anything else is the home screen. */
+/** Very small hash router: "#/board/<id>", "#/student/<id>", "#/teacher/<board id>", anything else is the home screen. */
 function parseRoute(): Route {
-  const m = /^#\/(board|student)\/([\w-]+)/.exec(window.location.hash);
-  return m ? { screen: m[1] as "board" | "student", id: m[2] } : { screen: "home" };
+  const m = /^#\/(board|student|teacher)\/([\w-]+)/.exec(window.location.hash);
+  return m ? { screen: m[1] as "board" | "student" | "teacher", id: m[2] } : { screen: "home" };
 }
 
 const go = (hash: string) => {
@@ -35,6 +36,8 @@ export function App() {
         <BoardScreen key={route.id} boardId={route.id} onExit={(studentId) => (studentId ? openStudent(studentId) : go(""))} />
       ) : route.screen === "student" ? (
         <StudentPage key={route.id} studentId={route.id} onOpen={openBoard} onExit={() => go("")} />
+      ) : route.screen === "teacher" ? (
+        <TeacherScreen key={route.id} boardId={route.id} />
       ) : (
         <HomeScreen onOpen={openBoard} onOpenStudent={openStudent} />
       )}

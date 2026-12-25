@@ -45,6 +45,9 @@ export function saveSetting<K extends keyof Settings>(key: K, value: Settings[K]
   listeners.forEach((fn) => fn());
 }
 
+/** Answers are covered on the screen the student sees, never in the teacher window. */
+export const answersHidden = () => loadSetting("hideAnswers") && !window.location.hash.startsWith("#/teacher/");
+
 export function onSettingsChange(fn: Listener): () => void {
   listeners.add(fn);
   return () => void listeners.delete(fn);

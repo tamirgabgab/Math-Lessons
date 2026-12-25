@@ -2,13 +2,13 @@ import { useEffect, useState } from "react";
 import type { BoardActions } from "../board/boardActions";
 import type { Answer } from "../draw/answers";
 import { ParaView } from "../para/ParaView";
-import { loadSetting } from "../settings";
+import { answersHidden } from "../settings";
 
 /** Results that stay hidden until the teacher reveals them. `resetKey` changes when the exercise changes. */
 export function AnswerList({ title, answers, board, resetKey }: { title: string; answers: readonly Answer[]; board: BoardActions; resetKey: unknown }) {
   const [shown, setShown] = useState<Set<string>>(new Set());
   const ids = answers.map((a) => a.id);
-  useEffect(() => setShown(new Set(loadSetting("hideAnswers") ? [] : ids)), [resetKey]);
+  useEffect(() => setShown(new Set(answersHidden() ? [] : ids)), [resetKey]);
   const allShown = ids.every((id) => shown.has(id));
 
   return (

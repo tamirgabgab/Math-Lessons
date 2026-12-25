@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { TOOLS } from "../board/tools";
 import { PROFILE_LIST, PROFILES, type ProfileId, type ToolId } from "../profiles/profiles";
+import { PROGRESS_LABEL } from "../profiles/progress";
 import type { Student } from "../storage/db";
 import { Icon } from "../ui/icons";
 import { BUILTIN } from "./content";
@@ -30,6 +31,7 @@ export function KnowledgePanel({
   snippets,
   focusSearch,
   onPin,
+  onProgress,
   onClose,
   ...actions
 }: PanelActions & {
@@ -39,6 +41,8 @@ export function KnowledgePanel({
   /** Changes when Ctrl+K is pressed. */
   focusSearch: number;
   onPin?: (id: string) => void;
+  /** Moves a topic to the next progress state (teacher window only). */
+  onProgress?: (topic: TopicId) => void;
   onClose?: () => void;
 }) {
   // looking at another profile for a moment doesn't change the lesson or the student
@@ -103,6 +107,11 @@ export function KnowledgePanel({
           <h3>{topicTitle(id)}</h3>
           {TOPICS[id]?.tag && <span className="tag">{TOPICS[id].tag}</span>}
           <span className="spacer" />
+          {onProgress && student && (
+            <button className={`chip-btn progress-${student.progress[id] ?? "none"}`} title="לחיצה מחליפה בין: עוד לא נלמד, בלימוד, נלמד" onClick={() => onProgress(id)}>
+              {PROGRESS_LABEL[student.progress[id] ?? "none"]}
+            </button>
+          )}
           {onPin && student && (
             <button
               className={`icon-btn small ${pinned.includes(id) ? "on" : ""}`}

@@ -3,7 +3,7 @@ import { getCas } from "./cas";
 import { planSolve, runPlan, SOLVE_OPS, type SolveOp, type SolveOptions, type SolveOutcome } from "./quickSolve";
 import { byLikelyUnknown, integralParts, latexToGgb } from "./latexToGgb";
 import { MathView } from "../math/MathView";
-import { loadSetting } from "../settings";
+import { answersHidden } from "../settings";
 
 type Status =
   | { kind: "idle" }
@@ -82,7 +82,7 @@ export function QuickSolvePanel({
     }
     try {
       const outcome = runPlan(plan, (cmd) => cas.evalCommandCAS(cmd), op);
-      setRevealed(!loadSetting("hideAnswers"));
+      setRevealed(!answersHidden());
       setStatus({ kind: "done", op, outcome });
     } catch (e) {
       setStatus({ kind: "error", message: (e as Error).message });

@@ -30,7 +30,7 @@ export default defineConfig({
       workbox: {
         // the board bundle is large (Excalidraw + MathJax)
         maximumFileSizeToCacheInBytes: 12 * 1024 * 1024,
-        globPatterns: ["**/*.{js,css,html,svg,png,woff2}"],
+        globPatterns: ["**/*.{js,mjs,css,html,svg,png,woff2,wasm}"],
         // the Chinese/Japanese fallback font is 13 MB — only download it if ever needed
         globIgnores: ["**/Xiaolai/**"],
         navigateFallback: "/index.html",

@@ -6,20 +6,17 @@ import {
   updateBoardMeta,
   updateStudent,
   type BoardMeta,
-  type Progress,
   type Student,
 } from "../storage/db";
 import { TOPICS, topicTitle } from "../library/topics";
 import type { TopicId } from "../library/types";
 import { DEFAULT_PROFILE, PROFILES } from "../profiles/profiles";
+import { nextProgress, PROGRESS_LABEL as LABEL } from "../profiles/progress";
 import { askConfirm } from "../ui/dialogs";
 import { Icon } from "../ui/icons";
 import { BoardForm, defaultTitle, type BoardFormValues } from "./BoardForm";
 import { LessonGrid } from "./LessonGrid";
 import { StudentForm } from "./StudentForm";
-
-const NEXT: Record<string, Progress | undefined> = { none: "learning", learning: "done", done: undefined };
-const LABEL: Record<string, string> = { none: "עוד לא נלמד", learning: "בלימוד", done: "נלמד" };
 
 export function StudentPage({
   studentId,
@@ -61,10 +58,7 @@ export function StudentPage({
   const done = topics.filter((t) => student.progress[t] === "done").length;
 
   const cycle = async (topic: TopicId) => {
-    const progress = { ...student.progress };
-    const next = NEXT[progress[topic] ?? "none"];
-    if (next) progress[topic] = next;
-    else delete progress[topic];
+    const progress = nextProgress(student.progress, topic);
     setStudent({ ...student, progress });
     await updateStudent(student.id, { progress });
   };

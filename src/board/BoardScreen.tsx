@@ -75,7 +75,9 @@ import { hasPanel, ToolHost } from "./ToolHost";
 import { upsertSvg } from "./svgElement";
 import { GraphFocus } from "../graph/GraphFocus";
 import { ShortcutsDialog } from "./ShortcutsDialog";
-import { getPhotoData, newPhotos, setPhotoColors } from "./photoActions";
+import { getPhotoData, insertPicture, newPhotos, setPhotoColors } from "./photoActions";
+import { PdfDialog } from "../pdf/PdfDialog";
+import { boardChannel, openTeacherWindow, type BoardState, type ToBoard, type ToTeacher } from "../teacher/channel";
 
 type SaveState = "saved" | "dirty" | "saving" | "error";
 
@@ -164,6 +166,8 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
   const [tool, setTool] = useState<{ id: ToolId; selected?: string } | null>(null);
   const [focusGraph, setFocusGraph] = useState<{ id: string; app: GgbApp } | null>(null);
   const [selectedKind, setSelectedKind] = useState<ReturnType<typeof customKind>>(null);
+  const [selectedLatex, setSelectedLatex] = useState<string | null>(null);
+  const [pdfOpen, setPdfOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const theme = useTheme();
   const [presenting, setPresenting] = useState(false);
@@ -262,7 +266,9 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
       }
 
       const ids = Object.keys(appState.selectedElementIds);
-      setSelectedKind(ids.length === 1 ? customKind(elements.find((e) => e.id === ids[0])) : null);
+      const selected = ids.length === 1 ? elements.find((e) => e.id === ids[0]) : null;
+      setSelectedKind(customKind(selected));
+      setSelectedLatex(getMathData(selected)?.latex ?? null);
 
       // a pasted picture follows the board's colours unless the teacher asked otherwise
       for (const el of newPhotos(elements, files)) {
@@ -542,6 +548,49 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
     picture: (picture) => insertSafely((api) => upsertSvg(api, picture, { kind: "picture", baseWidth: picture.width }, undefined, "right")),
   };
 
+  // ---------- teacher window ----------
+  const channelRef = useRef<BroadcastChannel | null>(null);
+  const boardState: BoardState = {
+    title: meta?.title ?? "",
+    profileId: meta?.profile ?? student?.profile ?? DEFAULT_PROFILE,
+    studentId: student?.id ?? null,
+    selected: selectedLatex,
+    page: pageIndex + 1,
+    pageCount: pages.length,
+  };
+  const ready = meta !== null && pages.length > 0;
+  const sendState = () => ready && channelRef.current?.postMessage({ type: "state", state: boardState } satisfies ToTeacher);
+  const onTeacher = (message: ToBoard) => {
+    if (message.type === "hello") {
+      sendState();
+      setPanelOpen(false); // the teacher window has its own panel, so the student gets a bigger board
+    } else if (message.type === "bye") setPanelOpen(loadSetting("panelOpen"));
+    else if (message.type === "do") (boardActions[message.action] as (...args: unknown[]) => void)(...message.args);
+    else if (message.type === "insert") insertItem(message.item);
+    else if (message.type === "edit") editItem(message.item);
+    else if (message.type === "tool") openTool(message.id);
+    else if (student) void db.students.get(student.id).then((s) => s && setStudent(s));
+  };
+  const onTeacherRef = useRef(onTeacher);
+  onTeacherRef.current = onTeacher;
+  useEffect(() => {
+    const channel = boardChannel(boardId);
+    channelRef.current = channel;
+    channel.onmessage = (e: MessageEvent<ToBoard>) => onTeacherRef.current(e.data);
+    const closed = () => channel.postMessage({ type: "closed" } satisfies ToTeacher);
+    window.addEventListener("pagehide", closed);
+    return () => {
+      window.removeEventListener("pagehide", closed);
+      closed();
+      channel.close();
+    };
+  }, [boardId]);
+  useEffect(() => void sendState(), [ready, ...Object.values(boardState)]);
+
+  const showTeacherWindow = () => {
+    if (!openTeacherWindow(boardId)) toast("הדפדפן חסם את החלון. אפשר לאשר חלונות קופצים לאתר הזה ולנסות שוב.", "error");
+  };
+
   const addGraph = (app: GgbApp = "graphing") => {
     if (api) insertGraph(api, app);
   };
@@ -797,6 +846,8 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
               sections={[
                 {
                   items: [
+                    { id: "import", icon: "upload", label: "ייבא שאלה מ-PDF", description: "סימון שאלה מתוך קובץ במחשב", onSelect: () => setPdfOpen(true) },
+                    ...(loadSetting("teacherWindow") ? [{ id: "teacher", icon: "window" as const, label: "פתח חלון מורה", description: "פאנל, תשובות והערות. ב-Zoom משתפים רק את חלון הלוח", onSelect: showTeacherWindow }] : []),
                     { id: "pdf", icon: "download", label: exporting ? "מייצא…" : "הורד PDF", description: "כל העמודים, על רקע לבן", disabled: exporting, onSelect: exportPdf },
                     ...(meta.isTemplate ? [] : [{ id: "tpl", icon: "star" as const, label: "שמור כתבנית", description: "עותק לשימוש חוזר", onSelect: saveTemplate }]),
                   ],
@@ -946,6 +997,15 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
       {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
       {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
       {focusGraph && <GraphFocus {...focusGraph} onClose={() => setFocusGraph(null)} />}
+      {pdfOpen && (
+        <PdfDialog
+          onClose={() => setPdfOpen(false)}
+          onInsert={(picture) => {
+            insertSafely((api) => insertPicture(api, picture));
+            setPdfOpen(false);
+          }}
+        />
+      )}
       {probDialog && <ProbabilityDialog onInsert={onProbabilityInsert} onCancel={() => setProbDialog(false)} />}
 
     </div>

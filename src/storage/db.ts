@@ -30,6 +30,8 @@ export interface BoardMeta {
   profile?: ProfileId;
   subject: string;
   isTemplate: boolean;
+  /** The teacher's own notes for this lesson, shown only in the teacher window. */
+  notes?: string;
   pageCount: number;
   thumbnail?: string;
   createdAt: number;
@@ -188,7 +190,7 @@ export async function saveBoardContent(content: BoardContent) {
 /** Copies a board (or template) with fresh ids. */
 export async function duplicateBoard(
   id: string,
-  overrides: Partial<Pick<BoardMeta, "title" | "student" | "studentId" | "subject" | "isTemplate">> = {},
+  overrides: Partial<Pick<BoardMeta, "title" | "student" | "studentId" | "subject" | "notes" | "isTemplate">> = {},
 ): Promise<BoardMeta | null> {
   const source = await getBoard(id);
   if (!source) return null;
@@ -215,7 +217,7 @@ export async function duplicateBoard(
 
 /** Saves a copy of a lesson as a reusable template (without the student). */
 export function saveAsTemplate(boardId: string, title: string) {
-  return duplicateBoard(boardId, { title: title.trim() || "תבנית ללא שם", student: "", studentId: undefined, isTemplate: true });
+  return duplicateBoard(boardId, { title: title.trim() || "תבנית ללא שם", student: "", studentId: undefined, notes: undefined, isTemplate: true });
 }
 
 /** Starts a new lesson from a template. */

@@ -1,6 +1,7 @@
-import { CaptureUpdateAction, newElementWith } from "@excalidraw/excalidraw";
+import { CaptureUpdateAction, convertToExcalidrawElements, newElementWith } from "@excalidraw/excalidraw";
 import type { BinaryFileData, BinaryFiles, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawElement, ExcalidrawImageElement, FileId } from "@excalidraw/excalidraw/element/types";
+import { ensureVisible, placeNewItem } from "./sceneUtils";
 import { unwrapRaster, wrapRaster, type PhotoData } from "./photo";
 
 export function getPhotoData(el: ExcalidrawElement | null | undefined): PhotoData | null {
@@ -40,6 +41,20 @@ export async function setPhotoColors(api: ExcalidrawImperativeAPI, el: Excalidra
       ),
     captureUpdate: CaptureUpdateAction.NEVER,
   });
+}
+
+/** Adds a picture as if it was pasted, so it also gets the board's colours (see newPhotos). */
+export function insertPicture(api: ExcalidrawImperativeAPI, picture: { dataURL: string; width: number; height: number }) {
+  const id = crypto.randomUUID() as FileId;
+  api.addFiles([{ id, dataURL: picture.dataURL as BinaryFileData["dataURL"], mimeType: /^data:([^;]+)/.exec(picture.dataURL)![1] as BinaryFileData["mimeType"], created: Date.now() }]);
+  const pos = placeNewItem(api, picture.width, picture.height, { align: "right" });
+  const [el] = convertToExcalidrawElements([{ type: "image", fileId: id, ...pos, width: picture.width, height: picture.height, status: "saved" }]);
+  api.updateScene({
+    elements: [...api.getSceneElementsIncludingDeleted(), el],
+    appState: { selectedElementIds: { [el.id]: true } },
+    captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+  });
+  ensureVisible(api, [el]);
 }
 
 /** Pictures that were just pasted and don't have a colour mode yet. */
