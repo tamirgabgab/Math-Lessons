@@ -20,6 +20,7 @@ import "@excalidraw/excalidraw/index.css";
 import "./excalidrawSetup";
 
 import {
+  db,
   getBoard,
   newPage,
   saveAsTemplate,
@@ -28,7 +29,10 @@ import {
   type BoardContent,
   type BoardMeta,
   type Page,
+  type Student,
 } from "../storage/db";
+import { DEFAULT_PROFILE, PROFILE_LIST, PROFILES, type ProfileId } from "../profiles/profiles";
+import { SettingsDialog } from "../home/SettingsDialog";
 import { PagesPanel } from "./PagesPanel";
 import { elementAtClientPoint, singleSelected } from "./sceneUtils";
 import { EquationDialog, type EquationValue } from "../math/EquationDialog";
@@ -109,8 +113,10 @@ const isTypingTarget = (t: EventTarget | null) =>
   t instanceof HTMLElement &&
   (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT", "MATH-FIELD"].includes(t.tagName));
 
-export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: () => void }) {
+export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (studentId?: string) => void }) {
   const [meta, setMeta] = useState<BoardMeta | null>(null);
+  const [student, setStudent] = useState<Student | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [notFound, setNotFound] = useState(false);
   const contentRef = useRef<BoardContent | null>(null);
   const [pages, setPages] = useState<Page[]>([]);
@@ -146,6 +152,7 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: () =
       if (board.content.pages.length === 0) board.content.pages.push(newPage());
       contentRef.current = board.content;
       setMeta(board.meta);
+      if (board.meta.studentId) db.students.get(board.meta.studentId).then((s) => !cancelled && setStudent(s ?? null));
       setPages([...board.content.pages]);
     });
     return () => {
@@ -471,9 +478,16 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: () =
     await updateBoardMeta(meta.id, { title: clean });
   };
 
+  const profileId: ProfileId = meta?.profile ?? student?.profile ?? DEFAULT_PROFILE;
+  const setLessonProfile = async (id: ProfileId) => {
+    if (!meta) return;
+    setMeta({ ...meta, profile: id });
+    await updateBoardMeta(meta.id, { profile: id });
+  };
+
   const exit = async () => {
     await saveNow();
-    onExit();
+    onExit(meta?.studentId);
   };
 
   const exportPdf = async () => {
@@ -524,7 +538,7 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: () =
     return (
       <div className="center-message">
         <p>השיעור לא נמצא.</p>
-        <button className="btn primary" onClick={onExit}>חזרה לספרייה</button>
+        <button className="btn primary" onClick={() => onExit()}>חזור למסך הבית</button>
       </div>
     );
   }
@@ -535,7 +549,7 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: () =
       {!presenting && (
         <header className="topbar">
           <div className="topbar-group">
-            <button className="icon-btn" onClick={exit} title="חזרה למסך הבית" aria-label="חזרה למסך הבית"><Icon name="back" /></button>
+            <button className="icon-btn" onClick={exit} title={student ? `חזרה אל ${student.name}` : "חזרה למסך הבית"} aria-label="חזרה"><Icon name="back" /></button>
             <input
               className="title-input"
               defaultValue={meta.title}
@@ -543,6 +557,17 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: () =
               onBlur={(e) => renameBoard(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
               aria-label="שם השיעור"
+            />
+            <Menu
+              title="פרופיל השיעור"
+              className="chip chip-menu"
+              button={[student?.name, PROFILES[profileId].short].filter(Boolean).join(" · ")}
+              sections={[
+                {
+                  title: "פרופיל לשיעור הזה בלבד",
+                  items: PROFILE_LIST.map((p) => ({ id: p.id, label: p.title, icon: p.id === profileId ? "check" : "book", onSelect: () => void setLessonProfile(p.id) })),
+                },
+              ]}
             />
             {meta.isTemplate && <span className="template-badge">תבנית</span>}
             <SaveIndicator state={saveState} />
@@ -583,7 +608,7 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: () =
                     ...(meta.isTemplate ? [] : [{ id: "tpl", icon: "star" as const, label: "שמור כתבנית", description: "עותק לשימוש חוזר", onSelect: saveTemplate }]),
                   ],
                 },
-                { items: [{ id: "keys", icon: "keyboard", label: "קיצורי מקלדת", shortcut: "?", onSelect: () => setShortcutsOpen(true) }] },
+                { items: [{ id: "settings", icon: "settings", label: "הגדרות", onSelect: () => setSettingsOpen(true) }, { id: "keys", icon: "keyboard", label: "קיצורי מקלדת", shortcut: "?", onSelect: () => setShortcutsOpen(true) }] },
               ]}
             />
             <button className="btn primary" onClick={togglePresenting} title="מסך מלא בלי סרגלים, לשיתוף מסך">
@@ -672,6 +697,7 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: () =
         </div>
       </div>
 
+      {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
       {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
       {probDialog && <ProbabilityDialog onInsert={onProbabilityInsert} onCancel={() => setProbDialog(false)} />}
 

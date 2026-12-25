@@ -1,18 +1,24 @@
 import "fake-indexeddb/auto";
+import Dexie from "dexie";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { BinaryFileData } from "@excalidraw/excalidraw/types";
 import {
   createBoard,
   createFromTemplate,
+  createStudent,
   db,
   deleteBoard,
+  deleteStudent,
   exportBackup,
   getBoard,
   importBackup,
   listBoards,
+  listStudents,
   saveAsTemplate,
   saveBoardContent,
+  saveSnippet,
+  updateStudent,
 } from "./db";
 
 const image = (id: string, fileId: string) =>
@@ -20,8 +26,64 @@ const image = (id: string, fileId: string) =>
 const file = (id: string) => ({ id, dataURL: "data:x", mimeType: "image/png", created: 1 }) as unknown as BinaryFileData;
 
 beforeEach(async () => {
-  await db.boards.clear();
-  await db.contents.clear();
+  await Promise.all([db.boards, db.contents, db.students, db.snippets].map((t) => t.clear()));
+});
+
+const oldBoard = (id: string, student: string, updatedAt: number) => ({
+  id, title: `שיעור ${id}`, student, subject: "חדו\"א", isTemplate: false, pageCount: 1, createdAt: 1, updatedAt,
+});
+
+describe("upgrade from version 1", () => {
+  it("keeps every lesson and turns student names into students", async () => {
+    db.close();
+    await Dexie.delete("math-lessons");
+    const old = new Dexie("math-lessons");
+    old.version(1).stores({ boards: "id, updatedAt", contents: "id" });
+    await old.table("boards").bulkAdd([oldBoard("a", "דני", 5), oldBoard("b", "דני ", 9), oldBoard("c", "רוני", 7), oldBoard("d", "", 8)]);
+    await old.table("contents").bulkAdd(["a", "b", "c", "d"].map((id) => ({ id, pages: [{ id: `p${id}`, elements: [] }], files: {} })));
+    old.close();
+
+    await db.open();
+    expect((await listBoards()).map((b) => b.id)).toEqual(["b", "d", "c", "a"]);
+    expect(await getBoard("a")).not.toBeNull();
+    const students = await listStudents();
+    expect(students.map((s) => s.name)).toEqual(["דני", "רוני"]);
+    const boards = await listBoards();
+    expect(boards.filter((b) => b.studentId === students[0].id)).toHaveLength(2);
+    expect(boards.find((b) => b.id === "d")!.studentId).toBeUndefined();
+  });
+});
+
+describe("students", () => {
+  it("renaming updates the lessons; deleting keeps them", async () => {
+    const s = await createStudent("דני", "u5");
+    const b = await createBoard({ title: "שיעור", student: s.name, studentId: s.id, subject: "" });
+    await updateStudent(s.id, { name: "דניאל" });
+    expect((await getBoard(b.id))!.meta.student).toBe("דניאל");
+    await deleteStudent(s.id);
+    const meta = (await getBoard(b.id))!.meta;
+    expect(meta.student).toBe("דניאל");
+    expect(meta.studentId).toBeUndefined();
+  });
+
+  it("restores an old backup file and links its students", async () => {
+    const existing = await createStudent("דני", "u5");
+    const file = { app: "math-lessons", version: 1, exportedAt: 1, boards: [oldBoard("a", "דני", 5), oldBoard("c", "רוני", 7)], contents: [] };
+    expect(await importBackup(JSON.stringify(file))).toBe(2);
+    expect((await listStudents()).map((s) => s.name)).toEqual(["דני", "רוני"]);
+    expect((await listBoards()).find((b) => b.id === "a")!.studentId).toBe(existing.id);
+  });
+
+  it("a new backup carries students and snippets", async () => {
+    await createStudent("דני", "u5");
+    await saveSnippet({ id: "s1", topic: "calc.derivative", kind: "formula", title: "שלי", body: "x^2", keywords: [], builtin: false });
+    const text = await (await exportBackup()).text();
+    await db.students.clear();
+    await db.snippets.clear();
+    await importBackup(text);
+    expect(await db.students.count()).toBe(1);
+    expect((await db.snippets.get("s1"))!.title).toBe("שלי");
+  });
 });
 
 describe("boards", () => {

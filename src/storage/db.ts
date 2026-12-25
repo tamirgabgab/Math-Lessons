@@ -1,6 +1,8 @@
 import Dexie, { type Table } from "dexie";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { BinaryFiles } from "@excalidraw/excalidraw/types";
+import type { LibraryItem, TopicId } from "../library/types";
+import type { ProfileId } from "../profiles/profiles";
 
 export interface PageView {
   scrollX: number;
@@ -19,11 +21,30 @@ export interface Page {
 export interface BoardMeta {
   id: string;
   title: string;
+  /** Student's name as text (also kept when the student record is deleted). */
   student: string;
+  studentId?: string;
+  /** Overrides the student's profile for this lesson only. */
+  profile?: ProfileId;
   subject: string;
   isTemplate: boolean;
   pageCount: number;
   thumbnail?: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export type Progress = "learning" | "done";
+
+export interface Student {
+  id: string;
+  name: string;
+  profile: ProfileId | null;
+  /** Library item ids borrowed from any profile. */
+  pinned: string[];
+  /** A missing topic means "not started". */
+  progress: Record<TopicId, Progress>;
+  notes: string;
   createdAt: number;
   updatedAt: number;
 }
@@ -35,9 +56,42 @@ export interface BoardContent {
   files: BinaryFiles;
 }
 
+const makeStudent = (name: string, at: number): Student => ({
+  id: newId(),
+  name,
+  profile: null,
+  pinned: [],
+  progress: {},
+  notes: "",
+  createdAt: at,
+  updatedAt: at,
+});
+
+/** Finds (or prepares) a student record for every lesson that only has a student name. */
+export function linkStudents(boards: readonly BoardMeta[], existing: readonly Student[]) {
+  const byName = new Map(existing.map((s) => [s.name.trim(), s]));
+  const students: Student[] = [];
+  const links: Record<string, string> = {};
+  for (const b of boards) {
+    const name = b.student?.trim();
+    if (!name || b.studentId || b.isTemplate) continue;
+    let student = byName.get(name);
+    if (!student) {
+      student = makeStudent(name, b.createdAt);
+      byName.set(name, student);
+      students.push(student);
+    }
+    student.updatedAt = Math.max(student.updatedAt, b.updatedAt);
+    links[b.id] = student.id;
+  }
+  return { students, links };
+}
+
 class LessonsDB extends Dexie {
   boards!: Table<BoardMeta, string>;
   contents!: Table<BoardContent, string>;
+  students!: Table<Student, string>;
+  snippets!: Table<LibraryItem, string>;
 
   constructor() {
     super("math-lessons");
@@ -45,12 +99,28 @@ class LessonsDB extends Dexie {
       boards: "id, updatedAt",
       contents: "id",
     });
+    // v2: students used to be free text on every lesson
+    this.version(2)
+      .stores({ boards: "id, updatedAt, studentId", students: "id, name", snippets: "id, topic" })
+      .upgrade(async (tx) => {
+        const boards = await tx.table<BoardMeta>("boards").toArray();
+        const { students, links } = linkStudents(boards, []);
+        await tx.table("students").bulkAdd(students);
+        await tx
+          .table<BoardMeta>("boards")
+          .toCollection()
+          .modify((b) => {
+            if (links[b.id]) b.studentId = links[b.id];
+          });
+      });
   }
 }
 
 export const db = new LessonsDB();
 
-export const newId = () => crypto.randomUUID();
+export function newId() {
+  return crypto.randomUUID() as string;
+}
 
 export const newPage = (): Page => ({ id: newId(), elements: [] });
 
@@ -69,13 +139,14 @@ export async function listBoards(): Promise<BoardMeta[]> {
 }
 
 export async function createBoard(
-  fields: Pick<BoardMeta, "title" | "student" | "subject"> & { isTemplate?: boolean },
+  fields: Pick<BoardMeta, "title" | "student" | "subject"> & { isTemplate?: boolean; studentId?: string },
 ): Promise<BoardMeta> {
   const now = Date.now();
   const meta: BoardMeta = {
     id: newId(),
     title: fields.title.trim() || "שיעור ללא שם",
     student: fields.student.trim(),
+    studentId: fields.studentId,
     subject: fields.subject.trim(),
     isTemplate: fields.isTemplate ?? false,
     pageCount: 1,
@@ -115,7 +186,7 @@ export async function saveBoardContent(content: BoardContent) {
 /** Copies a board (or template) with fresh ids. */
 export async function duplicateBoard(
   id: string,
-  overrides: Partial<Pick<BoardMeta, "title" | "student" | "subject" | "isTemplate">> = {},
+  overrides: Partial<Pick<BoardMeta, "title" | "student" | "studentId" | "subject" | "isTemplate">> = {},
 ): Promise<BoardMeta | null> {
   const source = await getBoard(id);
   if (!source) return null;
@@ -142,17 +213,18 @@ export async function duplicateBoard(
 
 /** Saves a copy of a lesson as a reusable template (without the student). */
 export function saveAsTemplate(boardId: string, title: string) {
-  return duplicateBoard(boardId, { title: title.trim() || "תבנית ללא שם", student: "", isTemplate: true });
+  return duplicateBoard(boardId, { title: title.trim() || "תבנית ללא שם", student: "", studentId: undefined, isTemplate: true });
 }
 
 /** Starts a new lesson from a template. */
 export function createFromTemplate(
   templateId: string,
-  fields: Pick<BoardMeta, "title" | "student" | "subject">,
+  fields: Pick<BoardMeta, "title" | "student" | "subject" | "studentId">,
 ) {
   return duplicateBoard(templateId, {
     title: fields.title.trim() || "שיעור ללא שם",
     student: fields.student.trim(),
+    studentId: fields.studentId,
     subject: fields.subject.trim(),
     isTemplate: false,
   });
@@ -179,23 +251,61 @@ function pruneUnusedFiles(content: BoardContent): BinaryFiles {
   return files;
 }
 
+// ---------- students ----------
+
+export const listStudents = () => db.students.orderBy("name").toArray();
+
+export async function createStudent(name: string, profile: ProfileId | null): Promise<Student> {
+  const student = { ...makeStudent(name.trim() || "תלמיד ללא שם", Date.now()), profile };
+  await db.students.add(student);
+  return student;
+}
+
+export async function updateStudent(id: string, patch: Partial<Omit<Student, "id" | "createdAt">>) {
+  await db.transaction("rw", db.students, db.boards, async () => {
+    await db.students.update(id, { ...patch, updatedAt: Date.now() });
+    if (patch.name) await db.boards.where("studentId").equals(id).modify({ student: patch.name });
+  });
+}
+
+/** Removes the student's record. The lessons stay in the library, with the name as text. */
+export async function deleteStudent(id: string) {
+  await db.transaction("rw", db.students, db.boards, async () => {
+    await db.students.delete(id);
+    await db.boards.where("studentId").equals(id).modify((b) => {
+      delete b.studentId;
+    });
+  });
+}
+
+// ---------- the teacher's own library items ----------
+
+export const listSnippets = () => db.snippets.toArray();
+export const saveSnippet = (item: LibraryItem) => db.snippets.put({ ...item, builtin: false });
+export const deleteSnippet = (id: string) => db.snippets.delete(id);
+
 // ---------- backup ----------
 
 interface BackupFile {
   app: "math-lessons";
-  version: 1;
+  /** 1 had no students and snippets. */
+  version: 1 | 2;
   exportedAt: number;
   boards: BoardMeta[];
   contents: BoardContent[];
+  students?: Student[];
+  snippets?: LibraryItem[];
 }
 
 export async function exportBackup(): Promise<Blob> {
   const backup: BackupFile = {
     app: "math-lessons",
-    version: 1,
+    version: 2,
     exportedAt: Date.now(),
     boards: await db.boards.toArray(),
     contents: await db.contents.toArray(),
+    students: await db.students.toArray(),
+    snippets: await db.snippets.toArray(),
   };
   return new Blob([JSON.stringify(backup)], { type: "application/json" });
 }
@@ -206,8 +316,12 @@ export async function importBackup(text: string): Promise<number> {
   if (data.app !== "math-lessons" || !Array.isArray(data.boards) || !Array.isArray(data.contents)) {
     throw new Error("הקובץ אינו קובץ גיבוי של לוח השיעורים");
   }
-  await db.transaction("rw", db.boards, db.contents, async () => {
-    await db.boards.bulkPut(data.boards);
+  await db.transaction("rw", db.boards, db.contents, db.students, db.snippets, async () => {
+    await db.students.bulkPut(data.students ?? []);
+    await db.snippets.bulkPut(data.snippets ?? []);
+    const { students, links } = linkStudents(data.boards, await db.students.toArray());
+    await db.students.bulkAdd(students);
+    await db.boards.bulkPut(data.boards.map((b) => (links[b.id] ? { ...b, studentId: links[b.id] } : b)));
     await db.contents.bulkPut(data.contents);
   });
   return data.boards.length;

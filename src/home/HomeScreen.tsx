@@ -1,316 +1,213 @@
-import { Icon } from "../ui/icons";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   createBoard,
   createFromTemplate,
-  deleteBoard,
-  duplicateBoard,
-  exportBackup,
-  getBoard,
-  importBackup,
+  createStudent,
   listBoards,
+  listStudents,
   updateBoardMeta,
   type BoardMeta,
+  type Student,
 } from "../storage/db";
-import { exportBoardPdf } from "../export/exportPdf";
-import { useInstallPrompt } from "../pwa";
+import { DEFAULT_PROFILE, PROFILES } from "../profiles/profiles";
+import { ThemeSwitch } from "../theme/ThemeSwitch";
+import { Icon } from "../ui/icons";
+import { downloadBackup, readLastBackup } from "./backup";
+import { BoardForm, defaultTitle, type BoardFormValues } from "./BoardForm";
+import { formatDate, LessonGrid } from "./LessonGrid";
+import { SettingsDialog } from "./SettingsDialog";
+import { StudentForm } from "./StudentForm";
 
-type FormValues = { title: string; student: string; subject: string; templateId: string };
-type Tab = "lessons" | "templates";
+type Tab = "students" | "lessons" | "templates";
+type Form = null | { mode: "new"; templateId?: string } | { mode: "edit"; board: BoardMeta };
 
-const SUBJECT_SUGGESTIONS = ["אלגברה", "חדו\"א", "הסתברות", "פיזיקה", "גאומטריה", "טריגונומטריה"];
-
-const BACKUP_KEY = "math-lessons:lastBackupAt";
+const DAY = 24 * 3600 * 1000;
 const BACKUP_REMINDER_DAYS = 7;
-/** Read by public/desmos.html. */
-const DESMOS_KEY = "math-lessons:desmosApiKey";
 
-const formatDate = (t: number) =>
-  new Date(t).toLocaleDateString("he-IL", { day: "numeric", month: "short", year: "numeric" });
+const uniqueSorted = (values: string[]) => [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b, "he"));
 
-function readLastBackup(): number | null {
-  try {
-    const v = localStorage.getItem(BACKUP_KEY);
-    return v ? Number(v) : null;
-  } catch {
-    return null;
-  }
-}
-
-function writeLastBackup() {
-  try {
-    localStorage.setItem(BACKUP_KEY, String(Date.now()));
-  } catch {
-    // storage unavailable — the reminder will just show again
-  }
-}
-
-const uniqueSorted = (values: string[]) =>
-  [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b, "he"));
-
-export function HomeScreen({ onOpen }: { onOpen: (id: string) => void }) {
+export function HomeScreen({ onOpen, onOpenStudent }: { onOpen: (id: string) => void; onOpenStudent: (id: string) => void }) {
   const [boards, setBoards] = useState<BoardMeta[] | null>(null);
-  const [tab, setTab] = useState<Tab>("lessons");
+  const [students, setStudents] = useState<Student[]>([]);
+  const [tab, setTab] = useState<Tab>("students");
   const [query, setQuery] = useState("");
-  const [student, setStudent] = useState("");
   const [subject, setSubject] = useState("");
-  const [form, setForm] = useState<
-    null | { mode: "new"; templateId?: string } | { mode: "edit"; board: BoardMeta }
-  >(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const [form, setForm] = useState<Form>(null);
+  const [addingStudent, setAddingStudent] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [lastBackup, setLastBackup] = useState(readLastBackup);
-  const fileInput = useRef<HTMLInputElement>(null);
-  const install = useInstallPrompt();
 
-  const refresh = () => listBoards().then(setBoards);
-  useEffect(() => {
-    void refresh();
-  }, []);
+  const refresh = async () => {
+    const [b, s] = await Promise.all([listBoards(), listStudents()]);
+    setBoards(b);
+    setStudents(s);
+  };
+  useEffect(() => void refresh(), []);
 
   const lessons = useMemo(() => (boards ?? []).filter((b) => !b.isTemplate), [boards]);
   const templates = useMemo(() => (boards ?? []).filter((b) => b.isTemplate), [boards]);
-  const students = useMemo(() => uniqueSorted(lessons.map((b) => b.student)), [lessons]);
   const subjects = useMemo(() => uniqueSorted((boards ?? []).map((b) => b.subject)), [boards]);
+  const q = query.trim();
 
-  const visible = useMemo(() => {
-    const q = query.trim();
-    return (tab === "lessons" ? lessons : templates).filter(
-      (b) =>
-        (tab === "templates" || !student || b.student === student) &&
-        (!subject || b.subject === subject) &&
-        (!q || [b.title, b.student, b.subject].some((f) => f.includes(q))),
-    );
-  }, [tab, lessons, templates, query, student, subject]);
+  const visibleBoards = (tab === "templates" ? templates : lessons).filter(
+    (b) => (!subject || b.subject === subject) && (!q || [b.title, b.student, b.subject].some((f) => f.includes(q))),
+  );
+  const visibleStudents = useMemo(() => {
+    const last = new Map<string, BoardMeta>();
+    for (const b of lessons) if (b.studentId && !last.has(b.studentId)) last.set(b.studentId, b); // newest first
+    return students
+      .filter((s) => !q || s.name.includes(q))
+      .map((s) => ({ student: s, last: last.get(s.id) }))
+      .sort((a, b) => (b.last?.updatedAt ?? b.student.updatedAt) - (a.last?.updatedAt ?? a.student.updatedAt));
+  }, [students, lessons, q]);
 
-  const needsBackup =
-    lessons.length > 0 &&
-    (lastBackup === null || Date.now() - lastBackup > BACKUP_REMINDER_DAYS * 24 * 3600 * 1000);
+  const needsBackup = lessons.length > 0 && (lastBackup === null || Date.now() - lastBackup > BACKUP_REMINDER_DAYS * DAY);
 
-  const submitForm = async (values: FormValues) => {
+  const submitForm = async (values: BoardFormValues) => {
+    const student = values.newStudent.trim()
+      ? await createStudent(values.newStudent, DEFAULT_PROFILE)
+      : students.find((s) => s.id === values.studentId);
+    const link = { student: student?.name ?? "", studentId: student?.id };
     if (form?.mode === "edit") {
-      await updateBoardMeta(form.board.id, {
-        title: values.title.trim() || form.board.title,
-        student: values.student.trim(),
+      const { board } = form;
+      await updateBoardMeta(board.id, {
+        title: values.title.trim() || board.title,
         subject: values.subject.trim(),
+        ...(board.isTemplate ? {} : link),
       });
       setForm(null);
-      await refresh();
-      return;
+      return refresh();
     }
-    const board = values.templateId
-      ? await createFromTemplate(values.templateId, values)
-      : await createBoard(values);
+    const fields = { title: values.title.trim() || defaultTitle(), subject: values.subject, ...link };
+    const board = values.templateId ? await createFromTemplate(values.templateId, fields) : await createBoard(fields);
     setForm(null);
     if (board) onOpen(board.id);
   };
 
-  const onDuplicate = async (b: BoardMeta) => {
-    await duplicateBoard(b.id);
-    await refresh();
+  const quickLesson = async (s: Student) => {
+    const board = await createBoard({ title: defaultTitle(), student: s.name, studentId: s.id, subject: "" });
+    onOpen(board.id);
   };
 
-  const onDelete = async (b: BoardMeta) => {
-    const kind = b.isTemplate ? "התבנית" : "השיעור";
-    if (!window.confirm(`למחוק לצמיתות את ${kind} "${b.title}"?`)) return;
-    await deleteBoard(b.id);
-    await refresh();
-  };
-
-  const onExportPdf = async (b: BoardMeta) => {
-    setBusyId(b.id);
-    try {
-      const board = await getBoard(b.id);
-      if (board) await exportBoardPdf(b.title, board.content);
-    } catch (e) {
-      window.alert((e as Error).message);
-    } finally {
-      setBusyId(null);
-    }
-  };
-
-  const onBackup = async () => {
-    const blob = await exportBackup();
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `גיבוי-שיעורים-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(a.href);
-    writeLastBackup();
-    setLastBackup(Date.now());
-  };
-
-  const editDesmosKey = () => {
-    let current = "";
-    try {
-      current = localStorage.getItem(DESMOS_KEY) ?? "";
-    } catch {
-      // storage unavailable
-    }
-    const value = window.prompt(
-      "מפתח API של Desmos (מקבלים בחינם ב-desmos.com/my-api).\nהשאר ריק כדי להשתמש במפתח ההדגמה של Desmos.",
-      current,
-    );
-    if (value === null) return;
-    try {
-      if (value.trim()) localStorage.setItem(DESMOS_KEY, value.trim());
-      else localStorage.removeItem(DESMOS_KEY);
-    } catch {
-      window.alert("לא ניתן לשמור את המפתח בדפדפן הזה.");
-    }
-  };
-
-  const onRestore = async (file: File) => {
-    try {
-      const count = await importBackup(await file.text());
-      window.alert(`שוחזרו ${count} שיעורים ותבניות מהגיבוי.`);
-      await refresh();
-    } catch (e) {
-      window.alert(`שחזור נכשל: ${(e as Error).message}`);
-    }
-  };
+  const tabs: { id: Tab; title: string; count: number }[] = [
+    { id: "students", title: "תלמידים", count: students.length },
+    { id: "lessons", title: "שיעורים", count: lessons.length },
+    { id: "templates", title: "תבניות", count: templates.length },
+  ];
 
   return (
     <div className="home">
       <header className="home-header">
-        <div>
-          <h1>ספריית השיעורים</h1>
-          <p className="muted">כל השיעורים נשמרים אוטומטית בדפדפן הזה. מומלץ לגבות מדי פעם.</p>
-        </div>
+        <h1>לוח שיעורים</h1>
         <div className="home-actions">
-          <button className="btn" onClick={onBackup} title="הורדת קובץ גיבוי של כל השיעורים והתבניות">⬇ גיבוי</button>
-          <button className="btn" onClick={() => fileInput.current?.click()} title="שחזור מקובץ גיבוי">⬆ שחזור</button>
-          <button className="btn" onClick={editDesmosKey} title="מפתח API של Desmos">⚙ Desmos</button>
-          {install && (
-            <button className="btn" onClick={install} title="התקנה כתוכנה במחשב — נפתחת בחלון משלה, גם בלי אינטרנט (חוץ מגרפים)">
-              💻 התקן כאפליקציה
-            </button>
-          )}
-          <input
-            ref={fileInput}
-            type="file"
-            accept="application/json,.json"
-            hidden
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) void onRestore(f);
-              e.target.value = "";
-            }}
-          />
-          <button className="btn primary" onClick={() => setForm({ mode: "new" })}>+ שיעור חדש</button>
+          <ThemeSwitch />
+          <button className="btn" onClick={() => setSettingsOpen(true)}><Icon name="settings" /> הגדרות</button>
+          <button className="btn" onClick={() => setAddingStudent(true)}><Icon name="user" /> תלמיד חדש</button>
+          <button className="btn primary" onClick={() => setForm({ mode: "new" })}><Icon name="plus" /> שיעור חדש</button>
         </div>
       </header>
 
       {needsBackup && (
         <div className="banner">
           <span>
-            {lastBackup === null
-              ? "עדיין לא גיבית את השיעורים."
-              : `הגיבוי האחרון היה לפני ${Math.floor((Date.now() - lastBackup) / (24 * 3600 * 1000))} ימים.`}{" "}
-            השיעורים שמורים רק בדפדפן הזה — קובץ גיבוי מגן עליהם.
+            {lastBackup === null ? "עדיין אין גיבוי." : `הגיבוי האחרון היה לפני ${Math.floor((Date.now() - lastBackup) / DAY)} ימים.`} השיעורים שמורים רק
+            בדפדפן הזה, וקובץ גיבוי מגן עליהם.
           </span>
-          <button className="btn small primary" onClick={onBackup}>גבה עכשיו</button>
+          <button className="btn small primary" onClick={async () => setLastBackup(await downloadBackup())}>הורד גיבוי</button>
         </div>
       )}
 
       <div className="tabs" role="tablist">
-        <button role="tab" aria-selected={tab === "lessons"} className={tab === "lessons" ? "active" : ""} onClick={() => setTab("lessons")}>
-          שיעורים <span className="count">{lessons.length}</span>
-        </button>
-        <button role="tab" aria-selected={tab === "templates"} className={tab === "templates" ? "active" : ""} onClick={() => setTab("templates")}>
-          תבניות <span className="count">{templates.length}</span>
-        </button>
+        {tabs.map((t) => (
+          <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? "active" : ""} onClick={() => setTab(t.id)}>
+            {t.title} <span className="count">{t.count}</span>
+          </button>
+        ))}
       </div>
 
       <div className="home-filters">
         <input
           className="search"
-          placeholder={tab === "lessons" ? "חיפוש לפי שם, תלמיד או נושא…" : "חיפוש תבנית…"}
+          type="search"
+          aria-label="חיפוש"
+          placeholder={tab === "students" ? "חיפוש תלמיד" : "חיפוש לפי שם, תלמיד או נושא"}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
-        {tab === "lessons" && (
-          <select value={student} onChange={(e) => setStudent(e.target.value)} aria-label="סינון לפי תלמיד">
-            <option value="">כל התלמידים</option>
-            {students.map((s) => (
+        {tab !== "students" && subjects.length > 0 && (
+          <select value={subject} onChange={(e) => setSubject(e.target.value)} aria-label="סינון לפי נושא">
+            <option value="">כל הנושאים</option>
+            {subjects.map((s) => (
               <option key={s} value={s}>{s}</option>
             ))}
           </select>
         )}
-        <select value={subject} onChange={(e) => setSubject(e.target.value)} aria-label="סינון לפי נושא">
-          <option value="">כל הנושאים</option>
-          {subjects.map((s) => (
-            <option key={s} value={s}>{s}</option>
-          ))}
-        </select>
       </div>
 
       {boards === null ? (
         <p className="muted">טוען…</p>
-      ) : visible.length === 0 ? (
+      ) : tab === "students" ? (
+        visibleStudents.length > 0 ? (
+          <div className="student-grid">
+            {visibleStudents.map(({ student: s, last }) => (
+              <article key={s.id} className="student-card">
+                <button className="student-open" onClick={() => onOpenStudent(s.id)}>
+                  <b>{s.name}</b>
+                  <span className="chip">{s.profile ? PROFILES[s.profile].title : "בלי פרופיל"}</span>
+                  <span className="muted small">{last ? `${last.title} · ${formatDate(last.updatedAt)}` : "עוד אין שיעורים"}</span>
+                </button>
+                <div className="button-row">
+                  {last && <button className="btn small primary" onClick={() => onOpen(last.id)}>המשך שיעור</button>}
+                  <button className={`btn small ${last ? "" : "primary"}`} onClick={() => quickLesson(s)}><Icon name="plus" size={16} /> שיעור חדש</button>
+                </div>
+              </article>
+            ))}
+          </div>
+        ) : students.length > 0 ? (
+          <div className="empty-state">
+            <p>אין תלמיד בשם "{q}".</p>
+            <button className="btn" onClick={() => setQuery("")}>נקה חיפוש</button>
+          </div>
+        ) : (
+          <div className="empty-state">
+            <p>כאן יופיעו התלמידים, כל אחד עם הפרופיל, השיעורים וההתקדמות שלו.</p>
+            <button className="btn primary" onClick={() => setAddingStudent(true)}>הוסף תלמיד ראשון</button>
+          </div>
+        )
+      ) : visibleBoards.length > 0 ? (
+        <LessonGrid
+          boards={visibleBoards}
+          onOpen={onOpen}
+          onEdit={(board) => setForm({ mode: "edit", board })}
+          onUseTemplate={(b) => setForm({ mode: "new", templateId: b.id })}
+          onChanged={refresh}
+        />
+      ) : (
         <div className="empty-state">
-          {tab === "templates" && templates.length === 0 ? (
-            <p>
-              עדיין אין תבניות.
-              <br />
-              כדי ליצור תבנית, פתח שיעור ולחץ על "שמור כתבנית" בסרגל העליון.
-            </p>
-          ) : tab === "lessons" && lessons.length === 0 ? (
+          {q || subject ? (
+            <>
+              <p>לא נמצאו תוצאות לסינון הזה.</p>
+              <button className="btn" onClick={() => { setQuery(""); setSubject(""); }}>נקה סינון</button>
+            </>
+          ) : tab === "templates" ? (
+            <p>תבנית היא שיעור שמוכן לשימוש חוזר. יוצרים אותה מתוך שיעור: תפריט "עוד" ואז "שמור כתבנית".</p>
+          ) : (
             <>
               <p>עדיין אין שיעורים.</p>
-              <button className="btn primary" onClick={() => setForm({ mode: "new" })}>צור את השיעור הראשון</button>
+              <button className="btn primary" onClick={() => setForm({ mode: "new" })}>פתח שיעור ראשון</button>
             </>
-          ) : (
-            <p>לא נמצאו תוצאות מתאימות.</p>
           )}
-        </div>
-      ) : (
-        <div className="board-grid">
-          {visible.map((b) => (
-            <article key={b.id} className={`board-card ${b.isTemplate ? "template" : ""}`}>
-              <button className="board-card-preview" onClick={() => onOpen(b.id)} aria-label={`פתח את ${b.title}`}>
-                {b.thumbnail ? <img src={b.thumbnail} alt="" /> : <span className="muted">לוח ריק</span>}
-                {b.isTemplate && <span className="badge">תבנית</span>}
-              </button>
-              <div className="board-card-body">
-                <h3 onClick={() => onOpen(b.id)}>{b.title}</h3>
-                <p className="muted">
-                  {[b.student, b.subject].filter(Boolean).join(" · ") || " "}
-                </p>
-                <p className="muted small">
-                  {b.pageCount} עמודים · עודכן {formatDate(b.updatedAt)}
-                </p>
-                {b.isTemplate && (
-                  <button className="btn small primary use-template" onClick={() => setForm({ mode: "new", templateId: b.id })}>
-                    + שיעור חדש מהתבנית
-                  </button>
-                )}
-              </div>
-              <div className="board-card-actions">
-                <button className="icon-btn" onClick={() => setForm({ mode: "edit", board: b })} title="עריכת פרטים">✎</button>
-                <button className="icon-btn" onClick={() => onExportPdf(b)} disabled={busyId === b.id} title="ייצוא ל-PDF">
-                  {busyId === b.id ? "…" : "PDF"}
-                </button>
-                <button className="icon-btn" onClick={() => onDuplicate(b)} title="שכפול">⧉</button>
-                <button className="icon-btn danger" onClick={() => onDelete(b)} title="מחיקה">🗑</button>
-              </div>
-            </article>
-          ))}
         </div>
       )}
 
       {form && (
         <BoardForm
-          title={form.mode === "new" ? "שיעור חדש" : form.board.isTemplate ? "עריכת פרטי תבנית" : "עריכת פרטי שיעור"}
-          submitLabel={form.mode === "new" ? "צור ופתח" : "שמור"}
+          title={form.mode === "new" ? "שיעור חדש" : form.board.isTemplate ? "פרטי התבנית" : "פרטי השיעור"}
+          action={form.mode === "new" ? "פתח שיעור" : "שמור"}
           initial={
             form.mode === "edit"
-              ? { ...form.board, templateId: "" }
-              : {
-                  title: "",
-                  student: "",
-                  subject: templates.find((t) => t.id === form.templateId)?.subject ?? "",
-                  templateId: form.templateId ?? "",
-                }
+              ? { title: form.board.title, subject: form.board.subject, studentId: form.board.studentId ?? "" }
+              : { templateId: form.templateId ?? "", subject: templates.find((t) => t.id === form.templateId)?.subject ?? "" }
           }
           showStudent={form.mode === "new" || !form.board.isTemplate}
           templates={form.mode === "new" ? templates : []}
@@ -319,96 +216,17 @@ export function HomeScreen({ onOpen }: { onOpen: (id: string) => void }) {
           onCancel={() => setForm(null)}
         />
       )}
-    </div>
-  );
-}
-
-function BoardForm({
-  title,
-  submitLabel,
-  initial,
-  showStudent,
-  templates,
-  students,
-  onSubmit,
-  onCancel,
-}: {
-  title: string;
-  submitLabel: string;
-  initial: FormValues;
-  showStudent: boolean;
-  templates: BoardMeta[];
-  students: string[];
-  onSubmit: (values: FormValues) => void;
-  onCancel: () => void;
-}) {
-  const [values, setValues] = useState<FormValues>({
-    title: initial.title,
-    student: initial.student,
-    subject: initial.subject,
-    templateId: initial.templateId,
-  });
-  const set = (k: keyof FormValues) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
-    setValues((v) => ({ ...v, [k]: e.target.value }));
-
-  const pickTemplate = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const tpl = templates.find((t) => t.id === e.target.value);
-    setValues((v) => ({ ...v, templateId: e.target.value, subject: v.subject || tpl?.subject || "" }));
-  };
-
-  return (
-    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onCancel()}>
-      <form
-        className="modal form-dialog"
-        onSubmit={(e) => {
-          e.preventDefault();
-          onSubmit(values);
-        }}
-      >
-        <div className="modal-header">
-          <h2>{title}</h2>
-          <button type="button" className="icon-btn" onClick={onCancel} aria-label="סגור"><Icon name="close" /></button>
-        </div>
-        {templates.length > 0 && (
-          <label>
-            התחל מ-
-            <select value={values.templateId} onChange={pickTemplate}>
-              <option value="">לוח ריק</option>
-              {templates.map((t) => (
-                <option key={t.id} value={t.id}>תבנית: {t.title}</option>
-              ))}
-            </select>
-          </label>
-        )}
-        <label>
-          שם
-          <input autoFocus value={values.title} onChange={set("title")} placeholder="למשל: נגזרות — שיעור 3" />
-        </label>
-        {showStudent && (
-          <label>
-            תלמיד
-            <input value={values.student} onChange={set("student")} list="students-list" placeholder="שם התלמיד" />
-            <datalist id="students-list">
-              {students.map((s) => (
-                <option key={s} value={s} />
-              ))}
-            </datalist>
-          </label>
-        )}
-        <label>
-          נושא
-          <input value={values.subject} onChange={set("subject")} list="subjects-list" placeholder="אלגברה, חדו״א…" />
-          <datalist id="subjects-list">
-            {SUBJECT_SUGGESTIONS.map((s) => (
-              <option key={s} value={s} />
-            ))}
-          </datalist>
-        </label>
-        <div className="modal-footer">
-          <button type="button" className="btn" onClick={onCancel}>ביטול</button>
-          <button type="submit" className="btn primary">{submitLabel}</button>
-        </div>
-      </form>
+      {addingStudent && (
+        <StudentForm
+          onCancel={() => setAddingStudent(false)}
+          onSubmit={async (name, profile) => {
+            const s = await createStudent(name, profile);
+            setAddingStudent(false);
+            onOpenStudent(s.id);
+          }}
+        />
+      )}
+      {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} onRestored={refresh} />}
     </div>
   );
 }

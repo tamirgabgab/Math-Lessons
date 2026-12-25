@@ -8,6 +8,6 @@ describe("photo wrapping", () => {
   });
   it("ignores anything that isn't a wrapped picture", () => {
     expect(unwrapRaster(png)).toBeNull();
-    expect(unwrapRaster("data:image/svg+xml;utf8," + encodeURIComponent("<svg><path/></svg>"))).toBeNull();
+    expect(unwrapRaster("data:image/svg+xml;base64," + btoa("<svg><path/></svg>"))).toBeNull();
   });
 });

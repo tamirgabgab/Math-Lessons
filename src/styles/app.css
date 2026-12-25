@@ -478,3 +478,46 @@ kbd { font: 12px Rubik, "Segoe UI", sans-serif; color: var(--muted); border: 1px
 math-field { background: #fff !important; filter: var(--ink-filter); }
 .excalidraw .help-icon { display: none; }
 .swatch { filter: var(--ink-filter); }
+
+/* ---------- students, settings ---------- */
+.stack { display: flex; flex-direction: column; gap: 14px; }
+.button-row, .field-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.field-row input { flex: 1; min-width: 0; }
+.chip { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--accent); color: var(--accent); font-size: 13px; white-space: nowrap; background: transparent; }
+.chip-menu { cursor: pointer; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; display: inline-block; line-height: 24px; }
+.chip-menu:hover { background: var(--accent-soft); }
+
+.student-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 16px; }
+.student-card { display: flex; flex-direction: column; gap: 14px; padding: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.student-card:hover { border-color: var(--primary); }
+.student-open { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 0; border: 0; background: none; text-align: start; cursor: pointer; flex: 1; }
+.student-open b { font-size: 18px; font-weight: 500; }
+.student-heading { display: flex; align-items: center; gap: 10px; }
+.home-header { align-items: center; }
+.home-header h1 { margin: 0; }
+.home-actions { align-items: center; }
+.home-filters input, .home-filters select { color: var(--text); }
+
+.student-columns { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 32px; margin-top: 24px; }
+.student-columns h2 { font-size: 17px; margin: 0 0 12px; font-weight: 500; }
+.student-columns aside h2:not(:first-child) { margin-top: 24px; }
+.notes { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; resize: vertical; }
+.progress-bar { height: 8px; border-radius: 99px; background: var(--raised); overflow: hidden; }
+.progress-bar span { display: block; height: 100%; background: var(--ok); }
+.progress-tab { margin-top: 14px; }
+.progress-tab h3 { margin: 0 0 6px; font-size: 14px; font-weight: 500; }
+.chip-btn { display: inline-flex; align-items: center; gap: 4px; }
+.chip-btn.progress-learning { border-color: var(--warn); color: var(--warn); background: var(--warn-soft); }
+.chip-btn.progress-done { border-color: var(--ok); color: var(--ok); }
+@media (max-width: 1000px) { .student-columns { grid-template-columns: 1fr; } }
+
+.settings-dialog section { display: flex; flex-direction: column; gap: 10px; }
+.settings-dialog section + section { border-top: 1px solid var(--border); padding-top: 14px; }
+.settings-dialog h3 { margin: 0; font-size: 14px; font-weight: 500; color: var(--muted); }
+.setting-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 4px 0; }
+.setting-row > div:first-child { display: flex; flex-direction: column; gap: 2px; }
+.setting-row b { font-weight: 500; }
+.switch { appearance: none; width: 40px; height: 22px; flex: none; border-radius: 99px; background: var(--raised); border: 1px solid var(--muted); position: relative; cursor: pointer; }
+.switch::after { content: ""; position: absolute; top: 2px; inset-inline-start: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--muted); }
+.switch:checked { background: var(--primary); border-color: var(--primary); }
+.switch:checked::after { inset-inline-start: 20px; background: var(--on-primary); }
