@@ -8,6 +8,7 @@ import { useSlashMenu } from "../para/SlashMenu";
 import { matrixLatex } from "../para/slashCommands";
 import { QuickSolvePanel } from "../solve/QuickSolvePanel";
 import { getCas } from "../solve/cas";
+import { loadSetting, saveSetting } from "../settings";
 import { COLORS, EditorDock, SizeAndColor } from "../ui/EditorDock";
 import { Icon } from "../ui/icons";
 
@@ -23,7 +24,7 @@ export type SubmitMode =
 const SIZES = [1, 2, 3, 4, 5, 6];
 
 // remembered while the app is open
-const memory = { keyboard: false, code: true, tab: PALETTE[0].id };
+const memory = { keyboard: false, tab: PALETTE[0].id };
 
 /** LaTeX that MathJax can render (MathLive placeholders/macros removed). */
 function cleanLatex(mf: MathfieldElement): string {
@@ -50,7 +51,7 @@ export function EquationEditor({
   const [fontSize, setFontSize] = useState(initial?.fontSize ?? 28);
   const [color, setColor] = useState(initial?.color ?? COLORS[0].value);
   const [keyboardOpen, setKeyboardOpen] = useState(memory.keyboard);
-  const [codeOpen, setCodeOpen] = useState(memory.code);
+  const [codeOpen, setCodeOpen] = useState(() => loadSetting("equationCode"));
   const [tab, setTab] = useState(memory.tab);
   const [size, setSize] = useState({ rows: 3, cols: 4 });
   const [error, setError] = useState<string | null>(null);
@@ -155,6 +156,7 @@ export function EquationEditor({
 
   return (
     <EditorDock
+      className="eq-dock"
       title={editing ? "עריכת משוואה" : "משוואה חדשה"}
       onClose={onCancel}
       tools={
@@ -175,7 +177,10 @@ export function EquationEditor({
           </div>
           <span className="spacer" />
           <SizeAndColor fontSize={fontSize} color={color} onSize={setFontSize} onColor={setColor} />
-          <button className={`chip-btn ${codeOpen ? "on" : ""}`} aria-pressed={codeOpen} onClick={() => setCodeOpen((memory.code = !codeOpen))}>קוד LaTeX</button>
+          <button className={`chip-btn ${codeOpen ? "on" : ""}`} aria-pressed={codeOpen} onClick={() => {
+              setCodeOpen(!codeOpen);
+              saveSetting("equationCode", !codeOpen);
+            }}>קוד LaTeX</button>
           <button className={`icon-btn ${keyboardOpen ? "on" : ""}`} aria-pressed={keyboardOpen} title="מקלדת מתמטית" aria-label="מקלדת מתמטית" onClick={() => setKeyboardOpen((v) => !v)}><Icon name="keyboard" /></button>
         </>
       }
@@ -200,41 +205,41 @@ export function EquationEditor({
           </span>
         )}
       </div>
-      <div className="editor-row">
+      <div className={`editor-row ${codeOpen ? "with-code" : ""}`}>
         <div dir="ltr" className="eq-field-wrap">
           <math-field ref={mfRef} math-virtual-keyboard-policy="manual" style={{ fontSize: 26, color }} />
         </div>
+        {codeOpen && (
+          <div className="slash-anchor">
+            <textarea
+              ref={codeRef}
+              className="code-input"
+              dir="ltr"
+              aria-label="קוד LaTeX"
+              placeholder={String.raw`\frac{x^2-4}{x+2}`}
+              spellCheck={false}
+              rows={1}
+              value={latexText}
+              onChange={(e) => {
+                setCode(e.target.value);
+                slash.refresh();
+              }}
+              onKeyDown={(e) => {
+                if (slash.onKeyDown(e)) return;
+                if (e.key === "Enter" && !e.altKey) {
+                  e.preventDefault();
+                  submit(e.shiftKey ? "next" : "done");
+                }
+              }}
+            />
+            {slash.menu}
+          </div>
+        )}
         <div className="editor-submit">
           <button className="btn primary" onClick={() => submit("done")} title="Enter">{editing ? "עדכן" : "הוסף ללוח"} <kbd dir="ltr">Enter</kbd></button>
           <button className="btn" onClick={() => submit("next")} title="מוסיף שורה ללוח ומשאיר את הביטוי בעורך"><Icon name="nextLine" size={16} /> שורה הבאה <kbd dir="ltr">Shift+Enter</kbd></button>
         </div>
       </div>
-      {codeOpen && (
-        <div className="slash-anchor">
-          <textarea
-            ref={codeRef}
-            className="code-input"
-            dir="ltr"
-            aria-label="קוד LaTeX"
-            placeholder={String.raw`\frac{x^2-4}{x+2}`}
-            spellCheck={false}
-            rows={1}
-            value={latexText}
-            onChange={(e) => {
-              setCode(e.target.value);
-              slash.refresh();
-            }}
-            onKeyDown={(e) => {
-              if (slash.onKeyDown(e)) return;
-              if (e.key === "Enter" && !e.altKey) {
-                e.preventDefault();
-                submit(e.shiftKey ? "next" : "done");
-              }
-            }}
-          />
-          {slash.menu}
-        </div>
-      )}
       {error && <div className="eq-error" role="alert">{error}</div>}
       <QuickSolvePanel
         latex={latexText}

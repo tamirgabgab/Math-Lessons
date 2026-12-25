@@ -23,11 +23,11 @@ npm run deploy         # manual fallback: npx vercel --prod (needs an interactiv
 - `start.bat` is the double-click launcher for the owner.
 - The port is fixed at 5173 on purpose. IndexedDB is per origin, including the port, so a different port means the lessons seem to "disappear".
 - `e2e/*.e2e.ts` are the browser tests, with a fake Desmos. They cover what the unit tests can't reach, mainly `BoardScreen`. GitHub Actions (`.github/workflows/ci.yml`) runs both kinds on every push.
-- Unit tests run in Node. Anything that imports `@excalidraw/excalidraw` at runtime fails under Vitest (JSON import error), so pure logic is kept in separate modules: `probability/{tree,venn,table,fraction,shapes}.ts`, `sim/*.ts`, `graph/{fromLatex,list,ready}.ts`, `geo/*.ts`, `draw/*.ts`, `investigate/*.ts`, `analysis/*.ts`, `stats/*.ts`, `linalg/*.ts`, `solve/{latexToGgb,ggbToLatex,quickSolve}.ts`, `para/{parse,slashInsert}.ts`, `board/{placement,photo}.ts`, `pdf/crop.ts`, `export/{pdfLayout,png}.ts`. `library/library.test.ts` renders every formula of the built-in content. `storage/db.test.ts` uses `fake-indexeddb`.
+- Unit tests run in Node. Anything that imports `@excalidraw/excalidraw` at runtime fails under Vitest (JSON import error), so pure logic is kept in separate modules: `probability/{tree,venn,table,fraction,shapes}.ts`, `sim/*.ts`, `graph/{fromLatex,list,ready}.ts`, `geo/*.ts`, `draw/*.ts`, `investigate/*.ts`, `analysis/*.ts`, `stats/*.ts`, `linalg/*.ts`, `solve/{latexToGgb,ggbToLatex,quickSolve}.ts`, `storage/searchText.ts`, `para/{parse,slashInsert}.ts`, `board/{placement,photo}.ts`, `pdf/crop.ts`, `export/{pdfLayout,png}.ts`. `library/library.test.ts` renders every formula of the built-in content. `storage/db.test.ts` uses `fake-indexeddb`.
 
 ## Architecture
 
-**Routing and screens.** `App.tsx` is a tiny hash router: `#/board/<id>` shows `BoardScreen`, `#/student/<id>` shows `StudentPage`, `#/teacher/<board id>` shows `TeacherScreen`, anything else shows `HomeScreen` (students, lessons, templates). The screens other than home are loaded lazily (`screen()`), and the board is fetched in the background right after the home screen shows. Nothing that the home screen imports may import Excalidraw or MathJax. Backup/restore is in `SettingsDialog`.
+**Routing and screens.** `App.tsx` is a tiny hash router: `#/board/<id>` (or `#/board/<id>/<page>`) shows `BoardScreen`, `#/student/<id>` shows `StudentPage`, `#/teacher/<board id>` shows `TeacherScreen`, anything else shows `HomeScreen` (students, lessons, templates). The screens other than home are loaded lazily (`screen()`), and the board is fetched in the background right after the home screen shows. Nothing that the home screen imports may import Excalidraw or MathJax. Backup/restore is in `SettingsDialog`.
 
 **Storage (`storage/db.ts`, Dexie, schema version 3).** There are four tables:
 - `boards` holds light metadata for the library list.
@@ -35,7 +35,11 @@ npm run deploy         # manual fallback: npx vercel --prod (needs an interactiv
 - `students` holds name, profile, pinned item ids, topic progress and notes.
 - `snippets` holds the teacher's own library items.
 
-Two released versions of the app both used schema number 2: the October 2026 site (no students, snippets sorted by course) and the U5 branch. Version 2 therefore declares the tables of both, and the version 3 upgrade must work from either one and from version 1: it creates students from the free-text names and converts old snippets (`library/legacy.ts`). `db.test.ts` covers all the starting points. Any further change needs version 4.
+Two released versions of the app both used schema number 2: the October 2026 site (no students, snippets sorted by course) and the U5 branch. Version 2 therefore declares the tables of both, and the version 3 upgrade must work from either one and from version 1: it creates students from the free-text names and converts old snippets (`library/legacy.ts`). `db.test.ts` covers all the starting points. Any further change needs version 4, except an optional field without an index (`text`, `deletedAt`, `trash`).
+
+- **Trash:** `deletedAt` on a board (every list and `getBoard` skip it) and `trash` in the contents for deleted pages. Both are purged after `TRASH_DAYS`, and neither goes into a backup.
+- **Search:** `searchText.ts` (pure) writes the words of every page to `boards.text` when a lesson is saved; `indexOldBoards` fills it for older lessons.
+- **Automatic backup** (`home/autoBackup.ts`): writes to a folder through the File System Access API. The folder handle is in a separate database, `math-lessons-local`, because it belongs to the browser and not to the lessons. The status is a small store (`useAutoBackup`).
 
 Templates are boards with `isTemplate: true`. Backup and restore is a JSON dump of all tables (files of versions 1 and 2 still load, old snippets included). `backupFile.ts` (pure) checks a file and compares it with this computer; `RestoreDialog` shows the result, and a record that is newer here is replaced only when the teacher asks. Per-browser preferences are in `settings.ts` (localStorage).
 
@@ -43,6 +47,9 @@ Templates are boards with `isTemplate: true`. Backup and restore is a JSON dump 
 - `BoardScreen` holds the state, saving, pages and insertions. Around it: `TopBar`, `PresentBar` and `BoardWelcome` (what is shown), `useShortcuts`, `usePresenting`, `useRightEdge` and `useTeacherWindow` (behaviour), `contextActions.ts` (buttons of the selected item), `boardItems.ts` and `boardDefaults.ts`.
 - Each page is its own Excalidraw scene. The `<Excalidraw key={page.id}>` remounts on every page switch, so `initialData` is only read at mount.
 - Before switching, `saveNow()` copies the live scene into `contentRef`. The API is set to `null` while remounting so nothing reads the old scene.
+- A lesson is open in one tab at a time (`useBoardLock.ts`, Web Locks). `BoardScreen` is only the lock, and `Board` inside it is the real screen. Taking the lesson to another tab makes the first one save and let go.
+- The last save runs in a `useLayoutEffect` cleanup, before Excalidraw is taken down. Later its scene is empty, and saving it would erase the page. `saveNow` writes nothing when nothing changed.
+- With a Hebrew keyboard `useShortcuts` replaces the letter of the event by the English one of the same key (`latinKey`), so Excalidraw's own shortcuts work too.
 - Autosave is debounced from `onChange`, which compares `hashElementsVersion`.
 - Tool settings (`CARRIED_KEYS`) carry over between pages.
 - While presenting (the button: full screen, Alt+C: inside the window) an open tool and the knowledge panel stay mounted but hidden, so they come back as they were (`hiddenTool`).

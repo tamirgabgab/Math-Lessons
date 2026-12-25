@@ -38,7 +38,7 @@ export function StudentPage({
     setStudent(s ?? null);
     setNotes(s?.notes ?? "");
     const boards = await db.boards.where("studentId").equals(studentId).toArray();
-    setLessons(boards.filter((b) => !b.isTemplate).sort((a, b) => b.updatedAt - a.updatedAt));
+    setLessons(boards.filter((b) => !b.isTemplate && !b.deletedAt).sort((a, b) => b.updatedAt - a.updatedAt));
   }, [studentId]);
   useEffect(() => void refresh(), [refresh]);
 

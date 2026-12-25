@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawImageElement } from "@excalidraw/excalidraw/element/types";
-import { dialogOpen, isEditable, isTypingTarget } from "./boardItems";
+import { dialogOpen, isEditable, isTypingTarget, latinKey } from "./boardItems";
 import { singleSelected } from "./sceneUtils";
 
 interface Handlers {
@@ -44,7 +44,10 @@ export function useShortcuts(api: ExcalidrawImperativeAPI | null, handlers: Hand
         on.present();
         return;
       }
-      if (isTypingTarget(e.target) || e.ctrlKey || e.metaKey) return;
+      if (isTypingTarget(e.target)) return;
+      const latin = e.altKey ? null : latinKey(e);
+      if (latin) Object.defineProperty(e, "key", { value: latin }); // Excalidraw gets the same event after us
+      if (e.ctrlKey || e.metaKey) return;
       if (!api) return;
       if (api.getAppState().editingTextElement) return;
       const k = e.key.toLowerCase();

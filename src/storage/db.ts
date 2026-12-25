@@ -5,6 +5,7 @@ import { currentIds } from "../library/aliases";
 import { upgradeSnippet, type OldSnippet } from "../library/legacy";
 import type { LibraryItem, TopicId } from "../library/types";
 import type { ProfileId } from "../profiles/profiles";
+import { pageText } from "./searchText";
 import { BACKUP_VERSION, compare, compareSnippets, type BackupFile, type Comparison } from "./backupFile";
 
 export interface PageView {
@@ -37,6 +38,10 @@ export interface BoardMeta {
   notes?: string;
   pageCount: number;
   thumbnail?: string;
+  /** The words of every page, for the search. Missing in a lesson that wasn't saved since the search was added. */
+  text?: string[];
+  /** When it was moved to the trash. It's kept there for TRASH_DAYS. */
+  deletedAt?: number;
   createdAt: number;
   updatedAt: number;
 }
@@ -61,7 +66,19 @@ export interface BoardContent {
   id: string;
   pages: Page[];
   files: BinaryFiles;
+  /** Pages that were deleted in the last TRASH_DAYS, the newest first. */
+  trash?: DeletedPage[];
 }
+
+export interface DeletedPage {
+  page: Page;
+  /** Where it was, to put it back there. */
+  index: number;
+  deletedAt: number;
+}
+
+export const TRASH_DAYS = 30;
+const trashLimit = () => Date.now() - TRASH_DAYS * 24 * 3600 * 1000;
 
 const makeStudent = (name: string, at: number): Student => ({
   id: newId(),
@@ -151,7 +168,13 @@ export async function requestPersistentStorage() {
 }
 
 export async function listBoards(): Promise<BoardMeta[]> {
-  return db.boards.orderBy("updatedAt").reverse().toArray();
+  return db.boards.orderBy("updatedAt").reverse().filter((b) => !b.deletedAt).toArray();
+}
+
+/** Lessons and templates in the trash, the last deleted first. */
+export async function listTrash(): Promise<BoardMeta[]> {
+  const boards = await db.boards.filter((b) => Boolean(b.deletedAt)).toArray();
+  return boards.sort((a, b) => b.deletedAt! - a.deletedAt!);
 }
 
 export async function createBoard(
@@ -178,7 +201,7 @@ export async function createBoard(
 
 export async function getBoard(id: string) {
   const [meta, content] = await Promise.all([db.boards.get(id), db.contents.get(id)]);
-  if (!meta || !content) return null;
+  if (!meta || !content || meta.deletedAt) return null;
   return { meta, content };
 }
 
@@ -186,17 +209,34 @@ export async function updateBoardMeta(id: string, patch: Partial<Omit<BoardMeta,
   await db.boards.update(id, { ...patch, updatedAt: Date.now() });
 }
 
-export async function saveBoardContent(content: BoardContent) {
-  const files = pruneUnusedFiles(content);
-  const firstThumb = content.pages[0]?.thumbnail;
+/** `changed: false` is for a page that was only scrolled: the lesson doesn't count as edited. */
+export async function saveBoardContent(content: BoardContent, { changed = true } = {}) {
+  const trash = content.trash?.filter((t) => t.deletedAt > trashLimit());
+  const files = pruneUnusedFiles({ ...content, trash });
   await db.transaction("rw", db.boards, db.contents, async () => {
-    await db.contents.put({ ...content, files });
+    await db.contents.put({ id: content.id, pages: content.pages, files, ...(trash?.length ? { trash } : {}) });
+    if (!changed) return;
     await db.boards.update(content.id, {
       pageCount: content.pages.length,
-      thumbnail: firstThumb,
+      thumbnail: content.pages[0]?.thumbnail,
+      text: content.pages.map((p) => pageText(p.elements)),
       updatedAt: Date.now(),
     });
   });
+}
+
+/** Writes the text of lessons that were last saved before the search was added. Returns how many there were. */
+export async function indexOldBoards(): Promise<number> {
+  const ids = await db.boards.filter((b) => !b.text).primaryKeys();
+  for (const id of ids) {
+    // one at a time, because a lesson with pictures is big. A lesson that is saved meanwhile has a newer text
+    await db.transaction("rw", db.boards, db.contents, async () => {
+      const content = await db.contents.get(id);
+      const text = content?.pages.map((p) => pageText(p.elements)) ?? [];
+      await db.boards.where("id").equals(id).modify((b) => void (b.text ??= text));
+    });
+  }
+  return ids.length;
 }
 
 /** Copies a board (or template) with fresh ids. */
@@ -246,16 +286,32 @@ export function createFromTemplate(
   });
 }
 
-export async function deleteBoard(id: string) {
-  await db.transaction("rw", db.boards, db.contents, async () => {
-    await db.boards.delete(id);
-    await db.contents.delete(id);
+/** Moves a lesson or a template to the trash. */
+export const trashBoard = (id: string) => db.boards.update(id, { deletedAt: Date.now() });
+
+export async function untrashBoard(id: string) {
+  await db.boards.where("id").equals(id).modify((b) => {
+    delete b.deletedAt;
   });
+}
+
+/** Deletes for good. */
+export async function deleteBoards(ids: string[]) {
+  await db.transaction("rw", db.boards, db.contents, async () => {
+    await db.boards.bulkDelete(ids);
+    await db.contents.bulkDelete(ids);
+  });
+}
+
+/** Deletes what has been in the trash for more than TRASH_DAYS. */
+export async function emptyOldTrash() {
+  const limit = trashLimit();
+  await deleteBoards(await db.boards.filter((b) => b.deletedAt !== undefined && b.deletedAt <= limit).primaryKeys());
 }
 
 function pruneUnusedFiles(content: BoardContent): BinaryFiles {
   const used = new Set<string>();
-  for (const page of content.pages) {
+  for (const page of [...content.pages, ...(content.trash ?? []).map((t) => t.page)]) {
     for (const el of page.elements) {
       if (el.type === "image" && el.fileId) used.add(el.fileId);
     }
@@ -302,17 +358,26 @@ export const deleteSnippet = (id: string) => db.snippets.delete(id);
 
 // ---------- backup ----------
 
+/** Everything but the trash, as one JSON file. */
 export async function exportBackup(): Promise<Blob> {
-  const backup: BackupFile = {
+  const boards = await db.boards.filter((b) => !b.deletedAt).toArray();
+  const head: Omit<BackupFile, "contents"> = {
     app: "math-lessons",
     version: BACKUP_VERSION,
     exportedAt: Date.now(),
-    boards: await db.boards.toArray(),
-    contents: await db.contents.toArray(),
+    boards,
     students: await db.students.toArray(),
     snippets: await db.snippets.toArray(),
   };
-  return new Blob([JSON.stringify(backup)], { type: "application/json" });
+  // lesson after lesson, so that many pictures are never in memory twice and the screen doesn't freeze
+  const parts: string[] = [`${JSON.stringify(head).slice(0, -1)},"contents":[`];
+  for (const { id } of boards) {
+    const content = await db.contents.get(id);
+    if (!content) continue;
+    const { trash: _, ...kept } = content;
+    parts.push(`${parts.length > 1 ? "," : ""}${JSON.stringify({ ...kept, files: pruneUnusedFiles(kept) })}`);
+  }
+  return new Blob([...parts, "]}"], { type: "application/json" });
 }
 
 export interface RestorePlan {
@@ -325,7 +390,7 @@ export interface RestorePlan {
 export async function planRestore(backup: BackupFile): Promise<RestorePlan> {
   const [boards, students, snippets] = await Promise.all([db.boards.toArray(), db.students.toArray(), db.snippets.toArray()]);
   return {
-    boards: compare(backup.boards, boards),
+    boards: compare(backup.boards, boards.filter((b) => !b.deletedAt)), // one that is in the trash here comes back
     students: compare(backup.students, students),
     snippets: compareSnippets(backup.snippets.map(upgradeSnippet), snippets),
   };

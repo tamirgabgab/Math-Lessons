@@ -6,7 +6,9 @@ import { Icon } from "../ui/icons";
 import { Modal } from "../ui/Modal";
 import { useInstallPrompt } from "../pwa";
 import { readBackup, type ReadBackup } from "../storage/backupFile";
+import { allowFolder, forgetFolder, runAutoBackup, useAutoBackup } from "./autoBackup";
 import { downloadBackup } from "./backup";
+import { pickFolder } from "./BackupBanner";
 import { RestoreDialog } from "./RestoreDialog";
 
 /** Read by public/desmos.html. */
@@ -27,6 +29,40 @@ const SWITCHES: { key: Switch; title: string; hint: string }[] = [
   { key: "invertImages", title: "התאם צילומי מסך לרקע כהה", hint: "צילום לבן שמודבק ללוח הופך לכהה. ב-PDF הוא נשאר לבן" },
   { key: "teacherWindow", title: "חלון מורה נפרד", hint: "מוסיף לתפריט של הלוח חלון עם פאנל הידע, התשובות וההערות. ב-Zoom משתפים רק את חלון הלוח" },
 ];
+
+const when = (at?: number) =>
+  at ? `הגיבוי האחרון: ${new Date(at).toLocaleString("he-IL", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}` : "עוד לא נשמר קובץ";
+
+/** Choosing the folder of the automatic backup, and what happened with it. */
+function AutoBackupRow() {
+  const auto = useAutoBackup();
+  const text = {
+    loading: "בודק…",
+    unsupported: "אפשרי רק ב-Chrome וב-Edge במחשב.",
+    off: "בוחרים תיקייה פעם אחת, למשל של Google Drive, והאתר שומר בה קובץ אחרי כל שיעור.",
+    on: "",
+    saving: "שומר…",
+    permission: "הדפדפן צריך אישור מחדש כדי לכתוב לתיקייה.",
+    error: "message" in auto ? `הגיבוי נכשל: ${auto.message}.` : "",
+  }[auto.state];
+  const folder = "folder" in auto;
+
+  return (
+    <div className="setting-row">
+      <div>
+        <b>גיבוי אוטומטי{folder && <>: <bdi>{auto.folder}</bdi></>}</b>
+        <span className="muted small" role="status">{text || (folder ? when(auto.at) : "")}</span>
+      </div>
+      <div className="button-row">
+        {auto.state === "off" && <button className="btn primary" onClick={() => void pickFolder()}>בחר תיקייה</button>}
+        {auto.state === "permission" && <button className="btn primary" onClick={() => void allowFolder()}>אשר וגבה</button>}
+        {(auto.state === "on" || auto.state === "saving") && <button className="btn" disabled={auto.state === "saving"} onClick={() => void runAutoBackup(true)}>גבה עכשיו</button>}
+        {folder && <button className="btn" onClick={() => void pickFolder()}>החלף תיקייה</button>}
+        {folder && <button className="btn" onClick={() => void forgetFolder()}>הפסק</button>}
+      </div>
+    </div>
+  );
+}
 
 export function SettingsDialog({ onClose, onRestored }: { onClose: () => void; onRestored?: () => void }) {
   const [values, setValues] = useState<Pick<Settings, Switch>>({
@@ -101,6 +137,7 @@ export function SettingsDialog({ onClose, onRestored }: { onClose: () => void; o
       </section>
       <section>
         <h3>נתונים</h3>
+        <AutoBackupRow />
         <div className="button-row">
           <button className="btn" onClick={() => void downloadBackup()}><Icon name="download" /> הורד גיבוי</button>
           <button className="btn" onClick={() => fileInput.current?.click()}><Icon name="upload" /> שחזר מגיבוי</button>

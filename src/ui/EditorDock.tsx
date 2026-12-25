@@ -19,10 +19,10 @@ export const COLORS = [
 ];
 
 /** Editor panel under the board: the board stays visible while writing. */
-export function EditorDock({ title, tools, onClose, children }: { title: string; tools?: ReactNode; onClose: () => void; children: ReactNode }) {
+export function EditorDock({ title, tools, onClose, children, className = "" }: { title: string; tools?: ReactNode; onClose: () => void; children: ReactNode; className?: string }) {
   return (
     <section
-      className="editor-dock"
+      className={`editor-dock ${className}`}
       aria-label={title}
       onKeyDown={(e) => {
         if (e.key === "Escape" && !e.defaultPrevented) {

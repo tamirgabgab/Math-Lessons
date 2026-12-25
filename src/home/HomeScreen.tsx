@@ -3,30 +3,31 @@ import {
   createBoard,
   createFromTemplate,
   createStudent,
+  indexOldBoards,
   listBoards,
   listStudents,
+  listTrash,
   updateBoardMeta,
   type BoardMeta,
   type Student,
 } from "../storage/db";
+import { findInPages, type TextMatch } from "../storage/searchText";
 import { DEFAULT_PROFILE, PROFILES } from "../profiles/profiles";
 import { ThemeSwitch } from "../theme/ThemeSwitch";
 import { Icon } from "../ui/icons";
-import { downloadBackup, readLastBackup } from "./backup";
+import { BackupBanner } from "./BackupBanner";
 import { BoardForm, defaultTitle, type BoardFormValues } from "./BoardForm";
 import { formatDate, LessonGrid } from "./LessonGrid";
 import { SettingsDialog } from "./SettingsDialog";
 import { StudentForm } from "./StudentForm";
+import { TrashList } from "./TrashList";
 
-type Tab = "students" | "lessons" | "templates";
+type Tab = "students" | "lessons" | "templates" | "trash";
 type Form = null | { mode: "new"; templateId?: string } | { mode: "edit"; board: BoardMeta };
-
-const DAY = 24 * 3600 * 1000;
-const BACKUP_REMINDER_DAYS = 7;
 
 const uniqueSorted = (values: string[]) => [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b, "he"));
 
-export function HomeScreen({ onOpen, onOpenStudent }: { onOpen: (id: string) => void; onOpenStudent: (id: string) => void }) {
+export function HomeScreen({ onOpen, onOpenStudent }: { onOpen: (id: string, page?: number) => void; onOpenStudent: (id: string) => void }) {
   const [boards, setBoards] = useState<BoardMeta[] | null>(null);
   const [students, setStudents] = useState<Student[]>([]);
   const [tab, setTab] = useState<Tab>("students");
@@ -35,23 +36,39 @@ export function HomeScreen({ onOpen, onOpenStudent }: { onOpen: (id: string) => 
   const [form, setForm] = useState<Form>(null);
   const [addingStudent, setAddingStudent] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [lastBackup, setLastBackup] = useState(readLastBackup);
+  const [trash, setTrash] = useState<BoardMeta[]>([]);
 
   const refresh = async () => {
-    const [b, s] = await Promise.all([listBoards(), listStudents()]);
+    const [b, s, t] = await Promise.all([listBoards(), listStudents(), listTrash()]);
     setBoards(b);
     setStudents(s);
+    setTrash(t);
+    if (t.length === 0) setTab((now) => (now === "trash" ? "lessons" : now));
   };
-  useEffect(() => void refresh(), []);
+  /** Lessons from before the search was added, and from an old backup, are read once in the background. */
+  const refreshAndIndex = async () => {
+    await refresh();
+    if (await indexOldBoards()) await refresh();
+  };
+  useEffect(() => void refreshAndIndex(), []);
 
   const lessons = useMemo(() => (boards ?? []).filter((b) => !b.isTemplate), [boards]);
   const templates = useMemo(() => (boards ?? []).filter((b) => b.isTemplate), [boards]);
   const subjects = useMemo(() => uniqueSorted((boards ?? []).map((b) => b.subject)), [boards]);
   const q = query.trim();
 
-  const visibleBoards = (tab === "templates" ? templates : lessons).filter(
-    (b) => (!subject || b.subject === subject) && (!q || [b.title, b.student, b.subject].some((f) => f.includes(q))),
-  );
+  const matches = useMemo(() => {
+    const found = new Map<string, TextMatch>();
+    for (const b of boards ?? []) {
+      const match = findInPages(b.text, q);
+      if (match) found.set(b.id, match);
+    }
+    return found;
+  }, [boards, q]);
+  const matching = (b: BoardMeta) => (!subject || b.subject === subject) && (!q || matches.has(b.id) || [b.title, b.student, b.subject].some((f) => f.includes(q)));
+  const visibleBoards = (tab === "templates" ? templates : lessons).filter(matching);
+  /** For a search in the tab of the students, which shows only names. */
+  const inLessons = q ? lessons.filter((b) => matches.has(b.id)).length : 0;
   const visibleStudents = useMemo(() => {
     const last = new Map<string, BoardMeta>();
     for (const b of lessons) if (b.studentId && !last.has(b.studentId)) last.set(b.studentId, b); // newest first
@@ -60,8 +77,6 @@ export function HomeScreen({ onOpen, onOpenStudent }: { onOpen: (id: string) => 
       .map((s) => ({ student: s, last: last.get(s.id) }))
       .sort((a, b) => (b.last?.updatedAt ?? b.student.updatedAt) - (a.last?.updatedAt ?? a.student.updatedAt));
   }, [students, lessons, q]);
-
-  const needsBackup = lessons.length > 0 && (lastBackup === null || Date.now() - lastBackup > BACKUP_REMINDER_DAYS * DAY);
 
   const submitForm = async (values: BoardFormValues) => {
     const student = values.newStudent.trim()
@@ -93,6 +108,7 @@ export function HomeScreen({ onOpen, onOpenStudent }: { onOpen: (id: string) => 
     { id: "students", title: "תלמידים", count: students.length },
     { id: "lessons", title: "שיעורים", count: lessons.length },
     { id: "templates", title: "תבניות", count: templates.length },
+    ...(trash.length > 0 ? [{ id: "trash" as const, title: "סל מיחזור", count: trash.length }] : []),
   ];
 
   return (
@@ -107,15 +123,7 @@ export function HomeScreen({ onOpen, onOpenStudent }: { onOpen: (id: string) => 
         </div>
       </header>
 
-      {needsBackup && (
-        <div className="banner">
-          <span>
-            {lastBackup === null ? "עדיין אין גיבוי." : `הגיבוי האחרון היה לפני ${Math.floor((Date.now() - lastBackup) / DAY)} ימים.`} השיעורים שמורים רק
-            בדפדפן הזה, וקובץ גיבוי מגן עליהם.
-          </span>
-          <button className="btn small primary" onClick={async () => setLastBackup(await downloadBackup())}>הורד גיבוי</button>
-        </div>
-      )}
+      <BackupBanner hasLessons={lessons.length > 0} />
 
       <div className="tabs" role="tablist">
         {tabs.map((t) => (
@@ -125,12 +133,12 @@ export function HomeScreen({ onOpen, onOpenStudent }: { onOpen: (id: string) => 
         ))}
       </div>
 
-      <div className="home-filters">
+      {tab !== "trash" && <div className="home-filters">
         <input
           className="search"
           type="search"
           aria-label="חיפוש"
-          placeholder={tab === "students" ? "חיפוש תלמיד" : "חיפוש לפי שם, תלמיד או נושא"}
+          placeholder={tab === "students" ? "חיפוש תלמיד" : "חיפוש לפי שם, תלמיד, נושא או מה שכתוב בשיעור"}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
@@ -142,10 +150,17 @@ export function HomeScreen({ onOpen, onOpenStudent }: { onOpen: (id: string) => 
             ))}
           </select>
         )}
-      </div>
+        {tab === "students" && inLessons > 0 && (
+          <button className="btn" onClick={() => { setSubject(""); setTab("lessons"); }}>
+            {inLessons === 1 ? `"${q}" מופיע בשיעור אחד` : `"${q}" מופיע ב-${inLessons} שיעורים`}
+          </button>
+        )}
+      </div>}
 
       {boards === null ? (
         <p className="muted">טוען…</p>
+      ) : tab === "trash" ? (
+        <TrashList boards={trash} onChanged={() => void refresh()} />
       ) : tab === "students" ? (
         visibleStudents.length > 0 ? (
           <div className="student-grid">
@@ -177,6 +192,7 @@ export function HomeScreen({ onOpen, onOpenStudent }: { onOpen: (id: string) => 
       ) : visibleBoards.length > 0 ? (
         <LessonGrid
           boards={visibleBoards}
+          matches={matches}
           onOpen={onOpen}
           onEdit={(board) => setForm({ mode: "edit", board })}
           onUseTemplate={(b) => setForm({ mode: "new", templateId: b.id })}
@@ -226,7 +242,7 @@ export function HomeScreen({ onOpen, onOpenStudent }: { onOpen: (id: string) => 
           }}
         />
       )}
-      {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} onRestored={refresh} />}
+      {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} onRestored={() => void refreshAndIndex()} />}
     </div>
   );
 }

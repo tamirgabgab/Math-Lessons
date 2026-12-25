@@ -1,4 +1,5 @@
-import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+import { hashElementsVersion } from "@excalidraw/excalidraw";
+import type { BinaryFiles, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawElement, ExcalidrawImageElement } from "@excalidraw/excalidraw/element/types";
 import { getGraphData, renderEmbeddable, validateEmbeddable } from "../graph/graphs";
 import { isMathElement } from "../math/insertEquation";
@@ -9,11 +10,24 @@ import { getPhotoData } from "./photoActions";
 
 export const isEditable = (el: ExcalidrawElement | null | undefined): el is ExcalidrawImageElement => isMathElement(el) || isParaElement(el);
 
+/** Changes with every edit of the page, and not when it is only scrolled. */
+export const contentKey = (elements: readonly ExcalidrawElement[], files: BinaryFiles) => hashElementsVersion(elements) + Object.keys(files).length * 7919;
+
 export const dialogOpen = () => document.querySelector(".modal, .dropdown, .graph-focus") !== null;
 
 export const isTypingTarget = (t: EventTarget | null) =>
   t instanceof HTMLElement &&
   (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT", "MATH-FIELD"].includes(t.tagName));
+
+/**
+ * With a Hebrew keyboard the key P writes "פ", and Excalidraw only knows its shortcuts by the letter.
+ * Gives the English letter that is printed on the key, or null when there is nothing to change.
+ */
+export function latinKey(e: Pick<KeyboardEvent, "key" | "code" | "shiftKey">): string | null {
+  const letter = /^Key([A-Z])$/.exec(e.code)?.[1];
+  if (!letter || e.key.length !== 1 || /[a-z]/i.test(e.key)) return null;
+  return e.shiftKey ? letter : letter.toLowerCase();
+}
 
 /** Which of our own item types is this? They get the floating actions instead of Excalidraw's properties. */
 export function customKind(el: ExcalidrawElement | null | undefined): "math" | "para" | "graph" | "sim" | "photo" | "picture" | null {

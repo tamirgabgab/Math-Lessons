@@ -11,6 +11,8 @@ export interface Settings {
   /** Pasted pictures are inverted in dark mode, so white exam scans don't glare. */
   invertImages: boolean;
   panelOpen: boolean;
+  /** Shows the LaTeX code under the equation. */
+  equationCode: boolean;
 }
 
 const DEFAULTS: Settings = {
@@ -19,6 +21,7 @@ const DEFAULTS: Settings = {
   teacherWindow: false,
   invertImages: true,
   panelOpen: true,
+  equationCode: true,
 };
 
 const PREFIX = "math-lessons:";

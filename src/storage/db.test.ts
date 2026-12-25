@@ -8,7 +8,15 @@ import {
   createFromTemplate,
   createStudent,
   db,
-  deleteBoard,
+  deleteBoards,
+  emptyOldTrash,
+  indexOldBoards,
+  listTrash,
+  TRASH_DAYS,
+  trashBoard,
+  untrashBoard,
+  type BoardContent,
+  type Page,
   deleteStudent,
   exportBackup,
   getBoard,
@@ -182,7 +190,7 @@ describe("boards", () => {
     expect(copy.files.f1).toBeDefined();
 
     // deleting the template does not touch lessons created from it
-    await deleteBoard(tpl.id);
+    await deleteBoards([tpl.id]);
     expect(await getBoard(fromTpl.id)).not.toBeNull();
   });
 
@@ -194,12 +202,77 @@ describe("boards", () => {
     await db.students.delete("p1");
   });
 
+  it("the trash keeps a lesson for 30 days, and gives it back as it was", async () => {
+    const a = await createBoard({ title: "נמחק בטעות", student: "", subject: "" });
+    await trashBoard(a.id);
+    expect((await listBoards()).some((b) => b.id === a.id)).toBe(false);
+    expect(await getBoard(a.id)).toBeNull();
+    expect((await listTrash()).map((b) => b.id)).toEqual([a.id]);
+    expect((JSON.parse(await (await exportBackup()).text()) as { boards: { id: string }[] }).boards.some((b) => b.id === a.id)).toBe(false);
+
+    await emptyOldTrash();
+    await untrashBoard(a.id);
+    expect((await getBoard(a.id))!.meta).toEqual(a);
+
+    await db.boards.update(a.id, { deletedAt: Date.now() - (TRASH_DAYS + 1) * 24 * 3600 * 1000 });
+    await emptyOldTrash();
+    expect(await db.boards.get(a.id)).toBeUndefined();
+    expect(await db.contents.get(a.id)).toBeUndefined();
+  });
+
+  it("restoring a backup brings back a lesson that is in the trash", async () => {
+    const a = await createBoard({ title: "מהגיבוי", student: "", subject: "" });
+    const text = await (await exportBackup()).text();
+    await trashBoard(a.id);
+    expect(await importBackup(text)).toBe(1);
+    expect((await getBoard(a.id))!.meta.title).toBe("מהגיבוי");
+    expect(await listTrash()).toHaveLength(0);
+    await deleteBoards([a.id]);
+  });
+
+  it("a deleted page keeps its pictures, and leaves after 30 days", async () => {
+    const a = await createBoard({ title: "עמודים", student: "", subject: "" });
+    const { content } = (await getBoard(a.id))!;
+    const picture = (id: string) => ({ id, elements: [{ id: `e-${id}`, type: "image", fileId: `f-${id}` }] }) as unknown as Page;
+    const file = { dataURL: "data:," } as unknown as BoardContent["files"][string];
+    const day = 24 * 3600 * 1000;
+    const trash = [
+      { page: picture("new"), index: 1, deletedAt: Date.now() },
+      { page: picture("old"), index: 0, deletedAt: Date.now() - (TRASH_DAYS + 1) * day },
+    ];
+    await saveBoardContent({ ...content, files: { "f-new": file, "f-old": file }, trash });
+    const saved = (await getBoard(a.id))!.content;
+    expect(saved.trash!.map((t) => t.page.id)).toEqual(["new"]);
+    expect(Object.keys(saved.files)).toEqual(["f-new"]);
+    const backup = JSON.parse(await (await exportBackup()).text()) as { contents: BoardContent[] };
+    expect(backup.contents.find((c) => c.id === a.id)).toEqual({ id: a.id, pages: saved.pages, files: {} });
+    await deleteBoards([a.id]);
+  });
+
+  it("keeps the words of a lesson, also of one from before the search", async () => {
+    const a = await createBoard({ title: "חיפוש", student: "", subject: "" });
+    const { content } = (await getBoard(a.id))!;
+    const elements = [{ id: "m", type: "image", customData: { kind: "math", latex: "x^{2}=4" } }] as unknown as Page["elements"];
+    await saveBoardContent({ ...content, pages: [{ id: "p", elements }] });
+    const saved = (await db.boards.get(a.id))!;
+    expect(saved.text).toEqual(["x^2=4"]);
+
+    await db.boards.where("id").equals(a.id).modify((b) => void delete b.text);
+    await indexOldBoards();
+    expect(await db.boards.get(a.id)).toEqual(saved);
+    expect(await indexOldBoards()).toBe(0);
+
+    await saveBoardContent({ ...content, pages: [{ id: "p", elements, view: { scrollX: 5, scrollY: 0, zoom: 1 } }] }, { changed: false });
+    expect(await db.boards.get(a.id)).toEqual(saved); // a lesson that was only read isn't newer
+    await deleteBoards([a.id]);
+  });
+
   it("backup → delete everything → restore", async () => {
     const a = await createBoard({ title: "א", student: "", subject: "" });
     await createBoard({ title: "ב", student: "", subject: "" });
     const blob = await exportBackup();
 
-    await deleteBoard(a.id);
+    await deleteBoards([a.id]);
     await db.boards.clear();
     await db.contents.clear();
     expect(await listBoards()).toHaveLength(0);
@@ -215,7 +288,7 @@ describe("boards", () => {
     const text = await (await exportBackup()).text();
     await db.boards.update(own.id, { title: "עבודה חדשה", updatedAt: own.updatedAt + 1000 });
     const other = await createBoard({ title: "נמחק", student: "", subject: "" });
-    await deleteBoard(other.id);
+    await deleteBoards([other.id]);
 
     const plan = await planRestore(readBackup(text).backup);
     expect(plan.boards).toMatchObject({ added: [], older: [], newer: [{ id: own.id }] });

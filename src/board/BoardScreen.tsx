@@ -1,8 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Excalidraw,
   MainMenu,
-  hashElementsVersion,
 } from "@excalidraw/excalidraw";
 import type {
   AppState,
@@ -39,6 +38,7 @@ import { SnippetDialog } from "../library/SnippetDialog";
 import type { LibraryItem } from "../library/types";
 import { loadSetting, saveSetting } from "../settings";
 import { toolGroups, TOOLS } from "./tools";
+import { DeletedPages } from "./DeletedPages";
 import { PagesPanel } from "./PagesPanel";
 import { elementAtClientPoint, singleSelected } from "./sceneUtils";
 import { EquationEditor, type SubmitMode } from "../math/EquationEditor";
@@ -79,7 +79,7 @@ import { toggleTheme, useTheme } from "../theme/theme";
 import { askConfirm, askText, toast } from "../ui/dialogs";
 import type { MenuItem, MenuSection } from "../ui/Menu";
 import { CARRIED_KEYS, DEFAULT_APP_STATE, HIGHLIGHTER } from "./boardDefaults";
-import { customKind, isEditable, isKnownEmbed, isTypingTarget, renderEmbed, simTitle } from "./boardItems";
+import { contentKey, customKind, isEditable, isKnownEmbed, isTypingTarget, renderEmbed, simTitle } from "./boardItems";
 import { ContextBar } from "./ContextBar";
 import { contextActions } from "./contextActions";
 import { BoardWelcome } from "./BoardWelcome";
@@ -87,6 +87,7 @@ import { PenBar } from "./PenBar";
 import { PresentBar } from "./PresentBar";
 import { TopBar, type SaveState } from "./TopBar";
 import { usePresenting } from "./usePresenting";
+import { useBoardLock, type BoardLock } from "./useBoardLock";
 import { useRightEdge } from "./useRightEdge";
 import { useShortcuts } from "./useShortcuts";
 import { useTeacherWindow } from "./useTeacherWindow";
@@ -118,7 +119,33 @@ interface OpenTool {
   linked?: string;
 }
 
-export function BoardScreen({ boardId, onExit, onRestored }: { boardId: string; onExit: (studentId?: string) => void; onRestored: () => void }) {
+interface BoardProps {
+  boardId: string;
+  /** The page to open, from 1. */
+  page?: number;
+  onExit: (studentId?: string) => void;
+  onRestored: () => void;
+}
+
+/** A lesson is open in one tab at a time, so that two tabs never save over each other. */
+export function BoardScreen(props: BoardProps) {
+  const lock = useBoardLock(props.boardId);
+  if (lock.state === "waiting") return <div className="center-message">טוען…</div>;
+  if (lock.state === "elsewhere") {
+    return (
+      <div className="center-message">
+        <p>השיעור הזה פתוח בטאב או בחלון אחר.<br />כדי שהעבודה לא תידרס, הוא נפתח במקום אחד בכל פעם.</p>
+        <div className="button-row">
+          <button className="btn primary" onClick={lock.take}>העבר את השיעור לכאן</button>
+          <button className="btn" onClick={() => props.onExit()}>חזור למסך הבית</button>
+        </div>
+      </div>
+    );
+  }
+  return <Board {...props} lastSave={lock.lastSave} />;
+}
+
+function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: BoardProps & Pick<BoardLock, "lastSave">) {
   const [meta, setMeta] = useState<BoardMeta | null>(null);
   const [student, setStudent] = useState<Student | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -131,6 +158,7 @@ export function BoardScreen({ boardId, onExit, onRestored }: { boardId: string; 
   const contentRef = useRef<BoardContent | null>(null);
   const [pages, setPages] = useState<Page[]>([]);
   const [pageIndex, setPageIndex] = useState(0);
+  const [deletedOpen, setDeletedOpen] = useState(false);
   const pageIndexRef = useRef(0);
   pageIndexRef.current = pageIndex;
 
@@ -153,6 +181,8 @@ export function BoardScreen({ boardId, onExit, onRestored }: { boardId: string; 
   const [exporting, setExporting] = useState(false);
 
   const lastHashRef = useRef<number | null>(null);
+  const dirtyRef = useRef(false);
+  const writingRef = useRef<Promise<void>>(Promise.resolve());
   const saveTimerRef = useRef<number | undefined>(undefined);
   const carriedRef = useRef<Partial<AppState>>({});
   const highlighterPrevRef = useRef<Partial<AppState> | null>(null);
@@ -167,6 +197,7 @@ export function BoardScreen({ boardId, onExit, onRestored }: { boardId: string; 
       if (!board) return setNotFound(true);
       if (board.content.pages.length === 0) board.content.pages.push(newPage());
       contentRef.current = board.content;
+      setPageIndex(Math.min(Math.max(firstPage, 1), board.content.pages.length) - 1);
       setMeta(board.meta);
       if (board.meta.studentId) db.students.get(board.meta.studentId).then((s) => !cancelled && setStudent(s ?? null));
       setPages([...board.content.pages]);
@@ -198,46 +229,75 @@ export function BoardScreen({ boardId, onExit, onRestored }: { boardId: string; 
   useEffect(() => installSims(() => apiRef.current, setFocusSim), []);
 
   // ---------- saving ----------
-  /** Copies the live scene of the current page into contentRef. */
-  const captureCurrentPage = useCallback(() => {
+  /** Copies the live scene of the current page into contentRef. Says whether the page was only scrolled, or not even that. */
+  const captureCurrentPage = useCallback((): "same" | "view" | "changed" => {
     const api = apiRef.current;
     const content = contentRef.current;
-    if (!api || !content) return;
+    if (!api || !content) return "same";
     const page = content.pages[pageIndexRef.current];
-    if (!page) return;
+    if (!page) return "same";
     flushSims();
     flushGraphs();
+    const key = contentKey(api.getSceneElementsIncludingDeleted(), api.getFiles());
+    const before = JSON.stringify(page.view);
     const s = api.getAppState();
     page.elements = api.getSceneElements();
     page.view = { scrollX: s.scrollX, scrollY: s.scrollY, zoom: s.zoom.value, width: canvasRef.current?.clientWidth };
     content.files = { ...content.files, ...api.getFiles() };
     for (const key of CARRIED_KEYS) (carriedRef.current as Record<string, unknown>)[key] = s[key];
     if (highlighterPrevRef.current) Object.assign(carriedRef.current, highlighterPrevRef.current);
+    if (lastHashRef.current !== null && key !== lastHashRef.current) return "changed";
+    return JSON.stringify(page.view) === before ? "same" : "view";
   }, []);
 
-  const saveNow = useCallback(async () => {
+  /** Writes the lesson after the writes before it, so that waiting for the last one is waiting for all of them. */
+  const write = useCallback((content: BoardContent, changed: boolean, drawn?: Page) => {
+    if (changed) setSaveState("saving");
+    writingRef.current = writingRef.current.then(async () => {
+      try {
+        if (drawn) drawn.thumbnail = await makeThumbnail(drawn.elements, content.files);
+        await saveBoardContent(content, { changed });
+        if (!changed) return;
+        setPages([...content.pages]);
+        if (!dirtyRef.current) setSaveState("saved");
+      } catch (e) {
+        console.error(e);
+        dirtyRef.current ||= changed;
+        setSaveState("error");
+      }
+    });
+    return writingRef.current;
+  }, []);
+
+  /** Saves what isn't saved yet. The scene is read right away, before the canvas can change. */
+  const saveNow = useCallback((): Promise<void> => {
     window.clearTimeout(saveTimerRef.current);
     const content = contentRef.current;
-    if (!content) return;
-    captureCurrentPage();
-    setSaveState("saving");
-    try {
-      const page = content.pages[pageIndexRef.current];
-      if (page) page.thumbnail = await makeThumbnail(page.elements, content.files);
-      await saveBoardContent(content);
-      setPages([...content.pages]);
-      setSaveState("saved");
-    } catch (e) {
-      console.error(e);
-      setSaveState("error");
-    }
-  }, [captureCurrentPage]);
+    if (!content) return writingRef.current;
+    const captured = captureCurrentPage();
+    const changed = dirtyRef.current || captured === "changed";
+    if (!changed && captured === "same") return writingRef.current;
+    dirtyRef.current = false;
+    return write(content, changed, changed ? content.pages[pageIndexRef.current] : undefined);
+  }, [captureCurrentPage, write]);
 
   const scheduleSave = useCallback(() => {
+    dirtyRef.current = true;
     setSaveState("dirty");
     window.clearTimeout(saveTimerRef.current);
     saveTimerRef.current = window.setTimeout(saveNow, SAVE_DELAY);
   }, [saveNow]);
+
+  // Closing the lesson in any way, also with the browser's Back button. This runs before the canvas is taken down,
+  // because an empty canvas would be saved over the page.
+  useLayoutEffect(
+    () => () => {
+      window.clearTimeout(saveTimerRef.current);
+      lastSave(saveNow);
+      contentRef.current = null;
+    },
+    [saveNow, lastSave],
+  );
 
   // save when the tab is hidden/closed
   useEffect(() => {
@@ -255,9 +315,7 @@ export function BoardScreen({ boardId, onExit, onRestored }: { boardId: string; 
 
   const onChange = useCallback(
     (elements: readonly ExcalidrawElement[], appState: AppState, files: BinaryFiles) => {
-      const hash = hashElementsVersion(elements);
-      const fileCount = Object.keys(files).length;
-      const key = hash + fileCount * 7919;
+      const key = contentKey(elements, files);
       if (lastHashRef.current === null) {
         lastHashRef.current = key; // first render of a page — nothing changed yet
       } else if (key !== lastHashRef.current) {
@@ -323,9 +381,9 @@ export function BoardScreen({ boardId, onExit, onRestored }: { boardId: string; 
       }
       setPages([...content.pages]);
       setPageIndex(next);
-      await saveBoardContent(content);
+      await write(content, true);
     },
-    [saveNow],
+    [saveNow, write],
   );
 
   const addPage = () =>
@@ -339,21 +397,31 @@ export function BoardScreen({ boardId, onExit, onRestored }: { boardId: string; 
       pages.splice(cur + 1, 0, { ...newPage(), elements: src.elements, view: src.view, thumbnail: src.thumbnail });
       return cur + 1;
     });
+  /** The page goes to the trash of the lesson, unless it's empty. */
   const deletePage = async () => {
     if (pages.length <= 1) return;
-    const empty = !apiRef.current?.getSceneElements().length;
-    const ok =
-      empty ||
-      (await askConfirm({
-        title: `מחיקת עמוד ${pageIndex + 1}`,
-        message: "כל מה שכתוב בעמוד יימחק, ואי אפשר לשחזר אותו.",
-        action: "מחק את העמוד",
-        danger: true,
-      }));
-    if (!ok) return;
-    void mutatePages((pages, cur) => {
-      pages.splice(cur, 1);
+    let deleted: Page | null = null;
+    await mutatePages((pages, cur) => {
+      const [page] = pages.splice(cur, 1);
+      const content = contentRef.current!;
+      if (page.elements.some((el) => !el.isDeleted)) {
+        deleted = page;
+        content.trash = [{ page, index: cur, deletedAt: Date.now() }, ...(content.trash ?? [])];
+      }
       return Math.min(cur, pages.length - 1);
+    });
+    const id = (deleted as Page | null)?.id;
+    if (id) toast("העמוד נמחק.", "info", { label: "בטל", run: () => void restorePage(id) });
+  };
+  const restorePage = async (id: string) => {
+    const content = contentRef.current;
+    const found = content?.trash?.find((t) => t.page.id === id);
+    if (!content || !found) return;
+    await mutatePages((pages) => {
+      content.trash = content.trash!.filter((t) => t !== found);
+      const index = Math.min(found.index, pages.length);
+      pages.splice(index, 0, found.page);
+      return index;
     });
   };
   const movePage = (delta: -1 | 1) =>
@@ -780,7 +848,9 @@ export function BoardScreen({ boardId, onExit, onRestored }: { boardId: string; 
             onSelect={switchToPage}
             onAdd={addPage}
             onDuplicate={duplicatePage}
-            onDelete={deletePage}
+            onDelete={() => void deletePage()}
+            deletedCount={contentRef.current?.trash?.length ?? 0}
+            onDeleted={() => setDeletedOpen(true)}
             onMove={movePage}
           />
         )}
@@ -801,7 +871,7 @@ export function BoardScreen({ boardId, onExit, onRestored }: { boardId: string; 
               canvasActions: { loadScene: false, saveToActiveFile: false, export: false },
             }}
           >
-            <BoardWelcome onEquation={() => openEquationEditor()} onParagraph={() => openParagraphEditor()} onGraph={addGraph} onProbability={() => setProbDialog({})} />
+            {!editor && <BoardWelcome onEquation={() => openEquationEditor()} onParagraph={() => openParagraphEditor()} onGraph={addGraph} onProbability={() => setProbDialog({})} />}
             <MainMenu>
               <MainMenu.DefaultItems.SaveAsImage />
               <MainMenu.DefaultItems.ClearCanvas />
@@ -911,6 +981,16 @@ export function BoardScreen({ boardId, onExit, onRestored }: { boardId: string; 
       )}
 
       {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} onRestored={afterRestore} />}
+      {deletedOpen && (
+        <DeletedPages
+          pages={contentRef.current?.trash ?? []}
+          onClose={() => setDeletedOpen(false)}
+          onRestore={(id) => {
+            setDeletedOpen(false);
+            void restorePage(id);
+          }}
+        />
+      )}
       {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
       {focusSim && <SimFocus id={focusSim} title={simTitle(api, focusSim)} onClose={() => setFocusSim(null)} />}
       {focusGraph && <GraphFocus {...focusGraph} onClose={() => setFocusGraph(null)} />}

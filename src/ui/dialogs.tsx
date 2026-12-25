@@ -21,7 +21,11 @@ type Request =
   | { kind: "prompt"; options: PromptOptions; resolve: (v: string | null) => void };
 
 let show: ((r: Request) => void) | null = null;
-let pushToast: ((text: string, kind: "info" | "error") => void) | null = null;
+interface ToastAction {
+  label: string;
+  run: () => void;
+}
+let pushToast: ((text: string, kind: "info" | "error", action?: ToastAction) => void) | null = null;
 
 export const askConfirm = (options: ConfirmOptions) =>
   new Promise<boolean>((resolve) => (show ? show({ kind: "confirm", options, resolve }) : resolve(false)));
@@ -29,22 +33,22 @@ export const askConfirm = (options: ConfirmOptions) =>
 export const askText = (options: PromptOptions) =>
   new Promise<string | null>((resolve) => (show ? show({ kind: "prompt", options, resolve }) : resolve(null)));
 
-export const toast = (text: string, kind: "info" | "error" = "info") => pushToast?.(text, kind);
+export const toast = (text: string, kind: "info" | "error" = "info", action?: ToastAction) => pushToast?.(text, kind, action);
 
 export function DialogHost() {
   const [request, setRequest] = useState<Request | null>(null);
   const [value, setValue] = useState("");
-  const [toasts, setToasts] = useState<{ id: number; text: string; kind: "info" | "error" }[]>([]);
+  const [toasts, setToasts] = useState<{ id: number; text: string; kind: "info" | "error"; action?: ToastAction }[]>([]);
 
   useEffect(() => {
     show = (r) => {
       if (r.kind === "prompt") setValue(r.options.initial ?? "");
       setRequest(r);
     };
-    pushToast = (text, kind) => {
+    pushToast = (text, kind, action) => {
       const id = Date.now() + Math.random();
-      setToasts((t) => [...t, { id, text, kind }]);
-      setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), kind === "error" ? 8000 : 4500);
+      setToasts((t) => [...t, { id, text, kind, action }]);
+      setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), kind === "error" || action ? 8000 : 4500);
     };
     return () => {
       show = null;
@@ -87,7 +91,19 @@ export function DialogHost() {
       )}
       <div className="toasts" role="status" aria-live="polite">
         {toasts.map((t) => (
-          <div key={t.id} className={`toast ${t.kind}`}>{t.text}</div>
+          <div key={t.id} className={`toast ${t.kind}`}>
+            {t.text}
+            {t.action && (
+              <button
+                onClick={() => {
+                  t.action!.run();
+                  setToasts((list) => list.filter((x) => x.id !== t.id));
+                }}
+              >
+                {t.action.label}
+              </button>
+            )}
+          </div>
         ))}
       </div>
     </>

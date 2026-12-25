@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { deleteBoard, duplicateBoard, getBoard, type BoardMeta } from "../storage/db";
-import { askConfirm, toast } from "../ui/dialogs";
+import { duplicateBoard, getBoard, trashBoard, untrashBoard, type BoardMeta } from "../storage/db";
+import type { TextMatch } from "../storage/searchText";
+import { toast } from "../ui/dialogs";
 import { Icon } from "../ui/icons";
 
 export const formatDate = (t: number) =>
@@ -9,6 +10,7 @@ export const formatDate = (t: number) =>
 /** Cards of lessons or templates, with their actions. */
 export function LessonGrid({
   boards,
+  matches,
   showStudent = true,
   onOpen,
   onEdit,
@@ -16,8 +18,10 @@ export function LessonGrid({
   onChanged,
 }: {
   boards: BoardMeta[];
+  /** Where the searched words are, for lessons that were found by what is written in them. */
+  matches?: Map<string, TextMatch>;
   showStudent?: boolean;
-  onOpen: (id: string) => void;
+  onOpen: (id: string, page?: number) => void;
   onEdit: (board: BoardMeta) => void;
   onUseTemplate?: (board: BoardMeta) => void;
   onChanged: () => void;
@@ -25,16 +29,9 @@ export function LessonGrid({
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const onDelete = async (b: BoardMeta) => {
-    const kind = b.isTemplate ? "התבנית" : "השיעור";
-    const ok = await askConfirm({
-      title: `מחיקת ${kind} "${b.title}"`,
-      message: `${b.pageCount} עמודים יימחקו, ואי אפשר לשחזר אותם בלי קובץ גיבוי.`,
-      action: `מחק את ${kind}`,
-      danger: true,
-    });
-    if (!ok) return;
-    await deleteBoard(b.id);
+    await trashBoard(b.id);
     onChanged();
+    toast(`"${b.title}" הועבר לסל המיחזור.`, "info", { label: "בטל", run: () => void untrashBoard(b.id).then(onChanged) });
   };
 
   const onExportPdf = async (b: BoardMeta) => {
@@ -61,6 +58,11 @@ export function LessonGrid({
             <h3 onClick={() => onOpen(b.id)}>{b.title}</h3>
             <p className="muted">{[showStudent && b.student, b.subject].filter(Boolean).join(" · ") || " "}</p>
             <p className="muted small">{b.pageCount === 1 ? "עמוד אחד" : `${b.pageCount} עמודים`} · עודכן {formatDate(b.updatedAt)}</p>
+            {matches?.has(b.id) && (
+              <button className="text-match" onClick={() => onOpen(b.id, matches.get(b.id)!.page + 1)} title="פתח בעמוד הזה">
+                <b>עמוד {matches.get(b.id)!.page + 1}</b> <bdi>{matches.get(b.id)!.line}</bdi>
+              </button>
+            )}
             {b.isTemplate && onUseTemplate && (
               <button className="btn small primary use-template" onClick={() => onUseTemplate(b)}>
                 <Icon name="plus" size={16} /> שיעור מהתבנית
@@ -71,7 +73,7 @@ export function LessonGrid({
             <button className="icon-btn" onClick={() => onEdit(b)} title="ערוך פרטים" aria-label="ערוך פרטים"><Icon name="edit" size={16} /></button>
             <button className="icon-btn" onClick={() => onExportPdf(b)} disabled={busyId === b.id} title="הורד PDF" aria-label="הורד PDF"><Icon name="download" size={16} /></button>
             <button className="icon-btn" onClick={() => duplicateBoard(b.id).then(onChanged)} title="שכפל" aria-label="שכפל"><Icon name="copy" size={16} /></button>
-            <button className="icon-btn danger" onClick={() => onDelete(b)} title="מחק" aria-label="מחק"><Icon name="trash" size={16} /></button>
+            <button className="icon-btn danger" onClick={() => onDelete(b)} title="העבר לסל המיחזור" aria-label="מחק"><Icon name="trash" size={16} /></button>
           </div>
         </article>
       ))}
