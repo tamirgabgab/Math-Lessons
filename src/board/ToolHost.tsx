@@ -5,6 +5,11 @@ import { BinomialPanel, GrowthPanel, SequencePanel, TablePanel, TrianglePanel, V
 import { GaussPanel, GeometryPanel, SolidsPanel, UnitCirclePanel } from "../draw/FigurePanels";
 import { ProofPanel } from "../draw/ProofPanel";
 import { RelatedPanel } from "../investigate/RelatedPanel";
+import { EpsilonPanel } from "../analysis/ui/EpsilonPanel";
+import { IntegralPanel } from "../analysis/ui/IntegralPanel";
+import { RiemannPanel } from "../analysis/ui/RiemannPanel";
+import { SeriesPanel } from "../analysis/ui/SeriesPanel";
+import { TaylorPanel } from "../analysis/ui/TaylorPanel";
 import { CountingPanel } from "../stats/ui/CountingPanel";
 import { DistributionPanel } from "../stats/ui/DistributionPanel";
 import type { ToolProps } from "./boardActions";
@@ -24,6 +29,11 @@ const PANELS: Partial<Record<ToolId, ComponentType<ToolProps>>> = {
   table: TablePanel,
   growth: GrowthPanel,
   vectors: VectorsPanel,
+  series: SeriesPanel,
+  epsilon: EpsilonPanel,
+  taylor: TaylorPanel,
+  integral: IntegralPanel,
+  riemann: RiemannPanel,
   distribution: DistributionPanel,
   counting: CountingPanel,
 };

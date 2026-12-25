@@ -1,0 +1,36 @@
+import { useState } from "react";
+import { useKept } from "../../draw/ui";
+import { MathInput } from "../../math/MathInput";
+
+/** A formula field that starts from the selected equation when it fits the tool. */
+export function useFormula(key: string, example: string, selected: string | undefined, accepts: (latex: string) => void) {
+  const [kept, setKept] = useKept(key, example);
+  const [latex, setLatex] = useState(() => {
+    if (!selected) return kept;
+    try {
+      accepts(selected);
+      return selected;
+    } catch {
+      return kept;
+    }
+  });
+  const set = (next: string) => {
+    setLatex(next);
+    setKept(next);
+  };
+  const field = (label: string, examples: readonly (readonly [string, string])[] = []) => (
+    <>
+      <div className="field">
+        <span>{label}</span>
+        <MathInput label={label} value={latex} onChange={set} />
+      </div>
+      {examples.length > 0 && (
+        <div className="tool-row">
+          <span className="muted small">דוגמאות:</span>
+          {examples.map(([name, value]) => <button key={name} type="button" className="chip-btn" onClick={() => set(value)}><bdi dir={/[א-ת]/.test(name) ? "rtl" : "ltr"}>{name}</bdi></button>)}
+        </div>
+      )}
+    </>
+  );
+  return [latex, field] as const;
+}

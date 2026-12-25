@@ -1,3 +1,5 @@
+import { useMemo } from "react";
+import { describe, discontinuities } from "../analysis/points";
 import type { ToolProps } from "../board/boardActions";
 import { AnswerList } from "../ui/AnswerList";
 import { ToolPanel } from "../ui/ToolPanel";
@@ -10,6 +12,7 @@ const TABLE_SIZE = 20;
 export function InvestigatePanel({ board, onClose, selected }: ToolProps) {
   const { latex, status, form } = useFunction(selected);
   const result = status.kind === "done" ? status.result : null;
+  const breaks = useMemo(() => (result ? discontinuities(result.f.expr, result.f.v, -50, 50).slice(0, 8) : []), [result]);
 
   return (
     <ToolPanel title="חוקר הפונקציות" onClose={onClose}>
@@ -28,6 +31,12 @@ export function InvestigatePanel({ board, onClose, selected }: ToolProps) {
             </div>
           </section>
           <AnswerList title="שלבי החקירה" answers={result.rows} board={board} resetKey={result} />
+          {breaks.length > 0 && (
+            <details className="tool-details">
+              <summary>מיון נקודות אי-רציפות</summary>
+              <AnswerList title="סוגי אי-הרציפות" answers={breaks.map((d, i) => ({ id: String(i), title: `נקודה ${i + 1}`, answer: describe(d), verified: d.kind !== "unknown" }))} board={board} resetKey={result} />
+            </details>
+          )}
         </>
       )}
     </ToolPanel>

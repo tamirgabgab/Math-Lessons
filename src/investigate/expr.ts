@@ -31,7 +31,7 @@ export function bin(op: "+" | "-" | "*" | "/" | "^", a: Expr, b: Expr): Expr {
 // ---------- reading ----------
 
 const SUP: Record<string, string> = { "⁰": "0", "¹": "1", "²": "2", "³": "3", "⁴": "4", "⁵": "5", "⁶": "6", "⁷": "7", "⁸": "8", "⁹": "9", "⁻": "-" };
-const FUNCTIONS = new Set(["sin", "cos", "tan", "cot", "asin", "acos", "atan", "sinh", "cosh", "tanh", "ln", "lg", "log", "sqrt", "cbrt", "nroot", "abs", "exp", "sgn"]);
+const FUNCTIONS = new Set(["sin", "cos", "tan", "cot", "asin", "acos", "atan", "sinh", "cosh", "tanh", "ln", "lg", "log", "sqrt", "cbrt", "nroot", "abs", "exp", "sgn", "fact", "nCr"]);
 const ALIASES: Record<string, string> = { arcsin: "asin", arccos: "acos", arctan: "atan" };
 
 type Token = { t: "num" | "id" | "op" | "sup"; v: string };
@@ -103,7 +103,11 @@ export function parseExpr(source: string): Expr {
     return power();
   };
   const power = (): Expr => {
-    const base = atom();
+    let base = atom();
+    while (isOp("!")) {
+      i++;
+      base = call("fact", base);
+    }
     if (tokens[i]?.t === "sup") return bin("^", base, num(Number(tokens[i++].v)));
     if (isOp("^")) {
       i++;
@@ -197,10 +201,20 @@ export function evaluate(e: Expr, env: Env): number {
         case "abs": return Math.abs(x);
         case "exp": return Math.exp(x);
         case "sgn": return x === 0 ? NaN : Math.sign(x);
+        case "fact": return factorial(x);
+        case "nCr": return Math.round(factorial(x) / (factorial(y) * factorial(x - y)));
       }
       return NaN;
     }
   }
+}
+
+/** Only whole numbers: the board never means the gamma function by "!". */
+export function factorial(n: number): number {
+  if (n < 0 || !Number.isInteger(n)) return NaN;
+  let out = 1;
+  for (let i = 2; i <= n && Number.isFinite(out); i++) out *= i;
+  return out;
 }
 
 export const isConstant = (e: Expr, v: string): boolean =>
@@ -303,6 +317,18 @@ const LATEX_FN: Record<string, string> = {
 };
 const number = (v: number) => (Math.abs(v) < 1e-6 && v !== 0 ? v.toFixed(12) : String(Number(v.toPrecision(12))));
 
+let notebook = false;
+/** LaTeX as it is written by hand: sin²x and ln x, without the parentheses Desmos needs. */
+export function toNotebook(e: Expr): string {
+  notebook = true;
+  try {
+    return toLatex(e);
+  } finally {
+    notebook = false;
+  }
+}
+const BARE = /\\(sin|cos|tan|cot|arcsin|arccos|arctan|sinh|cosh|tanh|ln|log)(\^\{\d+\})? [a-zA-Z]$/;
+
 /** LaTeX that both MathJax and Desmos read. */
 export function toLatex(e: Expr): string {
   // 1: sum, 2: product, 3: power base
@@ -319,10 +345,13 @@ export function toLatex(e: Expr): string {
       return `-${wrap(e.a, 2)}`;
     case "bin": {
       if (e.op === "/") return `\\frac{${toLatex(e.a)}}{${toLatex(e.b)}}`;
+      if (notebook && e.op === "^" && e.a.t === "call" && LATEX_FN[e.a.fn] && e.b.t === "num" && Number.isInteger(e.b.v) && e.b.v > 1) return named(e.a, `^{${e.b.v}}`);
       if (e.op === "^") return `${e.a.t === "var" || e.a.t === "const" || (e.a.t === "num" && e.a.v >= 0) ? toLatex(e.a) : `\\left(${toLatex(e.a)}\\right)`}^{${toLatex(e.b)}}`;
       if (e.op === "*") {
+        const a = wrap(e.a, 2);
         const b = wrap(e.b, 2);
-        return `${wrap(e.a, 2)}${/^[\d.]/.test(b) || /^\\frac/.test(b) ? " \\cdot " : " "}${b}`;
+        if (notebook && BARE.test(a) && !/^\\(sin|cos|tan|cot|arc|ln|log)/.test(b)) return `${a} \\cdot ${b}`;
+        return `${a}${/^[\d.]/.test(b) || /^\\frac/.test(b) ? " \\cdot " : " "}${b}`;
       }
       return `${toLatex(e.a)}${e.op}${wrap(e.b, e.op === "-" || e.b.t === "neg" || e.b.t === "num" ? 2 : 1)}`;
     }
@@ -333,10 +362,18 @@ export function toLatex(e: Expr): string {
       if (e.fn === "nroot") return `\\sqrt[${y}]{${x}}`;
       if (e.fn === "abs") return `\\left|${x}\\right|`;
       if (e.fn === "exp") return `e^{${x}}`;
+      if (e.fn === "fact") return `${level(e.args[0]) === 4 && e.args[0].t !== "call" ? x : `\\left(${x}\\right)`}!`;
+      if (e.fn === "nCr") return `\\binom{${x}}{${y}}`;
+      if (e.fn === "ln" && e.args[0].t === "call" && e.args[0].fn === "abs") return `\\ln${x}`;
       if (e.fn === "log") return y === undefined ? `\\ln\\left(${x}\\right)` : `\\log_{${x}}\\left(${y}\\right)`;
-      return `${LATEX_FN[e.fn] ?? e.fn}\\left(${x}\\right)`;
+      return named(e, "");
     }
   }
+}
+
+function named(e: Extract<Expr, { t: "call" }>, power: string): string {
+  const x = toLatex(e.args[0]);
+  return `${LATEX_FN[e.fn] ?? e.fn}${power}${notebook && e.args[0].t === "var" ? ` ${x}` : `\\left(${x}\\right)`}`;
 }
 
 export function hasTrig(e: Expr): boolean {
