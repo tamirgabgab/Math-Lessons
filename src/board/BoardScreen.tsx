@@ -14,7 +14,6 @@ import type {
   ExcalidrawElement,
   ExcalidrawImageElement,
 } from "@excalidraw/excalidraw/element/types";
-import "@excalidraw/excalidraw/index.css";
 import "./excalidrawSetup";
 
 import {

@@ -40,6 +40,7 @@ Two released versions of the app both used schema number 2: the October 2026 sit
 Templates are boards with `isTemplate: true`. Backup and restore is a JSON dump of all tables (files of versions 1 and 2 still load, old snippets included). `backupFile.ts` (pure) checks a file and compares it with this computer; `RestoreDialog` shows the result, and a record that is newer here is replaced only when the teacher asks. Per-browser preferences are in `settings.ts` (localStorage).
 
 **Board (`board/BoardScreen.tsx`).**
+- `BoardScreen` holds the state, saving, pages and insertions. Around it: `TopBar`, `PresentBar` and `BoardWelcome` (what is shown), `useShortcuts`, `usePresenting`, `useRightEdge` and `useTeacherWindow` (behaviour), `contextActions.ts` (buttons of the selected item), `boardItems.ts` and `boardDefaults.ts`.
 - Each page is its own Excalidraw scene. The `<Excalidraw key={page.id}>` remounts on every page switch, so `initialData` is only read at mount.
 - Before switching, `saveNow()` copies the live scene into `contentRef`. The API is set to `null` while remounting so nothing reads the old scene.
 - Autosave is debounced from `onChange`, which compares `hashElementsVersion`.
@@ -113,6 +114,8 @@ Templates are boards with `isTemplate: true`. Backup and restore is a JSON dump 
 
 ## Gotchas
 
+- Excalidraw's stylesheet is imported in `main.tsx`, before `app.css`, which overrides it. With the lazy board it would load last and win.
+- A paragraph's font must be one that is installed on the computer: an SVG picture can't load a web font, so its text would come out wider than was measured.
 - GeoGebra and Desmos load from the internet. Drawing and equations work offline.
 - `public/desmos.html` holds the owner's Desmos API key as the default (HANDOFF.md, section 3: a client-side key is visible anyway). A key in `localStorage["math-lessons:desmosApiKey"]` (settings dialog) replaces it. Don't copy the key into other files or into docs. The Desmos UI has no Hebrew. `Calculator3D.asyncScreenshot` throws, so `desmos.html` falls back to `screenshot()`, which keeps the dark colours and is inverted there.
 - Under 500px of height Excalidraw switches to its phone layout and its buttons move. `.canvas-wrap > .excalidraw` therefore has a minimum height, and an open editor covers its bottom part (`viewBox` accounts for this).
