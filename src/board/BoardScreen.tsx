@@ -4,7 +4,6 @@ import {
   Excalidraw,
   FONT_FAMILY,
   MainMenu,
-  WelcomeScreen,
   hashElementsVersion,
 } from "@excalidraw/excalidraw";
 import type {
@@ -36,7 +35,7 @@ import {
   type Page,
   type Student,
 } from "../storage/db";
-import { DEFAULT_PROFILE, PROFILE_LIST, PROFILES, type ProfileId, type ToolId } from "../profiles/profiles";
+import { DEFAULT_PROFILE, PROFILES, type ProfileId, type ToolId } from "../profiles/profiles";
 import { SettingsDialog } from "../home/SettingsDialog";
 import { KnowledgePanel } from "../library/KnowledgePanel";
 import { SnippetDialog } from "../library/SnippetDialog";
@@ -89,12 +88,13 @@ import type { Skeleton } from "../probability/shapes";
 import { makeThumbnail } from "../export/snapshots";
 import { exportBoardPdf } from "../export/exportPdf";
 import { toggleTheme, useTheme } from "../theme/theme";
-import { ThemeSwitch } from "../theme/ThemeSwitch";
 import { askConfirm, askText, toast } from "../ui/dialogs";
-import { Icon, SigmaIcon } from "../ui/icons";
-import { Menu, type MenuItem, type MenuSection } from "../ui/Menu";
+import type { MenuItem, MenuSection } from "../ui/Menu";
 import { ContextBar, type ContextAction } from "./ContextBar";
+import { BoardWelcome } from "./BoardWelcome";
 import { PenBar } from "./PenBar";
+import { PresentBar } from "./PresentBar";
+import { TopBar, type SaveState } from "./TopBar";
 import type { BoardActions, FigureSource } from "./boardActions";
 import { hasPanel, ToolHost } from "./ToolHost";
 import { upsertSvg } from "./svgElement";
@@ -104,8 +104,6 @@ import { ShortcutsDialog } from "./ShortcutsDialog";
 import { getPhotoData, insertPicture, newPhotos, setPhotoColors } from "./photoActions";
 import { PdfDialog } from "../pdf/PdfDialog";
 import { boardChannel, openTeacherWindow, type BoardState, type ToBoard, type ToTeacher } from "../teacher/channel";
-
-type SaveState = "saved" | "dirty" | "saving" | "error";
 
 /** Clean, "math notebook" defaults instead of Excalidraw's hand-drawn look. */
 const DEFAULT_APP_STATE: Partial<AppState> = {
@@ -1009,79 +1007,29 @@ export function BoardScreen({ boardId, onExit, onRestored }: { boardId: string; 
   return (
     <div className={`board-screen ${presenting ? "presenting" : ""}`}>
       {!presenting && (
-        <header className="topbar">
-          <div className="topbar-group">
-            <button className="icon-btn" onClick={exit} title={student ? `חזרה אל ${student.name}` : "חזרה למסך הבית"} aria-label="חזרה"><Icon name="back" /></button>
-            <input
-              className="title-input"
-              defaultValue={meta.title}
-              key={meta.title}
-              onBlur={(e) => renameBoard(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
-              aria-label="שם השיעור"
-            />
-            <Menu
-              title="פרופיל השיעור"
-              className="chip chip-menu"
-              button={[student?.name, PROFILES[profileId].short].filter(Boolean).join(" · ")}
-              sections={[
-                {
-                  title: "פרופיל לשיעור הזה בלבד",
-                  items: PROFILE_LIST.map((p) => ({ id: p.id, label: p.title, icon: p.id === profileId ? "check" : "book", onSelect: () => void setLessonProfile(p.id) })),
-                },
-              ]}
-            />
-            {meta.isTemplate && <span className="template-badge">תבנית</span>}
-            <SaveIndicator state={saveState} />
-          </div>
-
-          <div className="topbar-group tools">
-            <button className="tool-btn" onClick={() => openEquationEditor()} title="משוואה (M)">
-              <SigmaIcon /> <span className="tool-label">משוואה</span>
-            </button>
-            <button className="tool-btn" onClick={() => openParagraphEditor()} title="פסקה עם נוסחאות (Alt+T)">
-              <Icon name="text" /> <span className="tool-label">פסקה</span>
-            </button>
-            <Menu
-              title="גרף (Alt+G)"
-              button={<><Icon name="graph" /> <span className="tool-label">גרף</span></>}
-              sections={[{ items: graphItems }]}
-            />
-            <Menu
-              title="כלים"
-              button={<><Icon name="tools" /> <span className="tool-label">כלים</span></>}
-              wide
-              search="חיפוש כלי"
-              sections={toolSections}
-            />
-          </div>
-
-          <div className="topbar-group end">
-            <button className={`tool-btn ${panelOpen && !tool ? "on" : ""}`} aria-pressed={panelOpen && !tool} onClick={toggleKnowledge} title="נוסחאות, משפטים ושיטות (Ctrl+K)">
-              <Icon name="book" /> <span className="tool-label">ידע</span>
-            </button>
-            <ThemeSwitch />
-            <button className="icon-btn" onClick={() => void exportPdf()} disabled={exporting} title={exporting ? "מכין את ה-PDF…" : "הורד PDF לתלמיד, כל העמודים על רקע לבן"} aria-label="הורד PDF"><Icon name="download" /></button>
-            <Menu
-              title="עוד פעולות"
-              className="icon-btn"
-              button={<Icon name="more" />}
-              sections={[
-                {
-                  items: [
-                    { id: "import", icon: "upload", label: "ייבא שאלה מ-PDF", description: "סימון שאלה מתוך קובץ במחשב", onSelect: () => setPdfOpen(true) },
-                    ...(loadSetting("teacherWindow") ? [{ id: "teacher", icon: "window" as const, label: "פתח חלון מורה", description: "פאנל, תשובות והערות. ב-Zoom משתפים רק את חלון הלוח", onSelect: showTeacherWindow }] : []),
-                    ...(meta.isTemplate ? [] : [{ id: "tpl", icon: "star" as const, label: "שמור כתבנית", description: "עותק לשימוש חוזר", onSelect: saveTemplate }]),
-                  ],
-                },
-                { items: [{ id: "settings", icon: "settings", label: "הגדרות", onSelect: () => setSettingsOpen(true) }, { id: "keys", icon: "keyboard", label: "קיצורי מקלדת", shortcut: "?", onSelect: () => setShortcutsOpen(true) }] },
-              ]}
-            />
-            <button className="btn primary" onClick={() => void togglePresenting(true)} title="מסך מלא בלי סרגלים, לשיתוף מסך. Alt+C: לוח נקי בתוך החלון">
-              <Icon name="present" /> <span className="tool-label">הצג</span>
-            </button>
-          </div>
-        </header>
+        <TopBar
+          meta={meta}
+          student={student}
+          profileId={profileId}
+          saveState={saveState}
+          exporting={exporting}
+          knowledgeOpen={panelOpen && !tool}
+          graphItems={graphItems}
+          toolSections={toolSections}
+          onExit={() => void exit()}
+          onRename={(title) => void renameBoard(title)}
+          onProfile={(id) => void setLessonProfile(id)}
+          onEquation={() => openEquationEditor()}
+          onParagraph={() => openParagraphEditor()}
+          onKnowledge={toggleKnowledge}
+          onPdf={() => void exportPdf()}
+          onImport={() => setPdfOpen(true)}
+          onTeacher={showTeacherWindow}
+          onTemplate={() => void saveTemplate()}
+          onSettings={() => setSettingsOpen(true)}
+          onShortcuts={() => setShortcutsOpen(true)}
+          onPresent={() => void togglePresenting(true)}
+        />
       )}
 
       <div className={`board-body ${docked ? (shownTool ? "split with-tool" : "split") : ""}`}>
@@ -1113,28 +1061,7 @@ export function BoardScreen({ boardId, onExit, onRestored }: { boardId: string; 
               canvasActions: { loadScene: false, saveToActiveFile: false, export: false },
             }}
           >
-            <WelcomeScreen>
-              <WelcomeScreen.Center>
-                <WelcomeScreen.Center.Heading>מה נוסיף לעמוד?</WelcomeScreen.Center.Heading>
-                <WelcomeScreen.Center.Menu>
-                  <WelcomeScreen.Center.MenuItem onSelect={() => openEquationEditor()} shortcut="M" icon={<SigmaIcon />}>
-                    משוואה
-                  </WelcomeScreen.Center.MenuItem>
-                  <WelcomeScreen.Center.MenuItem onSelect={() => openParagraphEditor()} shortcut="Alt+T" icon={<Icon name="text" />}>
-                    פסקה עם נוסחאות
-                  </WelcomeScreen.Center.MenuItem>
-                  <WelcomeScreen.Center.MenuItem onSelect={() => addGraph("graphing")} shortcut="Alt+G" icon={<Icon name="graph" />}>
-                    גרף ומערכת צירים
-                  </WelcomeScreen.Center.MenuItem>
-                  <WelcomeScreen.Center.MenuItem onSelect={() => addGraph("3d")} shortcut="Alt+3" icon={<Icon name="cube" />}>
-                    גרף תלת-ממדי
-                  </WelcomeScreen.Center.MenuItem>
-                  <WelcomeScreen.Center.MenuItem onSelect={() => setProbDialog({})} shortcut="Alt+P" icon={<Icon name="tree" />}>
-                    עץ הסתברויות, דיאגרמת ון וטבלה
-                  </WelcomeScreen.Center.MenuItem>
-                </WelcomeScreen.Center.Menu>
-              </WelcomeScreen.Center>
-            </WelcomeScreen>
+            <BoardWelcome onEquation={() => openEquationEditor()} onParagraph={() => openParagraphEditor()} onGraph={addGraph} onProbability={() => setProbDialog({})} />
             <MainMenu>
               <MainMenu.DefaultItems.SaveAsImage />
               <MainMenu.DefaultItems.ClearCanvas />
@@ -1152,19 +1079,18 @@ export function BoardScreen({ boardId, onExit, onRestored }: { boardId: string; 
             onLaser={() => api?.setActiveTool({ type: "laser" })}
           >
             {presenting && (
-              <>
-                <span className="divider" />
-                <button className="icon-btn" onClick={() => openEquationEditor()} title="משוואה (M)" aria-label="משוואה"><SigmaIcon /></button>
-                <Menu title="גרף (Alt+G)" className="icon-btn" button={<Icon name="graph" />} sections={[{ items: graphItems }]} />
-                <Menu title="כלים" className={`icon-btn ${shownTool ? "on" : ""}`} button={<Icon name="tools" />} wide search="חיפוש כלי" sections={toolSections} />
-                <button className={`icon-btn ${panelShown && !shownTool ? "on" : ""}`} aria-pressed={panelShown && !shownTool} onClick={toggleKnowledge} title="נוסחאות, משפטים ושיטות (Ctrl+K)" aria-label="ידע"><Icon name="book" /></button>
-                <span className="divider" />
-                <button className="icon-btn" onClick={() => switchToPage(pageIndex - 1)} disabled={pageIndex === 0} title="עמוד קודם (PageUp)" aria-label="עמוד קודם"><Icon name="back" /></button>
-                <span className="page-indicator">{pageIndex + 1} מתוך {pages.length}</span>
-                <button className="icon-btn" onClick={() => switchToPage(pageIndex + 1)} disabled={pageIndex === pages.length - 1} title="עמוד הבא (PageDown)" aria-label="עמוד הבא"><Icon name="forward" /></button>
-                <span className="divider" />
-                <button className="btn small" onClick={() => void togglePresenting(false)} title="חזרה לכל הסרגלים (Alt+C)">סיים הצגה</button>
-              </>
+              <PresentBar
+                pageIndex={pageIndex}
+                pageCount={pages.length}
+                toolOpen={shownTool !== null}
+                knowledgeOpen={knowledgeShown}
+                graphItems={graphItems}
+                toolSections={toolSections}
+                onEquation={() => openEquationEditor()}
+                onKnowledge={toggleKnowledge}
+                onPage={(index) => void switchToPage(index)}
+                onStop={() => void togglePresenting(false)}
+              />
             )}
           </PenBar>
         </div>
@@ -1244,9 +1170,4 @@ export function BoardScreen({ boardId, onExit, onRestored }: { boardId: string; 
 
     </div>
   );
-}
-
-function SaveIndicator({ state }: { state: SaveState }) {
-  const text = { saved: "נשמר", dirty: "שומר…", saving: "שומר…", error: "השמירה נכשלה" }[state];
-  return <span className={`save-indicator ${state}`}>{text}</span>;
 }
