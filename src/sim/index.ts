@@ -19,7 +19,9 @@ import { powerSim } from "./powerSim";
 import { riemannSim } from "./riemann";
 import { secant } from "./secant";
 import { sequence } from "./sequence";
+import { slope } from "./slope";
 import { solid } from "./solid";
+import { spring } from "./spring";
 import { sumSim } from "./sum";
 import { ltr, text } from "./svg";
 import { lagrangeSim, levelSim } from "./surfaces";
@@ -41,6 +43,7 @@ export const SIMS = {
   coverage, power: powerSim,
   projection, det: detSim, "linear-map": linearMap, eigen: eigenSim,
   level: levelSim, lagrange: lagrangeSim, sweep,
+  slope, spring,
 } as unknown as Record<SimId, Sim<SimState>>;
 export const SIM_LIST = Object.values(SIMS);
 
@@ -50,6 +53,7 @@ export const SIM_GROUPS: { title: string; sims: SimId[] }[] = [
   { title: "אינטגרלים", sims: ["riemann", "ftc", "solid"] },
   { title: "סדרות וטורים", sims: ["sequence", "cobweb", "integral-test"] },
   { title: "שני משתנים", sims: ["level", "lagrange", "sweep"] },
+  { title: "משוואות דיפרנציאליות", sims: ["slope", "spring"] },
   { title: "הסתברות", sims: ["trials", "bayes", "poisson", "normal", "sum", "bounds", "clt"] },
   { title: "סטטיסטיקה", sims: ["coverage", "power"] },
   { title: "וקטורים ולינארית", sims: ["projection", "det", "linear-map", "eigen"] },
@@ -180,6 +184,20 @@ export const CARD_SIMS: Record<string, { sim: SimId; state?: SimState }> = {
   "mi.double/horizontal": { sim: "sweep", state: { order: "y" } },
   "mi.double/bounds": { sim: "sweep" },
   "mi.double/swap": { sim: "sweep", state: { order: "y" } },
+  "de.basics/field": { sim: "slope" },
+  "de.basics/general": { sim: "slope", state: { f: "2x", x: 1, y: 1.5, left: -3, right: 3, low: -2, high: 4 } },
+  "de.basics/euler": { sim: "slope", state: { show: "euler" } },
+  "de.existence/theorem": { sim: "slope", state: { f: "x^2+y^2", x: 0, y: 0, left: -2, right: 2, low: -2, high: 2 } },
+  "de.existence/no-crossing": { sim: "slope", state: { f: "y(1-y)", x: 0, y: 0.5, left: -4, right: 4, low: -1, high: 2 } },
+  "de.existence/not-unique": { sim: "slope", state: { f: "3\\sqrt[3]{y^2}", x: 0, y: 0, left: -2, right: 2, low: -2, high: 2 } },
+  "de.existence/blow-up": { sim: "slope", state: { f: "y^2", x: 0, y: 1, left: -3, right: 3, low: -4, high: 4 } },
+  "de.models/logistic": { sim: "slope", state: { f: "y(1-y)", x: -2, y: 0.2, left: -4, right: 4, low: -1, high: 2 } },
+  "de.models/orthogonal": { sim: "slope", state: { f: "-\\frac{x}{y}", x: 0, y: 2 } },
+  "de.constant/characteristic": { sim: "spring" },
+  "de.oscillations/spring": { sim: "spring" },
+  "de.oscillations/damping": { sim: "spring", state: { b: 2 } },
+  "de.oscillations/resonance": { sim: "spring", state: { b: 0, F: 0.3, w: 1, y0: 0 } },
+  "de.guess/resonance": { sim: "spring", state: { b: 0, F: 0.3, w: 1, y0: 0 } },
   "prob.limits/wlln": { sim: "trials", state: { mode: "share" } },
 };
 

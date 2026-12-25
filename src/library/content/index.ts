@@ -17,6 +17,8 @@ import reals from "./infi/reals";
 import infiSequences from "./infi/sequences";
 import series from "./infi/series";
 import linalg from "./linalg";
+import odeFirst from "./ode/first";
+import odeSecond from "./ode/second";
 import powers from "./powers";
 import probContinuous from "./prob/continuous";
 import probDiscrete from "./prob/discrete";
@@ -39,6 +41,7 @@ export const BUILTIN: readonly LibraryItem[] = [
   algebra, words, sequences, probability, geometry, trig, calculus, powers, explog, analytic, space, vectors, complex, linalg,
   reals, infiSequences, series, limits, derivatives, integrals, proofs,
   calc2Several, calc2Extrema, calc2Integrals, calc2Series,
+  odeFirst, odeSecond,
   probSpace, probDiscrete, probContinuous, probMoments, probJoint,
   statSampling, statEstimation, statTesting, statRegression,
 ].flat();

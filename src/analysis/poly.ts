@@ -126,6 +126,7 @@ export function scaled(c: number, e: Expr): Expr {
   if (e.t === "neg") return neg(scaled(c, e.a));
   if (e.t === "num") return constant(c * e.v);
   if (e.t === "bin" && e.op === "*" && !hasVariable(e.a)) return scaled(c * evaluate(e.a, {}), e.b);
+  if (e.t === "bin" && e.op === "/" && e.a.t === "num" && e.b.t === "num") return constant((c * e.a.v) / e.b.v);
   // 3 · 1/x is written 3/x
   if (e.t === "bin" && e.op === "/" && Number.isInteger(c) && !(e.a.t === "bin" && (e.a.op === "+" || e.a.op === "-"))) return bin("/", scaled(c, e.a), e.b);
   return bin("*", constant(c), e);

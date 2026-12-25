@@ -173,6 +173,8 @@ export function inverses(g: Expr, v: string, y: Expr): Expr[] {
         case "cos": return undo(x, call("acos", t));
         case "tan": return undo(x, call("atan", t));
         case "atan": return undo(x, call("tan", t));
+        case "asin": return undo(x, call("sin", t));
+        case "acos": return undo(x, call("cos", t));
       }
     }
     return [];

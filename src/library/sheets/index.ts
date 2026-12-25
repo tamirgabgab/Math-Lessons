@@ -4,10 +4,11 @@ import algebra from "./algebra";
 import calculus from "./calculus";
 import calc2 from "./calc2";
 import linear from "./linear";
+import ode from "./ode";
 import probability from "./probability";
 import type { Sheet } from "./types";
 
-export const SHEETS: readonly Sheet[] = [...algebra, ...calculus, ...calc2, ...linear, ...probability];
+export const SHEETS: readonly Sheet[] = [...algebra, ...calculus, ...calc2, ...ode, ...linear, ...probability];
 
 export const sheetsOf = (profile: ProfileId) => SHEETS.filter((s) => s.profiles.includes(profile));
 

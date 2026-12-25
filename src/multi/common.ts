@@ -24,7 +24,7 @@ function positiveFirst(e: Expr): Expr {
 /** θ is one letter in the tree, and a command in LaTeX. */
 export const tex = (e: Expr) => plain(positiveFirst(e)).replace(/θ/g, "\\theta ").replace(/(?<![\w\\])y(\^\{\d+\})? x(\^\{\d+\})?(?!\w)/g, (_, a = "", b = "") => `x${b} y${a}`);
 
-const POINTS: Env[] = [[0.7, 1.3, 0.9], [1.9, 0.4, 2.2], [0.35, 2.6, 0.6], [-0.8, 1.7, 1.1], [1.2, -0.65, 0.45], [-1.45, -0.55, 1.6], [2.3, 1.15, -0.7], [0.15, 0.25, 0.3], [-0.3, 0.2, -0.25]].map(([x, y, z]) => ({ x, y, z, r: Math.abs(x), "θ": y }));
+const POINTS: Env[] = [[0.7, 1.3, 0.9], [1.9, 0.4, 2.2], [0.35, 2.6, 0.6], [-0.8, 1.7, 1.1], [1.2, -0.65, 0.45], [-1.45, -0.55, 1.6], [2.3, 1.15, -0.7], [0.15, 0.25, 0.3], [-0.3, 0.2, -0.25]].map(([x, y, z]) => ({ x, y, z, r: Math.abs(x), "θ": y, C: 0.6 + x * x / 3 }));
 
 /** Equal at every point where both are defined. */
 export function same(f: Expr, g: Expr): boolean {
