@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A Hebrew (RTL) whiteboard for private math/physics/probability tutoring. The teacher uses it alone (mouse + keyboard) and screen-shares it over Zoom. Lessons are notebooks of pages that combine Excalidraw drawing, LaTeX equations, Hebrew paragraphs with formulas, Desmos graphs, ready-made figures, and tools that compute with GeoGebra's CAS. Every student has a profile (5-unit Bagrut, linear algebra, calculus 1, probability) that decides what the knowledge panel shows. Plans and decisions are in `docs/PHASE-U5.md` (done) and `docs/PHASE-AL.md` (next). It is a static site with no backend: all data lives in the browser's IndexedDB. The owner knows only Python, so UI text and the README are in Hebrew.
+A Hebrew (RTL) whiteboard for private math/physics/probability tutoring. The teacher uses it alone (mouse + keyboard) and screen-shares it over Zoom. Lessons are notebooks of pages that combine Excalidraw drawing, LaTeX equations, Hebrew paragraphs with formulas, Desmos graphs, ready-made figures, and tools that compute with GeoGebra's CAS. Every student has a profile (5-unit Bagrut, linear algebra, calculus 1, probability) that decides what the knowledge panel shows. Plans and decisions are in `docs/PHASE-U5.md` (done), `docs/PHASE-C1.md` (calculus 1, done), `docs/PHASE-PS.md` (probability done, statistics postponed) and `docs/PHASE-AL.md` (linear algebra, next). It is a static site with no backend: all data lives in the browser's IndexedDB. The owner knows only Python, so UI text and the README are in Hebrew.
 
 ## Commands
 
@@ -21,7 +21,7 @@ npm run deploy         # npx vercel --prod (needs an interactive Vercel login by
 - `predev`/`prebuild` run `scripts/copy-assets.mjs`, which copies the MathLive and Excalidraw fonts, and the PDF.js decoders and fonts, from `node_modules` into `public/` (gitignored). The app needs them to work offline.
 - `start.bat` is the double-click launcher for the owner.
 - The port is fixed at 5173 on purpose. IndexedDB is per origin, including the port, so a different port means the lessons seem to "disappear".
-- Unit tests run in Node. Anything that imports `@excalidraw/excalidraw` at runtime fails under Vitest (JSON import error), so pure logic is kept in separate modules: `probability/{tree,venn,table,fraction,shapes}.ts`, `draw/*.ts`, `investigate/*.ts`, `solve/{latexToGgb,ggbToLatex,quickSolve}.ts`, `para/{parse,slashInsert}.ts`, `board/{placement,photo}.ts`, `pdf/crop.ts`, `export/{pdfLayout,png}.ts`. `library/library.test.ts` renders every formula of the built-in content. `storage/db.test.ts` uses `fake-indexeddb`.
+- Unit tests run in Node. Anything that imports `@excalidraw/excalidraw` at runtime fails under Vitest (JSON import error), so pure logic is kept in separate modules: `probability/{tree,venn,table,fraction,shapes}.ts`, `draw/*.ts`, `investigate/*.ts`, `analysis/*.ts`, `stats/*.ts`, `solve/{latexToGgb,ggbToLatex,quickSolve}.ts`, `para/{parse,slashInsert}.ts`, `board/{placement,photo}.ts`, `pdf/crop.ts`, `export/{pdfLayout,png}.ts`. `library/library.test.ts` renders every formula of the built-in content. `storage/db.test.ts` uses `fake-indexeddb`.
 
 ## Architecture
 
@@ -64,6 +64,9 @@ Templates are boards with `isTemplate: true`. Backup and restore is a JSON dump 
 
 **Tools (`board/tools.ts`, `board/ToolHost.tsx`).** A tool is a side panel that takes the place of the knowledge panel and acts only through `BoardActions` (paragraph, equation, diagram, graph, picture). To add one: an id in `profiles.ts`, an entry in `TOOLS` and `TOOL_GROUPS`, a panel in `ToolHost`.
 - `investigate/` finds domain, asymptotes, extrema and inflections with the CAS and checks each result numerically. What it can't confirm is shown as "לא אומת, בדוק ידנית".
+- `analysis/` (calculus 1) works offline, without the CAS. `asymptotic.ts` expands an expression at a point or at infinity and decides limits, series, improper integrals and discontinuities; `integrate.ts` finds antiderivatives with the steps a student would write; `quadrature.ts` is the numeric cross-check. An undecided case says "לא הוכרע", never a guess from partial sums.
+- `stats/` (probability) has the distributions, the density of g(X) (`transform.ts`), two variables (`region.ts` swaps the order of integration, `joint.ts`) and the exact law of a sum (`clt.ts`). Conventions: V(X), geometric from 1, exponential by its rate.
+- Both build on the `Expr` tree of `investigate/expr.ts`. `toNotebook` writes it the way it's written by hand; `toLatex` is the form to send to Desmos.
 - Answers are covered until clicked (`answersHidden()` in `settings.ts`), because the student sees the screen.
 
 **Teacher window (`teacher/`).** Off by default (setting). It is a second window of the same site that talks to the board over a `BroadcastChannel` per board (`channel.ts`); `remoteActions` implements `BoardActions` by sending messages, so every tool panel works there unchanged. Answers are always visible in it.
