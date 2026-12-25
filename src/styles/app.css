@@ -586,8 +586,8 @@ math-field::part(virtual-keyboard-toggle), math-field::part(menu-toggle) { displ
 .library-panel { flex: none; width: 364px; display: flex; flex-direction: column; background: var(--surface); border-inline-start: 1px solid var(--border); min-height: 0; }
 .lib-search { display: flex; align-items: center; gap: 8px; padding: 10px 12px 6px; color: var(--muted); }
 .lib-search input { flex: 1; min-width: 0; height: 34px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); }
-.lib-scope { display: flex; gap: 8px; padding: 0 12px 10px; border-bottom: 1px solid var(--border); }
-.lib-scope select { flex: 1; min-width: 0; height: 32px; padding: 0 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.lib-scope { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 12px 10px; border-bottom: 1px solid var(--border); }
+.lib-scope select { flex: 1 1 150px; min-width: 0; height: 32px; padding: 0 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
 .lib-body { flex: 1; min-height: 0; display: flex; }
 .lib-tabs { flex: none; width: 104px; overflow-y: auto; padding: 8px 6px; display: flex; flex-direction: column; gap: 2px; border-inline-end: 1px solid var(--border); }
 .lib-tabs button { display: flex; align-items: center; gap: 4px; padding: 7px 8px; border: 0; border-radius: 7px; background: transparent; color: var(--muted); font-size: 13px; line-height: 1.3; text-align: start; cursor: pointer; }
@@ -702,6 +702,7 @@ button.lib-title { width: 100%; padding: 0; border: 0; background: none; color: 
 .tool-panel .prob-preview { flex: none; height: 250px; min-height: 0; border-style: solid; }
 .tool-field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; max-width: 100%; }
 .tool-field input, .tool-field select { width: 100%; height: 34px; padding: 0 9px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); font-size: 15px; }
+.tool-field textarea { width: 100%; padding: 7px 9px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); font: inherit; font-size: 15px; line-height: 1.5; resize: vertical; }
 .tool-body .tool-row > .tool-field { align-self: flex-end; }
 .tool-hint { margin: 0; font-size: 13px; color: var(--muted); }
 .option-list { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }

@@ -131,6 +131,27 @@ export const SLASH_COMMANDS: SlashCommand[] = [
     group: "text",
     text: "**התחום של** $Y$: |\n\n$F_Y(y)=P(Y\\le y)=$ \n\n$f_Y(y)=F_Y'(y)=$ ",
   },
+  {
+    id: "mle",
+    label: "אומד נראות מרבית",
+    keywords: ["likelihood", "נראות", "אנמ", "אומד"],
+    group: "text",
+    text: "$L(\\theta)=\\prod_{i=1}^{n}f(x_i;\\theta)=$ |\n\n$\\ell(\\theta)=\\ln L(\\theta)=$ \n\n$\\ell'(\\theta)=$ $=0$\n\n$\\hat{\\theta}=$ \n\n**בדיקה שזה מקסימום:** ",
+  },
+  {
+    id: "ci",
+    label: "רווח סמך",
+    keywords: ["confidence", "interval", "רווח", "סמך"],
+    group: "text",
+    text: "**הפרמטר:** |\n\n**הערך הקריטי:** \n\n$\\overline{x}\\pm t_{n-1,\\,1-\\alpha/2}\\cdot\\frac{S}{\\sqrt{n}}=$ \n\n**מסקנה:** ברמת סמך של $95\\%$ ",
+  },
+  {
+    id: "test",
+    label: "בדיקת השערות",
+    keywords: ["hypothesis", "השערה", "מובהקות", "מבחן"],
+    group: "text",
+    text: "$H_0:\\ $ |\n$H_1:\\ $ \n$\\alpha=0.05$\n\n**המבחן וההנחות:** \n\n**הסטטיסטי:** \n\n**אזור הדחייה:** \n\n**מסקנה:** ",
+  },
   { id: "display", label: "נוסחה בשורה נפרדת", keywords: ["display", "$$", "equation"], group: "text", text: "\n$$|$$\n" },
 
   { id: "frac", label: "שבר", keywords: ["fraction"], group: "calc", latex: r`\frac{|}{}` },

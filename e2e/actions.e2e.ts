@@ -103,3 +103,19 @@ test("the teacher window adds to the board and closes with it", async ({ page, c
   await teacher.close();
   await expect(page.locator(".library-panel")).toBeVisible();
 });
+
+test("a hypothesis test stays covered until it's asked for, and adds the marked part of the table", async ({ page }) => {
+  await newLesson(page);
+  await pick(page, "כלים", "בדיקת השערות");
+  const panel = page.locator(".tool-panel");
+  await expect(panel.locator(".answer-hidden").first()).toBeVisible();
+  await expect(panel.locator(".answer-text")).toHaveCount(0);
+  await panel.getByRole("button", { name: "חשוף הכול" }).click();
+  await expect(panel).toContainText("לא דוחים את");
+  await panel.getByLabel(/האוכלוסייה σ ידועה/).check(); // the same numbers, now with Z
+  await expect(panel.locator(".answer-text")).toHaveCount(0);
+  await panel.getByRole("button", { name: "חשוף הכול" }).click();
+  await expect(panel).not.toContainText("לא דוחים את");
+  await panel.getByRole("button", { name: "הוסף קטע מהטבלה" }).click();
+  await expect.poll(async () => (await elementsOf(page, TITLE)).length).toBeGreaterThan(20);
+});

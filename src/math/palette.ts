@@ -120,7 +120,7 @@ export const PALETTE: { id: string; title: string; items: PaletteItem[] }[] = [
   },
   {
     id: "prob",
-    title: "הסתברות",
+    title: "הסתברות וסטטיסטיקה",
     items: [
       { label: "P( )", latex: r`P\left(#0\right)`, hint: "הסתברות" },
       { label: "P(A|B)", latex: r`P\left(#?\mid #?\right)`, hint: "הסתברות מותנית" },
@@ -134,6 +134,13 @@ export const PALETTE: { id: string; title: string; items: PaletteItem[] }[] = [
       { label: "Φ", latex: r`\Phi`, hint: "התפלגות נורמלית סטנדרטית מצטברת" },
       { label: "X̄ₙ", latex: r`\overline{X}_{n}`, hint: "ממוצע מדגם" },
       { label: "Ω", latex: r`\Omega`, hint: "מרחב המדגם" },
+      { label: "x̄", latex: r`\overline{x}`, hint: "הממוצע שהתקבל" },
+      { label: "S²", latex: r`S^{2}`, hint: "שונות מדגמית" },
+      { label: "p̂", latex: r`\hat{p}`, hint: "פרופורציה במדגם" },
+      { label: "θ̂", latex: r`\hat{\theta}`, hint: "אומד" },
+      { label: "H₀", latex: r`H_0:\ `, hint: "השערת האפס" },
+      { label: "H₁", latex: r`H_1:\ `, hint: "ההשערה האלטרנטיבית" },
+      { label: "χ²", latex: r`\chi^{2}`, hint: "חי-בריבוע" },
     ],
   },
 ];
