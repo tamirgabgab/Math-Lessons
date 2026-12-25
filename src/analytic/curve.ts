@@ -29,7 +29,7 @@ export const W = (v: number) => tex(written(small(v) ? 0 : v).expr);
 /** A number after an operation: (−3), and a sum in brackets. */
 export const paren = (v: number) => { const s = W(v); return s.startsWith("-") || /[+-]/.test(s.replace(/\{[^{}]*\}/g, "")) ? `\\left(${s}\\right)` : s; };
 export const eq = (v: number) => `${written(v).exact ? "=" : "\\approx "}${W(v)}`;
-export const point = (p: Pt) => `\\left(${W(p.x)},\\ ${W(p.y)}\\right)`;
+export const point = (p: Pt) => `\\left(${W(p.x)},${W(p.y)}\\right)`;
 export const same = (a: number, b: number) => Math.abs(a - b) < 1e-7 * (1 + Math.abs(a) + Math.abs(b));
 export const distance = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
 export const samePoint = (a: Pt, b: Pt) => same(a.x, b.x) && same(a.y, b.y);

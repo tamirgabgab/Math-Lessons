@@ -160,7 +160,7 @@ function sideOf(raw: Raw, letter: string): Side {
       if (!end) continue;
       [low, high] = [[1, c], end];
       term = (i) => (i.t === "num" ? substitute(general, "k", i) : tidy(substitute(general, "k", i)));
-      show = (n) => `${firsts.map((e) => wrap(placed(e, n))).join("+")}+\\dots+${wrap(placed(last, n))}`;
+      show = (n) => `${firsts.map((e) => wrap(placed(e, n))).join("+")}+\\cdots+${wrap(placed(last, n))}`;
       const terms = termsOf(general);
       return finish((n) => valueAt(terms, n));
     }
@@ -190,7 +190,7 @@ function sideOf(raw: Raw, letter: string): Side {
     const c = linear(termsOf(i))!;
     return tidy(substitute(last, "k", bin("+", k, num((c[1] - q) / p))));
   };
-  show = (n) => `${raw.head}+\\dots+${wrap(placed(last, n))}`;
+  show = (n) => `${raw.head}+\\cdots+${wrap(placed(last, n))}`;
   return finish((i) => ((i - q) % p === 0 ? valueAt(all, (i - q) / p) : valueAt(termsOf(place(num(i))), 0)));
 
   function finish(value: (i: number) => Rat | null): Side {

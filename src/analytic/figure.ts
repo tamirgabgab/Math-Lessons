@@ -117,7 +117,11 @@ export function drawFigure(f: Figure): Skeleton[] {
   for (const { p, name, color = COLORS.ink } of f.points) {
     const [x, y] = at(p);
     const d = Math.hypot(x - middle[0], y - middle[1]) || 1;
-    out.push(dot(x, y, 4, color), text(x + ((x - middle[0]) / d) * 8 + 10, y + ((y - middle[1]) / d) * 6 - 14, name, { size: 20, color }));
+    // away from the middle, and never on an axis that goes through the point
+    const right = x - middle[0] < -d / 3 ? -1 : 1;
+    const down = y - middle[1] > d / 3 ? 1 : -1;
+    out.push(dot(x, y, 4, color));
+    if (name) out.push(text(x + right * 17, y + down * 17, name, { size: 20, color }));
   }
   return out;
 }

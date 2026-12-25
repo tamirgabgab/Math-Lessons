@@ -11,11 +11,11 @@ import { proveClaim, proveDivisible, proveRule } from "../prove";
 const r = String.raw;
 type Kind = "claim" | "divisible" | "rule";
 const CLAIMS: [string, string][] = [
-  ["סכום", r`1+2+3+\dots+n=\frac{n(n+1)}{2}`],
+  ["סכום", r`1+2+3+\cdots+n=\frac{n(n+1)}{2}`],
   ["ריבועים", r`\sum_{i=1}^{n} i^2=\frac{n(n+1)(2n+1)}{6}`],
-  ["שברים", r`\frac{1}{1\cdot 2}+\frac{1}{2\cdot 3}+\dots+\frac{1}{n(n+1)}=\frac{n}{n+1}`],
-  ["חזקות", r`1+2+4+\dots+2^{n-1}=2^n-1`],
-  ["עצרת", r`1\cdot 1!+2\cdot 2!+\dots+n\cdot n!=(n+1)!-1`],
+  ["שברים", r`\frac{1}{1\cdot 2}+\frac{1}{2\cdot 3}+\cdots+\frac{1}{n(n+1)}=\frac{n}{n+1}`],
+  ["חזקות", r`1+2+4+\cdots+2^{n-1}=2^n-1`],
+  ["עצרת", r`1\cdot 1!+2\cdot 2!+\cdots+n\cdot n!=(n+1)!-1`],
   ["מ-n+1 עד 2n", r`\sum_{i=n+1}^{2n} i=\frac{n(3n+1)}{2}`],
   ["אי־שוויון", r`2^n\ge n+1`],
   ["אי־שוויון עם סכום", r`\sum_{i=1}^{n}\frac{1}{i^2}\le 2-\frac{1}{n}`],

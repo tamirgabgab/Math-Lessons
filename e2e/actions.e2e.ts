@@ -203,3 +203,34 @@ test("calculus 2: critical points and a double integral in steps, with their sim
   await panel.getByRole("button", { name: "הוסף את ציור התחום" }).click();
   await expect.poll(async () => (await kinds(page)).length).toBeGreaterThan(3);
 });
+
+test("analytic geometry and a maximum problem: the drawing, the steps and the simulation", async ({ page }) => {
+  await newLesson(page);
+  await pick(page, "כלים", "גאומטריה אנליטית");
+  const panel = page.locator(".tool-panel");
+  await panel.getByRole("button", { name: "הצג כאן" }).click();
+  await expect(panel).toContainText("אורך המשיק");
+  await panel.getByRole("button", { name: "הוסף את הציור" }).click();
+  await expect.poll(async () => (await kinds(page)).length).toBeGreaterThan(10);
+
+  await pick(page, "כלים", "בעיות קיצון");
+  await panel.getByRole("button", { name: "מלבן חסום במעגל" }).click();
+  await panel.getByRole("button", { name: "הצג כאן" }).click();
+  await expect(panel).toContainText("תשובה");
+  await panel.getByRole("button", { name: "הוסף את ההדמיה" }).click();
+  await expect(page.locator(".sim-body").first()).toBeVisible();
+});
+
+test("a motion problem and an induction: the table and the proof go to the board", async ({ page }) => {
+  await newLesson(page);
+  await pick(page, "כלים", "בעיות תנועה והספק");
+  const panel = page.locator(".tool-panel");
+  await panel.getByRole("button", { name: "הוסף את הצעד הבא" }).click();
+  await expect.poll(() => kinds(page)).toHaveLength(1);
+
+  await pick(page, "כלים", "אינדוקציה");
+  await panel.getByRole("button", { name: "הצג כאן" }).click();
+  await expect(panel).toContainText("סיכום");
+  await panel.getByRole("button", { name: "הוסף הכול" }).click();
+  await expect.poll(async () => (await kinds(page)).length).toBeGreaterThan(5);
+});
