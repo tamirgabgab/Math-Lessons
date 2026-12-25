@@ -29,6 +29,7 @@ export function AnswerList({ title, answers, board, resetKey }: { title: string;
           <div className="tool-row">
             {a.question && <button className="btn small" onClick={() => board.paragraph(a.question!)}>הוסף שאלה</button>}
             <button className="btn small" onClick={() => board.paragraph(`**${a.title}**\n${a.answer}`)}>הוסף עם תשובה</button>
+            {a.figure && shown.has(a.id) && <button className="btn small" onClick={() => board.diagram(a.figure!.shapes)}>{a.figure.name}</button>}
           </div>
         </article>
       ))}

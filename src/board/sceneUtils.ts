@@ -11,9 +11,25 @@ export function viewBox(api: ExcalidrawImperativeAPI): Box {
   return { x: -s.scrollX, y: -s.scrollY, width: s.width / s.zoom.value, height: height / s.zoom.value };
 }
 
+/** What an element really covers. The x and y of a line are its first point, not its corner. */
+function boxOf(elements: readonly ExcalidrawElement[]): Box {
+  const [x1, y1, x2, y2] = getCommonBounds(elements);
+  return { x: x1, y: y1, width: x2 - x1, height: y2 - y1 };
+}
+const contentBoxes = (elements: readonly ExcalidrawElement[]) => elements.map((el) => boxOf([el]));
+
+/** The selected element, or the figure that is selected as one group. */
+function selectedLine(api: ExcalidrawImperativeAPI): readonly ExcalidrawElement[] {
+  const s = api.getAppState();
+  const groups = Object.keys(s.selectedGroupIds).filter((id) => s.selectedGroupIds[id]);
+  if (groups.length === 1) return api.getSceneElements().filter((el) => el.groupIds.includes(groups[0]));
+  const one = singleSelected(api);
+  return one ? [one] : [];
+}
+
 /** Centre for a new item of the given size, without covering anything that's already on the page. */
 export function placementCenter(api: ExcalidrawImperativeAPI, width: number, height: number) {
-  return findFreeSpot(viewBox(api), api.getSceneElements(), width, height);
+  return findFreeSpot(viewBox(api), contentBoxes(api.getSceneElements()), width, height);
 }
 
 /**
@@ -26,8 +42,9 @@ export function placeNewItem(
   height: number,
   opts?: { align?: "left" | "right"; gap?: number },
 ) {
-  const prev = singleSelected(api);
-  const next = prev && prev.type !== "embeddable" ? lineBelow(prev, api.getSceneElements(), width, height, opts) : null;
+  const prev = selectedLine(api);
+  const others = api.getSceneElements().filter((el) => !prev.includes(el));
+  const next = prev.length && !prev.some((el) => el.type === "embeddable") ? lineBelow(boxOf(prev), contentBoxes(others), width, height, opts) : null;
   if (next) return next;
   const center = placementCenter(api, width, height);
   return { x: center.x - width / 2, y: center.y - height / 2 };

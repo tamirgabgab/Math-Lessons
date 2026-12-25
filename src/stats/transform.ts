@@ -1,7 +1,8 @@
 import { limitOf } from "../analysis/asymptotic";
 import { exact } from "../analysis/exact";
 import { clean } from "../analysis/improper";
-import { collect, integrate } from "../analysis/integrate";
+import { collect } from "../analysis/factors";
+import { integrate } from "../analysis/integrate";
 import { constant, hasVariable, scaled, total } from "../analysis/poly";
 import { suspects } from "../analysis/points";
 import { quad } from "../analysis/quadrature";

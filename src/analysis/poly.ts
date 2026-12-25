@@ -88,7 +88,22 @@ export function constant(c: number): Expr {
   }
   const form = closedForm(c);
   if (form) return parseExpr(form);
+  // 3/200, and 1 + √2 from the roots of a quadratic
+  for (let q = 1; q <= 1000; q++) if (Math.abs(c * q - Math.round(c * q)) < 1e-10 && Math.round(c * q) > 0) return bin("/", num(Math.round(c * q)), num(q));
+  for (const n of [2, 3, 5, 6, 7, 10, 11, 13, 14, 15, 17]) {
+    for (const k of [1, 0.5, 2, 1 / 3, 3, 0.25, 4]) {
+      for (const s of [1, -1]) {
+        const p = c - s * k * Math.sqrt(n);
+        if (Math.abs(p) > 50 || Math.abs(p * 12 - Math.round(p * 12)) > 1e-9 || Math.round(p * 12) === 0) continue;
+        const [root, whole] = [constant(k * Math.sqrt(n)), constant(Math.round(p * 12) / 12)];
+        return p > 0 ? bin(s > 0 ? "+" : "-", whole, root) : bin("-", root, constant(-Math.round(p * 12) / 12));
+      }
+    }
+  }
   const inverse = closedForm(1 / c);
+  // 1/ln²3, from ∫ x·3^x
+  const log = inverse ? null : closedForm(1 / Math.sqrt(c));
+  if (log?.startsWith("ln(")) return bin("/", num(1), bin("^", parseExpr(log), num(2)));
   return inverse ? bin("/", num(1), parseExpr(inverse)) : num(c);
 }
 
@@ -111,6 +126,8 @@ export function scaled(c: number, e: Expr): Expr {
   if (e.t === "neg") return neg(scaled(c, e.a));
   if (e.t === "num") return constant(c * e.v);
   if (e.t === "bin" && e.op === "*" && !hasVariable(e.a)) return scaled(c * evaluate(e.a, {}), e.b);
+  // 3 · 1/x is written 3/x
+  if (e.t === "bin" && e.op === "/" && Number.isInteger(c) && !(e.a.t === "bin" && (e.a.op === "+" || e.a.op === "-"))) return bin("/", scaled(c, e.a), e.b);
   return bin("*", constant(c), e);
 }
 export function total(parts: readonly Expr[]): Expr {

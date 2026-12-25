@@ -739,3 +739,4 @@ button.lib-title { width: 100%; padding: 0; border: 0; background: none; color: 
 .sim-preview { width: 100%; border-radius: 8px; background: #fff; filter: var(--ink-filter); }
 .graph-focus .sim-body { padding: 14px 24px 18px; font-size: 17px; }
 .graph-focus .sim-hint, .graph-focus .sim-fact, .graph-focus .sim-body .mini-field, .graph-focus .sim-body .check-label { font-size: 17px; }
+.formula-chip { height: auto; min-height: 34px; padding: 4px 12px; }
