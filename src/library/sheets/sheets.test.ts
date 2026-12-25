@@ -46,7 +46,7 @@ describe("formula sheets", () => {
   });
 
   it("are found by title, keyword or label, also from another profile", () => {
-    const first = (q: string, profile: "u5" | "al" | "calc1" | "prob" = "u5") => searchSheets(q, profile)[0];
+    const first = (q: string, profile: "u5" | "al" | "calc1" | "ode" | "prob" = "u5") => searchSheets(q, profile)[0];
     expect(first("לוגריתמים")?.sheet.id).toBe("logs");
     expect(first("נגזרות ידועות")?.sheet.id).toBe("derivatives");
     expect(first("נוסחת השורשים")?.sheet.id).toBe("quadratic");
@@ -54,6 +54,8 @@ describe("formula sheets", () => {
     expect(first("גרם שמידט")).toMatchObject({ sheet: { id: "inner" }, from: "לינארית" });
     expect(first("טיילור", "calc1").from).toBeUndefined();
     expect(first("יעקוביאן")).toMatchObject({ sheet: { id: "multiple" }, from: "חדו״א 2" });
+    expect(first("משוואה אופיינית", "ode")).toMatchObject({ sheet: { id: "ode-second" }, from: undefined });
+    expect(first("גורם אינטגרציה")).toMatchObject({ sheet: { id: "ode-first" }, from: "מד״ר" });
     expect(searchSheets("בננה", "u5")).toEqual([]);
   });
 });

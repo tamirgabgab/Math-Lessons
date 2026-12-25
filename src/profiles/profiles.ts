@@ -1,6 +1,6 @@
 import type { TopicId } from "../library/types";
 
-export type ProfileId = "u5" | "al" | "calc1" | "calc2" | "prob";
+export type ProfileId = "u5" | "al" | "calc1" | "calc2" | "ode" | "prob";
 
 export type ToolId =
   | "prob" | "investigate" | "related" | "geometry" | "proof" | "solids" | "unit-circle" | "triangle"
@@ -12,7 +12,8 @@ export type ToolId =
   | "induction" | "words" | "optimum" | "analytic"
   | "trig" | "progression" | "complex" | "spatial"
   | "rowreduce" | "matrix" | "space" | "linmap" | "eigen" | "gramschmidt"
-  | "surface" | "double";
+  | "surface" | "double"
+  | "ode";
 
 export interface TabDef {
   id: string;
@@ -109,6 +110,21 @@ export const PROFILES: Record<ProfileId, Profile> = {
       { id: "triple", title: "משולש והחלפת משתנים", topics: ["mi.triple", "mi.jacobian"], tools: ["double", "solids", "matrix"] },
       { id: "functions-series", title: "טורי פונקציות", topics: ["fs.uniform", "fs.power", "fs.fourier"], tools: ["series", "taylor", "sims"] },
       { id: "base", title: "בסיס", topics: ["inf.integration", "inf.improper", "inf.tests", "inf.taylor", "vec.basics", "vec.lines", "vec.planes"], tools: ["steps", "integral", "vectors"] },
+    ],
+  },
+  ode: {
+    id: "ode",
+    title: "מד״ר",
+    short: "מד״ר",
+    filters: [],
+    tabs: [
+      { id: "basics", title: "מושגים ושדה כיוונים", topics: ["de.basics", "de.existence"], tools: ["sims", "ode"] },
+      { id: "first", title: "סדר ראשון", topics: ["de.separable", "de.linear", "de.homogeneous", "de.exact"], tools: ["ode", "sims", "integral"] },
+      { id: "models", title: "יישומים", topics: ["de.models"], tools: ["ode", "sims", "growth"] },
+      { id: "second", title: "סדר שני", topics: ["de.second", "de.constant"], tools: ["ode", "matrix"] },
+      { id: "particular", title: "פתרון פרטי", topics: ["de.guess", "de.variation"], tools: ["ode", "integral"] },
+      { id: "euler", title: "אוילר ותנודות", topics: ["de.euler", "de.oscillations"], tools: ["ode", "sims"] },
+      { id: "base", title: "בסיס", topics: ["inf.integration", "exp.logs", "mv.partial", "cx.polar"], tools: ["steps", "integral"] },
     ],
   },
   prob: {

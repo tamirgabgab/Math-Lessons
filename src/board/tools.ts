@@ -49,6 +49,7 @@ export const TOOLS: Partial<Record<ToolId, { title: string; description: string;
   gramschmidt: { title: "תהליך גרם-שמידט", description: "בסיס אורתונורמלי, לווקטורים ולפולינומים", icon: "list" },
   surface: { title: "קיצון ולגרנז'", description: "נגזרות חלקיות, מישור משיק, נקודות קריטיות וכופלי לגרנז', בצעדים", icon: "cube" },
   double: { title: "אינטגרל כפול", description: "ציור התחום, גבולות, החלפת סדר וקואורדינטות קוטביות", icon: "function" },
+  ode: { title: "מד״ר בצעדים", description: "משוואות דיפרנציאליות מסדר ראשון ושני: הפתרון בצעדים, הגרף ושדה הכיוונים", icon: "function" },
   gauss: { title: "מישור גאוס", description: "מרוכבים, שורשים ומקום גאומטרי", icon: "graph" },
   graph: { title: "גרף", description: "מערכת צירים אינטראקטיבית", icon: "graph", shortcut: "Alt+G" },
 };
@@ -59,6 +60,7 @@ export const TOOL_GROUPS: { title: string; tools: ToolId[] }[] = [
   { title: "פונקציות וסדרות", tools: ["steps", "investigate", "related", "optimum", "words", "progression", "sequence", "induction", "growth"] },
   { title: "חדו״א 1", tools: ["series", "epsilon", "taylor", "integral", "riemann"] },
   { title: "חדו״א 2", tools: ["surface", "double"] },
+  { title: "משוואות דיפרנציאליות", tools: ["ode"] },
   { title: "הסתברות", tools: ["prob", "table", "binomial", "distribution", "counting", "transform", "joint", "clt"] },
   { title: "סטטיסטיקה", tools: ["data", "interval", "hypothesis"] },
   { title: "גאומטריה וטריגונומטריה", tools: ["geometry", "proof", "analytic", "triangle", "trig", "unit-circle"] },

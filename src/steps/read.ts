@@ -4,6 +4,7 @@ import { parseExpr, type Expr } from "../investigate/expr";
 import { holdsMatrix } from "../linalg/input";
 import { lettersIn, readComplex } from "../complex/number";
 import { hasWave, readSides } from "../trig/angles";
+import { looksLikeOde } from "../ode/read";
 import type { ToolId } from "../profiles/profiles";
 import { NoWay, type Solved } from "./common";
 import { solveDerivative } from "./derivative";
@@ -153,6 +154,7 @@ function isComplex(latex: string): boolean {
 
 /** The tool that solves an equation of the board in steps. null when none of them reads it. */
 export function solverFor(latex: string): ToolId | null {
+  if (looksLikeOde(latex)) return "ode";
   if (integralParts(latex)) return "integral";
   if (/^\s*\\sum/.test(latex)) return "series";
   if (isTrig(latex)) return "trig";

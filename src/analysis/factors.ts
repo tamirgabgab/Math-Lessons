@@ -110,7 +110,7 @@ export const itemExpr = ({ base, power }: Item): Expr => {
 };
 const waves = (e: Expr): boolean => (e.t === "call" ? e.fn !== "sqrt" : e.t === "bin" ? waves(e.a) || waves(e.b) : e.t === "neg" && waves(e.a));
 /** The order factors are written in: λ x² (x + 1) e^x ln x sin x. */
-export const rank = (e: Expr) => (e.t === "var" ? (/^[a-rα-ω]/.test(e.name) ? -1 : 0) : isExp(e) ? 2 : e.t === "bin" && (e.op === "+" || e.op === "-") && waves(e) ? 5 : e.t === "call" && /^(ln|asin|acos|atan)$/.test(e.fn) ? 3 : e.t === "call" ? 4 : 1);
+export const rank = (e: Expr) => (e.t === "var" ? (/^[a-rCα-ω]/.test(e.name) ? -1 : 0) : isExp(e) ? 2 : e.t === "bin" && (e.op === "+" || e.op === "-") && waves(e) ? 5 : e.t === "call" && /^(ln|asin|acos|atan)$/.test(e.fn) ? 3 : e.t === "call" ? 4 : 1);
 /** Rebuilds a product, with the negative powers in one denominator. */
 export function build(c: number, all: readonly Item[]): Expr {
   const items = [...all].sort((a, b) => rank(a.base) - rank(b.base));

@@ -3,7 +3,7 @@ import { group, sheet } from "./types";
 const r = String.raw;
 
 export default [
-  sheet("derivatives", "נגזרות ידועות", ["u5", "calc1", "calc2"], "כללי גזירה, כלל השרשרת, מכפלה, מנה, נגזרת", [
+  sheet("derivatives", "נגזרות ידועות", ["u5", "calc1", "calc2", "ode"], "כללי גזירה, כלל השרשרת, מכפלה, מנה, נגזרת", [
     group("כללים", [
       ["כפל בקבוע", r`(c\cdot f)'=c\cdot f'`],
       ["סכום", r`(f\pm g)'=f'\pm g'`],
@@ -33,7 +33,7 @@ export default [
       r`\left(\arctan x\right)'=\frac1{1+x^2}`,
     ], 2),
   ]),
-  sheet("integrals", "אינטגרלים ידועים", ["u5", "calc1", "calc2"], "אינטגרל מיידי, פונקציה קדומה, טבלת אינטגרלים", [
+  sheet("integrals", "אינטגרלים ידועים", ["u5", "calc1", "calc2", "ode"], "אינטגרל מיידי, פונקציה קדומה, טבלת אינטגרלים", [
     group("חזקות, מעריכית ולוגריתם", [
       r`\int x^n\,dx=\frac{x^{n+1}}{n+1}+C\quad(n\ne-1)`,
       r`\int\frac1x\,dx=\ln|x|+C`,
@@ -61,7 +61,7 @@ export default [
       r`\int f'(x)e^{f(x)}\,dx=e^{f(x)}+C`,
     ]),
   ]),
-  sheet("integration", "שיטות אינטגרציה ושימושים", ["u5", "calc1", "calc2"], "חלקים, הצבה, שטח, נפח, אורך קשת, ניוטון לייבניץ, המשפט היסודי", [
+  sheet("integration", "שיטות אינטגרציה ושימושים", ["u5", "calc1", "calc2", "ode"], "חלקים, הצבה, שטח, נפח, אורך קשת, ניוטון לייבניץ, המשפט היסודי", [
     group("שיטות", [
       ["בחלקים", r`\int u\,v'\,dx=uv-\int u'v\,dx`],
       ["הצבה", r`\int f(g(x))g'(x)\,dx=\int f(t)\,dt,\quad t=g(x)`],

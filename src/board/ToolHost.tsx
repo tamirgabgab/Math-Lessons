@@ -19,6 +19,7 @@ import { RiemannPanel } from "../analysis/ui/RiemannPanel";
 import { SeriesPanel } from "../analysis/ui/SeriesPanel";
 import { TaylorPanel } from "../analysis/ui/TaylorPanel";
 import { DoublePanel } from "../multi/ui/DoublePanel";
+import { OdePanel } from "../ode/ui/OdePanel";
 import { SurfacePanel } from "../multi/ui/SurfacePanel";
 import { StepsPanel } from "../steps/ui/StepsPanel";
 import { CltPanel } from "../stats/ui/CltPanel";
@@ -90,6 +91,7 @@ const PANELS: Partial<Record<ToolId, ComponentType<ToolProps>>> = {
   eigen: EigenPanel,
   gramschmidt: GramSchmidtPanel,
   surface: SurfacePanel,
+  ode: OdePanel,
   double: DoublePanel,
 };
 

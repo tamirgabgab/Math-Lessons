@@ -204,6 +204,26 @@ test("calculus 2: critical points and a double integral in steps, with their sim
   await expect.poll(async () => (await kinds(page)).length).toBeGreaterThan(3);
 });
 
+test("differential equations: steps, another way, the family of curves and the direction field", async ({ page }) => {
+  await newLesson(page);
+  await pick(page, "כלים", "מד״ר בצעדים");
+  const panel = page.locator(".tool-panel");
+  await panel.getByRole("button", { name: "הצג כאן" }).click();
+  await expect(panel).toContainText("מפרידים");
+  await panel.getByRole("button", { name: "לינארית, גורם אינטגרציה" }).click();
+  await panel.getByRole("button", { name: "הצג כאן" }).click();
+  await expect(panel).toContainText("גורם האינטגרציה");
+  await panel.getByRole("button", { name: "הוסף את הצעד הבא" }).click();
+  await expect.poll(() => kinds(page)).toHaveLength(1);
+  await panel.getByRole("button", { name: "הדמיה: שדה כיוונים" }).click();
+  await expect(page.locator(".sim-body").first()).toBeVisible();
+
+  await panel.getByRole("button", { name: "סדר שני", exact: true }).click();
+  await panel.getByRole("button", { name: "תהודה", exact: true }).click();
+  await panel.getByRole("button", { name: "הדמיה: קפיץ וריסון" }).click();
+  await expect(page.locator(".sim-body")).toHaveCount(2);
+});
+
 test("analytic geometry and a maximum problem: the drawing, the steps and the simulation", async ({ page }) => {
   await newLesson(page);
   await pick(page, "כלים", "גאומטריה אנליטית");
