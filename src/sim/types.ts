@@ -11,6 +11,7 @@ export type SimId =
   | "bounds" | "poisson" | "sum"
   | "coverage" | "power"
   | "linear-map" | "det" | "eigen" | "projection"
+  | "level" | "lagrange" | "sweep"
   | "optimum";
 
 export type SimState = Record<string, string | number | boolean>;

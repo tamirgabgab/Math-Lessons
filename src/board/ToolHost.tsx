@@ -1,5 +1,9 @@
 import { useMemo, useState, type ComponentType } from "react";
 import type { ToolId } from "../profiles/profiles";
+import { AnalyticPanel } from "../analytic/ui/AnalyticPanel";
+import { InductionPanel } from "../induction/ui/InductionPanel";
+import { OptimumPanel } from "../optimum/ui/OptimumPanel";
+import { WordsPanel } from "../words/ui/WordsPanel";
 import { InvestigatePanel } from "../investigate/InvestigatePanel";
 import { BinomialPanel, GrowthPanel, SequencePanel, TablePanel, TrianglePanel, VectorsPanel } from "../draw/CalcPanels";
 import { GaussPanel, GeometryPanel, SolidsPanel, UnitCirclePanel } from "../draw/FigurePanels";
@@ -10,6 +14,8 @@ import { IntegralPanel } from "../analysis/ui/IntegralPanel";
 import { RiemannPanel } from "../analysis/ui/RiemannPanel";
 import { SeriesPanel } from "../analysis/ui/SeriesPanel";
 import { TaylorPanel } from "../analysis/ui/TaylorPanel";
+import { DoublePanel } from "../multi/ui/DoublePanel";
+import { SurfacePanel } from "../multi/ui/SurfacePanel";
 import { StepsPanel } from "../steps/ui/StepsPanel";
 import { CltPanel } from "../stats/ui/CltPanel";
 import { CountingPanel } from "../stats/ui/CountingPanel";
@@ -38,6 +44,10 @@ const PANELS: Partial<Record<ToolId, ComponentType<ToolProps>>> = {
   investigate: InvestigatePanel,
   steps: StepsPanel,
   related: RelatedPanel,
+  optimum: OptimumPanel,
+  words: WordsPanel,
+  induction: InductionPanel,
+  analytic: AnalyticPanel,
   geometry: GeometryPanel,
   proof: ProofPanel,
   solids: SolidsPanel,
@@ -71,6 +81,8 @@ const PANELS: Partial<Record<ToolId, ComponentType<ToolProps>>> = {
   linmap: MapPanel,
   eigen: EigenPanel,
   gramschmidt: GramSchmidtPanel,
+  surface: SurfacePanel,
+  double: DoublePanel,
 };
 
 export const hasPanel = (id: ToolId) => id in PANELS;

@@ -3,7 +3,7 @@ import { group, sheet } from "./types";
 const r = String.raw;
 
 export default [
-  sheet("derivatives", "נגזרות ידועות", ["u5", "calc1"], "כללי גזירה, כלל השרשרת, מכפלה, מנה, נגזרת", [
+  sheet("derivatives", "נגזרות ידועות", ["u5", "calc1", "calc2"], "כללי גזירה, כלל השרשרת, מכפלה, מנה, נגזרת", [
     group("כללים", [
       ["כפל בקבוע", r`(c\cdot f)'=c\cdot f'`],
       ["סכום", r`(f\pm g)'=f'\pm g'`],
@@ -33,7 +33,7 @@ export default [
       r`\left(\arctan x\right)'=\frac1{1+x^2}`,
     ], 2),
   ]),
-  sheet("integrals", "אינטגרלים ידועים", ["u5", "calc1"], "אינטגרל מיידי, פונקציה קדומה, טבלת אינטגרלים", [
+  sheet("integrals", "אינטגרלים ידועים", ["u5", "calc1", "calc2"], "אינטגרל מיידי, פונקציה קדומה, טבלת אינטגרלים", [
     group("חזקות, מעריכית ולוגריתם", [
       r`\int x^n\,dx=\frac{x^{n+1}}{n+1}+C\quad(n\ne-1)`,
       r`\int\frac1x\,dx=\ln|x|+C`,
@@ -61,7 +61,7 @@ export default [
       r`\int f'(x)e^{f(x)}\,dx=e^{f(x)}+C`,
     ]),
   ]),
-  sheet("integration", "שיטות אינטגרציה ושימושים", ["u5", "calc1"], "חלקים, הצבה, שטח, נפח, אורך קשת, ניוטון לייבניץ, המשפט היסודי", [
+  sheet("integration", "שיטות אינטגרציה ושימושים", ["u5", "calc1", "calc2"], "חלקים, הצבה, שטח, נפח, אורך קשת, ניוטון לייבניץ, המשפט היסודי", [
     group("שיטות", [
       ["בחלקים", r`\int u\,v'\,dx=uv-\int u'v\,dx`],
       ["הצבה", r`\int f(g(x))g'(x)\,dx=\int f(t)\,dt,\quad t=g(x)`],
@@ -110,7 +110,7 @@ export default [
       ["בצורה 0/0 או ∞/∞", r`\lim\frac{f(x)}{g(x)}=\lim\frac{f'(x)}{g'(x)}`],
     ]),
   ]),
-  sheet("taylor", "טורי טיילור", ["calc1"], "מקלורן, פיתוח, שארית לגרנז, טור חזקות", [
+  sheet("taylor", "טורי טיילור", ["calc1", "calc2"], "מקלורן, פיתוח, שארית לגרנז, טור חזקות", [
     group("הנוסחה", [
       ["פולינום טיילור", r`P_n(x)=\sum_{k=0}^n\frac{f^{(k)}(a)}{k!}(x-a)^k`],
       ["שארית לגרנז'", r`R_n(x)=\frac{f^{(n+1)}(c)}{(n+1)!}(x-a)^{n+1}`],
@@ -125,7 +125,7 @@ export default [
       r`(1+x)^a=1+ax+\frac{a(a-1)}2x^2+\cdots\quad(|x|<1)`,
     ]),
   ]),
-  sheet("series", "מבחני התכנסות לטורים", ["calc1"], "טור, מנה, שורש, השוואה, לייבניץ, דלמבר, קושי, הנדסי", [
+  sheet("series", "מבחני התכנסות לטורים", ["calc1", "calc2"], "טור, מנה, שורש, השוואה, לייבניץ, דלמבר, קושי, הנדסי", [
     group("טורים מוכרים", [
       ["הנדסי", r`\sum_{n=0}^\infty q^n=\frac1{1-q}\iff|q|<1`],
       ["טור p", r`\sum_{n=1}^\infty\frac1{n^p}<\infty\iff p>1`],

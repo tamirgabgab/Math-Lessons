@@ -7,7 +7,7 @@ import { AnswerList } from "../../ui/AnswerList";
 import { ToolPanel } from "../../ui/ToolPanel";
 import { jointDensity, jointTable } from "../joint";
 import { readIn } from "../read";
-import type { Side } from "../region";
+import { readSide } from "../region";
 
 const r = String.raw;
 const read = (latex: string) => readIn(latex, ["x", "y"], "parameters");
@@ -17,18 +17,6 @@ const EXAMPLES = [
   ["מלבן", "x+y", "x", "0", "1", "0", "1"],
   ["אינסופי", r`e^{-y}`, "x", "0", "∞", "x", "∞"],
 ] as const;
-
-/** A curve such as √x or 1-x², typed as plain text; or ∞. */
-function side(raw: string, name: string, v: string): Side {
-  try {
-    const n = bound(raw, name);
-    if (!Number.isFinite(n)) return n;
-  } catch {
-    // not a number: a formula
-  }
-  if (!raw.trim()) throw new Error(`חסר ${name}`);
-  return readIn(raw.replace(/√\(([^()]*)\)/g, "\\sqrt{$1}").replace(/√(\w)/g, "\\sqrt{$1}"), [v], "none").e;
-}
 
 export function JointPanel({ board, onClose, selected }: ToolProps) {
   const [mode, setMode] = useKept<"table" | "density">("joint.mode", "density");
@@ -54,7 +42,7 @@ export function JointPanel({ board, onClose, selected }: ToolProps) {
     }
     const { e, parameters } = read(f);
     if (parameters.length > 1) throw new Error("מותרת אות אחת מלבד x ו-y, והיא הקבוע שהכלי ימצא");
-    return jointDensity(e, { outer, a: bound(a, `תחילת הטווח של ${outer}`), b: bound(b, `סוף הטווח של ${outer}`), low: side(low, "הגבול התחתון", outer), high: side(high, "הגבול העליון", outer) }, parameters[0] ?? null);
+    return jointDensity(e, { outer, a: bound(a, `תחילת הטווח של ${outer}`), b: bound(b, `סוף הטווח של ${outer}`), low: readSide(low, "הגבול התחתון", outer), high: readSide(high, "הגבול העליון", outer) }, parameters[0] ?? null);
   }), [mode, xs, ys, cells, f, outer, a, b, low, high]);
 
   const setAt = (list: string[], i: number, v: string) => list.map((x, j) => (j === i ? v : x));

@@ -14,7 +14,7 @@ export const linksFrom = (key: string | undefined): GraphLinks => new Map(key ? 
  * A tool's graph button. The first click adds the graph; from then on the graph follows every change in the
  * tool, until the teacher asks for another one. `slot` tells apart the graph buttons of one tool.
  */
-export function GraphButton({ board, seed, slot = "graph", children }: { board: BoardActions; seed: GraphSeed; slot?: string; children: ReactNode }) {
+export function GraphButton({ board, seed, slot = "graph", app = "graphing", children }: { board: BoardActions; seed: GraphSeed; slot?: string; app?: "graphing" | "3d"; children: ReactNode }) {
   const links = useContext(GraphLinksContext);
   const [, redraw] = useState(0);
   const link = links.get(slot);
@@ -24,14 +24,14 @@ export function GraphButton({ board, seed, slot = "graph", children }: { board: 
     if (!link || link.sent === text) return;
     const t = setTimeout(() => {
       link.sent = text;
-      board.graph(seed, "graphing", { key: link.key, update: true });
+      board.graph(seed, app, { key: link.key, update: true });
     }, 350);
     return () => clearTimeout(t);
   });
 
   const send = (key: string) => {
     links.set(slot, { key, sent: text });
-    board.graph(seed, "graphing", { key });
+    board.graph(seed, app, { key });
     redraw((n) => n + 1);
   };
   const add = () => send(`${slot}:${crypto.randomUUID()}`);

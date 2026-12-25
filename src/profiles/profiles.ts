@@ -1,6 +1,6 @@
 import type { TopicId } from "../library/types";
 
-export type ProfileId = "u5" | "al" | "calc1" | "prob";
+export type ProfileId = "u5" | "al" | "calc1" | "calc2" | "prob";
 
 export type ToolId =
   | "prob" | "investigate" | "related" | "geometry" | "proof" | "solids" | "unit-circle" | "triangle"
@@ -9,7 +9,9 @@ export type ToolId =
   | "distribution" | "counting" | "transform" | "joint" | "clt"
   | "interval" | "hypothesis" | "data"
   | "sims" | "dynamic" | "graphs"
-  | "rowreduce" | "matrix" | "space" | "linmap" | "eigen" | "gramschmidt";
+  | "induction" | "words" | "optimum" | "analytic"
+  | "rowreduce" | "matrix" | "space" | "linmap" | "eigen" | "gramschmidt"
+  | "surface" | "double";
 
 export interface TabDef {
   id: string;
@@ -41,15 +43,15 @@ export const PROFILES: Record<ProfileId, Profile> = {
     ],
     tabs: [
       { id: "algebra", title: "אלגברה", filters: ["first"], topics: ["alg.basics", "alg.equations", "alg.inequalities"], tools: ["steps"] },
-      { id: "words", title: "בעיות מילוליות", filters: ["first"], topics: ["word.motion", "word.work"], tools: [] },
-      { id: "sequences", title: "סדרות ואינדוקציה", filters: ["first"], topics: ["seq.arithmetic", "seq.geometric", "seq.general", "seq.induction"], tools: ["sequence"] },
+      { id: "words", title: "בעיות מילוליות", filters: ["first"], topics: ["word.motion", "word.work"], tools: ["words"] },
+      { id: "sequences", title: "סדרות ואינדוקציה", filters: ["first"], topics: ["seq.arithmetic", "seq.geometric", "seq.general", "seq.induction"], tools: ["sequence", "induction"] },
       { id: "probability", title: "הסתברות", filters: ["first"], topics: ["prob.basics", "prob.conditional", "prob.binomial", "prob.normal"], tools: ["sims", "prob", "table", "binomial"] },
       { id: "geometry", title: "גאומטריה", filters: ["first"], topics: ["geo.triangles", "geo.quads", "geo.similarity", "geo.circle"], tools: ["dynamic", "geometry", "proof"] },
       { id: "trig", title: "טריגונומטריה", filters: ["first"], topics: ["trig.identities", "trig.equations", "trig.plane"], tools: ["sims", "unit-circle", "triangle"] },
-      { id: "calculus", title: "חדו״א", filters: ["first"], topics: ["calc.derivative", "calc.investigation", "calc.related", "calc.optimization", "calc.integral", "calc.volume"], tools: ["steps", "sims", "investigate", "related", "graphs"] },
+      { id: "calculus", title: "חדו״א", filters: ["first"], topics: ["calc.derivative", "calc.investigation", "calc.related", "calc.optimization", "calc.integral", "calc.volume"], tools: ["steps", "sims", "investigate", "related", "optimum", "graphs"] },
       { id: "powers", title: "חזקות, לוג וגדילה", filters: ["second"], topics: ["exp.powers", "exp.logs", "exp.growth"], tools: ["steps", "growth"] },
       { id: "explog", title: "חדו״א מעריכית ולוג", filters: ["second"], topics: ["explog.derivative", "explog.integral"], tools: ["investigate", "related"] },
-      { id: "analytic", title: "אנליטית", filters: ["second"], topics: ["ana.line", "ana.circle", "ana.parabola", "ana.ellipse", "ana.locus"], tools: ["graphs", "graph"] },
+      { id: "analytic", title: "אנליטית", filters: ["second"], topics: ["ana.line", "ana.circle", "ana.parabola", "ana.ellipse", "ana.locus"], tools: ["analytic", "graphs", "graph"] },
       { id: "space", title: "טריגו במרחב", filters: ["second"], topics: ["space.angles", "space.solids", "space.round"], tools: ["solids", "triangle"] },
       { id: "vectors", title: "וקטורים", filters: ["second"], topics: ["vec.basics", "vec.lines", "vec.planes"], tools: ["sims", "vectors", "solids"] },
       { id: "complex", title: "מרוכבים", filters: ["second"], topics: ["cx.algebra", "cx.polar", "cx.locus"], tools: ["gauss"] },
@@ -87,10 +89,25 @@ export const PROFILES: Record<ProfileId, Profile> = {
       { id: "series", title: "טורים", filters: ["calc", "infi"], topics: ["inf.series", "inf.tests"], tools: ["sims", "series"] },
       { id: "limits", title: "גבולות ורציפות", filters: ["calc", "infi"], topics: ["inf.limits", "inf.continuity", "inf.uniform"], tools: ["steps", "sims", "epsilon", "investigate"] },
       { id: "derivative", title: "נגזרות וערך ממוצע", filters: ["calc", "infi"], topics: ["inf.derivative", "inf.mvt", "inf.lhopital", "calc.derivative", "explog.derivative"], tools: ["steps", "sims", "investigate", "related"] },
-      { id: "investigation", title: "טיילור וחקירה", filters: ["calc", "infi"], topics: ["inf.taylor", "calc.investigation", "calc.related", "calc.optimization"], tools: ["sims", "taylor", "investigate", "related"] },
+      { id: "investigation", title: "טיילור וחקירה", filters: ["calc", "infi"], topics: ["inf.taylor", "calc.investigation", "calc.related", "calc.optimization"], tools: ["sims", "taylor", "investigate", "related", "optimum"] },
       { id: "integral", title: "אינטגרלים", filters: ["calc", "infi"], topics: ["inf.integration", "inf.riemann", "inf.applications", "inf.improper", "calc.integral", "explog.integral", "calc.volume"], tools: ["sims", "integral", "riemann"] },
-      { id: "proofs", title: "תבניות הוכחה", filters: ["infi"], topics: ["inf.proofs", "seq.induction"], tools: ["proof"] },
+      { id: "proofs", title: "תבניות הוכחה", filters: ["infi"], topics: ["inf.proofs", "seq.induction"], tools: ["induction", "proof"] },
       { id: "base", title: "בסיס", filters: ["calc"], topics: ["trig.identities", "exp.powers", "exp.logs", "alg.inequalities"], tools: ["steps", "sims", "unit-circle"] },
+    ],
+  },
+  calc2: {
+    id: "calc2",
+    title: "חדו״א 2",
+    short: "חדו״א 2",
+    filters: [],
+    tabs: [
+      { id: "functions", title: "שני משתנים", topics: ["mv.functions", "mv.partial"], tools: ["surface", "sims", "graph"] },
+      { id: "gradient", title: "גרדיאנט", topics: ["mv.gradient"], tools: ["surface", "sims"] },
+      { id: "extrema", title: "קיצון ולגרנז'", topics: ["mv.extrema", "mv.lagrange"], tools: ["surface", "sims"] },
+      { id: "double", title: "אינטגרל כפול", topics: ["mi.double", "mi.polar"], tools: ["double", "sims", "integral"] },
+      { id: "triple", title: "משולש והחלפת משתנים", topics: ["mi.triple", "mi.jacobian"], tools: ["double", "solids", "matrix"] },
+      { id: "functions-series", title: "טורי פונקציות", topics: ["fs.uniform", "fs.power", "fs.fourier"], tools: ["series", "taylor", "sims"] },
+      { id: "base", title: "בסיס", topics: ["inf.integration", "inf.improper", "inf.tests", "inf.taylor", "vec.basics", "vec.lines", "vec.planes"], tools: ["steps", "integral", "vectors"] },
     ],
   },
   prob: {
