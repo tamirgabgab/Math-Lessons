@@ -91,6 +91,23 @@
             return; // the board copy is updated once, when the full-screen graph closes
           }
 
+          // Snapshots are always light (print, PDF). Unlike asyncScreenshot, screenshot() keeps the dark colours.
+          function lightCopy(png, done) {
+            if (!bridge || bridge.theme() !== "dark") return done(png);
+            var img = new Image();
+            img.onerror = function () { done(png); };
+            img.onload = function () {
+              var canvas = document.createElement("canvas");
+              canvas.width = img.width;
+              canvas.height = img.height;
+              var ctx = canvas.getContext("2d");
+              ctx.filter = "invert(1) hue-rotate(180deg)";
+              ctx.drawImage(img, 0, 0);
+              done(canvas.toDataURL("image/png"));
+            };
+            img.src = png;
+          }
+
           var timer = null;
           function save() {
             if (!bridge) return;
@@ -102,7 +119,7 @@
               return;
             } catch (e) {}
             try {
-              send(calc.screenshot({ targetPixelRatio: 1.5 }));
+              lightCopy(calc.screenshot({ targetPixelRatio: 1.5 }), send);
             } catch (e) {
               send(null);
             }

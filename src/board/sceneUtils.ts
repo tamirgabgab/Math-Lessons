@@ -1,4 +1,4 @@
-import { viewportCoordsToSceneCoords } from "@excalidraw/excalidraw";
+import { CaptureUpdateAction, getCommonBounds, viewportCoordsToSceneCoords } from "@excalidraw/excalidraw";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import { findFreeSpot, lineBelow, type Box } from "./placement";
@@ -6,7 +6,9 @@ import { findFreeSpot, lineBelow, type Box } from "./placement";
 /** The visible part of the board, in scene coordinates. */
 export function viewBox(api: ExcalidrawImperativeAPI): Box {
   const s = api.getAppState();
-  return { x: -s.scrollX, y: -s.scrollY, width: s.width / s.zoom.value, height: s.height / s.zoom.value };
+  // on a small screen the open editor covers the bottom of the board (see .canvas-wrap in app.css)
+  const height = Math.min(s.height, document.querySelector(".canvas-wrap")?.clientHeight || s.height);
+  return { x: -s.scrollX, y: -s.scrollY, width: s.width / s.zoom.value, height: height / s.zoom.value };
 }
 
 /** Centre for a new item of the given size, without covering anything that's already on the page. */
@@ -37,7 +39,16 @@ export function ensureVisible(api: ExcalidrawImperativeAPI, elements: readonly E
   const inView = elements.every(
     (el) => el.x >= view.x && el.y >= view.y && el.x + el.width <= view.x + view.width && el.y + el.height <= view.y + view.height,
   );
-  if (!inView) api.scrollToContent(elements as ExcalidrawElement[], { animate: true });
+  if (inView) return;
+  if (view.height * api.getAppState().zoom.value >= api.getAppState().height) {
+    api.scrollToContent(elements as ExcalidrawElement[], { animate: true });
+    return;
+  }
+  const [x1, y1, x2, y2] = getCommonBounds(elements);
+  api.updateScene({
+    appState: { scrollX: view.width / 2 - (x1 + x2) / 2, scrollY: view.height / 2 - (y1 + y2) / 2 },
+    captureUpdate: CaptureUpdateAction.NEVER,
+  });
 }
 
 /** Topmost element (of the given filter) under a screen point. Ignores rotation. */

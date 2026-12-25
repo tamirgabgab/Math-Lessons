@@ -173,7 +173,7 @@ export const GEOMETRY: GeometryTemplate[] = [
       const [a, b, c, d] = [150, 345, 60, 235].map((t) => onCircle(O, R, t));
       const k = ((c[0] - a[0]) * (d[1] - c[1]) - (c[1] - a[1]) * (d[0] - c[0])) / ((b[0] - a[0]) * (d[1] - c[1]) - (b[1] - a[1]) * (d[0] - c[0]));
       const e = along(a, b, k);
-      return [round(O, R), seg(a, b), seg(c, d), ...[a, b, c, d].map((p, i) => vertexLabel(p, n[i], O)), label(e, n[4], 16, -14)];
+      return [round(O, R), seg(a, b), seg(c, d), ...[a, b, c, d].map((p, i) => vertexLabel(p, n[i], O)), label(e, n[4], 8, 22)];
     },
   },
   {
@@ -187,7 +187,7 @@ export const GEOMETRY: GeometryTemplate[] = [
         return [sub(add(h, h), far), far];
       };
       const [[a, b], [c, d]] = [chord(150), chord(215)];
-      return [round(O, R), seg(p, b), seg(p, d), label(p, n[0], 18, 0), ...[a, b, c, d].map((q, i) => vertexLabel(q, n[i + 1], O, 18))];
+      return [round(O, R), seg(p, b), seg(p, d), label(p, n[0], 18, 0), label(a, n[1], 12, -17), vertexLabel(b, n[2], O, 18), label(c, n[3], 12, 18), vertexLabel(d, n[4], O, 18)];
     },
   },
 ];

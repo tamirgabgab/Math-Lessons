@@ -524,7 +524,10 @@ math-field { background: #fff !important; filter: var(--ink-filter); }
 
 /* ---------- editor under the board ---------- */
 .canvas-column { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.canvas-wrap { min-height: 0; }
+/* Under 500px of height Excalidraw switches to its phone layout and every button moves, so the board keeps
+   its height and an open editor covers the bottom of it. */
+.canvas-wrap { min-height: 0; overflow: hidden; }
+.canvas-wrap > .excalidraw { min-height: 501px; }
 .editor-dock { flex: none; max-height: 55vh; overflow: visible; display: flex; flex-direction: column; gap: 8px; padding: 8px 12px 10px; background: var(--surface); border-top: 1px solid var(--border); }
 .editor-head { display: flex; align-items: center; gap: 10px; }
 .editor-head h2 { margin: 0; font-size: 15px; font-weight: 500; white-space: nowrap; }
