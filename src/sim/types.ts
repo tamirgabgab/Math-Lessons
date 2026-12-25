@@ -5,7 +5,10 @@
 export type SimId =
   | "inscribed" | "secant" | "riemann" | "unit-wave" | "trials" | "geo"
   | "limit" | "taylor" | "mean-value" | "solid"
+  | "ivt" | "ftc" | "uniform" | "inverse"
+  | "cobweb" | "sequence" | "integral-test"
   | "clt" | "bayes" | "normal"
+  | "bounds" | "poisson" | "sum"
   | "linear-map" | "det" | "eigen" | "projection";
 
 export type SimState = Record<string, string | number | boolean>;

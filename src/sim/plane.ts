@@ -1,6 +1,6 @@
 import { derive, evaluate, toNotebook, type Expr } from "../investigate/expr";
 import { readFunction } from "../investigate/investigate";
-import { decimal } from "../draw/nice";
+import { decimal, nice } from "../draw/nice";
 import { INK, line, path, text, type P } from "./svg";
 
 export type Fn = (x: number) => number;
@@ -9,6 +9,7 @@ export interface Compiled {
   f: Fn;
   df: Fn;
   expr: Expr;
+  dexpr: Expr;
   v: string;
   /** f(x) = … as it is written by hand. */
   latex: string;
@@ -24,6 +25,7 @@ export function compile(latex: string): Compiled {
     const d = derive(expr, v);
     c = {
       expr,
+      dexpr: d,
       v,
       f: (x) => evaluate(expr, { [v]: x }),
       df: (x) => evaluate(d, { [v]: x }),
@@ -43,9 +45,11 @@ export function slopeAt({ f, df }: Compiled, x: number): number | null {
   return Number.isFinite(d) && Math.abs(d - (left + right) / 2) < 1e-2 * (1 + Math.abs(d)) ? d : (left + right) / 2;
 }
 
-const BOX = { x: 24, y: 14, w: 592, h: 346 };
+export interface Box { x: number; y: number; w: number; h: number }
+const BOX: Box = { x: 24, y: 14, w: 592, h: 346 };
 
 export interface Plane {
+  box: Box;
   left: number;
   right: number;
   bottom: number;
@@ -64,8 +68,19 @@ export function niceStep(range: number, count = 8): number {
   return p * ([1, 2, 5].find((k) => k * p >= raw * 0.999) ?? 10);
 }
 
+/** Axes with the given ends. */
+export const planeOf = (left: number, right: number, bottom: number, top: number, box: Box = BOX): Plane => ({
+  box, left, right, bottom, top,
+  X: (x) => box.x + ((x - left) / (right - left)) * box.w,
+  Y: (y) => box.y + ((top - y) / (top - bottom)) * box.h,
+  toX: (px) => left + ((px - box.x) / box.w) * (right - left),
+  step: niceStep(right - left),
+});
+/** From the picture back to the y axis. */
+export const toY = (p: Plane, py: number) => p.top - ((py - p.box.y) / p.box.h) * (p.top - p.bottom);
+
 /** Axes that show f between left and right. A function that runs off to infinity doesn't flatten the rest. */
-export function plane(f: Fn, left: number, right: number): Plane {
+export function plane(f: Fn, left: number, right: number, box: Box = BOX): Plane {
   const ys = Array.from({ length: 201 }, (_, i) => f(left + ((right - left) * i) / 200)).filter(Number.isFinite).sort((a, b) => a - b);
   const q = (t: number) => ys[Math.round((ys.length - 1) * t)] ?? 0;
   // keep everything, unless a few values are far from all the others
@@ -74,49 +89,62 @@ export function plane(f: Fn, left: number, right: number): Plane {
   let [low, high] = [Math.min(0, far ? q(0.04) : q(0)), Math.max(0, far ? q(0.96) : q(1))];
   if (high - low < 1e-9) [low, high] = [low - 1, high + 1];
   const pad = (high - low) * 0.1;
-  const [bottom, top] = [low - pad, high + pad];
-  return {
-    left, right, bottom, top,
-    X: (x) => BOX.x + ((x - left) / (right - left)) * BOX.w,
-    Y: (y) => BOX.y + ((top - y) / (top - bottom)) * BOX.h,
-    toX: (px) => left + ((px - BOX.x) / BOX.w) * (right - left),
-    step: niceStep(right - left),
-  };
+  return planeOf(left, right, low - pad, high + pad, box);
 }
 
-export const clipped = (svg: string) => `<svg x="${BOX.x}" y="${BOX.y}" width="${BOX.w}" height="${BOX.h}" viewBox="${BOX.x} ${BOX.y} ${BOX.w} ${BOX.h}">${svg}</svg>`;
+export const clipped = (svg: string, box: Box = BOX) => `<svg x="${box.x}" y="${box.y}" width="${box.w}" height="${box.h}" viewBox="${box.x} ${box.y} ${box.w} ${box.h}">${svg}</svg>`;
 
 export function axes(p: Plane): string {
-  const [x0, y0] = [Math.min(BOX.x + BOX.w, Math.max(BOX.x, p.X(0))), p.Y(0)];
+  const { box } = p;
+  const [x0, y0] = [Math.min(box.x + box.w, Math.max(box.x, p.X(0))), p.Y(0)];
   const out: string[] = [];
   const marks = (from: number, to: number, step: number) => {
     const list: number[] = [];
     for (let k = Math.ceil(from / step); k * step <= to; k++) if (k !== 0) list.push(Number((k * step).toPrecision(10)));
     return list;
   };
-  for (const x of marks(p.left, p.right, p.step)) out.push(line([p.X(x), BOX.y], [p.X(x), BOX.y + BOX.h], { color: INK.grid, width: 1 }), text(p.X(x), Math.min(y0 + 14, BOX.y + BOX.h + 8), decimal(x).text, { size: 13, color: INK.soft }));
-  for (const y of marks(p.bottom, p.top, niceStep(p.top - p.bottom, 6))) out.push(line([BOX.x, p.Y(y)], [BOX.x + BOX.w, p.Y(y)], { color: INK.grid, width: 1 }), text(x0 + (x0 > 60 ? -7 : 8), p.Y(y), decimal(y).text, { size: 13, color: INK.soft, anchor: x0 > 60 ? "end" : "start" }));
+  for (const x of marks(p.left, p.right, p.step)) out.push(line([p.X(x), box.y], [p.X(x), box.y + box.h], { color: INK.grid, width: 1 }), text(p.X(x), Math.min(y0 + 14, box.y + box.h + 8), decimal(x).text, { size: 13, color: INK.soft }));
+  for (const y of marks(p.bottom, p.top, niceStep(p.top - p.bottom, Math.max(2, Math.round(box.h / 58))))) out.push(line([box.x, p.Y(y)], [box.x + box.w, p.Y(y)], { color: INK.grid, width: 1 }), text(x0 + (x0 > 60 ? -7 : 8), p.Y(y), decimal(y).text, { size: 13, color: INK.soft, anchor: x0 > 60 ? "end" : "start" }));
   // lines first, so that the numbers stay on top of the grid
   out.sort((a, b) => Number(a.startsWith("<text")) - Number(b.startsWith("<text")));
   const grid = out.filter((s) => !s.startsWith("<text"));
-  return [...grid, line([BOX.x, y0], [BOX.x + BOX.w, y0], { color: INK.soft, width: 1.5 }), line([x0, BOX.y], [x0, BOX.y + BOX.h], { color: INK.soft, width: 1.5 }), ...out.filter((s) => s.startsWith("<text"))].join("");
+  return [...grid, line([box.x, y0], [box.x + box.w, y0], { color: INK.soft, width: 1.5 }), line([x0, box.y], [x0, box.y + box.h], { color: INK.soft, width: 1.5 }), ...out.filter((s) => s.startsWith("<text"))].join("");
 }
 
-/** The graph of f, broken where it isn't defined or jumps. */
-export function curve(f: Fn, p: Plane, color: string = INK.blue, from = p.left, to = p.right): string {
+/** A jump between two points of the graph: where it is, from both sides. null when f is only steep there. */
+function jump(f: Fn, lo: number, hi: number): [number, number] | null {
+  const whole = Math.abs(f(hi) - f(lo));
+  for (let k = 0; k < 40; k++) {
+    const m = (lo + hi) / 2;
+    const y = f(m);
+    if (!Number.isFinite(y)) return [lo, hi];
+    if (Math.abs(y - f(lo)) > Math.abs(f(hi) - y)) hi = m; else lo = m;
+  }
+  return Math.abs(f(hi) - f(lo)) > whole / 4 ? [lo, hi] : null;
+}
+
+/** The graph of f, broken where it isn't defined or jumps. `joined`: a jump is drawn as a wall, as for a density. */
+export function curve(f: Fn, p: Plane, color: string = INK.blue, from = p.left, to = p.right, joined = false): string {
   const tall = (p.top - p.bottom) * 1.5;
   let d = "";
   let pen = false;
   let prev = NaN;
+  let before = from;
+  const add = (x: number, y: number) => {
+    d += `${pen ? "L" : "M"}${p.X(x).toFixed(1)} ${Math.min(2000, Math.max(-2000, p.Y(y))).toFixed(1)}`;
+    pen = true;
+  };
   for (let i = 0; i <= 480; i++) {
     const x = from + ((to - from) * i) / 480;
     const y = f(x);
     if (!Number.isFinite(y) || Math.abs(y - prev) > tall) pen = false;
-    if (Number.isFinite(y)) {
-      d += `${pen ? "L" : "M"}${p.X(x).toFixed(1)} ${Math.min(2000, Math.max(-2000, p.Y(y))).toFixed(1)}`;
-      pen = true;
+    else if (pen && !joined && Math.abs(y - prev) > tall / 40) {
+      const at = jump(f, before, x);
+      if (at) { add(at[0], f(at[0])); pen = false; add(at[1], f(at[1])); }
     }
+    if (Number.isFinite(y)) add(x, y);
     prev = y;
+    before = x;
   }
   return d ? path(d, { color, width: 3 }) : "";
 }
@@ -133,4 +161,11 @@ export const snap = (x: number, p: Plane) => Number((Math.round(x / (p.step / 10
 export const rounded = (v: number, digits = 3) => {
   const r = Number(v.toFixed(digits));
   return `${Math.abs(r - v) < 1e-9 ? "" : "≈ "}${Object.is(r, -0) ? 0 : r}`;
+};
+
+/** Like rounded(), but values such as 8/3, √2 or 2π are written exactly. */
+export const exactly = (v: number, digits = 3) => {
+  if (Math.abs(v) < 1e-5) return rounded(v, digits);
+  const n = nice(v);
+  return n.exact ? n.text : rounded(v, digits);
 };

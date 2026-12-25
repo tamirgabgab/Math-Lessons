@@ -1,34 +1,49 @@
 import { geo } from "../geo/sim";
 import { buildDynamic } from "../geo/templates";
 import { bayesSim } from "./bayes";
+import { bounds } from "./bounds";
 import { cltSim } from "./cltSim";
+import { cobweb } from "./cobweb";
+import { ftc } from "./ftc";
 import { inscribed } from "./inscribed";
+import { integralTest } from "./integralTest";
+import { inverse } from "./inverse";
+import { ivt } from "./ivt";
 import { limitSim } from "./limit";
 import { detSim, eigenSim, linearMap, projection } from "./linear";
 import { meanValue } from "./meanValue";
 import { normalSim } from "./normalSim";
+import { poissonLimit } from "./poissonLimit";
 import { riemannSim } from "./riemann";
 import { secant } from "./secant";
+import { sequence } from "./sequence";
 import { solid } from "./solid";
+import { sumSim } from "./sum";
 import { ltr, text } from "./svg";
 import { taylorSim } from "./taylorSim";
 import { trials } from "./trials";
 import { H, readState, W, type Sim, type SimId, type SimState } from "./types";
+import { uniform } from "./uniform";
 import { unitWave } from "./unitWave";
 
 // each simulation knows its own state; the rest of the app only passes it around
 export const SIMS = {
   geo, inscribed, "unit-wave": unitWave,
   secant, limit: limitSim, "mean-value": meanValue, taylor: taylorSim, riemann: riemannSim, solid,
+  ivt, uniform, inverse, ftc,
+  sequence, cobweb, "integral-test": integralTest,
   trials, bayes: bayesSim, normal: normalSim, clt: cltSim,
+  bounds, poisson: poissonLimit, sum: sumSim,
   projection, det: detSim, "linear-map": linearMap, eigen: eigenSim,
 } as unknown as Record<SimId, Sim<SimState>>;
 export const SIM_LIST = Object.values(SIMS);
 
 /** How the panel is divided. Dynamic geometry has a tool of its own. */
 export const SIM_GROUPS: { title: string; sims: SimId[] }[] = [
-  { title: "חדו״א", sims: ["secant", "limit", "mean-value", "taylor", "riemann", "solid"] },
-  { title: "הסתברות", sims: ["trials", "bayes", "normal", "clt"] },
+  { title: "גבולות, רציפות ונגזרות", sims: ["limit", "ivt", "uniform", "inverse", "secant", "mean-value", "taylor"] },
+  { title: "אינטגרלים", sims: ["riemann", "ftc", "solid"] },
+  { title: "סדרות וטורים", sims: ["sequence", "cobweb", "integral-test"] },
+  { title: "הסתברות", sims: ["trials", "bayes", "poisson", "normal", "sum", "bounds", "clt"] },
   { title: "וקטורים ולינארית", sims: ["projection", "det", "linear-map", "eigen"] },
   { title: "גאומטריה וטריגונומטריה", sims: ["inscribed", "unit-wave"] },
 ];
@@ -59,7 +74,37 @@ export const CARD_SIMS: Record<string, { sim: SimId; state?: SimState }> = {
   "inf.riemann/darboux": { sim: "riemann", state: { kind: "lower" } },
   "inf.riemann/criterion": { sim: "riemann", state: { kind: "upper" } },
   "inf.riemann/sum": { sim: "riemann", state: { kind: "right" } },
-  "inf.riemann/ftc": { sim: "riemann" },
+  "inf.riemann/ftc": { sim: "ftc" },
+  "inf.riemann/ftc-proof": { sim: "ftc" },
+  "inf.riemann/mean": { sim: "ftc", state: { mean: true, x: 1.5 } },
+  "inf.applications/average": { sim: "ftc", state: { mean: true, x: 1.5 } },
+  "inf.applications/variable-limits": { sim: "ftc" },
+  "inf.continuity/ivt": { sim: "ivt" },
+  "inf.continuity/ivt-proof": { sim: "ivt" },
+  "inf.continuity/root": { sim: "ivt" },
+  "inf.continuity/ivt-direction": { sim: "ivt", state: { latex: "f(x)=x^3-3x", a: -2.2, b: 2, y: 0.5, left: -2.5, right: 2.5 } },
+  "inf.uniform/uniform": { sim: "uniform" },
+  "inf.uniform/cantor": { sim: "uniform", state: { latex: "f(x)=x^2", left: 0, right: 3, eps: 1, delta: 0.16, x: 1 } },
+  "inf.uniform/open": { sim: "uniform", state: { latex: "f(x)=\\frac{1}{x}", left: 0, right: 3, eps: 0.5, delta: 0.4, x: 2.4 } },
+  "inf.uniform/disprove": { sim: "uniform", state: { latex: "f(x)=x^2", left: 0, right: 5, ray: true, eps: 2, delta: 0.6, x: 0.8 } },
+  "inf.uniform/unbounded-derivative": { sim: "uniform" },
+  "inf.functions/inverse": { sim: "inverse" },
+  "inf.functions/injective": { sim: "inverse", state: { latex: "f(x)=x^2", a: 0, b: 2, x: 1, left: -1, right: 4 } },
+  "inf.functions/arcs": { sim: "inverse", state: { latex: "f(x)=\\sin x", a: -1.5708, b: 1.5708, x: 0.6, left: -2, right: 2 } },
+  "inf.continuity/inverse": { sim: "inverse" },
+  "inf.derivative/inverse": { sim: "inverse" },
+  "inf.sequences/limit": { sim: "sequence" },
+  "inf.sequences/epsilon-proof": { sim: "sequence", state: { latex: "a_n=\\frac{2n+1}{n+3}", eps: 0.5 } },
+  "inf.sequences/e": { sim: "sequence", state: { latex: "a_n=\\left(1+\\frac{1}{n}\\right)^n", eps: 0.2 } },
+  "inf.sequences/recursion": { sim: "cobweb" },
+  "inf.sequences/recursion-exists": { sim: "cobweb", state: { latex: "f(x)=x^2", first: 1.1, left: -0.2, right: 4 } },
+  "inf.cauchy/subsequence": { sim: "sequence", state: { latex: "a_n=(-1)^n\\left(1+\\frac{1}{n}\\right)", eps: 0.4, L: 1 } },
+  "inf.cauchy/limsup": { sim: "sequence", state: { latex: "a_n=(-1)^n\\left(1+\\frac{1}{n}\\right)", eps: 0.4, L: 1 } },
+  "inf.cauchy/diverge": { sim: "sequence", state: { latex: "a_n=(-1)^n\\left(1+\\frac{1}{n}\\right)", eps: 0.4, L: 1 } },
+  "inf.cauchy/consecutive": { sim: "sequence", state: { latex: "a_n=\\sqrt{n}", eps: 0.5, L: 4 } },
+  "inf.tests/integral": { sim: "integral-test" },
+  "inf.series/harmonic": { sim: "integral-test" },
+  "inf.series/p-series": { sim: "integral-test", state: { latex: "f(x)=\\frac{1}{x^2}", side: "below" } },
   "trig.identities/pythagorean": { sim: "unit-wave", state: { fn: "both" } },
   "trig.equations/sin": { sim: "unit-wave", state: { fn: "sin", deg: 30 } },
   "trig.equations/cos": { sim: "unit-wave", state: { fn: "cos", deg: 60 } },
@@ -94,6 +139,17 @@ export const CARD_SIMS: Record<string, { sim: SimId; state?: SimState }> = {
   "linalg.maps/repmatrix": { sim: "linear-map" },
   "linalg.eigen/def": { sim: "eigen" },
   "linalg.eigen/charpoly2": { sim: "eigen" },
+  "prob.moments/markov": { sim: "bounds" },
+  "prob.moments/chebyshev": { sim: "bounds", state: { kind: "chebyshev", of: "normal", a: 2 } },
+  "prob.moments/which-bound": { sim: "bounds" },
+  "prob.discrete-dist/poisson-limit": { sim: "poisson" },
+  "prob.discrete-dist/poisson": { sim: "poisson" },
+  "prob.continuous-dist/poisson-process": { sim: "poisson", state: { mode: "times" } },
+  "prob.continuous-dist/exponential": { sim: "poisson", state: { mode: "times" } },
+  "prob.sums/convolution": { sim: "sum" },
+  "prob.sums/convolution-steps": { sim: "sum" },
+  "prob.sums/closed": { sim: "sum", state: { of: "normal", s: 1 } },
+  "prob.sums/sum-densities": { sim: "sum" },
   "prob.limits/wlln": { sim: "trials", state: { mode: "share" } },
 };
 

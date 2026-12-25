@@ -13,7 +13,7 @@ const size = (s: State) => Math.min(20, Math.max(2, Math.round(s.k)));
 const done = (s: State) => Math.min(MOST, Math.max(0, Math.floor(s.count + 1e-9)));
 
 /** mulberry32: small, fast, and the same everywhere. */
-function random(seed: number) {
+export function random(seed: number) {
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;

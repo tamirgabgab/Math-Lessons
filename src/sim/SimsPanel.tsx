@@ -1,7 +1,8 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import type { ToolProps } from "../board/boardActions";
 import { need } from "../draw/nice";
 import { attempt, Field, Problem, useKept } from "../draw/ui";
+import { readTerm } from "../analysis/series";
 import { useFormula } from "../analysis/ui/useFormula";
 import { svgToDataURL } from "../math/latexToSvg";
 import { answersHidden } from "../settings";
@@ -11,23 +12,41 @@ import { compile } from "./plane";
 import type { SimId, SimState } from "./types";
 
 const EXAMPLES = [["פרבולה", "f(x)=x^2"], ["סינוס", "f(x)=\\sin x"], ["שורש", "f(x)=\\sqrt{x}"], ["ערך מוחלט", "f(x)=\\left|x\\right|"]] as const;
+const TERMS = [["חיובית", "a_n=\\frac{2n+1}{n+3}"], ["מתחלפת", "a_n=1+\\frac{(-1)^n}{n}"], ["בלי גבול", "a_n=\\sin n"]] as const;
 const reads = (latex: string) => void compile(latex);
+const readsTerm = (latex: string) => void readTerm(latex);
+const round = (v: number) => Number(v.toPrecision(3));
+/** How far apart the values of f are. */
+const height = (latex: string, a: number, b: number) => {
+  const ys = Array.from({ length: 41 }, (_, i) => compile(latex).f(a + ((b - a) * (i + 0.5)) / 41)).filter(Number.isFinite).sort((x, y) => x - y);
+  return [ys[2] ?? 0, ys[ys.length - 3] ?? 1] as const;
+};
 
-/** The state of a simulation of a function on [a, b]. `p` is the point it looks at. */
-const ON_FUNCTION: Partial<Record<SimId, { range: string; point?: string; make: (latex: string, a: number, b: number, p: number) => SimState }>> = {
+/** The state of a simulation of a function on [a, b]. `p` is the point it looks at; `free`: it may be anywhere. */
+const ON_FUNCTION: Partial<Record<SimId, { range?: string; point?: string; free?: boolean; term?: boolean; make: (latex: string, a: number, b: number, p: number) => SimState }>> = {
   secant: { range: "ציר x, מ-", make: (latex, a, b) => ({ latex, x0: Number((a + (b - a) * 0.4).toPrecision(3)), h: Number(((b - a) * 0.3).toPrecision(3)), left: a, right: b }) },
   riemann: { range: "הקטע, מ-", make: (latex, a, b) => ({ latex, a, b, left: a - (b - a) / 4, right: b + (b - a) / 4 }) },
   limit: { range: "ציר x, מ-", point: "הנקודה a", make: (latex, left, right, a) => ({ latex, a, left, right, auto: true }) },
   taylor: { range: "ציר x, מ-", point: "המרכז a", make: (latex, left, right, at) => ({ latex, at, left, right, x: Number((at + (right - at) / 2).toPrecision(3)) }) },
   "mean-value": { range: "הקטע, מ-", make: (latex, a, b) => ({ latex, a, b, t: a + (b - a) / 4, left: a - (b - a) / 5, right: b + (b - a) / 5 }) },
   solid: { range: "הקטע, מ-", make: (latex, a, b) => ({ latex, a, b, x: (a + b) / 2 }) },
+  ivt: { range: "הקטע, מ-", point: "הערך c", free: true, make: (latex, a, b, y) => ({ latex, a, b, y, k: 0, left: a - (b - a) / 5, right: b + (b - a) / 5 }) },
+  ftc: { range: "ציר x, מ-", point: "נקודת ההתחלה a", make: (latex, left, right, a) => ({ latex, a, x: round(a + (right - a) / 3), left, right }) },
+  uniform: { range: "התחום, מ-", make: (latex, left, right) => { const [low, high] = height(latex, left, right); return { latex, left, right, x: round((left + right) / 2), eps: round((high - low) / 5) || 0.5, delta: round((right - left) / 12) }; } },
+  inverse: { range: "הקטע, מ-", make: (latex, a, b) => { const [low, high] = height(latex, a, b); const [l, r] = [Math.min(a, low), Math.max(b, high)]; const pad = (r - l) / 8; return { latex, a, b, x: round(a + (b - a) * 0.6), left: round(l - pad), right: round(r + pad) }; } },
+  cobweb: { range: "ציר x, מ-", point: "האיבר הראשון", make: (latex, left, right, first) => ({ latex, left, right, first, n: 0 }) },
+  sequence: { term: true, make: (latex) => ({ latex, pick: "all" }) },
+  "integral-test": { make: (latex) => ({ latex }) },
 };
+
+const OWN = "-1";
 
 /** Picks a simulation and, where it works on a function, the function and the part of the axis. */
 export function SimsPanel({ board, onClose, selected, editing }: ToolProps) {
   const [kept, setId] = useKept<SimId>("sims.id", "inscribed");
   // an equation that was selected on the board is there to be used
   const [latex, field] = useFormula("sims.f", "f(x)=x^2", selected, reads);
+  const [term, termField] = useFormula("sims.term", "a_n=\\frac{2n+1}{n+3}", selected, readsTerm);
   const [from, setFrom] = useKept("sims.from", "0");
   const [to, setTo] = useKept("sims.to", "2");
   const [point, setPoint] = useKept("sims.point", "1");
@@ -35,16 +54,24 @@ export function SimsPanel({ board, onClose, selected, editing }: ToolProps) {
   const id = kept in SIMS && kept !== "geo" ? kept : "secant";
   const sim = SIMS[id];
   const onFunction = ON_FUNCTION[id];
+  const [example, setExample] = useState(editing || selected ? OWN : "0");
+  const first = sim.controls(sim.initial)[0];
+  const examples = !editing && first?.kind === "choice" && first.label === "דוגמה" ? first : null;
+  // a simulation without a function has nothing of the teacher's own
+  const chosen = examples && (example !== OWN || !onFunction) ? examples.options.find(([value]) => value === example)?.[0] ?? "0" : OWN;
   const { value, error } = useMemo(() => attempt((): SimState | undefined => {
+    if (examples && chosen !== OWN) return examples.set(chosen);
     if (!onFunction) return undefined;
+    if (onFunction.term) { readTerm(term); return onFunction.make(term, 0, 0, 0); }
     const c = compile(latex);
+    if (!onFunction.range) return onFunction.make(latex, 0, 0, 0);
     const [a, b] = [need(from, "מ-"), need(to, "עד")];
     if (!(a < b)) throw new Error("הקצה הראשון צריך להיות קטן מהשני");
     if (!Array.from({ length: 41 }, (_, i) => c.f(a + ((b - a) * i) / 40)).some(Number.isFinite)) throw new Error("הפונקציה לא מוגדרת בקטע הזה");
     const p = onFunction.point ? need(point, onFunction.point) : a;
-    if (p < a || p > b) throw new Error(`${onFunction.point} צריכה להיות בין ${from} ל-${to}`.replace("המרכז a צריכה", "המרכז a צריך"));
+    if (!onFunction.free && (p < a || p > b)) throw new Error(`${onFunction.point}: צריך ערך בין ${from} ל-${to}`);
     return onFunction.make(latex, a, b, p);
-  }), [onFunction, latex, from, to, point]);
+  }), [examples, chosen, onFunction, latex, term, from, to, point]);
   const picture = useMemo(() => (error ? null : svgToDataURL(simPicture(id, value ?? undefined, answersHidden() ? [] : [ALL]).svg)), [id, value, error]);
   return (
     <ToolPanel
@@ -56,19 +83,25 @@ export function SimsPanel({ board, onClose, selected, editing }: ToolProps) {
         <div key={group.title} className="tool-section" role="group" aria-label={group.title}>
           <h3>{group.title}</h3>
           <div className="chips">
-            {group.sims.map((s) => <button key={s} type="button" className={`chip-btn ${s === id ? "on" : ""}`} aria-pressed={s === id} onClick={() => setId(s)}>{SIMS[s].title}</button>)}
+            {group.sims.map((s) => <button key={s} type="button" className={`chip-btn ${s === id ? "on" : ""}`} aria-pressed={s === id} onClick={() => { setId(s); if (!selected) setExample("0"); }}>{SIMS[s].title}</button>)}
           </div>
         </div>
       ))}
       <p className="tool-hint">{sim.about}</p>
-      {onFunction && (
+      {examples && (
+        <div className="chips" role="group" aria-label="דוגמה">
+          {examples.options.map(([value, title]) => <button key={value} type="button" className={`chip-btn ${value === chosen ? "on" : ""}`} aria-pressed={value === chosen} onClick={() => setExample(value)}>{title}</button>)}
+          {onFunction && <button type="button" className={`chip-btn ${chosen === OWN ? "on" : ""}`} aria-pressed={chosen === OWN} onClick={() => setExample(OWN)}>{onFunction.term ? "סדרה שלי" : "פונקציה שלי"}</button>}
+        </div>
+      )}
+      {onFunction && chosen === OWN && (
         <>
-          {field("הפונקציה", EXAMPLES)}
-          <div className="tool-row">
+          {onFunction.term ? termField("הסדרה", TERMS) : field(id === "cobweb" ? "הכלל f, כאשר x הוא האיבר הקודם" : "הפונקציה", EXAMPLES)}
+          {onFunction.range && <div className="tool-row">
             <Field label={onFunction.range} value={from} onChange={setFrom} width={100} />
             <Field label="עד" value={to} onChange={setTo} width={100} />
             {onFunction.point && <Field label={onFunction.point} value={point} onChange={setPoint} width={100} />}
-          </div>
+          </div>}
         </>
       )}
       {error && <Problem text={error} />}
