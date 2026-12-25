@@ -7,7 +7,7 @@ import type { Control, Sim } from "./types";
 const UNIT = 40;
 const EDGE = { x: 7.4, y: 4.325 };
 const O: P = [320, 187];
-const grid: Plane = { left: -EDGE.x, right: EDGE.x, bottom: -EDGE.y, top: EDGE.y, X: (x) => O[0] + UNIT * x, Y: (y) => O[1] - UNIT * y, toX: (px) => (px - O[0]) / UNIT, step: 1 };
+const grid: Plane = { box: { x: O[0] - UNIT * EDGE.x, y: O[1] - UNIT * EDGE.y, w: 2 * UNIT * EDGE.x, h: 2 * UNIT * EDGE.y }, left: -EDGE.x, right: EDGE.x, bottom: -EDGE.y, top: EDGE.y, X: (x) => O[0] + UNIT * x, Y: (y) => O[1] - UNIT * y, toX: (px) => (px - O[0]) / UNIT, step: 1 };
 const at = (v: P): P => [grid.X(v[0]), grid.Y(v[1])];
 const held = (v: number, most: number) => Math.min(most, Math.max(-most, Math.round(v * 4) / 4));
 /** Dragging stops at quarters, and stays inside the picture. */

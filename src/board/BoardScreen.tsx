@@ -82,6 +82,7 @@ import { GEOMETRY } from "../draw/geometry";
 import { buildDynamic } from "../geo/templates";
 import { restoreKept } from "../draw/ui";
 import { SIMS } from "../sim";
+import { fieldsOf } from "../sim/edit";
 import { getSimData, insertSim, installSims, isSimLink, renderSim, SimFocus, updateSim } from "../sim/simElement";
 import { flushSims } from "../sim/store";
 import type { Skeleton } from "../probability/shapes";
@@ -542,11 +543,7 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
     flushSims();
     const data = getSimData(apiRef.current?.getSceneElements().find((e) => e.id === el.id));
     if (!data?.state) return;
-    const { latex, left, right, a, b, at } = data.state;
-    // in two of them the state holds the axis and one point, and in the others the interval itself
-    const onAxis = data.sim === "limit" || data.sim === "taylor" || a === undefined;
-    const short = (x: unknown) => String(Number(Number(x).toPrecision(6)));
-    restoreKept({ "sims.id": data.sim, "sims.f": latex, "sims.from": short(onAxis ? left : a), "sims.to": short(onAxis ? right : b), ...(onAxis && (a ?? at) !== undefined ? { "sims.point": short(a ?? at) } : {}) });
+    restoreKept(fieldsOf(data.sim, data.state));
     setTool({ id: "sims", key: Date.now(), replace: el.id });
   };
 

@@ -7,7 +7,7 @@ type State = { latex: string; a: number; b: number; t: number; left: number; rig
 const view = (s: State): Plane => plane(compile(s.latex).f, s.left, s.right);
 
 /** Does g jump between two of the points? Follows the biggest step down: it disappears when g is continuous there. */
-function breaks(g: (x: number) => number, xs: readonly number[]): boolean {
+export function breaks(g: (x: number) => number, xs: readonly number[]): boolean {
   let [at, most] = [0, -1];
   for (let i = 1; i < xs.length; i++) { const d = Math.abs(g(xs[i]) - g(xs[i - 1])); if (!(d <= most)) [at, most] = [i, d]; }
   let [lo, hi] = [xs[at - 1], xs[at]];
