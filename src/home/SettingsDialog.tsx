@@ -94,7 +94,7 @@ export function SettingsDialog({ onClose, onRestored }: { onClose: () => void; o
             <button className="btn" onClick={saveKey} disabled={key.trim() === savedKey}>שמור מפתח</button>
           </span>
           <span className="muted small">
-            נשמר רק בדפדפן הזה. בלי מפתח משתמשים במפתח ההדגמה, ואז מופיעה הודעת Trial על הגרף.
+            אפשר להשאיר ריק: האתר משתמש במפתח המובנה. מפתח אחר שתשמור כאן נשמר רק בדפדפן הזה.
           </span>
         </label>
       </section>

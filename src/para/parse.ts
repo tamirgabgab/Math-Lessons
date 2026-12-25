@@ -73,7 +73,7 @@ function parseText(text: string, blocks: Block[]) {
   for (const raw of text.split("\n")) {
     const line = raw.trim();
     const heading = /^(#{1,2})\s+(.+)$/.exec(line);
-    const item = /^(?:([-•])|\d+[.)])\s+(.+)$/.exec(line);
+    const item = /^(?:([-*•])|\d+[.)])\s+(.+)$/.exec(line);
     if (!line) flush();
     else if (heading) {
       flush();

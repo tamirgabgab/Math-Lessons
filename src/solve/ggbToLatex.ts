@@ -20,13 +20,14 @@ const CONSTANTS: Record<string, string> = {
   "ℯ": "e",
   "∞": "\\infty",
   infinity: "\\infty",
+  Infinity: "\\infty",
   "ί": "i",
 };
 
 const FUNCS: Record<string, string> = {
   sin: "\\sin", cos: "\\cos", tan: "\\tan", cot: "\\cot", ln: "\\ln", lg: "\\log",
   asin: "\\arcsin", acos: "\\arccos", atan: "\\arctan", sinh: "\\sinh", cosh: "\\cosh", tanh: "\\tanh",
-  sec: "\\sec", csc: "\\csc",
+  sec: "\\sec", csc: "\\csc", zeta: "\\zeta",
 };
 
 const RELATIONS: Record<string, string> = {
@@ -68,8 +69,15 @@ function tokenize(s: string): Token[] {
   return out;
 }
 
-/** Marks a rendered inner list (one solution of a system) until the outer list decides how to show it. */
+/** Marks a rendered inner list (a matrix row or one solution of a system) until the outer list decides how to show it. */
 const INNER = "\u0001";
+/** Separates the items of an inner list. */
+const INNER_SEP = "\u0002";
+const HAS_RELATION = / (=|<|>|\\le|\\ge|\\ne) /;
+
+/** {{1, 2}, {3, 4}} → \begin{pmatrix} 1 & 2 \\ 3 & 4 \end{pmatrix} */
+const matrixToLatex = (rows: string[][]) =>
+  `\\begin{pmatrix} ${rows.map((row) => row.join(" & ")).join(" \\\\ ")} \\end{pmatrix}`;
 
 /** "or" between alternative solutions. */
 export const OR = "\\;\\text{ או }\\;";
@@ -234,13 +242,20 @@ class Parser {
     }
     this.expect("}");
     this.listDepth--;
-    if (this.listDepth > 0) return INNER + items.join(",\\; ");
+    const inner = (x: string) => x.slice(1).split(INNER_SEP);
+    if (this.listDepth > 0) return INNER + items.map((x) => (x.startsWith(INNER) ? inner(x).join(",\\; ") : x)).join(INNER_SEP);
+    // a list of lists without relations is a matrix
+    if (items.length && items.every((x) => x.startsWith(INNER) && !HAS_RELATION.test(x))) return matrixToLatex(items.map(inner));
     // several solutions of a system: put each one in parentheses
     const many = items.length > 1;
     // the parts of an inequality's solution are alternatives: x < -2 or x > 2
     if (many && items.some((x) => /[<>]|\\[lg]e\b/.test(x)) && !items.some((x) => x.startsWith(INNER))) return items.join(OR);
     return items
-      .map((x) => (x.startsWith(INNER) ? (many ? `\\left(${x.slice(1)}\\right)` : x.slice(1)) : x))
+      .map((x) => {
+        if (!x.startsWith(INNER)) return x;
+        const row = inner(x).join(",\\; ");
+        return many ? `\\left(${row}\\right)` : row;
+      })
       .join(",\\quad ");
   }
 }

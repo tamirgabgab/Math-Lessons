@@ -57,19 +57,30 @@ export const TOPICS: Record<TopicId, Topic> = {
   "cx.algebra": { title: "הצגה אלגברית" },
   "cx.polar": { title: "הצגה קוטבית" },
   "cx.locus": { title: "מישור גאוס" },
-  // linear algebra (content is written in PHASE AL)
+  // linear algebra (its tools are planned in PHASE AL)
+  "linalg.complex": { title: "מרוכבים, הגדרות ומשפטים" },
+  "linalg.fields": { title: "שדות" },
   "linalg.systems": { title: "מערכות ודירוג" },
   "linalg.matrices": { title: "מטריצות" },
   "linalg.det": { title: "דטרמיננטה" },
   "linalg.spaces": { title: "מרחבים וקטוריים" },
   "linalg.basis": { title: "בסיס וממד" },
   "linalg.maps": { title: "העתקות לינאריות" },
-  "linalg.eigen": { title: "ערכים עצמיים" },
+  "linalg.eigen": { title: "ערכים עצמיים ולכסון" },
+  "linalg.inner": { title: "מכפלה פנימית" },
+  "linalg.jordan": { title: "צורת ז׳ורדן", tag: "לינארית 2" },
+  "linalg.bilinear": { title: "תבניות בילינאריות", tag: "לינארית 2" },
+  "linalg.proofs": { title: "תבניות הוכחה" },
   // calculus 1
+  "inf.sup": { title: "חסמים" },
+  "inf.sequences": { title: "סדרות" },
+  "inf.series": { title: "טורים" },
   "inf.limits": { title: "גבולות" },
   "inf.continuity": { title: "רציפות ומשפטים" },
+  "inf.derivative": { title: "הגדרת הנגזרת ומשפטים" },
   "inf.taylor": { title: "טיילור" },
-  "inf.integration": { title: "שיטות אינטגרציה" },
+  "inf.riemann": { title: "אינטגרל רימן והמשפט היסודי" },
+  "inf.integration": { title: "שיטות ואינטגרל לא אמיתי" },
   // university probability
   "prob.variables": { title: "משתנים מקריים" },
 };

@@ -44,7 +44,7 @@ export function GraphFocus({ id, app, onClose }: { id: string; app: GgbApp; onCl
         </button>
         <span className="muted small">כל שינוי כאן נשמר בגרף שעל הלוח</span>
       </div>
-      <iframe ref={frame} title="Desmos" src={`/desmos.html?key=${encodeURIComponent(id)}&app=${app}&focus=1`} />
+      <iframe ref={frame} title="Desmos" src={`${import.meta.env.BASE_URL}desmos.html?key=${encodeURIComponent(id)}&app=${app}&focus=1`} />
     </div>,
     document.body,
   );

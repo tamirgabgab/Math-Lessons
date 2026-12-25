@@ -44,7 +44,10 @@ const LINKS: Record<GraphEngine, string> = {
   desmos: "https://www.desmos.com/calculator",
 };
 
-const PAGES: Record<GraphEngine, string> = { geogebra: "/ggb.html", desmos: "/desmos.html" };
+const PAGES: Record<GraphEngine, string> = {
+  geogebra: `${import.meta.env.BASE_URL}ggb.html`,
+  desmos: `${import.meta.env.BASE_URL}desmos.html`,
+};
 
 export const engineOf = (data: GraphData): GraphEngine => data.engine ?? "geogebra";
 
@@ -131,7 +134,7 @@ export function renderEmbeddable(el: NonDeleted<ExcalidrawEmbeddableElement>, ap
         <span className="graph-name">
           {ENGINE_LABEL[engine]} · {data.app === "3d" ? "תלת-ממד" : "דו-ממד"}
         </span>
-        <span className="graph-hint">גרירה מכאן מזיזה · לחיצה כאן ואז הפינות משנות גודל</span>
+        <span className="graph-hint">גרירה מכאן מזיזה · לחיצה כאן ואז הצדדים והפינות משנים גודל</span>
         <span className="graph-zoom" title="גודל הכתב והסימנים בתוך הגרף">
           <button onClick={() => setGraphScale(el.id, stepScale(ui, -1))} disabled={ui <= GRAPH_SCALES[0]} aria-label="הקטן">
             A−

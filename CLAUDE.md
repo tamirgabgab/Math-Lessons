@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A Hebrew (RTL) whiteboard for private math/physics/probability tutoring. The teacher uses it alone (mouse + keyboard) and screen-shares it over Zoom. Lessons are notebooks of pages that combine Excalidraw drawing, LaTeX equations, Hebrew paragraphs with formulas, Desmos graphs, ready-made figures, and tools that compute with GeoGebra's CAS. Every student has a profile (5-unit Bagrut, linear algebra, calculus 1, probability) that decides what the knowledge panel shows. Plans and decisions are in `docs/PHASE-U5.md` (done) and `docs/PHASE-AL.md` (next). It is a static site with no backend: all data lives in the browser's IndexedDB. The owner knows only Python, so UI text and the README are in Hebrew.
+A Hebrew (RTL) whiteboard for private math/physics/probability tutoring. The teacher uses it alone (mouse + keyboard) and screen-shares it over Zoom. Lessons are notebooks of pages that combine Excalidraw drawing, LaTeX equations, Hebrew paragraphs with formulas, Desmos graphs, ready-made figures, and tools that compute with GeoGebra's CAS. Every student has a profile (5-unit Bagrut, linear algebra, calculus 1, probability) that decides what the knowledge panel shows. Plans and decisions are in `docs/PHASE-U5.md` (done) and `docs/PHASE-AL.md` (next; its library content and basic matrix solving already exist). The live site is https://math-lessons-xi.vercel.app. It is a static site with no backend: all data lives in the browser's IndexedDB. The owner knows only Python, so UI text and the README are in Hebrew.
 
 ## Commands
 
@@ -15,7 +15,7 @@ npm test               # vitest run (all unit tests)
 npx vitest run src/solve/solve.test.ts      # one test file
 npx vitest run -t "two-way table"           # tests matching a name
 npx tsc --noEmit -p .  # type-check only
-npm run deploy         # npx vercel --prod (needs an interactive Vercel login by the user)
+npm run deploy         # manual fallback: npx vercel --prod (needs an interactive Vercel login by the user)
 ```
 
 - `predev`/`prebuild` run `scripts/copy-assets.mjs`, which copies the MathLive and Excalidraw fonts, and the PDF.js decoders and fonts, from `node_modules` into `public/` (gitignored). The app needs them to work offline.
@@ -27,13 +27,15 @@ npm run deploy         # npx vercel --prod (needs an interactive Vercel login by
 
 **Routing and screens.** `App.tsx` is a tiny hash router: `#/board/<id>` shows `BoardScreen`, `#/student/<id>` shows `StudentPage`, `#/teacher/<board id>` shows `TeacherScreen`, anything else shows `HomeScreen` (students, lessons, templates). Backup/restore is in `SettingsDialog`.
 
-**Storage (`storage/db.ts`, Dexie, schema version 2).** There are four tables:
+**Storage (`storage/db.ts`, Dexie, schema version 3).** There are four tables:
 - `boards` holds light metadata for the library list.
 - `contents` holds `pages[]` (each page has Excalidraw elements and a saved view) plus a single board-level `files` map that all pages share. Saving prunes files that no page references.
-- `students` holds name, profile, pinned item ids, topic progress and notes. The v1→v2 upgrade creates them from the free-text student names.
+- `students` holds name, profile, pinned item ids, topic progress and notes.
 - `snippets` holds the teacher's own library items.
 
-Templates are boards with `isTemplate: true`. Backup and restore is a JSON dump of all tables (version 1 files still load). Per-browser preferences are in `settings.ts` (localStorage).
+Two released versions of the app both used schema number 2: the October 2026 site (no students, snippets sorted by course) and the U5 branch. Version 2 therefore declares the tables of both, and the version 3 upgrade must work from either one and from version 1: it creates students from the free-text names and converts old snippets (`library/legacy.ts`). `db.test.ts` covers all the starting points. Any further change needs version 4.
+
+Templates are boards with `isTemplate: true`. Backup and restore is a JSON dump of all tables (files of versions 1 and 2 still load, old snippets included). Per-browser preferences are in `settings.ts` (localStorage).
 
 **Board (`board/BoardScreen.tsx`).**
 - Each page is its own Excalidraw scene. The `<Excalidraw key={page.id}>` remounts on every page switch, so `initialData` is only read at mount.
@@ -48,7 +50,7 @@ Templates are boards with `isTemplate: true`. Backup and restore is a JSON dump 
   - Double-click and Enter on an equation are intercepted in the capture phase, because Excalidraw would otherwise start image cropping.
   - A new item is placed under the currently selected element ("next line"), see `board/placement.ts` and `board/svgElement.ts`.
   - Hebrew inside `\text{}` is joined into one RTL `<text>` per run (`joinHebrew`).
-- **Paragraphs** (`para/`) have `kind === "para"`: Hebrew text with `$...$` formulas, rendered as an SVG with `foreignObject`. `/` opens the slash menu.
+- **Paragraphs** (`para/`) have `kind === "para"`: Hebrew text with `$...$` formulas, rendered as an SVG with `foreignObject`. `/` opens the slash menu (`slashCommands.ts`; `/3x4` is a matrix of that size).
 - **Photos** (`board/photo.ts`, `photoActions.ts`) have `kind === "photo"`. A pasted or imported raster is wrapped in an SVG so that it can follow the dark board; PDF export stays light.
 - **Graphs** (`graph/graphs.tsx`) are `embeddable` elements with `customData.kind === "ggb"`. The `engine` field is `geogebra` or `desmos` (missing means GeoGebra; new graphs are always Desmos, old GeoGebra ones must keep opening) and `app` is `graphing` or `3d`.
   - `renderEmbeddable` returns a same-origin iframe: `public/ggb.html` or `public/desmos.html`.
@@ -60,7 +62,7 @@ Templates are boards with `isTemplate: true`. Backup and restore is a JSON dump 
 
 **Theme (`theme/theme.ts`).** The setting is auto/dark/light, and `resolveTheme` is the only place that says what Auto means (dark). Colours are CSS variables on `html[data-theme]`. Elements are always stored in light colours; Excalidraw and `.math-img` invert them. Graph snapshots, thumbnails and PDF are always light.
 
-**Knowledge panel (`library/`, `profiles/profiles.ts`).** Content is stored by topic (`content/*.ts`), not by profile. A profile is a list of tabs, each with topics and tools, so any student can borrow any topic. The content is written by us; no exam questions are copied (copyright).
+**Knowledge panel (`library/`, `profiles/profiles.ts`).** Content is stored by topic (`content/*.ts`), not by profile. `content/linalg.ts` and `content/infi.ts` hold linear algebra (1 and 2) and calculus 1. A profile is a list of tabs, each with topics and tools, so any student can borrow any topic. The content is written by us; no exam questions are copied (copyright).
 
 **Tools (`board/tools.ts`, `board/ToolHost.tsx`).** A tool is a side panel that takes the place of the knowledge panel and acts only through `BoardActions` (paragraph, equation, diagram, graph, picture). To add one: an id in `profiles.ts`, an entry in `TOOLS` and `TOOL_GROUPS`, a panel in `ToolHost`.
 - `investigate/` finds domain, asymptotes, extrema and inflections with the CAS and checks each result numerically. What it can't confirm is shown as "לא אומת, בדוק ידנית".
@@ -80,7 +82,8 @@ Templates are boards with `isTemplate: true`. Backup and restore is a JSON dump 
 **Quick solve (`solve/`).**
 - `cas.ts` lazily loads a hidden GeoGebra CAS iframe (`public/cas.html`) and keeps it for the session.
 - `latexToGgb` converts the editor's LaTeX into GeoGebra syntax. Two conventions: a lone `e` becomes `ℯ`, and `\log` without a base becomes `lg` (base 10).
-- `quickSolve.planSolve` builds commands, falling back to `NSolve`/`NIntegral`.
+- `quickSolve.planSolve` builds commands, falling back to `NSolve`/`NIntegral`. `SOLVE_GROUPS` decides which rows of buttons are shown (the matrix row appears only when the editor holds a matrix).
+- A matrix is a list of lists in GeoGebra: `\begin{pmatrix}` ↔ `{{1,2},{3,4}}`, `^{T}` → `Transpose`, `^{-1}` → `Invert`, bars → `Determinant`. The CAS ignores special values of a letter inside a matrix (rank, inverse), so such answers carry a note.
 - `ggbToLatex` parses GeoGebra output (e.g. `{x = -2, x = 2}`, `1 / 3 x³ + c_{1}`) back into LaTeX.
 - `evalCommandCAS` returns `"?"` until Giac has loaded, which is why `getCas()` polls `1+1`.
 
@@ -89,14 +92,16 @@ Templates are boards with `isTemplate: true`. Backup and restore is a JSON dump 
 **PWA and deploy.**
 - `vite-plugin-pwa` (`vite.config.ts`) precaches the app shell but excludes the 13 MB Xiaolai CJK font.
 - `src/pwa.ts` captures `beforeinstallprompt` for the "Install app" button.
-- `vercel.json` and `.vercelignore` configure a Vite static deploy.
+- The GitHub repo is connected to the Vercel project `math-lessons`: a push to `main` goes live, other branches get previews. `vercel.json` and `.vercelignore` configure a Vite static deploy.
+- `base` is `"./"`, so the build also works under a sub-path. Files from `public/` are addressed with `import.meta.env.BASE_URL`, or with `assetUrl()` when a library resolves the path itself (MathLive, the PDF worker). Such mistakes show up only in the production build: check with `npm run build`, then `npm run preview`.
 - `scripts/make-icons.py` (standard library only) regenerates the PNG icons.
 
 ## Gotchas
 
 - GeoGebra and Desmos load from the internet. Drawing and equations work offline.
-- Desmos uses its public demo API key unless a key is stored in `localStorage["math-lessons:desmosApiKey"]` (set in the settings dialog). Never commit a key: the repo is public. The Desmos UI has no Hebrew. `Calculator3D.asyncScreenshot` throws, so `desmos.html` falls back to `screenshot()`, which keeps the dark colours and is inverted there.
+- `public/desmos.html` holds the owner's Desmos API key as the default (HANDOFF.md, section 3: a client-side key is visible anyway). A key in `localStorage["math-lessons:desmosApiKey"]` (settings dialog) replaces it. Don't copy the key into other files or into docs. The Desmos UI has no Hebrew. `Calculator3D.asyncScreenshot` throws, so `desmos.html` falls back to `screenshot()`, which keeps the dark colours and is inverted there.
 - Under 500px of height Excalidraw switches to its phone layout and its buttons move. `.canvas-wrap > .excalidraw` therefore has a minimum height, and an open editor covers its bottom part (`viewBox` accounts for this).
 - Excalidraw's Nunito font has no √, Greek or Hebrew; `materialize.ts` uses Helvetica for such labels.
 - When generating files that contain LaTeX, don't pass it through Python or shell string literals. `\f`, `\r` and `\i` turn into control characters or warnings. Use the Edit/Write tools, or `String.raw` in TS.
+- Give `useEffect` callbacks braces when they call `scrollIntoView`: newer Chrome returns a promise from it, React takes that for a cleanup function, and the whole app goes blank.
 - `hi.txt` in the root belongs to the user. Leave it alone.

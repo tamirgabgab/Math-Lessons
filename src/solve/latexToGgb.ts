@@ -25,6 +25,7 @@ const FUNCTIONS: Record<string, string> = {
   exp: "exp",
   // in Israeli schools "log" without a base means base 10
   log: "lg",
+  det: "Determinant",
 };
 
 /** sin^{-1} means arcsin on every school calculator. */
@@ -66,6 +67,8 @@ const VALUES: Record<string, string> = {
 };
 
 const IGNORED = new Set(["displaystyle", "big", "Big", "bigg", "Bigg", ",", ":", ";", "!", " ", "quad", "qquad", "limits", "nolimits"]);
+
+const MATRIX_ENVS = new Set(["pmatrix", "bmatrix", "vmatrix", "matrix", "Bmatrix", "Vmatrix", "smallmatrix", "array"]);
 
 /** Letters that mean "a function" when followed by a parenthesis; any other letter is a factor. */
 const FUNCTION_LETTERS = new Set(["f", "g", "h"]);
@@ -204,10 +207,18 @@ function convert(latex: string): string {
         const n = r.peek() === "[" ? r.balanced("[", "]") : null;
         const g = r.group();
         out.value(n ? `nroot(${convert(g)},${convert(n)})` : `sqrt(${convert(g)})`, "factor");
-      } else if (name === "binom") {
+      } else if (name === "binom" || name === "dbinom" || name === "tbinom") {
         const n = r.group();
         const k = r.group();
         out.value(`nCr(${convert(n)},${convert(k)})`, "factor");
+      } else if (name === "begin") {
+        out.value(parseEnv(r), "factor");
+      } else if (name === "end") {
+        throw new LatexConvertError("‏\\end ללא \\begin תואם");
+      } else if (name === "sum" || name === "prod") {
+        out.value(convertBigOperator(name, r), "factor");
+      } else if (name === "lim") {
+        out.value(convertLimit(r), "factor");
       } else if (name in FUNCTIONS) {
         out.value(convertFunction(name, r), "factor");
       } else if (name === "operatorname" || name === "mathrm" || name === "text" || name === "mathit") {
@@ -237,7 +248,12 @@ function convert(latex: string): string {
       }
     } else if (c === "^") {
       r.i++;
-      out.suffix(`^(${convert(r.group())})`);
+      const exp = r.group().trim();
+      // transpose / inverse written as a power of a matrix literal
+      const matrixFn = exp === "T" || exp === "t" || exp === "\\top" ? "Transpose" : exp === "-1" ? "Invert" : null;
+      const wrapped = matrixFn && wrapLastMatrix(out.text, matrixFn);
+      if (wrapped) out.text = wrapped;
+      else out.suffix(`^(${convert(exp)})`);
     } else if (c === "_") {
       r.i++;
       out.suffix(`_{${convert(r.group())}}`, "name");
@@ -283,6 +299,154 @@ function convert(latex: string): string {
     }
   }
   return out.text;
+}
+
+/**
+ * Wraps the matrix literal at the end of `out` in a GeoGebra command: "{{1,2},{3,4}}" → "Transpose({{1,2},{3,4}})".
+ * Returns null when `out` doesn't end with a matrix literal.
+ */
+function wrapLastMatrix(out: string, fn: string): string | null {
+  if (!out.endsWith("}}")) return null;
+  let depth = 0;
+  for (let i = out.length - 1; i >= 0; i--) {
+    const c = out[i];
+    if (c === "}") depth++;
+    else if (c === "{" && --depth === 0) {
+      // a matrix literal starts with "{{"; a subscript like "_{a_{b}}" doesn't
+      return out.startsWith("{{", i) ? `${out.slice(0, i)}${fn}(${out.slice(i)})` : null;
+    }
+  }
+  return null;
+}
+
+/** Splits a LaTeX string on a separator at brace depth 0 ("&" or "\\"). */
+function splitTopLevel(s: string, sep: "&" | "\\\\"): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (c === "\\" && sep === "\\\\" && s[i + 1] === "\\" && depth === 0) {
+      parts.push(s.slice(start, i));
+      i++;
+      start = i + 1;
+      continue;
+    }
+    if (c === "\\") {
+      i++; // skip the escaped / command character
+      continue;
+    }
+    if (c === "{") depth++;
+    else if (c === "}") depth--;
+    else if (c === sep && depth === 0) {
+      parts.push(s.slice(start, i));
+      start = i + 1;
+    }
+  }
+  parts.push(s.slice(start));
+  return parts;
+}
+
+/**
+ * "\begin{pmatrix} a & b \\ c & d \end{pmatrix}" → "{{a,b},{c,d}}". Assumes "\begin" was just consumed.
+ * A vmatrix (bars) is a determinant.
+ */
+function parseEnv(r: Reader): string {
+  const env = r.group().trim();
+  if (!MATRIX_ENVS.has(env)) throw new LatexConvertError(`הסביבה ${env} לא נתמכת כאן בפתרון המהיר`);
+  if (env === "array") r.group(); // the {cc|c} column layout
+  const endTag = `\\end{${env}}`;
+  const end = r.s.indexOf(endTag, r.i);
+  if (end < 0) throw new LatexConvertError(`חסר \\end{${env}}`);
+  const body = r.s.slice(r.i, end);
+  r.i = end + endTag.length;
+  const rows = splitTopLevel(body, "\\\\")
+    .map((row) => row.trim())
+    .filter(Boolean)
+    .map((row) => `{${splitTopLevel(row, "&").map((cell) => convert(cell.trim()) || "0").join(",")}}`);
+  if (rows.length === 0) throw new LatexConvertError("המטריצה ריקה");
+  const literal = `{${rows.join(",")}}`;
+  return env === "vmatrix" || env === "Vmatrix" ? `Determinant(${literal})` : literal;
+}
+
+/** Reads "_{…}" / "^{…}" (in either order) after a big operator, skipping \limits. */
+function readScripts(r: Reader): { sub: string | null; sup: string | null } {
+  let sub: string | null = null;
+  let sup: string | null = null;
+  for (let k = 0; k < 3; k++) {
+    r.skipSpaces();
+    if (r.s.startsWith("\\limits", r.i) || r.s.startsWith("\\nolimits", r.i)) {
+      r.command();
+      continue;
+    }
+    if (r.peek() === "_" && sub === null) {
+      r.i++;
+      sub = r.group();
+    } else if (r.peek() === "^" && sup === null) {
+      r.i++;
+      sup = r.group();
+    } else break;
+  }
+  return { sub, sup };
+}
+
+const RELATION_COMMANDS = new Set(["le", "leq", "ge", "geq", "ne", "neq", "lt", "gt"]);
+
+/**
+ * The operand of a big operator is everything that follows, like TeX's "\sum_{k=1}^{n} k + 5",
+ * up to an unbalanced closing bracket / \right or a relation sign at the top level.
+ */
+function restOf(r: Reader): string {
+  const s = r.s;
+  let depth = 0;
+  let i = r.i;
+  for (; i < s.length; i++) {
+    const c = s[i];
+    if (c === "\\") {
+      const name = /^\\([a-zA-Z]+|.)/.exec(s.slice(i))?.[1] ?? "";
+      if (depth === 0 && (name === "right" || RELATION_COMMANDS.has(name))) break;
+      i += name.length;
+    } else if ("([{".includes(c)) {
+      depth++;
+    } else if (")]}".includes(c)) {
+      if (depth === 0) break;
+      depth--;
+    } else if (depth === 0 && "=<>".includes(c)) {
+      break;
+    }
+  }
+  const rest = s.slice(r.i, i);
+  r.i = i;
+  return rest;
+}
+
+/** "\sum_{k=1}^{n} k^2" → "Sum(k^(2),k,1,n)", "\prod…" → "Product(…)". */
+function convertBigOperator(name: "sum" | "prod", r: Reader): string {
+  const fn = name === "sum" ? "Sum" : "Product";
+  const { sub, sup } = readScripts(r);
+  const eq = sub ? /^([^=]+)=([\s\S]+)$/.exec(sub.trim()) : null;
+  if (!eq || sup === null) throw new LatexConvertError(`חסרים גבולות ל-\\${name} (למשל \\${name}_{k=1}^{n})`);
+  const body = convert(restOf(r).trim());
+  if (!body) throw new LatexConvertError(`חסר ביטוי אחרי \\${name}`);
+  return `${fn}(${body},${convert(eq[1].trim())},${convert(eq[2].trim())},${convert(sup.trim())})`;
+}
+
+/** "\lim_{x \to 0^{+}} \frac{1}{x}" → "LimitAbove(((1)/(x)),x,0)". */
+function convertLimit(r: Reader): string {
+  const { sub } = readScripts(r);
+  const m = sub ? /^([\s\S]*?)\\(?:to|rightarrow|longrightarrow)([\s\S]+)$/.exec(sub.trim()) : null;
+  if (!m) throw new LatexConvertError("חסר לאן המשתנה שואף (למשל \\lim_{x\\to 0})");
+  const variable = convert(m[1].trim());
+  let point = m[2].trim();
+  let fn = "Limit";
+  const side = /\^\{?\s*([+-])\s*\}?$/.exec(point);
+  if (side) {
+    fn = side[1] === "+" ? "LimitAbove" : "LimitBelow";
+    point = point.slice(0, side.index).trim();
+  }
+  const body = convert(restOf(r).trim());
+  if (!body) throw new LatexConvertError("חסר ביטוי אחרי \\lim");
+  return `${fn}(${body},${variable},${convert(point)})`;
 }
 
 /** Source of a function's argument written without parentheses: "\sin 2x", "\ln\sqrt{x}", "\cos x^2". */
@@ -353,6 +517,9 @@ function convertFunction(name: string, r: Reader): string {
   let arg: string;
   if (r.peek() === "(") {
     arg = convert(r.balanced("(", ")"));
+  } else if (r.startsWith("\\begin")) {
+    r.command();
+    arg = parseEnv(r);
   } else if (r.startsWith("\\left(")) {
     r.i += "\\left".length;
     arg = convert(r.balanced("(", ")").replace(/\\right$/, ""));
@@ -378,7 +545,7 @@ export interface ParsedInput {
 }
 
 const NOT_VARIABLES =
-  /(?<![a-zA-Z])(sqrt|nroot|nCr|sin|cos|tan|cot|sec|csc|asin|acos|atan|sinh|cosh|tanh|ln|lg|log|exp|abs|pi|infinity)(?![a-zA-Z])/g;
+  /(?<![a-zA-Z])(sqrt|nroot|nCr|sin|cos|tan|cot|sec|csc|asin|acos|atan|sinh|cosh|tanh|ln|lg|log|exp|abs|pi|infinity|Determinant|Transpose|Invert|Sum|Product|LimitAbove|LimitBelow|Limit)(?![a-zA-Z])/g;
 
 export function findVariables(ggb: string): string[] {
   const cleaned = ggb.replace(NOT_VARIABLES, " ").replace(/(?<![a-zA-Z])[fgh]'*\(/g, "(");
@@ -402,7 +569,8 @@ export function byLikelyUnknown(variables: string[]): string[] {
 export function latexToGgb(latex: string): ParsedInput {
   const text = latex.trim();
   const env = /^\\begin\{(cases|aligned|array|gathered)\}(?:\{[^}]*\})?([\s\S]*)\\end\{\1\}$/.exec(text);
-  if (env) {
+  // an array with several columns and no relations is an (augmented) matrix
+  if (env && !(env[1] === "array" && env[2].includes("&") && !/[=<>]|\\[lg]eq?\b/.test(env[2]))) {
     const rows = env[2]
       .split(/\\\\/)
       .map((row) => row.trim())

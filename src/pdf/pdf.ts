@@ -1,4 +1,5 @@
 import type { PDFDocumentProxy } from "pdfjs-dist";
+import { assetUrl } from "../assetUrl";
 import { boardSize, type Crop } from "./crop";
 
 /** The file stays open until the app is reloaded, so the next question starts where the last one was taken. */
@@ -11,7 +12,7 @@ export async function openPdf(file: File): Promise<PDFDocumentProxy> {
   let doc: PDFDocumentProxy;
   try {
     // wasm decodes scanned pages, standard_fonts are for files that don't embed theirs (see scripts/copy-assets.mjs)
-    doc = await pdfjs.getDocument({ data: await file.arrayBuffer(), wasmUrl: "/pdfjs/wasm/", standardFontDataUrl: "/pdfjs/standard_fonts/" }).promise;
+    doc = await pdfjs.getDocument({ data: await file.arrayBuffer(), wasmUrl: assetUrl("pdfjs/wasm/"), standardFontDataUrl: assetUrl("pdfjs/standard_fonts/") }).promise;
   } catch (e) {
     const name = (e as Error).name;
     throw new Error(name === "PasswordException" ? "הקובץ מוגן בסיסמה. אפשר לשמור עותק בלי סיסמה ולנסות שוב" : "לא הצלחתי לפתוח את הקובץ. כדאי לבדוק שהוא קובץ PDF תקין");

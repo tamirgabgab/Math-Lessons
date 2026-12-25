@@ -15,6 +15,12 @@ describe("built-in content", () => {
     for (const i of BUILTIN) expect(TOPICS[i.topic], i.id).toBeDefined();
   });
 
+  it("every topic of linear algebra and calculus 1 has content", () => {
+    for (const t of [PROFILES.al, PROFILES.calc1].flatMap((p) => p.tabs.flatMap((x) => x.topics))) {
+      expect(BUILTIN.filter((i) => i.topic === t).length, t).toBeGreaterThan(0);
+    }
+  });
+
   it("every topic of the 5-unit profile has content", () => {
     for (const t of PROFILES.u5.tabs.flatMap((x) => x.topics)) {
       expect(BUILTIN.filter((i) => i.topic === t).length, t).toBeGreaterThan(2);
