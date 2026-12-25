@@ -2,12 +2,17 @@ import { useState } from "react";
 import { toast } from "../ui/dialogs";
 import { allowFolder, chooseFolder, useAutoBackup } from "./autoBackup";
 import { downloadBackup, readLastBackup } from "./backup";
+import { backupProblem } from "./backupFiles";
 
 const DAY = 24 * 3600 * 1000;
 const REMINDER_DAYS = 7;
 
 /** Opens the folder window of the browser. Shows what went wrong instead of throwing. */
-export const pickFolder = () => chooseFolder().catch((e) => toast(`התיקייה לא נבחרה: ${(e as Error).message}`, "error"));
+export const pickFolder = () =>
+  chooseFolder().catch((e) => {
+    console.error(e);
+    toast(`התיקייה לא נבחרה: ${backupProblem(e)}.`, "error");
+  });
 
 /** Reminds the teacher only when something is missing: there is no recent backup, or the folder needs a click. */
 export function BackupBanner({ hasLessons }: { hasLessons: boolean }) {

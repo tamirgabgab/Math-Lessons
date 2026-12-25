@@ -23,7 +23,7 @@ npm run deploy         # manual fallback: npx vercel --prod (needs an interactiv
 - `start.bat` is the double-click launcher for the owner.
 - The port is fixed at 5173 on purpose. IndexedDB is per origin, including the port, so a different port means the lessons seem to "disappear".
 - `e2e/*.e2e.ts` are the browser tests, with a fake Desmos. They cover what the unit tests can't reach, mainly `BoardScreen`. GitHub Actions (`.github/workflows/ci.yml`) runs both kinds on every push.
-- Unit tests run in Node. Anything that imports `@excalidraw/excalidraw` at runtime fails under Vitest (JSON import error), so pure logic is kept in separate modules: `probability/{tree,venn,table,fraction,shapes}.ts`, `sim/*.ts`, `graph/{fromLatex,list,ready}.ts`, `geo/*.ts`, `draw/*.ts`, `investigate/*.ts`, `analysis/*.ts`, `stats/*.ts`, `linalg/*.ts`, `steps/*.ts`, `solve/{latexToGgb,ggbToLatex,quickSolve}.ts`, `storage/searchText.ts`, `para/{parse,slashInsert}.ts`, `board/{placement,photo}.ts`, `pdf/crop.ts`, `library/sheets/*.ts`, `export/{pdfLayout,png}.ts`. `library/library.test.ts` renders every formula of the built-in content. `storage/db.test.ts` uses `fake-indexeddb`.
+- Unit tests run in Node. Anything that imports `@excalidraw/excalidraw` at runtime fails under Vitest (JSON import error), so pure logic is kept in separate modules: `probability/{tree,venn,table,fraction,shapes}.ts`, `sim/*.ts`, `graph/{fromLatex,list,ready}.ts`, `geo/*.ts`, `draw/*.ts`, `investigate/*.ts`, `analysis/*.ts`, `stats/*.ts`, `linalg/*.ts`, `steps/*.ts`, `solve/{latexToGgb,ggbToLatex,quickSolve}.ts`, `storage/searchText.ts`, `home/backupFiles.ts`, `para/{parse,slashInsert}.ts`, `board/{placement,photo}.ts`, `pdf/crop.ts`, `library/sheets/*.ts`, `export/{pdfLayout,png}.ts`. `library/library.test.ts` renders every formula of the built-in content. `storage/db.test.ts` uses `fake-indexeddb`.
 
 ## Architecture
 
@@ -39,7 +39,7 @@ Two released versions of the app both used schema number 2: the October 2026 sit
 
 - **Trash:** `deletedAt` on a board (every list and `getBoard` skip it) and `trash` in the contents for deleted pages. Both are purged after `TRASH_DAYS`, and neither goes into a backup.
 - **Search:** `searchText.ts` (pure) writes the words of every page to `boards.text` when a lesson is saved; `indexOldBoards` fills it for older lessons.
-- **Automatic backup** (`home/autoBackup.ts`): writes to a folder through the File System Access API. The folder handle is in a separate database, `math-lessons-local`, because it belongs to the browser and not to the lessons. The status is a small store (`useAutoBackup`).
+- **Automatic backup** (`home/autoBackup.ts`): writes to a folder through the File System Access API. The folder handle is in a separate database, `math-lessons-local`, because it belongs to the browser and not to the lessons. The status is a small store (`useAutoBackup`). `backupFiles.ts` (pure) has the names of the files, which are in Latin letters on purpose: without a UTF-8 locale Chrome on Linux can't create a file with a Hebrew name, and says "the path supplied exists".
 
 Templates are boards with `isTemplate: true`. Backup and restore is a JSON dump of all tables (files of versions 1 and 2 still load, old snippets included). `backupFile.ts` (pure) checks a file and compares it with this computer; `RestoreDialog` shows the result, and a record that is newer here is replaced only when the teacher asks. Per-browser preferences are in `settings.ts` (localStorage).
 
