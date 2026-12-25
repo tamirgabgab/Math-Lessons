@@ -9,6 +9,8 @@ export interface EquationValue {
   color: string;
 }
 
+export const EQUATION_DEFAULTS: Omit<EquationValue, "latex"> = { fontSize: 28, color: "#1e1e1e" };
+
 export interface MathData extends EquationValue {
   kind: "math";
   /** Width the equation had when rendered at scale 1 — used to keep the user's resize on edit. */

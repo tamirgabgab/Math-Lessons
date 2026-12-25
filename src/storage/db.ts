@@ -8,6 +8,8 @@ export interface PageView {
   scrollX: number;
   scrollY: number;
   zoom: number;
+  /** Canvas width when saved, so the page can be shown the same way on a wider or narrower canvas. */
+  width?: number;
 }
 
 export interface Page {

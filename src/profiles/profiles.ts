@@ -18,7 +18,7 @@ export interface Profile {
   id: ProfileId;
   title: string;
   short: string;
-  filters: { id: string; title: string }[];
+  filters: { id: string; title: string; hint: string }[];
   tabs: TabDef[];
 }
 
@@ -28,8 +28,8 @@ export const PROFILES: Record<ProfileId, Profile> = {
     title: "בגרות 5 יחידות",
     short: "5 יח״ל",
     filters: [
-      { id: "first", title: "שאלון ראשון" },
-      { id: "second", title: "שאלון שני" },
+      { id: "first", title: "ראשון", hint: "שאלון 581, או 571 בתוכנית השנייה" },
+      { id: "second", title: "שני", hint: "שאלון 582, או 572 בתוכנית השנייה" },
     ],
     tabs: [
       { id: "algebra", title: "אלגברה", filter: "first", topics: ["alg.basics", "alg.equations", "alg.inequalities"], tools: [] },

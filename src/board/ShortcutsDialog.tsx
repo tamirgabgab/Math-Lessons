@@ -6,6 +6,7 @@ const GROUPS: { title: string; items: [string, string][] }[] = [
     items: [
       ["M", "משוואה (גם Alt+=)"],
       ["Alt+T", "פסקה עם נוסחאות"],
+      ["Ctrl+K", "חיפוש נוסחה, משפט או שיטה"],
       ["Alt+G", "גרף"],
       ["Alt+3", "גרף תלת-ממדי"],
       ["Alt+P", "כלי הסתברות"],
