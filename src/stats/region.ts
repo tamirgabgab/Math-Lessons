@@ -1,6 +1,6 @@
 import { limitOf } from "../analysis/asymptotic";
 import { integrate } from "../analysis/integrate";
-import { build, collect, expOf, factorsOf, isExp, type Item } from "../analysis/integrate";
+import { build, collect, expOf, factorsOf, isExp, type Item } from "../analysis/factors";
 import { constant, hasVariable, lnAbs, powerOf, scaled, termsOf, toPoly, total } from "../analysis/poly";
 import { expand, inverses, simplify } from "../analysis/simplify";
 import { bin, derive, evaluate, isConstant, num, substitute, toNotebook, variable, type Env, type Expr } from "../investigate/expr";

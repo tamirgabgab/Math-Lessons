@@ -1,5 +1,5 @@
 import { bin, call, evaluate, neg, num, type Env, type Expr } from "../investigate/expr";
-import { build, collect, expOf, factorsOf, isExp, type Item } from "./integrate";
+import { build, collect, expOf, factorsOf, isExp, type Item } from "./factors";
 import { constant, degree, fromPoly, hasVariable, polyDivide, scaled, termsOf, toPoly, toRational, total, type Poly } from "./poly";
 
 const key = (e: Expr) => JSON.stringify(e);

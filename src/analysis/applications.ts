@@ -1,8 +1,11 @@
 import type { Answer } from "../draw/answers";
+import { buildTriangle } from "../draw/substitutionTriangle";
 import { derive, evaluate, toNotebook, type Expr } from "../investigate/expr";
 import { equalsTo, exact } from "./exact";
 import { clean } from "./improper";
-import { integrate } from "./integrate";
+import { integrate, swapped, type Antiderivative, type IntegralStep } from "./integrate";
+import { surelyNonElementary } from "./nonElementary";
+import { toRational } from "./poly";
 import { quad } from "./quadrature";
 
 /** Area, volumes and arc length over a finite interval. */
@@ -49,18 +52,40 @@ export function applications(e: Expr, v: string, a: number, b: number): Answer[]
 }
 
 /** The steps of the antiderivative, and F(b) − F(a) when it can be used. */
-export function antiderivativeAnswers(e: Expr, v: string): { answers: Answer[]; F: Expr | null } {
+export function antiderivativeAnswers(e: Expr, v: string): { answers: Answer[]; F: Expr | null; choice?: Antiderivative["choice"] } {
   const r = integrate(e, v);
   const f = toNotebook(e);
+  if (!r && surelyNonElementary(e, v, (t) => integrate(t, v) !== null)) {
+    return { F: null, answers: [{
+      id: "none",
+      title: "אין קדומה אלמנטרית",
+      question: `האם אפשר לחשב את $\\int ${f}\\,d${v}$ בשיטות הרגילות?`,
+      answer: `**לא קיימת** נוסחה ל-$\\int ${f}\\,d${v}$ בעזרת הפונקציות המוכרות (חזקות, שורשים, $e^x$, $\\ln$, טריגונומטריות והפוכות). זה משפט, ולא עניין של שיטה שעוד לא ניסינו.\nקדומה יש: בקטע שבו הפונקציה רציפה, $F(${v})=\\int_a^{${v}}f(t)\\,dt$ היא קדומה לפי המשפט היסודי. ערך של אינטגרל מסוים מחשבים מספרית, בעזרת טור, ולפעמים בעזרת פרמטר (לשונית "פיינמן").`,
+    }] };
+  }
+  if (!r && toRational(e, v)) {
+    return { F: null, answers: [{ id: "none", title: "הפירוק לא נלמד", answer: "לכל פונקציה רציונלית יש קדומה אלמנטרית, אבל כאן פירוק המכנה לגורמים הוא מחוץ לחומר, והכלי לא מפרק אותו.", verified: false }] };
+  }
   if (!r) return { F: null, answers: [{ id: "none", title: "לא נמצאה שיטה", answer: "לא נמצאה דרך מהשיטות הנלמדות: הצבה, חלקים, שברים חלקיים וזהויות. ייתכן שלפונקציה אין קדומה אלמנטרית. אפשר לבדוק גם בפתרון המהיר, בעורך המשוואות.", verified: false }] };
   return {
     F: r.F,
+    ...(r.choice ? { choice: r.choice } : {}),
     answers: [
-      ...r.steps.map((s, i): Answer => ({ id: `step${i}`, title: `${i + 1}. ${s.title}`, answer: s.text })),
+      ...r.steps.map(asAnswer),
       { id: "result", title: "התוצאה", question: `חשב את $\\int ${f}\\,d${v}$.`, answer: `$$\\int ${f}\\,d${v}=${toNotebook(r.F)}+C$$\nנבדק: הנגזרת של התוצאה שווה לפונקציה.` },
     ],
   };
 }
+
+const asAnswer = (s: IntegralStep, i: number): Answer => ({
+  id: `step${i}`,
+  title: `${i + 1}. ${s.title}`,
+  answer: s.text,
+  ...(s.triangle ? { figure: { name: "הוסף את המשולש", shapes: buildTriangle(s.triangle) } } : {}),
+});
+
+/** The other choice of u and v', and where it leads. */
+export const swappedAnswers = (e: Expr, v: string, choice: NonNullable<Antiderivative["choice"]>): Answer[] => swapped(e, v, choice).map(asAnswer);
 
 /** F(b) − F(a), only when F is continuous on the interval and agrees with the number. */
 export function newtonLeibniz(F: Expr, v: string, a: number, b: number, value: number): Answer | null {
