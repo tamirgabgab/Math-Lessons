@@ -25,11 +25,14 @@ export function Menu({
   title,
   className = "tool-btn",
   sections,
+  wide = false,
 }: {
   button: ReactNode;
   title: string;
   className?: string;
   sections: MenuSection[];
+  /** Two columns, for long menus. */
+  wide?: boolean;
 }) {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -89,7 +92,7 @@ export function Menu({
         createPortal(
           <>
             <div className="menu-overlay" onClick={() => close(false)} />
-            <div ref={listRef} className="dropdown" role="menu" dir="rtl" style={{ position: "fixed", top: anchor.bottom + 6, ...place(anchor) }}>
+            <div ref={listRef} className={`dropdown ${wide ? "wide" : ""}`} role="menu" dir="rtl" style={{ position: "fixed", top: anchor.bottom + 6, ...place(anchor) }}>
               {sections.map((s, i) => (
                 <div key={s.title ?? i} className="dropdown-section">
                   {s.title && <div className="dropdown-group">{s.title}</div>}

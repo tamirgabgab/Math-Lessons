@@ -10,20 +10,22 @@ import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { Anchor, Skeleton } from "./shapes";
 import { ensureVisible, placementCenter } from "../board/sceneUtils";
 
+/** Excalidraw's Nunito draws √ as Ã and lacks Hebrew and the geometry signs, so those texts use another font. */
+const SYMBOLS = /[\u0590-\u05FF\u2070-\u209F\u2190-\u25FF\u0370-\u03FF]/;
+
 /**
- * Turns skeletons into real elements: applies text anchors (Excalidraw positions
- * text by its top-left corner) and puts everything in one group.
+ * Turns skeletons into real elements: centres texts vertically (Excalidraw handles only
+ * the horizontal alignment) and puts everything in one group.
  */
 export function materialize(skeletons: Skeleton[]): ExcalidrawElement[] {
   const groupId = crypto.randomUUID();
   const withDefaults = skeletons.map((s) =>
-    s.type === "text" ? { fontFamily: FONT_FAMILY.Nunito, ...s, groupIds: [groupId] } : { ...s, groupIds: [groupId] },
+    s.type === "text" ? { fontFamily: SYMBOLS.test(s.text) ? FONT_FAMILY.Helvetica : FONT_FAMILY.Nunito, ...s, groupIds: [groupId] } : { ...s, groupIds: [groupId] },
   ) as Skeleton[];
   return convertToExcalidrawElements(withDefaults).map((el) => {
     const anchor = (el.customData as { anchor?: Anchor } | undefined)?.anchor;
     if (el.type !== "text" || !anchor) return el;
-    const dx = anchor === "center" ? el.width / 2 : anchor === "right" ? el.width : 0;
-    return { ...el, x: el.x - dx, y: el.y - el.height / 2, customData: undefined };
+    return { ...el, y: el.y - el.height / 2, customData: undefined };
   });
 }
 

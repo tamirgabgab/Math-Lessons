@@ -1,10 +1,10 @@
-import { Icon } from "../ui/icons";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { Preview } from "../draw/ui";
+import { Modal } from "../ui/Modal";
 import type { Skeleton } from "./shapes";
 import { buildTree, treeBranches, treeWarnings, type TreeDirection } from "./tree";
 import { buildVenn, VENN_REGIONS, type VennRegion } from "./venn";
 import { buildTable } from "./table";
-import { previewSvg } from "./materialize";
 
 type Tab = "tree" | "venn" | "table";
 
@@ -32,19 +32,19 @@ export function ProbabilityDialog({
   const [warnings, setWarnings] = useState<string[]>([]);
   memory.tab = tab;
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onCancel();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onCancel]);
-
   return (
-    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onCancel()}>
-      <div className="modal prob-dialog" role="dialog" aria-label="כלי הסתברות">
-        <div className="modal-header">
-          <h2>כלי הסתברות</h2>
-          <button className="icon-btn" onClick={onCancel} aria-label="סגור"><Icon name="close" /></button>
-        </div>
+    <Modal
+      title="כלי הסתברות"
+      className="prob-dialog"
+      onClose={onCancel}
+      footer={
+        <>
+          <span className="hint">אחרי ההוספה אפשר להזיז את הכול יחד, או ללחוץ פעמיים כדי לערוך טקסט בודד</span>
+          <button className="btn" onClick={onCancel}>ביטול</button>
+          <button className="btn primary" onClick={() => onInsert(skeletons)} disabled={skeletons.length === 0}>הוסף ללוח</button>
+        </>
+      }
+    >
         <div className="tabs compact" role="tablist">
           {(
             [
@@ -84,38 +84,8 @@ export function ProbabilityDialog({
           </div>
         </div>
 
-        <div className="modal-footer">
-          <span className="hint">אחרי ההוספה אפשר להזיז את הכול יחד, או ללחוץ פעמיים כדי לערוך טקסט בודד</span>
-          <button className="btn" onClick={onCancel}>ביטול</button>
-          <button className="btn primary" onClick={() => onInsert(skeletons)} disabled={skeletons.length === 0}>
-            הוסף ללוח
-          </button>
-        </div>
-      </div>
-    </div>
+    </Modal>
   );
-}
-
-function Preview({ skeletons }: { skeletons: Skeleton[] }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    let cancelled = false;
-    const t = setTimeout(async () => {
-      const svg = await previewSvg(skeletons);
-      if (cancelled || !ref.current) return;
-      ref.current.replaceChildren();
-      if (svg) {
-        svg.removeAttribute("width");
-        svg.removeAttribute("height");
-        ref.current.appendChild(svg);
-      }
-    }, 120);
-    return () => {
-      cancelled = true;
-      clearTimeout(t);
-    };
-  }, [skeletons]);
-  return <div className="prob-preview" ref={ref} />;
 }
 
 // ---------------- tree ----------------

@@ -37,7 +37,7 @@ export function text(
   };
 }
 
-export function line(x1: number, y1: number, x2: number, y2: number, { color = COLORS.ink, width = 2 } = {}): Skeleton {
+export function line(x1: number, y1: number, x2: number, y2: number, { color = COLORS.ink, width = 2, dashed = false } = {}): Skeleton {
   return {
     type: "line",
     x: x1,
@@ -48,6 +48,7 @@ export function line(x1: number, y1: number, x2: number, y2: number, { color = C
     ] as never,
     strokeColor: color,
     strokeWidth: width,
+    strokeStyle: dashed ? "dashed" : "solid",
     roughness: 0,
   };
 }

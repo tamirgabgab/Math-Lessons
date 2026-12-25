@@ -1,6 +1,9 @@
 import type { ComponentType } from "react";
 import type { ToolId } from "../profiles/profiles";
 import { InvestigatePanel } from "../investigate/InvestigatePanel";
+import { BinomialPanel, GrowthPanel, SequencePanel, TablePanel, TrianglePanel, VectorsPanel } from "../draw/CalcPanels";
+import { GaussPanel, GeometryPanel, SolidsPanel, UnitCirclePanel } from "../draw/FigurePanels";
+import { ProofPanel } from "../draw/ProofPanel";
 import { RelatedPanel } from "../investigate/RelatedPanel";
 import type { ToolProps } from "./boardActions";
 
@@ -8,6 +11,17 @@ import type { ToolProps } from "./boardActions";
 const PANELS: Partial<Record<ToolId, ComponentType<ToolProps>>> = {
   investigate: InvestigatePanel,
   related: RelatedPanel,
+  geometry: GeometryPanel,
+  proof: ProofPanel,
+  solids: SolidsPanel,
+  "unit-circle": UnitCirclePanel,
+  triangle: TrianglePanel,
+  gauss: GaussPanel,
+  sequence: SequencePanel,
+  binomial: BinomialPanel,
+  table: TablePanel,
+  growth: GrowthPanel,
+  vectors: VectorsPanel,
 };
 
 export const hasPanel = (id: ToolId) => id in PANELS;

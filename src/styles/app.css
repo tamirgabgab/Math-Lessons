@@ -630,3 +630,23 @@ button.lib-title { width: 100%; padding: 0; border: 0; background: none; color: 
 .graph-focus iframe { flex: 1; width: 100%; border: 0; background: var(--surface); }
 .graph-expand { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); font: 500 12px Rubik, Arial, sans-serif; cursor: pointer; pointer-events: auto; }
 .graph-expand:hover { border-color: var(--primary); }
+
+/* ---------- drawing tools and calculators ---------- */
+.dropdown.wide { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; width: min(600px, calc(100vw - 16px)); }
+.dropdown.wide .dropdown-section { border-top: 0; margin-top: 0; padding-top: 0; }
+.tool-panel .prob-preview { flex: none; height: 250px; min-height: 0; border-style: solid; }
+.tool-field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; max-width: 100%; }
+.tool-field input, .tool-field select { width: 100%; height: 34px; padding: 0 9px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); font-size: 15px; }
+.tool-body .tool-row > .tool-field { align-self: flex-end; }
+.tool-hint { margin: 0; font-size: 13px; color: var(--muted); }
+.self-start { align-self: flex-start; }
+.tool-details summary { cursor: pointer; font-size: 13px; margin-bottom: 8px; }
+.tool-panel .table-editor { width: 100%; table-layout: fixed; }
+.tool-panel .table-editor input { width: 100%; height: 34px; padding: 0 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); font-size: 15px; }
+.tool-panel .table-editor th { font-size: 13px; font-weight: 500; }
+.proof-editor { width: 100%; border-collapse: collapse; font-size: 13px; }
+.proof-editor th { font-weight: 500; text-align: start; padding: 2px 4px; }
+.proof-editor td { padding: 2px; }
+.proof-editor td:first-child { width: 20px; color: var(--muted); text-align: center; }
+.proof-editor td:last-child { width: 30px; }
+.proof-editor input { width: 100%; height: 34px; padding: 0 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); font-size: 15px; }

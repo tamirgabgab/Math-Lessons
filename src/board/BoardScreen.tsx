@@ -42,7 +42,7 @@ import { KnowledgePanel } from "../library/KnowledgePanel";
 import { SnippetDialog } from "../library/SnippetDialog";
 import type { LibraryItem } from "../library/types";
 import { loadSetting, saveSetting } from "../settings";
-import { TOOLS } from "./tools";
+import { TOOL_GROUPS, TOOLS } from "./tools";
 import { PagesPanel } from "./PagesPanel";
 import { elementAtClientPoint, singleSelected } from "./sceneUtils";
 import { EquationEditor, type SubmitMode } from "../math/EquationEditor";
@@ -774,7 +774,14 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
             <Menu
               title="כלים"
               button={<><Icon name="tools" /> <span className="tool-label">כלים</span></>}
-              sections={[{ items: (Object.entries(TOOLS) as [ToolId, NonNullable<(typeof TOOLS)[ToolId]>][]).filter(([id]) => id !== "graph").map(([id, t]) => ({ id, icon: t.icon, label: t.title, description: t.description, shortcut: t.shortcut, onSelect: () => openTool(id) })) }]}
+              wide
+              sections={TOOL_GROUPS.map((g) => ({
+                title: g.title,
+                items: g.tools.map((id) => {
+                  const t = TOOLS[id]!;
+                  return { id, icon: t.icon, label: t.title, description: t.description, shortcut: t.shortcut, onSelect: () => openTool(id) };
+                }),
+              }))}
             />
           </div>
 
@@ -817,7 +824,7 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
           />
         )}
         <div className="canvas-column">
-        <div className="canvas-wrap" ref={canvasRef} data-selected={selectedKind ?? undefined} onDoubleClickCapture={onDoubleClickCapture}>
+        <div className="canvas-wrap" ref={canvasRef} data-selected={selectedKind ?? (tool ? "tool" : undefined)} onDoubleClickCapture={onDoubleClickCapture}>
           <Excalidraw
             key={page.id}
             excalidrawAPI={setApi}
