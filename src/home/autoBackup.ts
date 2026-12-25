@@ -2,10 +2,11 @@ import Dexie, { type Table } from "dexie";
 import { useSyncExternalStore } from "react";
 import { db, exportBackup } from "../storage/db";
 import { fileDate, markBackup } from "./backup";
+import { autoBackupName, backupProblem, oldBackups } from "./backupFiles";
 
 /**
  * Saves a backup file in a folder that the teacher chose once (Chrome and Edge only).
- * A file for every day, and the last KEEP_DAYS files are kept.
+ * A file for every day, and only the last ones are kept (`oldBackups`).
  */
 
 type Permission = "granted" | "denied" | "prompt";
@@ -35,8 +36,6 @@ export type AutoBackup =
   | { state: "permission"; folder: string; at?: number }
   | { state: "error"; folder: string; at?: number; message: string };
 
-const KEEP_DAYS = 14;
-const FILE = /^גיבוי-אוטומטי-\d{4}-\d\d-\d\d\.json$/;
 const RW = { mode: "readwrite" } as const;
 
 /** A database of its own: a folder belongs to this browser, not to the lessons. */
@@ -74,7 +73,7 @@ async function fingerprint(): Promise<string> {
 }
 
 async function write(folder: Folder) {
-  const file = await folder.getFileHandle(`גיבוי-אוטומטי-${fileDate()}.json`, { create: true });
+  const file = await folder.getFileHandle(autoBackupName(fileDate()), { create: true });
   const stream = await file.createWritable(); // the old file is replaced only when the new one is complete
   try {
     await stream.write(await exportBackup());
@@ -83,18 +82,15 @@ async function write(folder: Folder) {
     await stream.abort().catch(() => {});
     throw e;
   }
-  const ours: string[] = [];
-  for await (const name of folder.keys()) if (FILE.test(name)) ours.push(name);
-  for (const name of ours.sort().slice(0, -KEEP_DAYS)) await folder.removeEntry(name);
+  // the backup is already safe: an old file that is held by a cloud drive goes the next time
+  try {
+    const names: string[] = [];
+    for await (const name of folder.keys()) names.push(name);
+    for (const name of oldBackups(names)) await folder.removeEntry(name);
+  } catch (e) {
+    console.warn(e);
+  }
 }
-
-const reason = (e: unknown) => {
-  const name = (e as Error)?.name;
-  if (name === "NotFoundError") return "התיקייה לא נמצאה";
-  if (name === "QuotaExceededError") return "אין מספיק מקום בדיסק";
-  if (name === "NotAllowedError") return "הדפדפן לא מאפשר לכתוב לתיקייה";
-  return (e as Error)?.message || "הכתיבה נכשלה";
-};
 
 let running: Promise<void> | null = null;
 
@@ -128,7 +124,7 @@ async function backupOnce(force: boolean) {
     setStatus({ state: "on", folder: folder.name, at: now });
   } catch (e) {
     console.error(e);
-    if (record) setStatus({ state: "error", folder: record.folder.name, at: record.at, message: reason(e) });
+    if (record) setStatus({ state: "error", folder: record.folder.name, at: record.at, message: backupProblem(e) });
     else setStatus({ state: "off" });
   }
 }
