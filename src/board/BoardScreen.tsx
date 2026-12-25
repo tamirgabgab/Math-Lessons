@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  CaptureUpdateAction,
   Excalidraw,
   MainMenu,
   hashElementsVersion,
@@ -81,13 +80,17 @@ import { toggleTheme, useTheme } from "../theme/theme";
 import { askConfirm, askText, toast } from "../ui/dialogs";
 import type { MenuItem, MenuSection } from "../ui/Menu";
 import { CARRIED_KEYS, DEFAULT_APP_STATE, HIGHLIGHTER } from "./boardDefaults";
-import { customKind, dialogOpen, isEditable, isKnownEmbed, isTypingTarget, renderEmbed, simTitle } from "./boardItems";
+import { customKind, isEditable, isKnownEmbed, isTypingTarget, renderEmbed, simTitle } from "./boardItems";
 import { ContextBar } from "./ContextBar";
 import { contextActions } from "./contextActions";
 import { BoardWelcome } from "./BoardWelcome";
 import { PenBar } from "./PenBar";
 import { PresentBar } from "./PresentBar";
 import { TopBar, type SaveState } from "./TopBar";
+import { usePresenting } from "./usePresenting";
+import { useRightEdge } from "./useRightEdge";
+import { useShortcuts } from "./useShortcuts";
+import { useTeacherWindow } from "./useTeacherWindow";
 import type { BoardActions, FigureSource } from "./boardActions";
 import { hasPanel, ToolHost } from "./ToolHost";
 import { upsertSvg } from "./svgElement";
@@ -96,7 +99,7 @@ import { GraphFocus } from "../graph/GraphFocus";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { insertPicture, newPhotos, setPhotoColors } from "./photoActions";
 import { PdfDialog } from "../pdf/PdfDialog";
-import { boardChannel, openTeacherWindow, type BoardState, type ToBoard, type ToTeacher } from "../teacher/channel";
+import { openTeacherWindow, type BoardState, type ToBoard } from "../teacher/channel";
 
 const SAVE_DELAY = 1000;
 
@@ -147,12 +150,7 @@ export function BoardScreen({ boardId, onExit, onRestored }: { boardId: string; 
   const [pdfOpen, setPdfOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const theme = useTheme();
-  const [presenting, setPresenting] = useState(false);
-  /** The knowledge panel while presenting. It starts closed, whatever it was before. */
-  const [presentPanel, setPresentPanel] = useState(false);
-  /** Key of the tool that was open when presenting began. It stays loaded, so it comes back exactly as it was. */
-  const [hiddenTool, setHiddenTool] = useState<number | null>(null);
-  const shownTool = tool && tool.key !== hiddenTool ? tool : null;
+  const { presenting, presentPanel, setPresentPanel, togglePresenting, shownTool } = usePresenting(tool);
   const [exporting, setExporting] = useState(false);
 
   const lastHashRef = useRef<number | null>(null);
@@ -479,22 +477,7 @@ export function BoardScreen({ boardId, onExit, onRestored }: { boardId: string; 
     setTool({ id: "graphs", key: Date.now(), replace: id });
   };
 
-  // Excalidraw keeps the left edge in place when the canvas changes width. Hebrew work starts on the right,
-  // so when the side panel opens the content has to stay fixed to the right edge.
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!api || !canvas) return;
-    let width = contentRef.current?.pages[pageIndexRef.current]?.view?.width ?? canvas.clientWidth;
-    const observer = new ResizeObserver(() => {
-      const delta = canvas.clientWidth - width;
-      if (!delta || !canvas.clientWidth) return;
-      width = canvas.clientWidth;
-      const s = api.getAppState();
-      api.updateScene({ appState: { scrollX: s.scrollX + delta / s.zoom.value }, captureUpdate: CaptureUpdateAction.NEVER });
-    });
-    observer.observe(canvas);
-    return () => observer.disconnect();
-  }, [api]);
+  useRightEdge(api, canvasRef, () => contentRef.current?.pages[pageIndexRef.current]?.view?.width);
 
   // ---------- knowledge panel ----------
   const refreshSnippets = useCallback(async () => setSnippets(await listSnippets()), []);
@@ -552,8 +535,6 @@ export function BoardScreen({ boardId, onExit, onRestored }: { boardId: string; 
       setTool({ id, key: Date.now(), selected: getMathData(el)?.latex });
     }
   };
-  const openToolRef = useRef(openTool);
-  openToolRef.current = openTool;
 
   const closeTool = () => {
     setTool(null);
@@ -601,7 +582,6 @@ export function BoardScreen({ boardId, onExit, onRestored }: { boardId: string; 
     : boardActions;
 
   // ---------- teacher window ----------
-  const channelRef = useRef<BroadcastChannel | null>(null);
   const boardState: BoardState = {
     title: meta?.title ?? "",
     profileId: meta?.profile ?? student?.profile ?? DEFAULT_PROFILE,
@@ -610,11 +590,8 @@ export function BoardScreen({ boardId, onExit, onRestored }: { boardId: string; 
     page: pageIndex + 1,
     pageCount: pages.length,
   };
-  const ready = meta !== null && pages.length > 0;
-  const sendState = () => ready && channelRef.current?.postMessage({ type: "state", state: boardState } satisfies ToTeacher);
   const onTeacher = (message: ToBoard) => {
     if (message.type === "hello") {
-      sendState();
       setPanelOpen(false); // the teacher window has its own panel, so the student gets a bigger board
     } else if (message.type === "bye") setPanelOpen(loadSetting("panelOpen"));
     else if (message.type === "do") (boardActions[message.action] as (...args: unknown[]) => void)(...message.args);
@@ -623,21 +600,7 @@ export function BoardScreen({ boardId, onExit, onRestored }: { boardId: string; 
     else if (message.type === "tool") openTool(message.id);
     else if (student) void db.students.get(student.id).then((s) => s && setStudent(s));
   };
-  const onTeacherRef = useRef(onTeacher);
-  onTeacherRef.current = onTeacher;
-  useEffect(() => {
-    const channel = boardChannel(boardId);
-    channelRef.current = channel;
-    channel.onmessage = (e: MessageEvent<ToBoard>) => onTeacherRef.current(e.data);
-    const closed = () => channel.postMessage({ type: "closed" } satisfies ToTeacher);
-    window.addEventListener("pagehide", closed);
-    return () => {
-      window.removeEventListener("pagehide", closed);
-      closed();
-      channel.close();
-    };
-  }, [boardId]);
-  useEffect(() => void sendState(), [ready, ...Object.values(boardState)]);
+  useTeacherWindow(boardId, meta && pages.length > 0 ? boardState : null, onTeacher);
 
   const showTeacherWindow = () => {
     if (!openTeacherWindow(boardId)) toast("הדפדפן חסם את החלון. אפשר לאשר חלונות קופצים לאתר הזה ולנסות שוב.", "error");
@@ -657,113 +620,28 @@ export function BoardScreen({ boardId, onExit, onRestored }: { boardId: string; 
     openEditorFor(el);
   };
 
-  // keyboard shortcuts
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (dialogOpen()) return;
-      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.code === "KeyK") {
-        // Excalidraw uses Ctrl+K for links; here it searches the library
-        e.preventDefault();
-        e.stopPropagation();
-        if (shownTool) setTool(null);
-        (presenting ? setPresentPanel : setPanelOpen)(true);
-        setFocusSearch(Date.now());
-        return;
-      }
-      if (e.altKey && !e.shiftKey && !e.ctrlKey && !e.metaKey && e.code === "KeyC") {
-        // also while a field of a tool has the focus
-        e.preventDefault();
-        e.stopPropagation();
-        void togglePresenting(false);
-        return;
-      }
-      if (isTypingTarget(e.target) || e.ctrlKey || e.metaKey) return;
-      const api = apiRef.current;
-      if (!api) return;
-      if (api.getAppState().editingTextElement) return;
-      const k = e.key.toLowerCase();
-      const handled = () => {
-        e.preventDefault();
-        e.stopPropagation(); // Excalidraw has its own meaning for some of these keys
-      };
-      if (e.key === "?") {
-        handled();
-        setShortcutsOpen(true);
-        return;
-      }
-      if (presenting && (e.key === "PageDown" || e.key === "PageUp")) {
-        handled();
-        const next = pageIndexRef.current + (e.key === "PageDown" ? 1 : -1);
-        if (next >= 0 && next < (contentRef.current?.pages.length ?? 0)) void switchToPage(next);
-        return;
-      }
-      if (e.target instanceof Element && e.target.closest(".sim-body")) return; // moving a point with the arrows
-      if (e.altKey && (e.key === "=" || e.code === "Equal")) {
-        // same shortcut as Word's "insert equation"
-        handled();
-        openEquationEditor();
-      } else if (e.altKey && (k === "t" || e.code === "KeyT")) {
-        handled();
-        openParagraphEditor();
-      } else if (e.altKey && (k === "p" || e.code === "KeyP")) {
-        handled();
-        setProbDialog({});
-      } else if (e.altKey && (k === "i" || e.code === "KeyI")) {
-        handled();
-        openToolRef.current("investigate");
-      } else if (e.altKey && (e.key === "3" || e.code === "Digit3")) {
-        handled();
-        insertGraph(api, "3d");
-      } else if (e.altKey && (k === "g" || e.code === "KeyG")) {
-        handled();
-        insertGraph(api, "graphing");
-      } else if (!e.altKey && (k === "m" || e.code === "KeyM")) {
-        handled();
-        openEquationEditor();
-      } else if (!e.altKey && (k === "u" || e.code === "KeyU")) {
-        handled();
-        activateHighlighter();
-      } else if (e.key === "Enter") {
-        // Excalidraw would start cropping the image
-        const el = singleSelected(api);
-        if (!isEditable(el)) return;
-        handled();
-        openEditorFor(el);
-      }
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [api, presenting, shownTool, tool, switchToPage, openEquationEditor, openParagraphEditor, openEditorFor]);
-
-  // ---------- presentation mode ----------
-  const stopPresenting = () => {
-    setPresenting(false);
-    setHiddenTool(null);
-  };
-  /** The button opens a full screen, Alt+C stays in the window (the way a window is shared in Zoom). */
-  const togglePresenting = async (fullscreen: boolean) => {
-    if (!presenting) {
-      setPresenting(true);
-      setPresentPanel(false);
-      setHiddenTool(tool?.key ?? null);
-      if (fullscreen) try {
-        await document.documentElement.requestFullscreen();
-      } catch {
-        // fullscreen not allowed — presentation mode still hides the UI
-      }
-    } else {
-      stopPresenting();
-      if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
-    }
-  };
-  useEffect(() => {
-    const onFs = () => {
-      if (!document.fullscreenElement) stopPresenting();
-    };
-    document.addEventListener("fullscreenchange", onFs);
-    return () => document.removeEventListener("fullscreenchange", onFs);
-  }, []);
+  useShortcuts(api, {
+    search: () => {
+      if (shownTool) setTool(null);
+      (presenting ? setPresentPanel : setPanelOpen)(true);
+      setFocusSearch(Date.now());
+    },
+    present: () => void togglePresenting(false),
+    help: () => setShortcutsOpen(true),
+    turnPage: presenting
+      ? (delta) => {
+          const next = pageIndexRef.current + delta;
+          if (next >= 0 && next < (contentRef.current?.pages.length ?? 0)) void switchToPage(next);
+        }
+      : null,
+    equation: () => openEquationEditor(),
+    paragraph: () => openParagraphEditor(),
+    probability: () => setProbDialog({}),
+    investigate: () => openTool("investigate"),
+    graph: addGraph,
+    marker: activateHighlighter,
+    edit: openEditorFor,
+  });
 
   // ---------- meta ----------
   const renameBoard = async (title: string) => {
