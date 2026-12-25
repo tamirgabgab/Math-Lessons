@@ -18,6 +18,7 @@ export const TOOLS: Partial<Record<ToolId, { title: string; description: string;
   transform: { title: "טרנספורמציה", description: "הצפיפות של Y=g(X), של מקסימום ושל מינימום", icon: "function" },
   joint: { title: "מעבדה דו-ממדית", description: "שוליות, מותנות, מתאם וציור התחום", icon: "table" },
   clt: { title: "משפט הגבול המרכזי", description: "סכום וממוצע מול הנורמלית", icon: "bars" },
+  sims: { title: "הדמיות", description: "זווית היקפית, משיק, רימן, מעגל היחידה והטלות", icon: "play" },
   geometry: { title: "סרטוטי גאומטריה", description: "משולשים, מרובעים ומעגלים מוכנים", icon: "shapes" },
   proof: { title: "טבלת הוכחה", description: "טענה ונימוק, עם השלמה מהמשפטים", icon: "list" },
   triangle: { title: "פותר משולשים", description: "משפט הסינוסים והקוסינוסים", icon: "shapes" },
@@ -32,6 +33,7 @@ export const TOOLS: Partial<Record<ToolId, { title: string; description: string;
 
 /** How the tools menu is divided. The graph has its own button. */
 export const TOOL_GROUPS: { title: string; tools: ToolId[] }[] = [
+  { title: "המחשה", tools: ["sims"] },
   { title: "פונקציות וסדרות", tools: ["investigate", "related", "sequence", "growth"] },
   { title: "חדו״א 1", tools: ["series", "epsilon", "taylor", "integral", "riemann"] },
   { title: "הסתברות", tools: ["prob", "table", "binomial", "distribution", "counting", "transform", "joint", "clt"] },

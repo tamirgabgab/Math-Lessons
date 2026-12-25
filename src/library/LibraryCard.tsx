@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { latexToSvg } from "../math/latexToSvg";
 import { parseParagraph } from "../para/parse";
 import { paragraphHtml } from "../para/renderParagraph";
+import { CARD_SIMS, SIMS } from "../sim";
 import { Icon } from "../ui/icons";
 import type { PanelActions } from "./KnowledgePanel";
 import { KIND_TITLE } from "./search";
@@ -33,6 +34,7 @@ export function LibraryCard({
   pinned,
   onPin,
   onInsert,
+  onSimulate,
   onEdit,
   onEditSnippet,
   onDeleteSnippet,
@@ -46,6 +48,7 @@ export function LibraryCard({
   // long texts start closed: the title is enough to recognise them
   const folds = item.kind === "method" || item.kind === "theorem";
   const [open, setOpen] = useState(!folds);
+  const sim = CARD_SIMS[item.id];
   const html = useMemo(() => (open ? itemHtml(item) : ""), [open, item]);
 
   return (
@@ -74,6 +77,9 @@ export function LibraryCard({
         )}
         {!item.builtin && onDeleteSnippet && (
           <button className="icon-btn small danger" onClick={() => onDeleteSnippet(item)} title="מחק מהספרייה" aria-label="מחק מהספרייה"><Icon name="trash" size={15} /></button>
+        )}
+        {sim && onSimulate && (
+          <button className="chip-btn" onClick={() => onSimulate(sim.sim, sim.state)} title={`מוסיף ללוח את ההדמיה: ${SIMS[sim.sim].title}`}><Icon name="play" size={13} /> הדמיה</button>
         )}
         {onPin && (
           <button className={`icon-btn small ${pinned ? "on" : ""}`} aria-pressed={pinned} onClick={onPin} title={pinned ? "הסר הצמדה" : "הצמד לתלמיד"} aria-label={pinned ? "הסר הצמדה" : "הצמד לתלמיד"}><Icon name="pin" size={15} /></button>

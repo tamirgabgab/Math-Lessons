@@ -3,6 +3,7 @@ import { TOOLS } from "../board/tools";
 import { PROFILE_LIST, PROFILES, type ProfileId, type ToolId } from "../profiles/profiles";
 import { PROGRESS_LABEL } from "../profiles/progress";
 import type { Student } from "../storage/db";
+import type { SimId, SimState } from "../sim/types";
 import { Icon } from "../ui/icons";
 import { BUILTIN } from "./content";
 import { LibraryCard } from "./LibraryCard";
@@ -14,6 +15,8 @@ export interface PanelActions {
   onInsert: (item: LibraryItem) => void;
   /** Opens the editor with the item's content, before it goes to the board. */
   onEdit?: (item: LibraryItem) => void;
+  /** Puts the simulation of a theorem on the board. */
+  onSimulate?: (sim: SimId, state?: SimState) => void;
   onTool?: (id: ToolId) => void;
   onEditSnippet?: (item: LibraryItem) => void;
   onDeleteSnippet?: (item: LibraryItem) => void;

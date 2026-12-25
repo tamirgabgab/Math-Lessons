@@ -27,6 +27,10 @@ export function heights(f: (x: number) => number, a: number, b: number, n: numbe
   });
 }
 
+/** The function runs off to infinity (or has no limit) somewhere between a and b, so there is no Riemann integral. */
+export const unbounded = (e: Expr, v: string, a: number, b: number): boolean =>
+  suspects(e, v, a, b).some((x) => ([-1, 1] as const).some((side) => (side < 0 ? x > a : x < b) && !Number.isFinite(limitOf(e, v, { at: x, side }) ?? NaN)));
+
 export interface RiemannInput {
   e: Expr;
   v: string;
@@ -42,8 +46,7 @@ export function riemann({ e, v, a, b, n, kind }: RiemannInput): { answers: Answe
   const raw = (x: number) => evaluate(e, { [v]: x });
   // a single missing point, such as sin(x)/x at 0, doesn't change the integral
   const f = (x: number) => (Number.isFinite(raw(x)) ? raw(x) : raw(x + 1e-7 * (x < b ? 1 : -1)));
-  const unbounded = suspects(e, v, a, b).some((x) => ([-1, 1] as const).some((side) => (side < 0 ? x > a : x < b) && !Number.isFinite(limitOf(e, v, { at: x, side }) ?? NaN)));
-  if (unbounded || Array.from({ length: 400 }, (_, i) => f(a + ((b - a) * i) / 399)).some((y) => !Number.isFinite(y))) throw new Error("הפונקציה לא מוגדרת בכל הקטע. לאינטגרל לא אמיתי יש כלי נפרד");
+  if (unbounded(e, v, a, b) || Array.from({ length: 400 }, (_, i) => f(a + ((b - a) * i) / 399)).some((y) => !Number.isFinite(y))) throw new Error("הפונקציה לא מוגדרת בכל הקטע. לאינטגרל לא אמיתי יש כלי נפרד");
   const w = (b - a) / n;
   const sumOf = (k: SumKind, m = n) => heights(f, a, b, m, k).reduce((s, y) => s + y, 0) * ((b - a) / m);
   const sums = Object.fromEntries((Object.keys(SUM_NAMES) as SumKind[]).map((k) => [k, sumOf(k)])) as Record<SumKind, number>;

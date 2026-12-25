@@ -75,6 +75,9 @@ export function Menu({
   const place = (r: DOMRect) =>
     r.right > 340 ? { right: window.innerWidth - r.right } : { left: Math.max(8, r.left) };
 
+  // a button at the bottom of the screen opens its menu upwards
+  const vertical = (r: DOMRect) => (r.top > window.innerHeight / 2 ? { top: "auto", bottom: window.innerHeight - r.top + 6 } : { top: r.bottom + 6 });
+
   return (
     <>
       <button
@@ -92,7 +95,7 @@ export function Menu({
         createPortal(
           <>
             <div className="menu-overlay" onClick={() => close(false)} />
-            <div ref={listRef} className={`dropdown ${wide ? "wide" : ""}`} role="menu" dir="rtl" style={{ position: "fixed", top: anchor.bottom + 6, ...place(anchor) }}>
+            <div ref={listRef} className={`dropdown ${wide ? "wide" : ""}`} role="menu" dir="rtl" style={{ position: "fixed", ...vertical(anchor), ...place(anchor) }}>
               {sections.map((s, i) => (
                 <div key={s.title ?? i} className="dropdown-section">
                   {s.title && <div className="dropdown-group">{s.title}</div>}

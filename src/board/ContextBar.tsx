@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import { Icon, type IconName } from "../ui/icons";
+import { getCommonBounds } from "@excalidraw/excalidraw";
+import { selectedFigure } from "../probability/materialize";
 import { singleSelected } from "./sceneUtils";
 
 export interface ContextAction {
@@ -31,16 +33,20 @@ export function ContextBar({
       const s = api.getAppState();
       const busy =
         s.selectedElementsAreBeingDragged || s.isResizing || s.isRotating || s.editingTextElement || s.newElement || s.croppingElementId || s.contextMenu;
-      const el = busy ? null : singleSelected(api);
+      const single = busy ? null : singleSelected(api);
+      // a figure is selected as a group; its first element speaks for all of it
+      const figure = busy || single ? null : selectedFigure(api);
+      const el = single ?? figure?.elements.find((e) => e.customData) ?? null;
       if (!el || !el.customData) {
         setTarget((t) => (t === null ? t : null));
         return;
       }
       const zoom = s.zoom.value;
-      const top = (el.y + s.scrollY) * zoom;
-      const bottom = top + el.height * zoom;
+      const [x1, y1, x2, y2] = figure ? getCommonBounds(figure.elements) : [el.x, el.y, el.x + el.width, el.y + el.height];
+      const top = (y1 + s.scrollY) * zoom;
+      const bottom = (y2 + s.scrollY) * zoom;
       const half = (ref.current?.offsetWidth ?? 320) / 2 + 8;
-      const x = Math.min(s.width - half, Math.max(half, (el.x + el.width / 2 + s.scrollX) * zoom));
+      const x = Math.min(s.width - half, Math.max(half, ((x1 + x2) / 2 + s.scrollX) * zoom));
       const y = bottom + 14 < s.height - BOTTOM ? bottom + 14 : top - 58 > 70 ? top - 58 : s.height - BOTTOM;
       if (bottom < 0 || top > s.height) return setTarget(null);
       setTarget((t) => (t && t.el === el && t.x === x && t.y === y ? t : { el, x, y }));

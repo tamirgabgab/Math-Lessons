@@ -17,7 +17,9 @@ export function RiemannPanel({ board, onClose, selected }: ToolProps) {
   const { value, error } = useMemo(() => attempt(() => {
     const f = readFunction(latex);
     if (f.parameters.length) throw new Error(`יש בפונקציה פרמטר ${f.parameters[0]}. צריך להציב בו מספר`);
-    return riemann({ e: f.expr, v: f.v, a: need(a, "a"), b: need(b, "b"), n: need(n, "n"), kind });
+    const [from, to, parts] = [need(a, "a"), need(b, "b"), need(n, "n")];
+    const room = (to - from) / 4;
+    return { ...riemann({ e: f.expr, v: f.v, a: from, b: to, n: parts, kind }), sim: { latex, a: from, b: to, n: Math.min(parts, 100), kind, left: from - room, right: to + room } };
   }), [latex, a, b, n, kind]);
   const slider = kind !== "lower" && kind !== "upper";
   return (
@@ -35,6 +37,7 @@ export function RiemannPanel({ board, onClose, selected }: ToolProps) {
           <Preview skeletons={value.picture} />
           <div className="tool-row">
             <button className="btn small" onClick={() => board.diagram(value.picture)}>הוסף ציור</button>
+            <button className="btn small" onClick={() => board.simulation("riemann", value.sim)}>הוסף הדמיה</button>
             {slider && <button className="btn small" onClick={() => board.graph(value.seed)}>גרף עם מחוון ל-n</button>}
           </div>
           {!slider && <p className="tool-hint">בגרף עם מחוון יש קצה שמאלי, ימני ואמצע. בפונקציה עולה, הסכום התחתון הוא הקצה השמאלי והעליון הוא הימני.</p>}

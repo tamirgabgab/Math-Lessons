@@ -10,14 +10,14 @@ import { buildSolid, SOLIDS, type SolidKind } from "./solids";
 import { buildUnitCircle, generalSolution, partner, trigValues, type SameValue } from "./unitCircle";
 import { attempt, Check, Choice, Field, Pick, Preview, Problem, useKept } from "./ui";
 
-export function GeometryPanel({ board, onClose }: ToolProps) {
+export function GeometryPanel({ board, onClose, editing }: ToolProps) {
   const [id, setId] = useKept("geometry.id", "triangle");
   const [names, setNames] = useKept("geometry.letters", "");
   const [marks, setMarks] = useKept("geometry.marks", true);
   const template = GEOMETRY.find((g) => g.id === id)!;
   const figure = useMemo(() => buildGeometry(id, names, marks), [id, names, marks]);
   return (
-    <ToolPanel title="סרטוטי גאומטריה" onClose={onClose} footer={<button className="btn primary" onClick={() => board.diagram(figure)}>הוסף את הסרטוט</button>}>
+    <ToolPanel title="סרטוטי גאומטריה" onClose={onClose} footer={<button className="btn primary" onClick={() => board.diagram(figure)}>{editing ? "עדכן את הסרטוט" : "הוסף את הסרטוט"}</button>}>
       <Preview skeletons={figure} />
       <Choice label="הצורה" value={id} onChange={(v) => { setId(v); setNames(""); }} options={GEOMETRY.map((g) => [g.id, g.title] as const)} />
       <Field label={`אותיות, לפי הסדר (${template.letters.split(" ").length})`} value={names} onChange={setNames} hint={template.letters} />
@@ -28,7 +28,7 @@ export function GeometryPanel({ board, onClose }: ToolProps) {
 
 const SIZES = [["70", "קטן"], ["100", "בינוני"], ["140", "גדול"]] as const;
 
-export function SolidsPanel({ board, onClose }: ToolProps) {
+export function SolidsPanel({ board, onClose, editing }: ToolProps) {
   const [kind, setKind] = useKept<SolidKind>("solids.kind", "box");
   const [names, setNames] = useKept("solids.letters", "");
   const [vectors, setVectors] = useKept("solids.vectors", false);
@@ -40,7 +40,7 @@ export function SolidsPanel({ board, onClose }: ToolProps) {
   const round = solid.tag !== undefined;
   const figure = useMemo(() => buildSolid({ kind, letters: names, vectors, height, size: { w: +w, d: +d, h: +h } }), [kind, names, vectors, height, w, d, h]);
   return (
-    <ToolPanel title="גופים במרחב" onClose={onClose} footer={<button className="btn primary" onClick={() => board.diagram(figure)}>הוסף את הסרטוט</button>}>
+    <ToolPanel title="גופים במרחב" onClose={onClose} footer={<button className="btn primary" onClick={() => board.diagram(figure)}>{editing ? "עדכן את הסרטוט" : "הוסף את הסרטוט"}</button>}>
       <Preview skeletons={figure} />
       <Choice label="הגוף" value={kind} onChange={(v) => { setKind(v); setNames(""); }} options={SOLIDS.map((s) => [s.kind, s.tag ? `${s.title} (${s.tag})` : s.title] as const)} />
       <Field label={`אותיות, לפי הסדר (${solid.letters.split(" ").length})`} value={names} onChange={setNames} hint={solid.letters} />
@@ -57,7 +57,7 @@ export function SolidsPanel({ board, onClose }: ToolProps) {
 
 type GaussMode = "points" | "roots" | "locus";
 
-export function GaussPanel({ board, onClose }: ToolProps) {
+export function GaussPanel({ board, onClose, editing }: ToolProps) {
   const [mode, setMode] = useKept<GaussMode>("gauss.mode", "points");
   const [numbers, setNumbers] = useKept("gauss.numbers", "3+2i, -2+i");
   const [vectors, setVectors] = useKept("gauss.vectors", true);
@@ -116,7 +116,7 @@ export function GaussPanel({ board, onClose }: ToolProps) {
   const figure = useMemo(() => (value ? buildGauss(value.config) : []), [value]);
 
   return (
-    <ToolPanel title="מישור גאוס" onClose={onClose} footer={<button className="btn primary" disabled={!value} onClick={() => board.diagram(figure)}>הוסף את הסרטוט</button>}>
+    <ToolPanel title="מישור גאוס" onClose={onClose} footer={<button className="btn primary" disabled={!value} onClick={() => board.diagram(figure)}>{editing ? "עדכן את הסרטוט" : "הוסף את הסרטוט"}</button>}>
       <Preview skeletons={figure} />
       <Choice label="מה לסרטט" value={mode} onChange={setMode} options={[["points", "מספרים"], ["roots", "פתרונות של \u2066zⁿ = w\u2069"], ["locus", "מעגל \u2066|z − z₀| = r\u2069"]]} />
       {mode === "points" && (
@@ -148,7 +148,7 @@ export function GaussPanel({ board, onClose }: ToolProps) {
   );
 }
 
-export function UnitCirclePanel({ board, onClose }: ToolProps) {
+export function UnitCirclePanel({ board, onClose, editing }: ToolProps) {
   const [raw, setRaw] = useKept("unit.deg", "30");
   const [same, setSame] = useKept<SameValue | "none">("unit.same", "none");
   const [values, setValues] = useKept("unit.values", true);
@@ -172,7 +172,7 @@ export function UnitCirclePanel({ board, onClose }: ToolProps) {
     return list;
   }, [deg, same]);
   return (
-    <ToolPanel title="מעגל היחידה" onClose={onClose} footer={<button className="btn primary" disabled={deg === null} onClick={() => board.diagram(figure)}>הוסף את הסרטוט</button>}>
+    <ToolPanel title="מעגל היחידה" onClose={onClose} footer={<><button className="btn primary" disabled={deg === null} onClick={() => board.diagram(figure)}>{editing ? "עדכן את הסרטוט" : "הוסף את הסרטוט"}</button><button className="btn" disabled={deg === null} onClick={() => board.simulation("unit-wave", { deg: ((deg! % 360) + 360) % 360, fn: same === "cos" ? "cos" : "sin" })}>הוסף הדמיה</button></>}>
       <Preview skeletons={figure} />
       <Field label="הזווית, במעלות או ברדיאנים" value={raw} onChange={setRaw} hint="30 או π/6" width={200} />
       <div className="chips" role="group" aria-label="זוויות נפוצות">

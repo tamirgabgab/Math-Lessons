@@ -1,18 +1,17 @@
-import {
-  CaptureUpdateAction,
-  convertToExcalidrawElements,
-  newElementWith,
-} from "@excalidraw/excalidraw";
+import { CaptureUpdateAction, newElementWith } from "@excalidraw/excalidraw";
 import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type {
   ExcalidrawElement,
   ExcalidrawEmbeddableElement,
   NonDeleted,
 } from "@excalidraw/excalidraw/element/types";
-import { ensureVisible, placementCenter } from "../board/sceneUtils";
+import { insertEmbed } from "../board/embed";
 import { currentTheme, type Theme } from "../theme/theme";
 import { Icon } from "../ui/icons";
+import { mergeExpressions, type GraphExpression } from "./fromLatex";
 import type { GraphSeed } from "./seed";
+import { viewBox } from "../board/sceneUtils";
+import { overlaps } from "../board/placement";
 
 export type GraphEngine = "geogebra" | "desmos";
 export type GgbApp = "graphing" | "3d";
@@ -171,30 +170,49 @@ export function insertGraph(api: ExcalidrawImperativeAPI, app: GgbApp = "graphin
   const empty = api.getSceneElements().length === 0;
   const width = ((s.width - 40) / zoom) * (empty ? 0.92 : 0.6);
   const height = ((s.height - 40) / zoom) * (empty ? 0.8 : 0.7);
-  const center = placementCenter(api, width, height);
-  // Build a rectangle skeleton and turn it into an embeddable (skeletons can't create embeddables).
-  const [base] = convertToExcalidrawElements([
-    {
-      type: "rectangle",
-      x: center.x - width / 2,
-      y: center.y - height / 2,
-      width,
-      height,
-      strokeWidth: 1,
-      strokeColor: "#ced4da",
-      backgroundColor: "transparent",
-      roughness: 0,
-      roundness: null,
-    },
-  ]);
   const data: GraphData = { kind: "ggb", engine, app, uiScale: preferredScale(), ...(seed ? { seed } : {}) };
-  const el = { ...base, type: "embeddable", link: LINKS[engine], customData: data } as ExcalidrawEmbeddableElement;
+  insertEmbed(api, { width, height, link: LINKS[engine], data: data as unknown as Record<string, unknown> });
+}
+
+interface DesmosState {
+  expressions?: { list?: { type?: string; id?: string; latex?: string; color?: string; label?: string; showLabel?: boolean }[] };
+}
+
+/** The 2D Desmos graph that is on the screen now (the top one, if there are several). */
+export function visibleGraph(api: ExcalidrawImperativeAPI): string | null {
+  const view = viewBox(api);
+  const found = api.getSceneElements().filter((el) => {
+    const data = getGraphData(el);
+    return data && engineOf(data) === "desmos" && data.app === "graphing" && overlaps(el, view);
+  });
+  return found[found.length - 1]?.id ?? null;
+}
+
+/** Adds expressions to a graph on the board. false: they were all there already. */
+export function addToGraph(api: ExcalidrawImperativeAPI, key: string, added: readonly GraphExpression[]): boolean {
+  const frame = document.querySelector<HTMLIFrameElement>(`iframe.graph-frame[data-key="${CSS.escape(key)}"]`);
+  const live = (frame?.contentWindow as { calculator?: { getState: () => DesmosState; setExpression: (e: object) => void } } | null)?.calculator;
+  const data = getGraphData(api.getSceneElements().find((el) => el.id === key));
+  if (!data) return false;
+  const saved: DesmosState | null = live ? live.getState() : data.state ? (JSON.parse(data.state) as DesmosState) : null;
+  const before = saved ? (saved.expressions?.list ?? []).map((e) => e.latex ?? "") : (data.seed?.expressions ?? []).map((e) => e.latex);
+  const next = mergeExpressions(before, added);
+  if (!next.length) return false;
+  const items = next.map((e) => ({ id: `board-${crypto.randomUUID()}`, latex: e.latex, ...(e.color ? { color: e.color } : {}), ...(e.label ? { label: e.label, showLabel: true } : {}) }));
+  if (live) {
+    items.forEach((e) => live.setExpression(e)); // fires "change", which saves the new state
+    return true;
+  }
+  // the graph hasn't loaded yet: change what it is going to start with
+  const list = items.map((e) => ({ type: "expression", ...e }));
+  const patch: Partial<GraphData> = saved
+    ? { state: JSON.stringify({ ...saved, expressions: { ...saved.expressions, list: [...(saved.expressions?.list ?? []), ...list] } }) }
+    : { seed: { ...data.seed, expressions: [...(data.seed?.expressions ?? []), ...next] } };
   api.updateScene({
-    elements: [...api.getSceneElementsIncludingDeleted(), el],
-    appState: { selectedElementIds: { [el.id]: true } },
+    elements: api.getSceneElementsIncludingDeleted().map((e) => (e.id === key ? newElementWith(e, { customData: { ...data, ...patch, rev: (data.rev ?? 0) + 1 } }) : e)),
     captureUpdate: CaptureUpdateAction.IMMEDIATELY,
   });
-  ensureVisible(api, [el]);
+  return true;
 }
 
 /** Shows a state that was changed in full screen in the small graph on the board. */

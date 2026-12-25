@@ -678,3 +678,24 @@ button.lib-title { width: 100%; padding: 0; border: 0; background: none; color: 
 .proof-editor td:first-child { width: 20px; color: var(--muted); text-align: center; }
 .proof-editor td:last-child { width: 30px; }
 .proof-editor input { width: 100%; height: 34px; padding: 0 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); font-size: 15px; }
+
+/* ---------- simulations ---------- */
+/* laid out like a graph: the bar belongs to the board, the rest gets the mouse */
+.sim-embed .graph-expand { margin-inline-start: auto; }
+.sim-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 8px 12px 10px; pointer-events: auto; cursor: default; background: var(--surface); color: var(--text); font: 14px Rubik, Arial, sans-serif; }
+.sim-picture { flex: 1; min-height: 0; width: 100%; touch-action: none; user-select: none; background: #fff; border-radius: 8px; filter: var(--ink-filter); }
+.sim-handle { cursor: grab; outline: none; }
+.sim-handle:active { cursor: grabbing; }
+.sim-handle:hover .sim-dot, .sim-handle:focus-visible .sim-dot { stroke: #1f2430; }
+.sim-facts, .sim-controls { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.sim-fact { display: inline-flex; align-items: center; gap: 8px; min-height: 30px; padding: 3px 10px; border: 1px dashed var(--border); border-radius: 8px; background: transparent; color: var(--muted); cursor: pointer; font-size: 14px; }
+.sim-fact bdi { min-width: 1.5em; text-align: center; font-weight: 500; font-variant-numeric: tabular-nums; }
+.sim-fact.on { border-style: solid; background: var(--bg); color: var(--text); }
+.sim-fact:hover { border-color: var(--primary); }
+.sim-body .mini-field select { width: auto; }
+.sim-body .sim-slider input { width: 140px; padding: 0; border: 0; background: transparent; accent-color: var(--primary); }
+.sim-slider output { min-width: 3em; font-variant-numeric: tabular-nums; }
+.sim-play { min-width: 84px; justify-content: center; }
+.sim-preview { width: 100%; border-radius: 8px; background: #fff; filter: var(--ink-filter); }
+.graph-focus .sim-body { padding: 14px 24px 18px; font-size: 17px; }
+.graph-focus .sim-fact, .graph-focus .sim-body .mini-field, .graph-focus .sim-body .check-label { font-size: 17px; }

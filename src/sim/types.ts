@@ -1,0 +1,68 @@
+/**
+ * A simulation is a pure description: its state is plain JSON, and `draw` turns a state into a picture.
+ * The same picture is used on the board, over the whole screen and in the PDF, so nothing here touches the DOM.
+ */
+export type SimId = "inscribed" | "secant" | "riemann" | "unit-wave" | "trials";
+
+export type SimState = Record<string, string | number | boolean>;
+
+/** Size of every picture, in its own units. */
+export const W = 640;
+export const H = 380;
+
+/** A value that stays covered until the teacher reveals it. */
+export interface Fact {
+  id: string;
+  label: string;
+  value: string;
+}
+
+export interface Handle {
+  id: string;
+  /** What the point is, for screen readers. */
+  label: string;
+  x: number;
+  y: number;
+  color: string;
+}
+
+export interface SimView {
+  /** SVG markup, W×H, in light colours. */
+  svg: string;
+  handles: Handle[];
+  facts: Fact[];
+  /** Something the teacher should know, such as a function that isn't defined there. */
+  note?: string;
+}
+
+export type Control<S> =
+  | { kind: "choice"; label: string; value: string; options: readonly (readonly [string, string])[]; set: (value: string) => S }
+  | { kind: "slider"; label: string; value: number; text: string; min: number; max: number; step: number; set: (value: number) => S }
+  | { kind: "check"; label: string; value: boolean; set: (value: boolean) => S }
+  | { kind: "button"; label: string; apply: () => S };
+
+export interface Sim<S extends SimState> {
+  id: SimId;
+  title: string;
+  /** What it shows, in one line. */
+  about: string;
+  /** What the play button does. */
+  play: string;
+  initial: S;
+  draw: (s: S, shown: (fact: string) => boolean) => SimView;
+  controls: (s: S) => Control<S>[];
+  drag: (s: S, handle: string, x: number, y: number) => S;
+  /** Before playing, e.g. back to the beginning when the last run has ended. */
+  start?: (s: S) => S;
+  step: (s: S, dt: number) => { state: S; done: boolean };
+}
+
+/** A saved state may come from an older version or from a backup file: keeps only values of the right type. */
+export function readState<S extends SimState>(initial: S, saved: Partial<SimState> | undefined): S {
+  const out: SimState = { ...initial };
+  for (const key of Object.keys(initial)) {
+    const v = saved?.[key];
+    if (typeof v === typeof initial[key] && (typeof v !== "number" || Number.isFinite(v))) out[key] = v!;
+  }
+  return out as S;
+}
