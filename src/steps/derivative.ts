@@ -186,7 +186,7 @@ export function tidyDerivative(raw: Expr, v: string): Expr {
   return forms.sort((a, b) => cost(a) - cost(b))[0] ?? raw;
 }
 /** How long it looks, and a fine for a fraction inside a fraction or beside one. */
-const cost = (e: Expr) => {
+export const cost = (e: Expr) => {
   const s = tex(e);
   return s.replace(/\\left|\\right|[{}\s]/g, "").replace(/\\[a-z]+/g, "f").length + (/\d\.\d/.test(s) ? 40 : 0) + (/\\frac\{[^{}]*\\frac|\\frac\{\d+\}\{\d+\} \\cdot \\frac/.test(s) ? 12 : 0);
 };
@@ -199,7 +199,7 @@ const polynomial = (p: Poly, v: string): Expr => {
 };
 
 /** A product with its number, as one fraction: 3(x − 1)/(2√x). */
-function assemble(c: number, items: readonly Item[]): Expr {
+export function assemble(c: number, items: readonly Item[]): Expr {
   const f = fraction(c) ?? [c, 1];
   const up = build(1, items.filter((i) => i.power > 0));
   const down = build(1, items.filter((i) => i.power < 0).map((i) => ({ ...i, power: -i.power })));
@@ -243,7 +243,7 @@ const joined = (e: Expr): Expr => {
 };
 
 /** c·sin²g·R + c·cos²g·R = c·R */
-function pythagoras(terms: Expr[]): Expr[] {
+export function pythagoras(terms: Expr[]): Expr[] {
   const list = terms.map((t) => factorsOf(t));
   const wave = (i: Item, fn: string) => i.base.t === "call" && i.base.fn === fn && i.power >= 2;
   for (let a = 0; a < list.length; a++) {
@@ -260,13 +260,13 @@ function pythagoras(terms: Expr[]): Expr[] {
   return terms;
 }
 
-const grouped = (e: Expr, v: string): Expr => {
+export const grouped = (e: Expr, v: string): Expr => {
   const { c, items } = factorsOfSum(e, v);
   return assemble(c, items);
 };
 
 /** The numerator and the denominator are tidied apart, and what is common goes: (eˣx² − 2x·eˣ)/x⁴ = eˣ(x − 2)/x³ */
-function overOne(e: Expr, v: string): Expr {
+export function overOne(e: Expr, v: string): Expr {
   if (e.t === "neg") {
     const x = overOne(e.a, v);
     const f = factorsOf(x);

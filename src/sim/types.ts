@@ -10,7 +10,8 @@ export type SimId =
   | "clt" | "bayes" | "normal"
   | "bounds" | "poisson" | "sum"
   | "coverage" | "power"
-  | "linear-map" | "det" | "eigen" | "projection";
+  | "linear-map" | "det" | "eigen" | "projection"
+  | "level" | "lagrange" | "sweep";
 
 export type SimState = Record<string, string | number | boolean>;
 

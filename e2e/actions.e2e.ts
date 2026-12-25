@@ -182,3 +182,24 @@ test("a matrix of the board is diagonalized, and Gram–Schmidt works on polynom
   await panel.getByRole("button", { name: "הצג כאן" }).click();
   await expect(panel).toContainText("רק עכשיו מנרמלים");
 });
+
+test("calculus 2: critical points and a double integral in steps, with their simulations", async ({ page }) => {
+  await newLesson(page);
+  await pick(page, "כלים", "קיצון ולגרנז'");
+  const panel = page.locator(".tool-panel");
+  await panel.getByRole("button", { name: "הצג כאן" }).click();
+  await expect(panel).toContainText("אוכף");
+  await panel.getByRole("button", { name: "הוסף את הצעד הבא" }).click();
+  await expect.poll(() => kinds(page)).toHaveLength(1);
+  await panel.getByRole("button", { name: "כופלי לגרנז'" }).click();
+  await panel.getByRole("button", { name: "הדמיה: הליכה על האילוץ" }).click();
+  await expect(page.locator(".sim-body").first()).toBeVisible();
+
+  await pick(page, "כלים", "אינטגרל כפול");
+  await panel.getByRole("button", { name: "עיגול", exact: true }).click();
+  await panel.getByRole("button", { name: "פתור בקוטביות" }).click();
+  await panel.getByRole("button", { name: "הצג כאן" }).click();
+  await expect(panel).toContainText("יעקוביאן");
+  await panel.getByRole("button", { name: "הוסף את ציור התחום" }).click();
+  await expect.poll(async () => (await kinds(page)).length).toBeGreaterThan(3);
+});

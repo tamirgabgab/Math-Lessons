@@ -39,6 +39,8 @@ export const TOOLS: Partial<Record<ToolId, { title: string; description: string;
   linmap: { title: "העתקות לינאריות", description: "גרעין, תמונה, מטריצה מייצגת ומטריצת מעבר", icon: "function" },
   eigen: { title: "לכסון וז׳ורדן", description: "ערכים עצמיים, P ו-D, חזקות, נוסחת נסיגה וצורת ז׳ורדן", icon: "matrix" },
   gramschmidt: { title: "תהליך גרם-שמידט", description: "בסיס אורתונורמלי, לווקטורים ולפולינומים", icon: "list" },
+  surface: { title: "קיצון ולגרנז'", description: "נגזרות חלקיות, מישור משיק, נקודות קריטיות וכופלי לגרנז', בצעדים", icon: "cube" },
+  double: { title: "אינטגרל כפול", description: "ציור התחום, גבולות, החלפת סדר וקואורדינטות קוטביות", icon: "function" },
   gauss: { title: "מישור גאוס", description: "מרוכבים, שורשים ומקום גאומטרי", icon: "graph" },
   graph: { title: "גרף", description: "מערכת צירים אינטראקטיבית", icon: "graph", shortcut: "Alt+G" },
 };
@@ -48,6 +50,7 @@ export const TOOL_GROUPS: { title: string; tools: ToolId[] }[] = [
   { title: "המחשה", tools: ["sims", "dynamic", "graphs"] },
   { title: "פונקציות וסדרות", tools: ["steps", "investigate", "related", "sequence", "growth"] },
   { title: "חדו״א 1", tools: ["series", "epsilon", "taylor", "integral", "riemann"] },
+  { title: "חדו״א 2", tools: ["surface", "double"] },
   { title: "הסתברות", tools: ["prob", "table", "binomial", "distribution", "counting", "transform", "joint", "clt"] },
   { title: "סטטיסטיקה", tools: ["data", "interval", "hypothesis"] },
   { title: "גאומטריה וטריגונומטריה", tools: ["geometry", "proof", "triangle", "unit-circle"] },

@@ -10,6 +10,8 @@ import { IntegralPanel } from "../analysis/ui/IntegralPanel";
 import { RiemannPanel } from "../analysis/ui/RiemannPanel";
 import { SeriesPanel } from "../analysis/ui/SeriesPanel";
 import { TaylorPanel } from "../analysis/ui/TaylorPanel";
+import { DoublePanel } from "../multi/ui/DoublePanel";
+import { SurfacePanel } from "../multi/ui/SurfacePanel";
 import { StepsPanel } from "../steps/ui/StepsPanel";
 import { CltPanel } from "../stats/ui/CltPanel";
 import { CountingPanel } from "../stats/ui/CountingPanel";
@@ -71,6 +73,8 @@ const PANELS: Partial<Record<ToolId, ComponentType<ToolProps>>> = {
   linmap: MapPanel,
   eigen: EigenPanel,
   gramschmidt: GramSchmidtPanel,
+  surface: SurfacePanel,
+  double: DoublePanel,
 };
 
 export const hasPanel = (id: ToolId) => id in PANELS;

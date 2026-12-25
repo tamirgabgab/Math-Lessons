@@ -1,6 +1,6 @@
 import type { TopicId } from "../library/types";
 
-export type ProfileId = "u5" | "al" | "calc1" | "prob";
+export type ProfileId = "u5" | "al" | "calc1" | "calc2" | "prob";
 
 export type ToolId =
   | "prob" | "investigate" | "related" | "geometry" | "proof" | "solids" | "unit-circle" | "triangle"
@@ -9,7 +9,8 @@ export type ToolId =
   | "distribution" | "counting" | "transform" | "joint" | "clt"
   | "interval" | "hypothesis" | "data"
   | "sims" | "dynamic" | "graphs"
-  | "rowreduce" | "matrix" | "space" | "linmap" | "eigen" | "gramschmidt";
+  | "rowreduce" | "matrix" | "space" | "linmap" | "eigen" | "gramschmidt"
+  | "surface" | "double";
 
 export interface TabDef {
   id: string;
@@ -91,6 +92,21 @@ export const PROFILES: Record<ProfileId, Profile> = {
       { id: "integral", title: "אינטגרלים", filters: ["calc", "infi"], topics: ["inf.integration", "inf.riemann", "inf.applications", "inf.improper", "calc.integral", "explog.integral", "calc.volume"], tools: ["sims", "integral", "riemann"] },
       { id: "proofs", title: "תבניות הוכחה", filters: ["infi"], topics: ["inf.proofs", "seq.induction"], tools: ["proof"] },
       { id: "base", title: "בסיס", filters: ["calc"], topics: ["trig.identities", "exp.powers", "exp.logs", "alg.inequalities"], tools: ["steps", "sims", "unit-circle"] },
+    ],
+  },
+  calc2: {
+    id: "calc2",
+    title: "חדו״א 2",
+    short: "חדו״א 2",
+    filters: [],
+    tabs: [
+      { id: "functions", title: "שני משתנים", topics: ["mv.functions", "mv.partial"], tools: ["surface", "sims", "graph"] },
+      { id: "gradient", title: "גרדיאנט", topics: ["mv.gradient"], tools: ["surface", "sims"] },
+      { id: "extrema", title: "קיצון ולגרנז'", topics: ["mv.extrema", "mv.lagrange"], tools: ["surface", "sims"] },
+      { id: "double", title: "אינטגרל כפול", topics: ["mi.double", "mi.polar"], tools: ["double", "sims", "integral"] },
+      { id: "triple", title: "משולש והחלפת משתנים", topics: ["mi.triple", "mi.jacobian"], tools: ["double", "solids", "matrix"] },
+      { id: "functions-series", title: "טורי פונקציות", topics: ["fs.uniform", "fs.power", "fs.fourier"], tools: ["series", "taylor", "sims"] },
+      { id: "base", title: "בסיס", topics: ["inf.integration", "inf.improper", "inf.tests", "inf.taylor", "vec.basics", "vec.lines", "vec.planes"], tools: ["steps", "integral", "vectors"] },
     ],
   },
   prob: {

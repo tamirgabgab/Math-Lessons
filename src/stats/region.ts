@@ -3,7 +3,9 @@ import { integrate } from "../analysis/integrate";
 import { build, collect, expOf, factorsOf, isExp, type Item } from "../analysis/factors";
 import { constant, hasVariable, lnAbs, powerOf, scaled, termsOf, toPoly, total } from "../analysis/poly";
 import { expand, inverses, simplify } from "../analysis/simplify";
-import { bin, derive, evaluate, isConstant, num, substitute, toNotebook, variable, type Env, type Expr } from "../investigate/expr";
+import { bound } from "../draw/nice";
+import { bin, call, derive, evaluate, isConstant, num, substitute, toNotebook, variable, type Env, type Expr } from "../investigate/expr";
+import { readIn } from "./read";
 
 /** A side of a region: a formula, or ±Infinity. */
 export type Side = Expr | number;
@@ -20,6 +22,19 @@ export interface Zone {
   from: number;
   to: number;
   parts: { low: Side; high: Side }[];
+}
+/** A curve such as √x, 1-x² or 2cosθ, typed as plain text; or ∞. */
+export function readSide(raw: string, name: string, v: string): Side {
+  try {
+    const n = bound(raw, name);
+    if (!Number.isFinite(n)) return n;
+  } catch {
+    // not a number: a formula
+  }
+  if (!raw.trim()) throw new Error(`חסר ${name}`);
+  const latex = raw.replace(/√\(([^()]*)\)/g, "\\sqrt{$1}").replace(/√(\w)/g, "\\sqrt{$1}").replace(/π/g, "\\pi ")
+    .replace(/(?<![\\a-z])(arcsin|arccos|arctan|sin|cos|tan|ln)(?![a-z])/g, "\\$1 ").replace(v === "θ" ? /θ|(?<![\\a-z])t(?![a-z])/g : /θ/g, "\\theta ");
+  return readIn(latex, [v], "none").e;
 }
 export const innerOf = (outer: "x" | "y") => (outer === "x" ? "y" : "x");
 export const sideAt = (s: Side, v: string, at: number) => (typeof s === "number" ? s : evaluate(s, { [v]: at }));
@@ -101,7 +116,11 @@ export function swap(R: Region): Zone[] | null {
     return out;
   };
   const candidates: Side[] = [a, b].map((v): Side => (Number.isFinite(v) ? constant(v) : v));
-  for (const s of [low, high]) if (typeof s !== "number" && hasVariable(s)) candidates.push(...inverses(s, u, variable(w)));
+  for (const s of [low, high]) if (typeof s !== "number" && hasVariable(s)) {
+    const back = inverses(s, u, variable(w));
+    // sin has the same value at π − x, and cos at −x
+    candidates.push(...back, ...back.map((c) => bin("-", constant(Math.PI), c)), ...back.map((c) => scaled(-1, c)));
+  }
   const zones: Zone[] = [];
   for (let i = 1; i < ends.length; i++) {
     const [from, to] = [ends[i - 1], ends[i]];
@@ -121,9 +140,17 @@ export function swap(R: Region): Zone[] | null {
   return zones.length ? zones : null;
 }
 
-/** ∫ f dw between two sides, with the other variable as a letter. `point` decides signs. null when no formula was found. */
-export function partialIntegral(f: Expr, w: string, low: Side, high: Side, point: Env): Expr | null {
-  const out: Expr[] = [];
+interface Piece {
+  /** An antiderivative of the part that holds w. */
+  F: Expr;
+  /** What doesn't hold w. */
+  rest: Expr;
+  /** The value of F at ±∞, when it isn't a plain substitution. */
+  far: (at: number) => number | null;
+}
+/** The terms of f, each with an antiderivative in w. `point` decides signs. null when one of them has no formula. */
+function pieces(f: Expr, w: string, point: Env): Piece[] | null {
+  const out: Piece[] = [];
   for (const term of expand(f)) {
     const { c, items } = factorsOf(term);
     const outside: Item[] = [];
@@ -139,9 +166,13 @@ export function partialIntegral(f: Expr, w: string, low: Side, high: Side, point
     }
     const body = build(1, inside);
     let F: Expr | null = null;
-    /** The value of F at ±∞, when it isn't a plain substitution. */
-    let far: (at: number) => number | null = () => null;
+    let far: Piece["far"] = () => null;
     const E = exponent.length ? simplify(total(exponent), point) : null;
+    /** ∂g/∂w divided by what multiplies it: free of w when the inner derivative stands outside. */
+    const ratio = (g: Expr) => {
+      const k = simplify(bin("/", total(expand(derive(g, w))), body), point);
+      return isConstant(k, w) ? k : null;
+    };
     if (!mixed.length && (!E || onlyIn(E, w))) {
       const whole = E ? build(1, [...inside, { base: expOf(E), power: 1 }]) : body;
       F = hasVariable(whole) ? integrate(whole, w)?.F ?? null : variable(w);
@@ -154,6 +185,7 @@ export function partialIntegral(f: Expr, w: string, low: Side, high: Side, point
       // p(w) e^(kw), where k has the other letter: by parts until p is used up
       const k = simplify(derive(E, w), point);
       const p = toPoly(body, w);
+      const q = isConstant(k, w) ? null : ratio(E);
       if (isConstant(k, w) && p) {
         const parts: Expr[] = [];
         let d: Expr = body;
@@ -163,30 +195,55 @@ export function partialIntegral(f: Expr, w: string, low: Side, high: Side, point
         }
         F = bin("*", total(parts), expOf(E));
         far = (at) => (evaluate(k, point) * at < 0 ? 0 : null);
-      }
-    } else if (mixed.length === 1 && !inside.length && !E) {
-      // (αw + β)^p
+      } else if (q) F = bin("/", expOf(E), q);
+    } else if (mixed.length === 1 && !E) {
       const { base, power } = mixed[0];
-      const k = simplify(derive(base, w), point);
-      if (isConstant(k, w)) {
+      const g = base.t === "call" && /^(sin|cos)$/.test(base.fn) && power === 1 ? base.args[0] : null;
+      const k = ratio(g ?? base);
+      if (g && k) F = bin("/", (base as Extract<Expr, { t: "call" }>).fn === "sin" ? scaled(-1, call("cos", g)) : call("sin", g), k);
+      else if (!g && k) {
+        // (αw + β)^p, and also w(w² + β)^p
         F = power === -1 ? bin("/", lnAbs(base), k) : bin("/", build(1 / (power + 1), [{ base, power: power + 1 }]), k);
         far = () => (power < -1 ? 0 : null);
+      } else if (power === -1 && !inside.length) {
+        // 1/(w² + a²)
+        const square = simplify(total(expand(bin("-", base, powerOf(variable(w), 2)))), point);
+        if (isConstant(square, w) && evaluate(square, point) > 0) {
+          const a = simplify(call("sqrt", square), point);
+          F = bin("/", call("atan", bin("/", variable(w), a)), a);
+        }
       }
     }
     if (!F) return null;
+    out.push({ F, far, rest: build(c, outside) });
+  }
+  return out;
+}
+
+/** An antiderivative of f in w, with the other variable as a letter. */
+export function primitive(f: Expr, w: string, point: Env): Expr | null {
+  const all = pieces(f, w, point);
+  return all && simplify(collect(total(all.length ? all.map((p) => simplify(bin("*", p.rest, p.F), point)) : [num(0)]), true), point);
+}
+
+/** ∫ f dw between two sides, with the other variable as a letter. `point` decides signs. null when no formula was found. */
+export function partialIntegral(f: Expr, w: string, low: Side, high: Side, point: Env): Expr | null {
+  const all = pieces(f, w, point);
+  if (!all) return null;
+  const out: Expr[] = [];
+  for (const { F, far, rest } of all) {
     const value = (s: Side): Expr | null => {
       if (typeof s === "number") {
         const l = far(s);
         return l === null ? null : constant(l);
       }
-      const v = substitute(F!, w, s);
+      const v = substitute(F, w, s);
       if (Number.isFinite(evaluate(v, point))) return v;
-      const l = hasVariable(s) ? null : limitOf(F!, w, { at: evaluate(s, {}), side: s === low ? 1 : -1 });
+      const l = hasVariable(s) ? null : limitOf(F, w, { at: evaluate(s, {}), side: s === low ? 1 : -1 });
       return typeof l === "number" && Number.isFinite(l) ? constant(l) : null;
     };
     const [hi, lo] = [value(high), value(low)];
     if (!hi || !lo) return null;
-    const rest = build(c, outside);
     for (const t of [...termsOf(hi), ...termsOf(lo).map((x) => scaled(-1, x))]) for (const x of expand(t)) out.push(simplify(bin("*", rest, x), point));
   }
   return simplify(collect(total(out.length ? out : [num(0)]), true), point);

@@ -22,6 +22,8 @@ import { sequence } from "./sequence";
 import { solid } from "./solid";
 import { sumSim } from "./sum";
 import { ltr, text } from "./svg";
+import { lagrangeSim, levelSim } from "./surfaces";
+import { sweep } from "./sweep";
 import { taylorSim } from "./taylorSim";
 import { trials } from "./trials";
 import { H, readState, W, type Sim, type SimId, type SimState } from "./types";
@@ -38,6 +40,7 @@ export const SIMS = {
   bounds, poisson: poissonLimit, sum: sumSim,
   coverage, power: powerSim,
   projection, det: detSim, "linear-map": linearMap, eigen: eigenSim,
+  level: levelSim, lagrange: lagrangeSim, sweep,
 } as unknown as Record<SimId, Sim<SimState>>;
 export const SIM_LIST = Object.values(SIMS);
 
@@ -46,6 +49,7 @@ export const SIM_GROUPS: { title: string; sims: SimId[] }[] = [
   { title: "גבולות, רציפות ונגזרות", sims: ["limit", "ivt", "uniform", "inverse", "secant", "mean-value", "taylor"] },
   { title: "אינטגרלים", sims: ["riemann", "ftc", "solid"] },
   { title: "סדרות וטורים", sims: ["sequence", "cobweb", "integral-test"] },
+  { title: "שני משתנים", sims: ["level", "lagrange", "sweep"] },
   { title: "הסתברות", sims: ["trials", "bayes", "poisson", "normal", "sum", "bounds", "clt"] },
   { title: "סטטיסטיקה", sims: ["coverage", "power"] },
   { title: "וקטורים ולינארית", sims: ["projection", "det", "linear-map", "eigen"] },
@@ -162,6 +166,20 @@ export const CARD_SIMS: Record<string, { sim: SimId; state?: SimState }> = {
   "stat.testing/power": { sim: "power" },
   "stat.testing/tradeoff": { sim: "power" },
   "stat.testing/power-steps": { sim: "power" },
+  "mv.functions/level": { sim: "level" },
+  "mv.gradient/gradient": { sim: "level" },
+  "mv.gradient/directional": { sim: "level", state: { f: "x^2+4y^2", x: 2, y: 0.5 } },
+  "mv.gradient/directional-angle": { sim: "level" },
+  "mv.gradient/perpendicular": { sim: "level", state: { f: "xy" } },
+  "mv.gradient/steepest": { sim: "level", state: { f: "x^2+4y^2", x: 2, y: 0.5 } },
+  "mv.extrema/critical": { sim: "level", state: { f: "x^3-3x+y^2", size: 3, x: -1, y: 0 } },
+  "mv.lagrange/lagrange": { sim: "lagrange" },
+  "mv.lagrange/steps": { sim: "lagrange", state: { f: "xy", g: "\\frac{x^2}{8}+\\frac{y^2}{2}=1" } },
+  "mv.lagrange/distance": { sim: "lagrange", state: { f: "x^2+y^2", g: "x+2y=5", size: 5, t: 0.1 } },
+  "mi.double/vertical": { sim: "sweep" },
+  "mi.double/horizontal": { sim: "sweep", state: { order: "y" } },
+  "mi.double/bounds": { sim: "sweep" },
+  "mi.double/swap": { sim: "sweep", state: { order: "y" } },
   "prob.limits/wlln": { sim: "trials", state: { mode: "share" } },
 };
 

@@ -53,6 +53,7 @@ describe("formula sheets", () => {
     expect(first("הסינוסים")?.sheet.id).toBe("triangle");
     expect(first("גרם שמידט")).toMatchObject({ sheet: { id: "inner" }, from: "לינארית" });
     expect(first("טיילור", "calc1").from).toBeUndefined();
+    expect(first("יעקוביאן")).toMatchObject({ sheet: { id: "multiple" }, from: "חדו״א 2" });
     expect(searchSheets("בננה", "u5")).toEqual([]);
   });
 });
