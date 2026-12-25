@@ -936,7 +936,7 @@ export function BoardScreen({ boardId, onExit, onRestored }: { boardId: string; 
     setExporting(true);
     try {
       await saveNow();
-      await exportBoardPdf(meta.title, contentRef.current);
+      await exportBoardPdf(meta, contentRef.current);
     } catch (e) {
       toast((e as Error).message, "error");
     } finally {
@@ -1061,6 +1061,7 @@ export function BoardScreen({ boardId, onExit, onRestored }: { boardId: string; 
               <Icon name="book" /> <span className="tool-label">ידע</span>
             </button>
             <ThemeSwitch />
+            <button className="icon-btn" onClick={() => void exportPdf()} disabled={exporting} title={exporting ? "מכין את ה-PDF…" : "הורד PDF לתלמיד, כל העמודים על רקע לבן"} aria-label="הורד PDF"><Icon name="download" /></button>
             <Menu
               title="עוד פעולות"
               className="icon-btn"
@@ -1070,7 +1071,6 @@ export function BoardScreen({ boardId, onExit, onRestored }: { boardId: string; 
                   items: [
                     { id: "import", icon: "upload", label: "ייבא שאלה מ-PDF", description: "סימון שאלה מתוך קובץ במחשב", onSelect: () => setPdfOpen(true) },
                     ...(loadSetting("teacherWindow") ? [{ id: "teacher", icon: "window" as const, label: "פתח חלון מורה", description: "פאנל, תשובות והערות. ב-Zoom משתפים רק את חלון הלוח", onSelect: showTeacherWindow }] : []),
-                    { id: "pdf", icon: "download", label: exporting ? "מייצא…" : "הורד PDF", description: "כל העמודים, על רקע לבן", disabled: exporting, onSelect: exportPdf },
                     ...(meta.isTemplate ? [] : [{ id: "tpl", icon: "star" as const, label: "שמור כתבנית", description: "עותק לשימוש חוזר", onSelect: saveTemplate }]),
                   ],
                 },

@@ -102,7 +102,7 @@ Templates are boards with `isTemplate: true`. Backup and restore is a JSON dump 
 - `ggbToLatex` parses GeoGebra output (e.g. `{x = -2, x = 2}`, `1 / 3 x³ + c_{1}`) back into LaTeX.
 - `evalCommandCAS` returns `"?"` until Giac has loaded, which is why `getCas()` polls `1+1`.
 
-**PDF export (`export/exportPdf.ts`).** Each non-empty page becomes one A4 page through `exportToCanvas`. The Hebrew caption is drawn on a canvas and added as an image, because jsPDF can't render Hebrew without an embedded font.
+**PDF export (`export/exportPdf.ts`).** Each non-empty page is rendered once through `exportToCanvas`, and `splitOnA4` (`pdfLayout.ts`, pure) puts it on one A4 sheet, or cuts a long page between its items into several. The lesson, student and date are on the first sheet only. Hebrew text is drawn on a canvas and added as an image, because jsPDF can't render it without an embedded font.
 
 **PWA and deploy.**
 - `vite-plugin-pwa` (`vite.config.ts`) precaches the app shell but excludes the 13 MB Xiaolai CJK font.

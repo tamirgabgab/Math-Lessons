@@ -42,7 +42,7 @@ export function LessonGrid({
     setBusyId(b.id);
     try {
       const board = await getBoard(b.id);
-      if (board) await exportBoardPdf(b.title, board.content);
+      if (board) await exportBoardPdf(board.meta, board.content);
     } catch (e) {
       toast((e as Error).message, "error");
     } finally {
