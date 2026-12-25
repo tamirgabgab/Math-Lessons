@@ -54,25 +54,60 @@ describe("upgrade from version 1", () => {
   });
 });
 
-describe("upgrade from the October 2026 site (also called version 2)", () => {
-  it("keeps lessons and personal snippets, and adds students", async () => {
+const oldSnippet = {
+  id: "s-old", topic: "linear2", subtopic: "ערכים עצמיים ולכסון", title: "שלי", kind: "para", body: "**משפט.** $A$ לכסינה", builtin: false, createdAt: 1, updatedAt: 2,
+};
+const contentsOf = (...ids: string[]) => ids.map((id) => ({ id, pages: [{ id: `p${id}`, elements: [] }], files: {} }));
+
+describe("upgrade from the two databases that were both called version 2", () => {
+  it("the site of October 2026: lessons, templates and library items survive", async () => {
     db.close();
     await Dexie.delete("math-lessons");
     const old = new Dexie("math-lessons");
+    old.version(1).stores({ boards: "id, updatedAt", contents: "id" });
     old.version(2).stores({ boards: "id, updatedAt", contents: "id", snippets: "id, topic, updatedAt" });
-    await old.table("boards").bulkAdd([oldBoard("a", "דני", 5), oldBoard("b", "", 9)]);
-    await old.table("contents").bulkAdd(["a", "b"].map((id) => ({ id, pages: [{ id: `p${id}`, elements: [] }], files: {} })));
-    await old.table("snippets").add({ id: "s", topic: "infi1", subtopic: "סדרות", title: "שלי", kind: "para", body: "**משפט.** $a_n$", builtin: false, createdAt: 1, updatedAt: 1 });
+    await old.table("boards").bulkAdd([oldBoard("a", "דני", 5), { ...oldBoard("t", "", 6), isTemplate: true }]);
+    await old.table("contents").bulkAdd(contentsOf("a", "t"));
+    await old.table("snippets").add(oldSnippet);
     old.close();
 
     await db.open();
-    expect((await listBoards()).map((b) => b.id)).toEqual(["b", "a"]);
+    expect(db.verno).toBe(3);
+    expect((await listBoards()).map((b) => b.id)).toEqual(["t", "a"]);
+    expect((await getBoard("a"))!.content.pages).toHaveLength(1);
     const [student] = await listStudents();
     expect(student.name).toBe("דני");
     expect((await getBoard("a"))!.meta.studentId).toBe(student.id);
-    expect(await db.snippets.toArray()).toEqual([
-      { id: "s", topic: "inf.sequences", kind: "theorem", title: "שלי", body: "**משפט.** $a_n$", keywords: ["סדרות"], builtin: false },
-    ]);
+    expect(await db.snippets.get("s-old")).toMatchObject({ topic: "linalg.eigen", kind: "theorem", title: "שלי", body: oldSnippet.body, builtin: false });
+    // the new index works
+    expect(await db.boards.where("studentId").equals(student.id).count()).toBe(1);
+  });
+
+  it("this version before the merge: students keep their profile, pins and progress", async () => {
+    db.close();
+    await Dexie.delete("math-lessons");
+    const old = new Dexie("math-lessons");
+    old.version(2).stores({ boards: "id, updatedAt, studentId", contents: "id", students: "id, name", snippets: "id, topic" });
+    const dani = { id: "st1", name: "דני", profile: "al", pinned: ["linalg.det/2x2"], progress: { "alg.basics": "done" }, notes: "הערה", createdAt: 1, updatedAt: 9 };
+    await old.table("students").add(dani);
+    await old.table("boards").bulkAdd([{ ...oldBoard("a", "דני", 5), studentId: "st1" }, oldBoard("b", "רוני", 7)]);
+    await old.table("contents").bulkAdd(contentsOf("a", "b"));
+    const item = { id: "s1", topic: "calc.derivative", kind: "formula", title: "שלי", body: "x^2", keywords: [], builtin: false };
+    await old.table("snippets").add(item);
+    old.close();
+
+    await db.open();
+    expect(await db.students.get("st1")).toEqual(dani);
+    expect((await listStudents()).map((s) => s.name)).toEqual(["דני", "רוני"]);
+    expect((await listBoards()).map((b) => b.id)).toEqual(["b", "a"]);
+    expect(await db.snippets.get("s1")).toEqual(item);
+  });
+
+  it("restores a backup of the October 2026 site", async () => {
+    const file = { app: "math-lessons", version: 2, exportedAt: 1, boards: [oldBoard("a", "דני", 5)], contents: contentsOf("a"), snippets: [oldSnippet] };
+    expect(await importBackup(JSON.stringify(file))).toBe(1);
+    expect(await db.snippets.get("s-old")).toMatchObject({ topic: "linalg.eigen", kind: "theorem" });
+    expect((await listStudents()).map((s) => s.name)).toEqual(["דני"]);
   });
 });
 
@@ -145,6 +180,14 @@ describe("boards", () => {
     // deleting the template does not touch lessons created from it
     await deleteBoard(tpl.id);
     expect(await getBoard(fromTpl.id)).not.toBeNull();
+  });
+
+  it("a pinned card that was replaced leads to the card that took its place", async () => {
+    const s = { id: "p1", name: "נועה", profile: "calc1" as const, pinned: ["inf.sup/def", "inf.sup/sup", "geo.circle"], progress: {}, notes: "", createdAt: 1, updatedAt: 1 };
+    await db.students.add(s);
+    expect((await db.students.get("p1"))!.pinned).toEqual(["inf.sup/sup", "geo.circle"]);
+    expect((await listStudents()).find((x) => x.id === "p1")!.pinned).toEqual(["inf.sup/sup", "geo.circle"]);
+    await db.students.delete("p1");
   });
 
   it("backup → delete everything → restore", async () => {

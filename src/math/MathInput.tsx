@@ -1,8 +1,9 @@
 import { useEffect, useRef } from "react";
 import { MathfieldElement } from "mathlive";
+import { assetUrl } from "../assetUrl";
 import { EXTRA_SHORTCUTS } from "./palette";
 
-MathfieldElement.fontsDirectory = `${import.meta.env.BASE_URL}mathlive/fonts`;
+MathfieldElement.fontsDirectory = assetUrl("mathlive/fonts");
 MathfieldElement.soundsDirectory = null;
 
 /** One-line visual formula field for tools (the full editor is EquationEditor). */

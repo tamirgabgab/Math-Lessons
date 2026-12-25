@@ -19,11 +19,11 @@
       // Runs one Desmos calculator inside an iframe placed on the board. Same bridge as ggb.html:
       //   window.parent.mlGgbBridge.getInitial(key) -> { app, state }   and   onChange(key, stateJson, pngDataUrl)
       (function () {
-        // Desmos' public demo key — fine for personal use; replace it with your own key from
-        // https://www.desmos.com/my-api by saving it in the app (localStorage "math-lessons:desmosApiKey").
-        var DEMO_KEY = "dcb31709b452b1cf9dc26972add0fda6";
-        var apiKey = DEMO_KEY;
-        try { apiKey = localStorage.getItem("math-lessons:desmosApiKey") || DEMO_KEY; } catch (e) {}
+        // The owner's Desmos API key (https://www.desmos.com/my-api). Another key can be saved
+        // in the app's settings (localStorage "math-lessons:desmosApiKey").
+        var DEFAULT_KEY = "0b9ac6d01a43431dba882aa8bcf37600";
+        var apiKey = DEFAULT_KEY;
+        try { apiKey = localStorage.getItem("math-lessons:desmosApiKey") || DEFAULT_KEY; } catch (e) {}
 
         var params = new URLSearchParams(location.search);
         var key = params.get("key");
@@ -32,27 +32,25 @@
         var app = init.app || params.get("app") || "graphing";
         var status = document.getElementById("status");
 
-        // A hosting page's Content-Security-Policy blocks desmos.com silently; this event tells it
-        // apart from a network failure.
+        // A hosting page's Content-Security-Policy (e.g. a preview that only allows its own
+        // scripts) blocks desmos.com silently; this event tells it apart from a network failure.
         var blockedByPolicy = false;
         document.addEventListener("securitypolicyviolation", function (e) {
           if (/desmos\.com/.test(e.blockedURI || "")) blockedByPolicy = true;
         });
 
         function showError() {
-          status.innerHTML = "";
-          var box = document.createElement("div");
-          var p = document.createElement("div");
-          p.textContent = blockedByPolicy
-            ? "הדף שבו נפתח הלוח חוסם אתרים חיצוניים, ולכן Desmos לא נטען כאן. באתר עצמו ובהרצה מקומית הגרף עובד."
-            : "Desmos לא נטען. כדאי לבדוק את החיבור לאינטרנט, חוסם פרסומות, ואת מפתח Desmos בהגדרות.";
+          var text = document.createElement("div");
+          text.textContent = blockedByPolicy
+            ? "הדף שבו נפתח הלוח חוסם אתרים חיצוניים, ולכן Desmos לא נטען כאן. בהרצה מקומית (start.bat) או באתר עצמו הגרף עובד."
+            : "לא הצלחתי לטעון את Desmos. כדאי לבדוק את החיבור לאינטרנט, ואם יש חוסם פרסומות שחוסם את desmos.com. אם שמרת מפתח API משלך בהגדרות, כדאי לבדוק שהוא תקין.";
           var retry = document.createElement("button");
           retry.textContent = "נסה שוב";
-          retry.style.cssText = "margin-top:10px;font:inherit;padding:4px 14px;cursor:pointer;";
+          retry.style.cssText = "margin-top:10px;font:inherit;padding:4px 14px;border:1px solid #bbb;border-radius:6px;background:#f6f7fb;color:#222;cursor:pointer";
           retry.onclick = loadScript;
-          box.appendChild(p);
-          box.appendChild(retry);
-          status.appendChild(box);
+          var box = document.createElement("div");
+          box.append(text, retry);
+          status.replaceChildren(box);
         }
 
         function loadScript() {
@@ -60,7 +58,7 @@
           blockedByPolicy = false;
           var script = document.createElement("script");
           script.src = "https://www.desmos.com/api/v1.12/calculator.js?apiKey=" + encodeURIComponent(apiKey);
-          // the policy event comes before onerror, but give it a moment to be safe
+          // the policy event may arrive just after onerror
           script.onerror = function () { setTimeout(showError, 50); };
           script.onload = start;
           document.head.appendChild(script);
@@ -76,6 +74,8 @@
             expressionsCollapsed: false,
             border: false,
             autosize: true,
+            // thicker lines and bigger text: the board is usually shared over Zoom
+            projectorMode: true,
           };
           var calc;
           try {

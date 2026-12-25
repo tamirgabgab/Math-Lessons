@@ -21,6 +21,12 @@ describe("slash menu", () => {
     expect(isInsideMath("5\\$ א", 5)).toBe(false);
   });
 
+  it("inserts a matrix of any size", () => {
+    const [m] = filterCommands("2x3", "latex", true);
+    expect(applyCommand("/2x3", { start: 0 }, 4, m, "latex")).toEqual({ value: String.raw`\begin{pmatrix}& & \\ & & \end{pmatrix}`, caret: 15 });
+    expect(filterCommands("גודל", "para", false)[0].id).toBe("matrix");
+  });
+
   it("finds commands in Hebrew and English", () => {
     expect(filterCommands("שבר", "para", false)[0].id).toBe("frac");
     expect(filterCommands("alp", "para", false)[0].id).toBe("alpha");

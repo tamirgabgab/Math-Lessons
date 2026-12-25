@@ -1,50 +1,51 @@
-import type { ItemKind, LibraryItem, TopicId } from "./types";
+import type { ItemKind, LibraryItem } from "./types";
 
-/** A personal snippet as the October 2026 version of the app stored it. */
-export interface LegacySnippet {
+/** A saved item of the first library (October 2026), which was sorted by course and not by topic. */
+export interface OldSnippet {
   id: string;
   topic: "linear1" | "linear2" | "infi1";
   subtopic?: string;
   title: string;
   kind: "para" | "math";
   body: string;
-  builtin: boolean;
 }
 
-export const isLegacySnippet = (x: LibraryItem | LegacySnippet): x is LegacySnippet => x.kind === "para" || x.kind === "math";
-
-const COURSE: Record<LegacySnippet["topic"], TopicId> = { linear1: "linalg.matrices", linear2: "linalg.eigen", infi1: "inf.limits" };
-
-/** The old sub-topics were free text; these are the ones the app itself suggested. */
-const SUBTOPIC: Record<string, TopicId> = {
-  "מספרים מרוכבים": "cx.algebra",
+const BY_SUBTOPIC: Record<string, string> = {
+  "מספרים מרוכבים": "linalg.complex",
   "שדות": "linalg.fields",
   "מערכות משוואות": "linalg.systems",
   "מטריצות": "linalg.matrices",
-  "דטרמיננטות": "linalg.det",
   "מרחבים וקטוריים": "linalg.spaces",
   "העתקות לינאריות": "linalg.maps",
+  "דטרמיננטות": "linalg.det",
+  "תבניות תרגיל": "linalg.proofs",
   "ערכים עצמיים ולכסון": "linalg.eigen",
   "מרחבי מכפלה פנימית": "linalg.inner",
   "צורת ז'ורדן": "linalg.jordan",
-  "תבניות בילינאריות": "linalg.forms",
-  "חסמים": "inf.reals",
+  "תבניות בילינאריות": "linalg.bilinear",
+  "חסמים": "inf.sup",
   "סדרות": "inf.sequences",
   "טורים": "inf.series",
   "גבולות ורציפות": "inf.limits",
-  "נגזרות": "calc.derivative",
-  "אינטגרלים": "calc.integral",
+  "נגזרות": "inf.derivative",
+  "אינטגרלים": "inf.integration",
 };
+const BY_COURSE: Record<OldSnippet["topic"], string> = { linear1: "linalg.systems", linear2: "linalg.eigen", infi1: "inf.limits" };
+const COURSE: Record<OldSnippet["topic"], string> = { linear1: "לינארית 1", linear2: "לינארית 2", infi1: "חדו״א 1" };
 
-const kindOf = (s: LegacySnippet): ItemKind =>
-  s.kind === "math" ? "formula" : /^\W*הגדרה/.test(s.body) ? "definition" : /^\W*משפט/.test(s.body) ? "theorem" : "method";
+const textKind = (body: string): ItemKind => (/^\*\*(המ|מ)שפט/.test(body) ? "theorem" : /^\*\*הגדרה/.test(body) ? "definition" : "method");
 
-export const fromLegacySnippet = (s: LegacySnippet): LibraryItem => ({
-  id: s.id,
-  topic: SUBTOPIC[s.subtopic?.trim() ?? ""] ?? COURSE[s.topic] ?? "inf.limits",
-  kind: kindOf(s),
-  title: s.title,
-  body: s.body,
-  keywords: s.subtopic?.trim() ? [s.subtopic.trim()] : [],
-  builtin: false,
-});
+/** Items that are already in the current format are returned as they are. */
+export function upgradeSnippet(item: LibraryItem | OldSnippet): LibraryItem {
+  if (item.kind !== "para" && item.kind !== "math") return item as LibraryItem;
+  const { id, topic, subtopic, title, kind, body } = item as OldSnippet;
+  return {
+    id,
+    topic: (subtopic && BY_SUBTOPIC[subtopic]) || BY_COURSE[topic] || "linalg.systems",
+    kind: kind === "math" ? "formula" : textKind(body),
+    title,
+    body,
+    keywords: [subtopic, COURSE[topic]].filter((x): x is string => Boolean(x)),
+    builtin: false,
+  };
+}

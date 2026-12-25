@@ -60,13 +60,13 @@ export const PROFILES: Record<ProfileId, Profile> = {
     tabs: [
       { id: "systems", title: "מערכות ודירוג", topics: ["linalg.systems"], tools: [] },
       { id: "matrices", title: "מטריצות", topics: ["linalg.matrices", "linalg.det"], tools: [] },
-      { id: "spaces", title: "מרחבים ובסיס", topics: ["linalg.spaces", "linalg.basis"], tools: [] },
+      { id: "spaces", title: "מרחבים ובסיס", topics: ["linalg.spaces", "linalg.basis", "linalg.proofs"], tools: [] },
       { id: "maps", title: "העתקות", topics: ["linalg.maps"], tools: [] },
       { id: "eigen", title: "ערכים עצמיים", topics: ["linalg.eigen"], tools: [] },
       { id: "inner", title: "מכפלה פנימית", topics: ["linalg.inner"], tools: [] },
-      { id: "jordan", title: "ז'ורדן ותבניות", topics: ["linalg.jordan", "linalg.forms"], tools: [] },
+      { id: "jordan", title: "ז׳ורדן ותבניות", topics: ["linalg.jordan", "linalg.bilinear"], tools: [] },
       { id: "geometry3", title: "וקטורים במרחב", topics: ["vec.basics", "vec.lines", "vec.planes"], tools: ["vectors", "solids"] },
-      { id: "complex", title: "מרוכבים ושדות", topics: ["cx.algebra", "cx.polar", "linalg.fields"], tools: ["gauss"] },
+      { id: "complex", title: "מרוכבים ושדות", topics: ["linalg.complex", "linalg.fields", "cx.algebra", "cx.polar"], tools: ["gauss"] },
     ],
   },
   calc1: {
@@ -79,7 +79,7 @@ export const PROFILES: Record<ProfileId, Profile> = {
     ],
     defaultFilter: "calc",
     tabs: [
-      { id: "reals", title: "ממשיים ופונקציות", filters: ["calc", "infi"], topics: ["inf.functions", "inf.reals"], tools: ["graph"] },
+      { id: "reals", title: "ממשיים ופונקציות", filters: ["calc", "infi"], topics: ["inf.functions", "inf.sup"], tools: ["graph"] },
       { id: "sequences", title: "סדרות", filters: ["calc", "infi"], topics: ["inf.sequences", "inf.cauchy"], tools: ["series", "epsilon"] },
       { id: "series", title: "טורים", filters: ["calc", "infi"], topics: ["inf.series", "inf.tests"], tools: ["series"] },
       { id: "limits", title: "גבולות ורציפות", filters: ["calc", "infi"], topics: ["inf.limits", "inf.continuity", "inf.uniform"], tools: ["epsilon", "investigate"] },

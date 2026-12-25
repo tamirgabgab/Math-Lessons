@@ -1,4 +1,4 @@
-import { SLASH_COMMANDS, type SlashCommand } from "./slashCommands";
+import { matrixLatex, SLASH_COMMANDS, type SlashCommand } from "./slashCommands";
 
 export type SlashContext = "para" | "latex";
 
@@ -25,6 +25,12 @@ export function isInsideMath(value: string, caret: number): boolean {
 
 export function filterCommands(query: string, context: SlashContext, inMath: boolean): SlashCommand[] {
   const q = query.toLowerCase();
+  // "/3x4" is a matrix of that size
+  const size = /^([1-9])[x×*]([1-9])$/.exec(q);
+  if (size) {
+    const [rows, cols] = [Number(size[1]), Number(size[2])];
+    return [{ id: q, label: `מטריצה ${rows}×${cols}`, keywords: [], group: "vectors", latex: matrixLatex(rows, cols) }];
+  }
   const usable = SLASH_COMMANDS.filter((c) => (context === "latex" || inMath ? c.latex : true));
   if (!q) return usable;
   const score = (c: SlashCommand) => {

@@ -1,6 +1,6 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { getCas } from "./cas";
-import { hasMatrix, MATRIX_OPS, planSolve, runPlan, SERIES_OPS, SOLVE_OPS, type SolveOp, type SolveOptions, type SolveOutcome } from "./quickSolve";
+import { planSolve, runPlan, SOLVE_GROUPS, SOLVE_OPS, type SolveOp, type SolveOptions, type SolveOutcome } from "./quickSolve";
 import { byLikelyUnknown, integralParts, latexToGgb } from "./latexToGgb";
 import { MathView } from "../math/MathView";
 import { answersHidden } from "../settings";
@@ -12,13 +12,11 @@ type Status =
   | { kind: "done"; op: SolveOp; outcome: SolveOutcome };
 
 /** Ops that need an extra value before computing. */
-const NEEDS_PARAMS: SolveOp[] = ["limit", "integral", "series", "taylor"];
+const NEEDS_PARAMS: SolveOp[] = ["limit", "integral", "taylor", "series"];
 
-/** True when the editor already holds everything the operation needs, e.g. a sum with its bounds. */
+/** The editor already holds the whole question ("\\int_0^2 … dx", "\\lim_{x\\to 0} …", "\\sum_{k=1}^{n} …"). */
 const isComplete = (op: SolveOp, latex: string) =>
-  op === "integral"
-    ? integralParts(latex) !== null
-    : (op === "series" && /^\\(sum|prod)(?![a-zA-Z])/.test(latex.trim())) || (op === "limit" && /^\\lim(?![a-zA-Z])/.test(latex.trim()));
+  op === "integral" ? integralParts(latex) !== null : op === "limit" ? /^\s*\\lim/.test(latex) : op === "series" ? /^\s*\\(sum|prod)/.test(latex) : false;
 
 let casLoadedOnce = false;
 
@@ -53,9 +51,19 @@ export function QuickSolvePanel({
   const [to, setTo] = useState("");
   const [point, setPoint] = useState("0");
   const [degree, setDegree] = useState("3");
+  const [sumFrom, setSumFrom] = useState("1");
+  const [sumTo, setSumTo] = useState("∞");
+  const [seriesOpen, setSeriesOpen] = useState(false);
   const [variable, setVariable] = useState("");
   const [complex, setComplex] = useState<boolean | null>(null);
   const [revealed, setRevealed] = useState(false);
+
+  // on a low screen the panel scrolls, so the answer is brought into view
+  const resultRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // the braces matter: newer Chrome returns a promise from scrollIntoView, and React would take it for a cleanup function
+    resultRef.current?.scrollIntoView({ block: "nearest" });
+  }, [status, revealed]);
 
   const letters = useMemo(() => lettersIn(latex), [latex]);
   const isComplex = complex ?? (letters.includes("z") && !letters.includes("x"));
@@ -68,10 +76,11 @@ export function QuickSolvePanel({
       complex: complex ?? undefined,
       limitTo,
       side: side || undefined,
-      from,
-      to,
+      from: op === "series" ? sumFrom : from,
+      to: op === "series" ? sumTo : to,
       point,
       degree,
+      sumVar: op === "series" && unknowns.includes(variable) ? variable : undefined,
       ...override,
     };
     let plan;
@@ -110,21 +119,37 @@ export function QuickSolvePanel({
     void compute(op);
   };
 
+  const buttons = (ops: SolveOp[]) =>
+    SOLVE_OPS.filter((o) => ops.includes(o.op)).map((o) => (
+      <button
+        key={o.op}
+        className={`btn small ${pending === o.op ? "active" : ""}`}
+        title={o.title}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => onOp(o.op)}
+      >
+        {o.label}
+      </button>
+    ));
+  const [general, ...special] = SOLVE_GROUPS;
+
   return (
     <div className="quick-solve">
       <div className="quick-solve-row">
-        <span className="quick-solve-title">פתרון מהיר:</span>
-        {(hasMatrix(latex) ? MATRIX_OPS : [...SOLVE_OPS, ...SERIES_OPS]).map((o) => (
-          <button
-            key={o.op}
-            className={`btn small ${pending === o.op ? "active" : ""}`}
-            title={o.title}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => onOp(o.op)}
-          >
-            {o.label}
-          </button>
-        ))}
+        <span className="quick-solve-title">{general.title}:</span>
+        {buttons(general.ops)}
+        <button
+          className={`chip-btn ${seriesOpen ? "on" : ""}`}
+          aria-expanded={seriesOpen}
+          title="סכום של טור ופולינום טיילור"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => {
+            setSeriesOpen(!seriesOpen);
+            setPending(null);
+          }}
+        >
+          טורים
+        </button>
         {unknowns.length > 1 && (
           <span className="chips" role="radiogroup" aria-label="המשתנה">
             <span className="muted small">המשתנה:</span>
@@ -154,6 +179,14 @@ export function QuickSolvePanel({
           </button>
         )}
       </div>
+      {special
+        .filter((g) => g.when(latex) || (g.id === "series" && seriesOpen))
+        .map((g) => (
+          <div key={g.id} className="quick-solve-row">
+            <span className="quick-solve-title">{g.title}:</span>
+            {buttons(g.ops)}
+          </div>
+        ))}
 
       {pending === "limit" && (
         <div className="quick-solve-params">
@@ -186,31 +219,31 @@ export function QuickSolvePanel({
         </div>
       )}
 
-      {pending === "series" && (
-        <div className="quick-solve-params">
-          <label>
-            סכום מ-
-            <input dir="ltr" value={from} onChange={(e) => setFrom(e.target.value)} placeholder="1" />
-          </label>
-          <label>
-            עד
-            <input dir="ltr" value={to} onChange={(e) => setTo(e.target.value)} placeholder="n, ∞" />
-          </label>
-          <button className="btn small" onClick={() => setTo("∞")}>∞</button>
-          <button className="btn small primary" onClick={() => compute("series")}>חשב סכום</button>
-        </div>
-      )}
       {pending === "taylor" && (
         <div className="quick-solve-params">
           <label>
-            סביב
+            סביב הנקודה
             <input dir="ltr" value={point} onChange={(e) => setPoint(e.target.value)} placeholder="0" />
           </label>
           <label>
-            סדר
+            עד דרגה
             <input dir="ltr" inputMode="numeric" value={degree} onChange={(e) => setDegree(e.target.value)} placeholder="3" />
           </label>
           <button className="btn small primary" onClick={() => compute("taylor")}>חשב פולינום</button>
+        </div>
+      )}
+      {pending === "series" && (
+        <div className="quick-solve-params">
+          <label>
+            הסכום מ-
+            <input dir="ltr" value={sumFrom} onChange={(e) => setSumFrom(e.target.value)} placeholder="1" />
+          </label>
+          <label>
+            עד
+            <input dir="ltr" value={sumTo} onChange={(e) => setSumTo(e.target.value)} placeholder="n, ∞" />
+          </label>
+          <button className="btn small" onClick={() => setSumTo("∞")}>∞</button>
+          <button className="btn small primary" onClick={() => compute("series")}>חשב סכום</button>
         </div>
       )}
 
@@ -219,7 +252,7 @@ export function QuickSolvePanel({
       )}
       {status.kind === "error" && <div className="eq-error" role="alert">{status.message}</div>}
       {status.kind === "done" && (
-        <div className="quick-solve-result">
+        <div className="quick-solve-result" ref={resultRef}>
           {revealed ? (
             <div className="quick-solve-answer" dir="ltr">
               <MathView latex={status.outcome.line} fontSize={22} />

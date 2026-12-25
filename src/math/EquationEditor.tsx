@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { MathfieldElement } from "mathlive";
+import { assetUrl } from "../assetUrl";
 import { latexToSvg } from "./latexToSvg";
 import type { EquationValue } from "./insertEquation";
 import { EXTRA_SHORTCUTS, PALETTE } from "./palette";
 import { useSlashMenu } from "../para/SlashMenu";
+import { matrixLatex } from "../para/slashCommands";
 import { QuickSolvePanel } from "../solve/QuickSolvePanel";
 import { getCas } from "../solve/cas";
 import { COLORS, EditorDock, SizeAndColor } from "../ui/EditorDock";
 import { Icon } from "../ui/icons";
 
-MathfieldElement.fontsDirectory = `${import.meta.env.BASE_URL}mathlive/fonts`;
+MathfieldElement.fontsDirectory = assetUrl("mathlive/fonts");
 MathfieldElement.soundsDirectory = null;
 
 export type SubmitMode =
@@ -17,6 +19,8 @@ export type SubmitMode =
   | "done"
   /** Add as the next line and keep writing. */
   | "next";
+
+const SIZES = [1, 2, 3, 4, 5, 6];
 
 // remembered while the app is open
 const memory = { keyboard: false, code: true, tab: PALETTE[0].id };
@@ -48,6 +52,7 @@ export function EquationEditor({
   const [keyboardOpen, setKeyboardOpen] = useState(memory.keyboard);
   const [codeOpen, setCodeOpen] = useState(memory.code);
   const [tab, setTab] = useState(memory.tab);
+  const [size, setSize] = useState({ rows: 3, cols: 4 });
   const [error, setError] = useState<string | null>(null);
   // the LaTeX code box mirrors the visual editor; whichever was edited last wins
   const [latexText, setLatexText] = useState(initial?.latex ?? "");
@@ -181,6 +186,19 @@ export function EquationEditor({
             {item.label}
           </button>
         ))}
+        {tab === "vectors" && (
+          <span className="matrix-size" dir="rtl">
+            <select aria-label="מספר השורות" value={size.rows} onChange={(e) => setSize({ ...size, rows: Number(e.target.value) })}>
+              {SIZES.map((n) => <option key={n}>{n}</option>)}
+            </select>
+            שורות,
+            <select aria-label="מספר העמודות" value={size.cols} onChange={(e) => setSize({ ...size, cols: Number(e.target.value) })}>
+              {SIZES.map((n) => <option key={n}>{n}</option>)}
+            </select>
+            עמודות
+            <button className="btn small" onMouseDown={noBlur} onClick={() => insert(matrixLatex(size.rows, size.cols, "#?", "#?"))}>הוסף מטריצה</button>
+          </span>
+        )}
       </div>
       <div className="editor-row">
         <div dir="ltr" className="eq-field-wrap">

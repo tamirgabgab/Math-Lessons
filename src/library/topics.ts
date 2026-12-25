@@ -58,7 +58,8 @@ export const TOPICS: Record<TopicId, Topic> = {
   "cx.algebra": { title: "הצגה אלגברית" },
   "cx.polar": { title: "הצגה קוטבית" },
   "cx.locus": { title: "מישור גאוס" },
-  // linear algebra (basic cards; the full content is written in PHASE AL)
+  // linear algebra (its tools are planned in PHASE AL)
+  "linalg.complex": { title: "מרוכבים, הגדרות ומשפטים" },
   "linalg.fields": { title: "שדות" },
   "linalg.systems": { title: "מערכות ודירוג" },
   "linalg.matrices": { title: "מטריצות" },
@@ -68,11 +69,12 @@ export const TOPICS: Record<TopicId, Topic> = {
   "linalg.maps": { title: "העתקות לינאריות" },
   "linalg.eigen": { title: "ערכים עצמיים ולכסון" },
   "linalg.inner": { title: "מכפלה פנימית" },
-  "linalg.jordan": { title: "צורת ז'ורדן" },
-  "linalg.forms": { title: "תבניות בילינאריות" },
+  "linalg.jordan": { title: "צורת ז׳ורדן", tag: "לינארית 2" },
+  "linalg.bilinear": { title: "תבניות בילינאריות", tag: "לינארית 2" },
+  "linalg.proofs": { title: "תבניות הוכחה" },
   // calculus 1
   "inf.functions": { title: "פונקציות" },
-  "inf.reals": { title: "חסמים ומספרים ממשיים" },
+  "inf.sup": { title: "חסמים ומספרים ממשיים" },
   "inf.sequences": { title: "גבול של סדרה" },
   "inf.cauchy": { title: "תתי-סדרות וקושי" },
   "inf.series": { title: "התכנסות וסכומים" },

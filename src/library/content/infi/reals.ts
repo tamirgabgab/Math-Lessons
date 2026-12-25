@@ -42,7 +42,7 @@ $$f(x)=\frac{f(x)+f(-x)}2+\frac{f(x)-f(-x)}2$$`, "זוגית, אי זוגית, �
     pitfall("inverse-notation", "הפוכה אינה אחד חלקי", r`**שים לב:** $f^{-1}(x)$ היא הפונקציה ההפוכה ולא $\frac1{f(x)}$. למשל ההפוכה של $e^x$ היא $\ln x$, ואחד חלקי $e^x$ הוא $e^{-x}$.`, "הופכית"),
     pitfall("arcsin-sin", "‎arcsin(sin x) לא תמיד x", r`**שים לב:** $\arcsin(\sin x)=x$ רק עבור $-\frac\pi2\le x\le\frac\pi2$. למשל $\arcsin(\sin\pi)=0$ ולא $\pi$.`, "arcsin"),
   ]),
-  ...topic("inf.reals", [
+  ...topic("inf.sup", [
     definition("bounds", "חסם מלעיל וחסם מלרע", r`
 **הגדרה.** תהי $\emptyset\ne A\subseteq\mathbb{R}$.
 - $M$ הוא חסם מלעיל של $A$ אם $a\le M$ לכל $a\in A$.

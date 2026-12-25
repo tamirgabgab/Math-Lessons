@@ -1,7 +1,8 @@
-import Dexie, { type Table, type Transaction } from "dexie";
+import Dexie, { type Table } from "dexie";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { BinaryFiles } from "@excalidraw/excalidraw/types";
-import { fromLegacySnippet, isLegacySnippet, type LegacySnippet } from "../library/legacy";
+import { currentIds } from "../library/aliases";
+import { upgradeSnippet, type OldSnippet } from "../library/legacy";
 import type { LibraryItem, TopicId } from "../library/types";
 import type { ProfileId } from "../profiles/profiles";
 
@@ -92,23 +93,6 @@ export function linkStudents(boards: readonly BoardMeta[], existing: readonly St
   return { students, links };
 }
 
-const STORES = { boards: "id, updatedAt, studentId", students: "id, name", snippets: "id, topic" };
-
-/** Students used to be free text on every lesson, and snippets had another shape. Safe to run twice. */
-async function upgradeRecords(tx: Transaction) {
-  const boards = await tx.table<BoardMeta>("boards").toArray();
-  const { students, links } = linkStudents(boards, await tx.table<Student>("students").toArray());
-  await tx.table("students").bulkAdd(students);
-  await tx
-    .table<BoardMeta>("boards")
-    .toCollection()
-    .modify((b) => {
-      if (links[b.id]) b.studentId = links[b.id];
-    });
-  const snippets = await tx.table<LibraryItem | LegacySnippet>("snippets").toArray();
-  await tx.table("snippets").bulkPut(snippets.filter(isLegacySnippet).map(fromLegacySnippet));
-}
-
 class LessonsDB extends Dexie {
   boards!: Table<BoardMeta, string>;
   contents!: Table<BoardContent, string>;
@@ -121,10 +105,29 @@ class LessonsDB extends Dexie {
       boards: "id, updatedAt",
       contents: "id",
     });
-    this.version(2).stores(STORES).upgrade(upgradeRecords);
-    // Two versions of the app called their database "2": the one on the site until December 2026 had
-    // no students table. Version 3 brings both to the same shape.
-    this.version(3).stores(STORES).upgrade(upgradeRecords);
+    // Two versions of the app used number 2: the site of October 2026 (snippets only, in the old format)
+    // and this one (students as well). Version 2 therefore lists the tables of both, so that nothing is
+    // dropped, and version 3 brings either of them to the current format. Don't merge the two steps.
+    const tables = { boards: "id, updatedAt, studentId", students: "id, name", snippets: "id, topic" };
+    this.version(2).stores(tables);
+    // v3: students used to be free text on every lesson
+    this.version(3)
+      .stores(tables)
+      .upgrade(async (tx) => {
+        const snippets = tx.table<LibraryItem | OldSnippet>("snippets");
+        await snippets.bulkPut((await snippets.toArray()).map(upgradeSnippet));
+        const boards = await tx.table<BoardMeta>("boards").toArray();
+        const { students, links } = linkStudents(boards, await tx.table<Student>("students").toArray());
+        await tx.table("students").bulkPut(students);
+        await tx
+          .table<BoardMeta>("boards")
+          .toCollection()
+          .modify((b) => {
+            if (links[b.id]) b.studentId = links[b.id];
+          });
+      });
+    // done on reading and not as version 4, so that an older copy of the app can still open the lessons
+    this.students.hook("reading", (s) => (s?.pinned ? { ...s, pinned: currentIds(s.pinned) } : s));
   }
 }
 
@@ -300,19 +303,19 @@ export const deleteSnippet = (id: string) => db.snippets.delete(id);
 
 interface BackupFile {
   app: "math-lessons";
-  /** 1 had no students and snippets. */
-  version: 1 | 2;
+  /** 1 had no students and snippets. 2 may hold library items in the old format. */
+  version: 1 | 2 | 3;
   exportedAt: number;
   boards: BoardMeta[];
   contents: BoardContent[];
   students?: Student[];
-  snippets?: (LibraryItem | LegacySnippet)[];
+  snippets?: (LibraryItem | OldSnippet)[];
 }
 
 export async function exportBackup(): Promise<Blob> {
   const backup: BackupFile = {
     app: "math-lessons",
-    version: 2,
+    version: 3,
     exportedAt: Date.now(),
     boards: await db.boards.toArray(),
     contents: await db.contents.toArray(),
@@ -330,7 +333,7 @@ export async function importBackup(text: string): Promise<number> {
   }
   await db.transaction("rw", db.boards, db.contents, db.students, db.snippets, async () => {
     await db.students.bulkPut(data.students ?? []);
-    await db.snippets.bulkPut((data.snippets ?? []).map((s) => (isLegacySnippet(s) ? fromLegacySnippet(s) : s)));
+    await db.snippets.bulkPut((data.snippets ?? []).map(upgradeSnippet));
     const { students, links } = linkStudents(data.boards, await db.students.toArray());
     await db.students.bulkAdd(students);
     await db.boards.bulkPut(data.boards.map((b) => (links[b.id] ? { ...b, studentId: links[b.id] } : b)));
