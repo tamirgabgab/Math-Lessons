@@ -2,6 +2,8 @@ import { definitionParts, integralParts, latexToGgb, LatexConvertError } from ".
 import { hasVariable } from "../analysis/poly";
 import { parseExpr, type Expr } from "../investigate/expr";
 import { holdsMatrix } from "../linalg/input";
+import { lettersIn, readComplex } from "../complex/number";
+import { hasWave, readSides } from "../trig/angles";
 import type { ToolId } from "../profiles/profiles";
 import { NoWay, type Solved } from "./common";
 import { solveDerivative } from "./derivative";
@@ -127,10 +129,34 @@ export function solveExercise(e: Exercise, hopital = false): Solved & { usedRule
   }
 }
 
+/** An identity or an equation where every letter is inside a sine, a cosine or a tangent. */
+function isTrig(latex: string): boolean {
+  try {
+    const sides = readSides(latex);
+    const free = (e: Expr): boolean => (e.t === "call" && /^(sin|cos|tan|cot)$/.test(e.fn) ? false : e.t === "var" ? true : e.t === "neg" ? free(e.a) : e.t === "bin" ? free(e.a) || free(e.b) : e.t === "call" && e.args.some(free));
+    return sides.some(hasWave) && !sides.some(free);
+  } catch {
+    return false;
+  }
+}
+
+/** An equation in z, or a number with i. */
+function isComplex(latex: string): boolean {
+  try {
+    const sides = latex.replace(/^\s*z_\{?\w\}?\s*=/, "").split("=").map(readComplex);
+    const letters = new Set(sides.flatMap((e) => [...lettersIn(e)]));
+    return sides.length === 2 ? letters.size === 1 && letters.has("z") : sides.length === 1 && !letters.size && lettersOf(sides[0]).has("i");
+  } catch {
+    return false;
+  }
+}
+
 /** The tool that solves an equation of the board in steps. null when none of them reads it. */
 export function solverFor(latex: string): ToolId | null {
   if (integralParts(latex)) return "integral";
   if (/^\s*\\sum/.test(latex)) return "series";
+  if (isTrig(latex)) return "trig";
+  if (isComplex(latex)) return "complex";
   try {
     if (!/\\begin\{[pbvV]?matrix\}/.test(latex)) {
       const e = readExercise(latex);

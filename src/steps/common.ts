@@ -125,6 +125,7 @@ export const polyLcm = (p: Poly, q: Poly): Poly => {
   return whole(all);
 };
 export const polySum = (list: readonly Poly[]): Poly => list.reduce((s, p) => polyAdd(s, p), [0]);
+export const degreeOf = degree;
 export const samePoly = (p: Poly, q: Poly) => p.length === q.length && p.every((c, i) => Math.abs(c - q[i]) < 1e-9);
 export const writePoly = (p: Poly, v: string) => tex(fromPoly(p, v));
 

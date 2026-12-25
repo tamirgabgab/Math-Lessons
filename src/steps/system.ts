@@ -69,19 +69,34 @@ export function solveSystem(pairs: readonly Pair[]): Solved {
     try {
       const found = solveIt(put[0], put[1], other, notes);
       if (found === ALL) return finish([], `${w.v}=${tex(value)}`, "שתי המשוואות אומרות אותו דבר, ולכן יש אינסוף פתרונות");
+      const extra = one === null ? lost(a, b, w.v, other, rest) : [];
       const answers = found.map((r) => {
         const second = evaluate(value, { [other]: r.value });
         const s = back(second);
         notes.say(`מוצאים את $${w.v}$`, `${other}=${tex(r.expr)}:\\quad ${w.v}=${tex(substitute(value, other, r.expr))}${tex(substitute(value, other, r.expr)) === tex(s) ? "" : `=${tex(s)}`}`);
         return w.v === y ? ([r, { expr: s, value: second }] as const) : ([{ expr: s, value: second }, r] as const);
       });
-      return finish(answers);
+      return finish([...answers, ...extra.filter(([p, q]) => !answers.some(([u, v]) => close2(p.value, u.value) && close2(q.value, v.value)))]);
     } catch (e) {
       if (!(e instanceof NoWay)) throw e;
       notes.steps.length = mark;
     }
   }
   throw new NoWay("לא מצאתי דרך פשוטה לבודד נעלם באחת המשוואות");
+
+  /** a·v + b = 0 was divided by a. Where a and b are both zero, v can be anything there, and the other equation decides. */
+  function lost(a: Expr, b: Expr, v: string, other: string, rest: Pair): (readonly [Root, Root])[] {
+    const zeros = solveIt(a, constant(0), other, new Notes());
+    if (zeros === ALL) return [];
+    return zeros.filter((r) => Math.abs(evaluate(b, { [other]: r.value })) < 1e-9).flatMap((r) => {
+      const put = rest.map((e) => substitute(e, other, r.expr)) as Pair;
+      notes.say(`חילקנו ב-$${tex(a)}$, ולכן בודקים בנפרד מתי הוא אפס: $${other}=${tex(r.expr)}$. אז המשוואה שממנה בודדנו מתקיימת תמיד, ומציבים באחרת`, eq(put));
+      const found = solveIt(put[0], put[1], v, notes);
+      if (found === ALL) throw new NoWay(`כאשר ${other} מאפס את המקדם, יש אינסוף פתרונות`);
+      if (!found.length) notes.tell("אין לה פתרון.");
+      return found.map((s) => (v === y ? ([r, s] as const) : ([s, r] as const)));
+    });
+  }
 
   function back(c: number): Expr {
     return constant(c);

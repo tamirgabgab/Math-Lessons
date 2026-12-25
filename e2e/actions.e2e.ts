@@ -221,6 +221,21 @@ test("analytic geometry and a maximum problem: the drawing, the steps and the si
   await expect(page.locator(".sim-body").first()).toBeVisible();
 });
 
+test("trigonometry, sequences, complex numbers and space: a solution on the screen and a drawing on the board", async ({ page }) => {
+  await newLesson(page);
+  const panel = page.locator(".tool-panel");
+  for (const [tool, answer, drawing] of [["משוואות וזהויות טריגונומטריות", "הפתרון", false], ["סדרות בצעדים", "הפתרון", false], ["מרוכבים בצעדים", "הפתרון", true], ["מרחב בצעדים", "הגובה", true]] as const) {
+    await pick(page, "כלים", tool);
+    await panel.getByRole("button", { name: "הצג כאן" }).click();
+    await expect(panel).toContainText(answer);
+    await expect(panel).not.toContainText("לא אומת");
+    if (!drawing) continue;
+    const before = (await kinds(page)).length;
+    await panel.getByRole("button", { name: "הוסף את הציור" }).click();
+    await expect.poll(async () => (await kinds(page)).length).toBeGreaterThan(before + 5);
+  }
+});
+
 test("a motion problem and an induction: the table and the proof go to the board", async ({ page }) => {
   await newLesson(page);
   await pick(page, "כלים", "בעיות תנועה והספק");
