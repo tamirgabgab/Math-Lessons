@@ -662,6 +662,8 @@ button.lib-title { width: 100%; padding: 0; border: 0; background: none; color: 
 .tool-field input, .tool-field select { width: 100%; height: 34px; padding: 0 9px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); font-size: 15px; }
 .tool-body .tool-row > .tool-field { align-self: flex-end; }
 .tool-hint { margin: 0; font-size: 13px; color: var(--muted); }
+.option-list { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
+.option-list .btn { justify-content: flex-start; text-align: start; white-space: normal; height: auto; min-height: 34px; }
 .self-start { align-self: flex-start; }
 .tool-details summary { cursor: pointer; font-size: 13px; margin-bottom: 8px; }
 .tool-panel .table-editor { width: 100%; table-layout: fixed; }

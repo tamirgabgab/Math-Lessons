@@ -13,6 +13,13 @@ export function readNumber(raw: string): number | null {
   }
 }
 
+/** The number typed in a field, or an error in Hebrew that names the field. */
+export const need = (raw: string, name: string): number => {
+  const v = readNumber(raw);
+  if (v === null) throw new Error(raw.trim() ? `לא הצלחתי לקרוא את "${raw}" בשדה ${name}. אפשר לכתוב למשל 1/2 או √3` : `חסר ערך בשדה ${name}`);
+  return v;
+};
+
 /** Largest square dividing n. */
 function splitSquare(n: number): [number, number] {
   let out = 1;

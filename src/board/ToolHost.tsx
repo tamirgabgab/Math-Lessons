@@ -5,6 +5,8 @@ import { BinomialPanel, GrowthPanel, SequencePanel, TablePanel, TrianglePanel, V
 import { GaussPanel, GeometryPanel, SolidsPanel, UnitCirclePanel } from "../draw/FigurePanels";
 import { ProofPanel } from "../draw/ProofPanel";
 import { RelatedPanel } from "../investigate/RelatedPanel";
+import { CountingPanel } from "../stats/ui/CountingPanel";
+import { DistributionPanel } from "../stats/ui/DistributionPanel";
 import type { ToolProps } from "./boardActions";
 
 /** Tools that open beside the board. */
@@ -22,6 +24,8 @@ const PANELS: Partial<Record<ToolId, ComponentType<ToolProps>>> = {
   table: TablePanel,
   growth: GrowthPanel,
   vectors: VectorsPanel,
+  distribution: DistributionPanel,
+  counting: CountingPanel,
 };
 
 export const hasPanel = (id: ToolId) => id in PANELS;

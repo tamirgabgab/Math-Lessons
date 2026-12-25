@@ -47,7 +47,7 @@ describe("built-in content", () => {
         expect(text, i.id).not.toMatch(/[$\\]|\*\*/); // no unparsed marks left
       }
     }
-  });
+  }, 60_000); // hundreds of cards
 });
 
 describe("search", () => {

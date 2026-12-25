@@ -22,8 +22,8 @@ export function conditional(dist: readonly number[], a: (k: number) => boolean, 
 
 export const round4 = (v: number) => String(Number(v.toFixed(4)));
 
-/** Bar chart of P(X = k); the chosen values are drawn in another colour. */
-export function buildBinomialChart(dist: readonly number[], chosen: (k: number) => boolean): Skeleton[] {
+/** Bar chart of P(X = k); the chosen values are drawn in another colour. `start` is the value of the first entry. */
+export function buildBinomialChart(dist: readonly number[], chosen: (index: number) => boolean, start = 0): Skeleton[] {
   const last = dist.reduce((m, x, k) => (x > 1e-4 ? k : m), 0);
   const first = dist.findIndex((x) => x > 1e-4);
   const shown = dist.slice(first, last + 1);
@@ -36,7 +36,7 @@ export function buildBinomialChart(dist: readonly number[], chosen: (k: number) 
     const k = i + first;
     const height = (x / max) * (h - 10);
     out.push(rect(i * w + w * 0.12, h - height, w * 0.76, Math.max(1, height), { fill: chosen(k) ? "#a5d8ff" : "#e9ecef", stroke: chosen(k) ? COLORS.sets[0] : COLORS.grid }));
-    out.push(text(i * w + w / 2, h + 16, String(k), { size: w < 26 ? 12 : 16 }));
+    out.push(text(i * w + w / 2, h + 16, String(k + start), { size: w < 26 ? 12 : 16 }));
     if (w >= 34) out.push(text(i * w + w / 2, h - height - 10, String(Number(x.toFixed(3))), { size: 12, color: COLORS.muted }));
   });
   return out;

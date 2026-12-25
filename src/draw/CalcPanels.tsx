@@ -7,17 +7,11 @@ import { binomial, buildBinomialChart, conditional, inRange, probability, round4
 import { completeTable } from "./completeTable";
 import { grid } from "./grid";
 import { solveGrowth, UNITS, type UnitId } from "./growth";
-import { decimal, equals, nice, readNumber } from "./nice";
+import { decimal, equals, need, nice, readNumber } from "./nice";
 import { sequenceFormulas, sequenceRows, terms, type SequenceInput, type SequenceKind } from "./sequence";
 import { buildTriangle, solveTriangle, triangleFacts, type Part, type Triangle } from "./triangle";
 import { lineAndPlane, planeAnswers, planeLatex as planeText, twoLines, twoVectors, vec, type V3 } from "./vectors";
 import { attempt, Check, Choice, Field, Pick, Preview, Problem, useKept } from "./ui";
-
-const need = (raw: string, name: string): number => {
-  const v = readNumber(raw);
-  if (v === null) throw new Error(raw.trim() ? `לא הצלחתי לקרוא את "${raw}" בשדה ${name}. אפשר לכתוב למשל 1/2 או √3` : `חסר ערך בשדה ${name}`);
-  return v;
-};
 
 // ---------------- triangle ----------------
 

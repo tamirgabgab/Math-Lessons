@@ -8,6 +8,8 @@ export const TOOLS: Partial<Record<ToolId, { title: string; description: string;
   prob: { title: "הסתברות", description: "עץ, דיאגרמת ון וטבלה דו-ממדית", icon: "tree", shortcut: "Alt+P" },
   table: { title: "טבלה משלימה", description: "משלימה טבלת הסתברות, גם עם נעלם", icon: "table" },
   binomial: { title: "התפלגות בינומית", description: "ההסתברות ל-k הצלחות, עמודות ותנאי", icon: "bars" },
+  distribution: { title: "מחשבון התפלגויות", description: "11 התפלגויות: זיהוי, הסתברות, תוחלת וגרף", icon: "bars" },
+  counting: { title: "מחשבון ספירה", description: "סדר וחזרות, איברים זהים, מעגל ותאים", icon: "list" },
   geometry: { title: "סרטוטי גאומטריה", description: "משולשים, מרובעים ומעגלים מוכנים", icon: "shapes" },
   proof: { title: "טבלת הוכחה", description: "טענה ונימוק, עם השלמה מהמשפטים", icon: "list" },
   triangle: { title: "פותר משולשים", description: "משפט הסינוסים והקוסינוסים", icon: "shapes" },
@@ -23,7 +25,7 @@ export const TOOLS: Partial<Record<ToolId, { title: string; description: string;
 /** How the tools menu is divided. The graph has its own button. */
 export const TOOL_GROUPS: { title: string; tools: ToolId[] }[] = [
   { title: "פונקציות וסדרות", tools: ["investigate", "related", "sequence", "growth"] },
-  { title: "הסתברות", tools: ["prob", "table", "binomial"] },
+  { title: "הסתברות", tools: ["prob", "table", "binomial", "distribution", "counting"] },
   { title: "גאומטריה וטריגונומטריה", tools: ["geometry", "proof", "triangle", "unit-circle"] },
   { title: "מרחב, וקטורים ומרוכבים", tools: ["solids", "vectors", "gauss"] },
 ];
