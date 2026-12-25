@@ -1,6 +1,6 @@
 import { constant } from "../analysis/poly";
-import { num, type Expr } from "../investigate/expr";
-import { isLong, splitSquare, surd, tex } from "./common";
+import { num, parseExpr, type Expr } from "../investigate/expr";
+import { isLong, isSum, splitSquare, surd, tex } from "./common";
 
 /** (p + k√m)/d, when v is the root of a quadratic with small whole coefficients. */
 export function radical(v: number): Expr | null {
@@ -23,8 +23,13 @@ export function radical(v: number): Expr | null {
 /** A number as it's written by hand. `exact` is false when only a rounded value is known. */
 export function written(v: number): { expr: Expr; exact: boolean } {
   const e = constant(v);
-  if (!isLong(tex(e))) return { expr: e, exact: true };
-  const s = radical(v);
+  const long = isLong(tex(e));
+  // (1 + √17)/4 is one fraction, and not 1/4 + √17/4
+  const s = long || isSum(e) || (e.t === "neg" && isSum(e.a)) ? radical(v) : null;
+  // 1/e, and not e to a negative power
+  const power = /^e\^\{-(\d+)\}$/.exec(tex(e));
+  if (power) return { expr: parseExpr(power[1] === "1" ? "1/ℯ" : `1/ℯ^${power[1]}`), exact: true };
+  if (!s && !long) return { expr: e, exact: true };
   return s ? { expr: s, exact: true } : { expr: num(Number(v.toFixed(4))), exact: false };
 }
 /** "=5/2" or "≈1.618" */
