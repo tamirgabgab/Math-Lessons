@@ -194,7 +194,7 @@ const isTypingTarget = (t: EventTarget | null) =>
   t instanceof HTMLElement &&
   (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT", "MATH-FIELD"].includes(t.tagName));
 
-export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (studentId?: string) => void }) {
+export function BoardScreen({ boardId, onExit, onRestored }: { boardId: string; onExit: (studentId?: string) => void; onRestored: () => void }) {
   const [meta, setMeta] = useState<BoardMeta | null>(null);
   const [student, setStudent] = useState<Student | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -904,6 +904,13 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
     await updateBoardMeta(meta.id, { profile: id });
   };
 
+  /** The restored lesson may be this one: load it again, and don't save the old scene over it. */
+  const afterRestore = () => {
+    window.clearTimeout(saveTimerRef.current);
+    contentRef.current = null;
+    onRestored();
+  };
+
   const exit = async () => {
     await saveNow();
     onExit(meta?.studentId);
@@ -1197,7 +1204,7 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
         />
       )}
 
-      {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
+      {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} onRestored={afterRestore} />}
       {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
       {focusSim && <SimFocus id={focusSim} title={simTitle(api, focusSim)} onClose={() => setFocusSim(null)} />}
       {focusGraph && <GraphFocus {...focusGraph} onClose={() => setFocusGraph(null)} />}

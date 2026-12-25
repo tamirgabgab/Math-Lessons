@@ -1,4 +1,4 @@
-import { exportBackup, importBackup } from "../storage/db";
+import { exportBackup } from "../storage/db";
 
 const BACKUP_KEY = "math-lessons:lastBackupAt";
 
@@ -27,5 +27,3 @@ export async function downloadBackup(): Promise<number> {
   }
   return now;
 }
-
-export const restoreBackup = async (file: File) => importBackup(await file.text());

@@ -23,6 +23,9 @@ const openStudent = (id: string) => go(`#/student/${id}`);
 export function App() {
   const [route, setRoute] = useState(parseRoute);
 
+  /** Goes up when a backup was restored inside a lesson, to load the lesson again. */
+  const [restored, setRestored] = useState(0);
+
   useEffect(() => {
     void requestPersistentStorage();
     const onHash = () => setRoute(parseRoute());
@@ -33,7 +36,7 @@ export function App() {
   return (
     <>
       {route.screen === "board" ? (
-        <BoardScreen key={route.id} boardId={route.id} onExit={(studentId) => (studentId ? openStudent(studentId) : go(""))} />
+        <BoardScreen key={`${route.id}/${restored}`} boardId={route.id} onRestored={() => setRestored((n) => n + 1)} onExit={(studentId) => (studentId ? openStudent(studentId) : go(""))} />
       ) : route.screen === "student" ? (
         <StudentPage key={route.id} studentId={route.id} onOpen={openBoard} onExit={() => go("")} />
       ) : route.screen === "teacher" ? (

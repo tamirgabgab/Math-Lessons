@@ -12,14 +12,18 @@ import {
   deleteStudent,
   exportBackup,
   getBoard,
-  importBackup,
   listBoards,
   listStudents,
+  planRestore,
+  restoreBackup,
   saveAsTemplate,
   saveBoardContent,
   saveSnippet,
   updateStudent,
 } from "./db";
+import { readBackup } from "./backupFile";
+
+const importBackup = async (text: string, options?: { replaceNewer?: boolean }) => restoreBackup(readBackup(text).backup, options);
 
 const image = (id: string, fileId: string) =>
   ({ id, type: "image", fileId, isDeleted: false }) as unknown as ExcalidrawElement;
@@ -125,7 +129,7 @@ describe("students", () => {
 
   it("restores an old backup file and links its students", async () => {
     const existing = await createStudent("דני", "u5");
-    const file = { app: "math-lessons", version: 1, exportedAt: 1, boards: [oldBoard("a", "דני", 5), oldBoard("c", "רוני", 7)], contents: [] };
+    const file = { app: "math-lessons", version: 1, exportedAt: 1, boards: [oldBoard("a", "דני", 5), oldBoard("c", "רוני", 7)], contents: contentsOf("a", "c") };
     expect(await importBackup(JSON.stringify(file))).toBe(2);
     expect((await listStudents()).map((s) => s.name)).toEqual(["דני", "רוני"]);
     expect((await listBoards()).find((b) => b.id === "a")!.studentId).toBe(existing.id);
@@ -206,7 +210,68 @@ describe("boards", () => {
     expect(await getBoard(a.id)).not.toBeNull();
   });
 
-  it("rejects files that are not backups", async () => {
-    await expect(importBackup(JSON.stringify({ hello: 1 }))).rejects.toThrow();
+  it("keeps a lesson that is newer on this computer, unless asked to replace it", async () => {
+    const own = await createBoard({ title: "ישן", student: "", subject: "" });
+    const text = await (await exportBackup()).text();
+    await db.boards.update(own.id, { title: "עבודה חדשה", updatedAt: own.updatedAt + 1000 });
+    const other = await createBoard({ title: "נמחק", student: "", subject: "" });
+    await deleteBoard(other.id);
+
+    const plan = await planRestore(readBackup(text).backup);
+    expect(plan.boards).toMatchObject({ added: [], older: [], newer: [{ id: own.id }] });
+    expect(await importBackup(text)).toBe(0);
+    expect((await getBoard(own.id))!.meta.title).toBe("עבודה חדשה");
+
+    expect(await importBackup(text, { replaceNewer: true })).toBe(1);
+    expect((await getBoard(own.id))!.meta.title).toBe("ישן");
+  });
+
+  it("replaces a lesson that is older on this computer, with its pages", async () => {
+    const own = await createBoard({ title: "חדש", student: "", subject: "" });
+    const content = (await getBoard(own.id))!.content;
+    await saveBoardContent({ ...content, pages: [...content.pages, { id: "p2", elements: [] }] });
+    const text = await (await exportBackup()).text();
+    await db.boards.update(own.id, { title: "גרסה ישנה", updatedAt: 1 });
+    await db.contents.put(content);
+
+    expect(await importBackup(text)).toBe(1);
+    const restored = (await getBoard(own.id))!;
+    expect(restored.meta.title).toBe("חדש");
+    expect(restored.content.pages).toHaveLength(2);
+  });
+
+  it("keeps students and library items that were changed since the backup", async () => {
+    const s = await createStudent("דני", "u5");
+    await saveSnippet({ id: "s1", topic: "calc.derivative", kind: "formula", title: "שלי", body: "x^2", keywords: [], builtin: false });
+    const text = await (await exportBackup()).text();
+    await db.students.update(s.id, { notes: "חדש", updatedAt: s.updatedAt + 1000 });
+    await db.snippets.update("s1", { body: "x^3" });
+    await importBackup(text);
+    expect((await db.students.get(s.id))!.notes).toBe("חדש");
+    expect((await db.snippets.get("s1"))!.body).toBe("x^3");
+    await importBackup(text, { replaceNewer: true });
+    expect((await db.students.get(s.id))!.notes).toBe("");
+    expect((await db.snippets.get("s1"))!.body).toBe("x^2");
+  });
+
+  it("leaves out a damaged lesson and says which", () => {
+    const file = {
+      app: "math-lessons", version: 3, exportedAt: 1,
+      boards: [oldBoard("a", "", 5), oldBoard("b", "", 5), oldBoard("c", "", 5)],
+      contents: [...contentsOf("a"), { id: "b", pages: "x", files: {} }],
+      students: [{ id: "s" }], snippets: [],
+    };
+    const { backup, damaged } = readBackup(JSON.stringify(file));
+    expect(backup.boards.map((b) => b.id)).toEqual(["a"]);
+    expect(backup.contents.map((c) => c.id)).toEqual(["a"]);
+    expect(damaged).toEqual(["שיעור b", "שיעור c", "תלמיד ללא שם"]);
+  });
+
+  it("rejects files that are not backups", () => {
+    const valid = { app: "math-lessons", version: 3, boards: [], contents: [] };
+    expect(() => readBackup("hello")).toThrow("נקטע");
+    expect(() => readBackup(JSON.stringify({ hello: 1 }))).toThrow("אינו קובץ גיבוי");
+    expect(() => readBackup(JSON.stringify({ ...valid, version: 99 }))).toThrow("גרסה חדשה יותר");
+    expect(() => readBackup(JSON.stringify(valid))).not.toThrow();
   });
 });
