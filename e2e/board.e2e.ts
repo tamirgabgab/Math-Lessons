@@ -1,4 +1,4 @@
-import { addParagraph, boardReady, elementsOf, expect, newLesson, pick, stored, test } from "./app";
+import { addPage, addParagraph, boardReady, elementsOf, expect, newLesson, pick, stored, test } from "./app";
 
 const TITLE = "שיעור בדיקה";
 
@@ -47,9 +47,7 @@ test("the text of a paragraph isn't cut at its edges", async ({ page }) => {
 test("every page keeps its own drawing", async ({ page }) => {
   await newLesson(page);
   await addParagraph(page, "עמוד ראשון");
-  await page.locator(".pages-panel").getByRole("button", { name: "עמוד", exact: true }).click();
-  await expect(page.locator(".pages-panel")).toContainText("2");
-  await boardReady(page);
+  await addPage(page);
   await addParagraph(page, "עמוד שני");
   await expect.poll(async () => (await elementsOf(page, TITLE, 1)).map((e) => e.customData?.source)).toEqual(["עמוד שני"]);
   expect((await elementsOf(page, TITLE, 0)).map((e) => e.customData?.source)).toEqual(["עמוד ראשון"]);

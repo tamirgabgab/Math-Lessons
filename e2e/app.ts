@@ -21,7 +21,10 @@ const FAKE_DESMOS = `window.Desmos = { GraphingCalculator(el) {
 export const test = base.extend({
   page: async ({ page, context }, use) => {
     const errors: string[] = [];
-    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("pageerror", (e) => {
+      if (e.message !== "offline") errors.push(e.message); // GeoGebra's engine without the internet (cas.html)
+    });
+    await context.route("https://www.geogebra.org/**", (r) => r.abort());
     await context.route("https://www.desmos.com/**", (r) => r.fulfill({ contentType: "text/javascript", body: FAKE_DESMOS }));
     await use(page);
     expect(errors).toEqual([]);
@@ -40,6 +43,16 @@ export async function newLesson(page: Page, title = "שיעור בדיקה") {
 export async function boardReady(page: Page) {
   await page.locator(".pen-bar").waitFor();
   await page.locator(".excalidraw canvas.interactive").waitFor();
+}
+
+/** A new page is a new canvas, and until it's ready the board ignores the keyboard. */
+export async function addPage(page: Page) {
+  const pages = page.locator(".pages-panel");
+  const canvas = await page.locator(".excalidraw canvas.interactive").elementHandle();
+  await pages.getByRole("button", { name: "עמוד", exact: true }).click();
+  await expect.poll(() => canvas!.evaluate((e) => e.isConnected)).toBe(false);
+  await boardReady(page);
+  await page.waitForTimeout(300);
 }
 
 export async function pick(page: Page, menu: string, item: string) {
