@@ -9,12 +9,20 @@ export interface FigureSource {
   config: Record<string, unknown>;
 }
 
+/** Ties a graph to the tool that made it, so that the tool can go on changing it. */
+export interface GraphLink {
+  key: string;
+  /** Only change the graph that is there; never add one. */
+  update?: boolean;
+  source?: FigureSource;
+}
+
 /** What a tool can add to the board. New lines go under the selected item. */
 export interface BoardActions {
   paragraph: (source: string) => void;
   equation: (latex: string, fontSize?: number) => void;
   diagram: (skeletons: Skeleton[], source?: FigureSource) => void;
-  graph: (seed: GraphSeed, app?: "graphing" | "3d") => void;
+  graph: (seed: GraphSeed, app?: "graphing" | "3d", link?: GraphLink) => void;
   picture: (picture: { svg: string; width: number; height: number }) => void;
   simulation: (sim: SimId, state?: SimState) => void;
 }

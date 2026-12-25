@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { describe, discontinuities } from "../analysis/points";
 import type { ToolProps } from "../board/boardActions";
+import { GraphButton } from "../graph/GraphButton";
 import { AnswerList } from "../ui/AnswerList";
 import { ToolPanel } from "../ui/ToolPanel";
 import { graphSeed } from "./plot";
@@ -26,8 +27,8 @@ export function InvestigatePanel({ board, onClose, selected }: ToolProps) {
               <button className="btn small" onClick={() => board.paragraph(result.rows.map((r, i) => `${i + 1}. ${r.question}`).join("\n"))}>כל השאלות</button>
               <button className="btn small" onClick={() => board.equation(signTableLatex(result, { filled: false }), TABLE_SIZE)}>טבלה ריקה</button>
               <button className="btn small" onClick={() => board.equation(signTableLatex(result), TABLE_SIZE)}>טבלה מלאה</button>
-              <button className="btn small" onClick={() => board.graph(graphSeed(result))}>גרף עם הנקודות</button>
-              <button className="btn small" onClick={() => board.graph(graphSeed(result, { marks: false }))}>גרף בלי הנקודות</button>
+              <GraphButton board={board} slot="marks" seed={graphSeed(result)}>גרף עם הנקודות</GraphButton>
+              <GraphButton board={board} slot="plain" seed={graphSeed(result, { marks: false })}>גרף בלי הנקודות</GraphButton>
             </div>
           </section>
           <AnswerList title="שלבי החקירה" answers={result.rows} board={board} resetKey={result} />

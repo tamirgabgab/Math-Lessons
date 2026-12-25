@@ -42,7 +42,7 @@ import { KnowledgePanel } from "../library/KnowledgePanel";
 import { SnippetDialog } from "../library/SnippetDialog";
 import type { LibraryItem } from "../library/types";
 import { loadSetting, saveSetting } from "../settings";
-import { TOOL_GROUPS, TOOLS } from "./tools";
+import { toolGroups, TOOLS } from "./tools";
 import { PagesPanel } from "./PagesPanel";
 import { elementAtClientPoint, singleSelected } from "./sceneUtils";
 import { EquationEditor, type SubmitMode } from "../math/EquationEditor";
@@ -56,9 +56,19 @@ import {
   validateEmbeddable,
   getGraphData,
   onGraphFocus,
+  onGraphFreeze,
+  onGraphTool,
   addToGraph,
   visibleGraph,
+  linkGraph,
+  freezeGraph,
+  thawGraph,
+  getFrozenGraph,
+  dockGraph,
+  useDocked,
+  flushGraphs,
   type GgbApp,
+  type GraphData,
 } from "../graph/graphs";
 import { ProbabilityDialog } from "../probability/ProbabilityDialog";
 import { insertDiagram, selectedFigure } from "../probability/materialize";
@@ -80,6 +90,7 @@ import { PenBar } from "./PenBar";
 import type { BoardActions, FigureSource } from "./boardActions";
 import { hasPanel, ToolHost } from "./ToolHost";
 import { upsertSvg } from "./svgElement";
+import { DockedGraph } from "../graph/DockedGraph";
 import { GraphFocus } from "../graph/GraphFocus";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { getPhotoData, insertPicture, newPhotos, setPhotoColors } from "./photoActions";
@@ -163,6 +174,8 @@ interface OpenTool {
   key: number;
   selected?: string;
   replace?: string;
+  /** The graph that the tool made and goes on changing. */
+  linked?: string;
 }
 
 const isEditable = (el: ExcalidrawElement | null | undefined): el is ExcalidrawImageElement => isMathElement(el) || isParaElement(el);
@@ -213,6 +226,7 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
   const saveTimerRef = useRef<number | undefined>(undefined);
   const carriedRef = useRef<Partial<AppState>>({});
   const highlighterPrevRef = useRef<Partial<AppState> | null>(null);
+  const dockedRef = useRef<string | null>(null);
   const convertingRef = useRef(new Set<string>());
 
   // ---------- load ----------
@@ -234,6 +248,23 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
 
   useEffect(() => installGgbBridge(() => apiRef.current), []);
   useEffect(() => onGraphFocus((id, app) => setFocusGraph({ id, app })), []);
+  const freezeRef = useRef<(id: string) => void>(() => {});
+  useEffect(() => onGraphFreeze((id) => freezeRef.current(id)), []);
+  const toolRef = useRef<(graph: GraphData) => void>(() => {});
+  useEffect(() => onGraphTool((graph) => toolRef.current(graph)), []);
+  // a graph beside the board belongs to one page
+  const docked = useDocked();
+  const pageId = pages[pageIndex]?.id;
+  useEffect(() => () => dockGraph(null), [pageId]);
+  dockedRef.current = docked;
+  // two halves and the knowledge panel don't fit together; it can still be opened by hand
+  useEffect(() => {
+    if (!docked) return;
+    setPanelOpen(false);
+    setPresentPanel(false);
+    return () => setPanelOpen(loadSetting("panelOpen"));
+  }, [docked]);
+  const dockedGraph = docked ? getGraphData(api?.getSceneElements().find((el) => el.id === docked)) : null;
   useEffect(() => installSims(() => apiRef.current, setFocusSim), []);
 
   // ---------- saving ----------
@@ -245,6 +276,7 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
     const page = content.pages[pageIndexRef.current];
     if (!page) return;
     flushSims();
+    flushGraphs();
     const s = api.getAppState();
     page.elements = api.getSceneElements();
     page.view = { scrollX: s.scrollX, scrollY: s.scrollY, zoom: s.zoom.value, width: canvasRef.current?.clientWidth };
@@ -302,6 +334,9 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
         lastHashRef.current = key;
         scheduleSave();
       }
+
+      const beside = dockedRef.current;
+      if (beside && !elements.some((e) => e.id === beside && !e.isDeleted)) queueMicrotask(() => dockGraph(null));
 
       const ids = Object.keys(appState.selectedElementIds);
       const selected = ids.length === 1 ? elements.find((e) => e.id === ids[0]) : null;
@@ -459,9 +494,36 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
     insertSafely((api) => {
       const expressions = graphExpressions(latex);
       const graph = visibleGraph(api);
-      if (!graph) insertGraph(api, "graphing", "desmos", { expressions: mergeExpressions([], expressions) });
+      if (!graph) insertGraph(api, "graphing", { expressions: mergeExpressions([], expressions) });
       else toast(addToGraph(api, graph, expressions) ? "נוסף לגרף שעל המסך." : "הביטוי כבר נמצא בגרף שעל המסך.");
     });
+
+  /** Turns a graph into a picture with the pen ready, because ink always ends up under a live graph. */
+  const drawOnGraph = async (id: string) => {
+    const api = apiRef.current;
+    if (!api) return;
+    try {
+      await freezeGraph(api, id);
+      activatePen(api.getAppState().currentItemStrokeColor);
+    } catch (e) {
+      toast((e as Error).message, "error");
+    }
+  };
+  freezeRef.current = (id) => void drawOnGraph(id);
+
+  toolRef.current = ({ link, source }) => {
+    if (!link || !source || !hasPanel(source.tool)) return;
+    restoreKept(source.config);
+    setTool({ id: source.tool, key: Date.now(), linked: link });
+  };
+
+  /** Half board, half graph: the graph that is on the screen, or a new one. */
+  const graphBeside = () => {
+    if (!api) return;
+    const graph = visibleGraph(api);
+    if (graph) dockGraph(graph);
+    else insertGraph(api, "graphing", undefined, undefined, true);
+  };
 
   /** Opens a figure in the tool that made it, with the values it was made with. */
   const editFigure = (replace: string, { tool: id, config }: FigureSource) => {
@@ -504,6 +566,8 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
     const figure = selectedFigure(api);
     if (figure && (figure.data.tool === "prob" || hasPanel(figure.data.tool)))
       return [{ id: "figure", label: "ערוך ציור", icon: "edit", title: "פותח את הכלי עם הנתונים של הציור הזה", onSelect: () => editFigure(figure.groupId, figure.data) }];
+    if (getFrozenGraph(el))
+      return [{ id: "thaw", label: "חזור לגרף חי", icon: "graph", title: "מה שציירת נשאר בלוח, מתחת לגרף", onSelect: () => thawGraph(api, el) }];
     if (getSimData(el)?.state?.latex !== undefined)
       return [{ id: "sim", label: "החלף פונקציה", icon: "edit", title: "פונקציה אחרת או קטע אחר, באותה הדמיה", onSelect: () => editSim(el) }];
     const photo = getPhotoData(el);
@@ -617,7 +681,7 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
     paragraph: (source) => insertSafely((api) => upsertParagraph(api, { source, ...PARA_DEFAULTS })),
     equation: (latex, fontSize = EQUATION_DEFAULTS.fontSize) => insertSafely((api) => upsertEquation(api, { latex, ...EQUATION_DEFAULTS, fontSize })),
     diagram: (skeletons, source) => insertSafely((api) => insertDiagram(api, skeletons, source)),
-    graph: (seed, app = "graphing") => insertSafely((api) => insertGraph(api, app, "desmos", seed)),
+    graph: (seed, app = "graphing", link) => insertSafely((api) => void (link ? linkGraph(api, seed, app, link) : insertGraph(api, app, seed))),
     picture: (picture) => insertSafely((api) => upsertSvg(api, picture, { kind: "picture", baseWidth: picture.width }, undefined, "right")),
     simulation: (sim, state) => insertSafely((api) => insertSim(api, sim, state)),
   };
@@ -835,9 +899,11 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
   const graphItems: MenuItem[] = [
     { id: "2d", icon: "graph", label: "גרף דו-ממדי", shortcut: "Alt+G", onSelect: () => addGraph("graphing") },
     { id: "3d", icon: "cube", label: "גרף תלת-ממדי", shortcut: "Alt+3", onSelect: () => addGraph("3d") },
+    { id: "beside", icon: "columns", label: "גרף לצד הלוח", description: "חצי מסך לוח, חצי מסך Desmos", onSelect: graphBeside },
   ];
-  const toolSections: MenuSection[] = TOOL_GROUPS.map((g) => ({
+  const toolSections: MenuSection[] = toolGroups(profileId).map((g) => ({
     title: g.title,
+    main: g.main,
     items: g.tools.map((id) => {
       const t = TOOLS[id]!;
       return { id, icon: t.icon, label: t.title, description: t.description, shortcut: t.shortcut, onSelect: () => openTool(id) };
@@ -925,6 +991,7 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
               title="כלים"
               button={<><Icon name="tools" /> <span className="tool-label">כלים</span></>}
               wide
+              search="חיפוש כלי"
               sections={toolSections}
             />
           </div>
@@ -957,7 +1024,7 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
         </header>
       )}
 
-      <div className="board-body">
+      <div className={`board-body ${docked ? (tool ? "split with-tool" : "split") : ""}`}>
         {!presenting && (
           <PagesPanel
             pages={pages}
@@ -1029,7 +1096,7 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
                 <span className="divider" />
                 <button className="icon-btn" onClick={() => openEquationEditor()} title="משוואה (M)" aria-label="משוואה"><SigmaIcon /></button>
                 <Menu title="גרף (Alt+G)" className="icon-btn" button={<Icon name="graph" />} sections={[{ items: graphItems }]} />
-                <Menu title="כלים" className={`icon-btn ${tool ? "on" : ""}`} button={<Icon name="tools" />} wide sections={toolSections} />
+                <Menu title="כלים" className={`icon-btn ${tool ? "on" : ""}`} button={<Icon name="tools" />} wide search="חיפוש כלי" sections={toolSections} />
                 <button className={`icon-btn ${panelShown && !tool ? "on" : ""}`} aria-pressed={panelShown && !tool} onClick={toggleKnowledge} title="נוסחאות, משפטים ושיטות (Ctrl+K)" aria-label="ידע"><Icon name="book" /></button>
                 <span className="divider" />
                 <button className="icon-btn" onClick={() => switchToPage(pageIndex - 1)} disabled={pageIndex === 0} title="עמוד קודם (PageUp)" aria-label="עמוד קודם"><Icon name="back" /></button>
@@ -1060,7 +1127,8 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
           />
         )}
         </div>
-        {tool && <ToolHost key={tool.key} id={tool.id} selected={tool.selected} editing={Boolean(tool.replace)} board={toolActions} onClose={closeTool} />}
+        {docked && dockedGraph && <DockedGraph id={docked} data={dockedGraph} onFreeze={() => void drawOnGraph(docked)} />}
+        {tool && <ToolHost linked={tool.linked} key={tool.key} id={tool.id} selected={tool.selected} editing={Boolean(tool.replace)} board={toolActions} onClose={closeTool} />}
         {!tool && panelShown && (
           <KnowledgePanel
             profileId={profileId}

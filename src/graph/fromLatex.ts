@@ -112,7 +112,7 @@ export function graphExpressions(latex: string): GraphExpression[] {
     // the reader's own messages talk about the solver
     throw new Error(UNREADABLE);
   }
-  return [...out, ...[...free].map((n) => ({ latex: `${letter(n)}=1` }))];
+  return [...out, ...[...free].map((n) => ({ latex: `${letter(n)}=1`, slider: { min: -10, max: 10, step: 0.1 } }))];
 }
 
 export const PALETTE = ["#2d70b3", "#c74440", "#388c46", "#6042a6", "#fa7e19", "#000000"];

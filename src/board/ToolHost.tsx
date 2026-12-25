@@ -16,6 +16,7 @@ import { DistributionPanel } from "../stats/ui/DistributionPanel";
 import { JointPanel } from "../stats/ui/JointPanel";
 import { TransformPanel } from "../stats/ui/TransformPanel";
 import { KeptScope } from "../draw/ui";
+import { GraphLinksContext, linksFrom } from "../graph/GraphButton";
 import { SimsPanel } from "../sim/SimsPanel";
 import { PanelNote } from "../ui/ToolPanel";
 import type { BoardActions, ToolProps } from "./boardActions";
@@ -50,16 +51,26 @@ const PANELS: Partial<Record<ToolId, ComponentType<ToolProps>>> = {
 
 export const hasPanel = (id: ToolId) => id in PANELS;
 
-export function ToolHost({ id, board, ...props }: ToolProps & { id: ToolId }) {
+export function ToolHost({ id, board, linked, ...props }: ToolProps & { id: ToolId; linked?: string }) {
   const Panel = PANELS[id];
   const [kept] = useState(() => new Map<string, unknown>());
-  // a figure remembers the settings it was made with
-  const actions = useMemo<BoardActions>(() => ({ ...board, diagram: (skeletons) => board.diagram(skeletons, { tool: id, config: Object.fromEntries(kept) }) }), [board, id, kept]);
+  const [links] = useState(() => linksFrom(linked));
+  // a figure and a graph remember the settings they were made with
+  const actions = useMemo<BoardActions>(() => {
+    const source = () => ({ tool: id, config: Object.fromEntries(kept) });
+    return {
+      ...board,
+      diagram: (skeletons) => board.diagram(skeletons, source()),
+      graph: (seed, app, link) => board.graph(seed, app, link && { ...link, source: source() }),
+    };
+  }, [board, id, kept]);
   return Panel ? (
     <KeptScope.Provider value={kept}>
       {/* some tools have a few buttons that add a drawing, so what they do now is said once for all of them */}
       <PanelNote.Provider value={props.editing && id !== "sims" ? "הכלי נפתח מציור שעל הלוח. הוספה של ציור תחליף אותו. כדי להוסיף ציור נפרד, פותחים את הכלי מהתפריט." : null}>
-        <Panel board={actions} {...props} />
+        <GraphLinksContext.Provider value={links}>
+          <Panel board={actions} {...props} />
+        </GraphLinksContext.Provider>
       </PanelNote.Provider>
     </KeptScope.Provider>
   ) : null;

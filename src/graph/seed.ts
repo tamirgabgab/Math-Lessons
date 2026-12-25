@@ -7,6 +7,28 @@ export interface GraphSeed {
     dashed?: boolean;
     /** An open circle, for a hole in the graph. */
     open?: boolean;
+    slider?: GraphSlider;
   }[];
   bounds?: { left: number; right: number; bottom: number; top: number };
+  /** Values that are written under the graph. They start covered when answers are hidden. */
+  readouts?: { label: string; latex: string }[];
+}
+
+/** A number that the student watches changing: it gets a big slider and a play button under the graph. */
+export interface GraphSlider {
+  min: number;
+  max: number;
+  step: number;
+  /** What the number is, for example "מספר המלבנים". */
+  caption?: string;
+  /** Playing goes from max to min, such as an ε that shrinks. */
+  down?: boolean;
+  /** Playing starts slowly and speeds up, such as the number of rectangles. */
+  log?: boolean;
+}
+
+/** A number for Desmos, which can't read 1e-7. */
+export function desmosNumber(v: number, digits = 12): string {
+  const [mantissa, exponent] = String(Number(v.toPrecision(digits))).split("e");
+  return exponent ? `${mantissa}\\cdot10^{${Number(exponent)}}` : mantissa;
 }

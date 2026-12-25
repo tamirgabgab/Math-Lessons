@@ -1,6 +1,6 @@
 import type { Answer } from "../draw/answers";
 import { decimal } from "../draw/nice";
-import type { GraphSeed } from "../graph/seed";
+import { desmosNumber, type GraphSeed } from "../graph/seed";
 import { evaluate, toLatex, toNotebook, type Expr } from "../investigate/expr";
 import { COLORS, line, text, type Skeleton } from "../probability/shapes";
 import { path } from "../stats/chart";
@@ -100,7 +100,7 @@ export function riemann({ e, v, a, b, n, kind }: RiemannInput): { answers: Answe
         { latex: `f\\left(x\\right)=${inX}`, color: "#c74440" },
         { latex: `a=${dec(a)}` },
         { latex: `b=${dec(b)}` },
-        { latex: `n=${n}` },
+        { latex: `n=${n}`, slider: { min: 1, max: 200, step: 1, caption: "מספר המלבנים", log: true } },
         // where in each part the height is taken: 0 left, 1/2 middle, 1 right
         { latex: `t=${kind === "right" ? 1 : kind === "mid" ? 0.5 : 0}` },
         { latex: "w=\\frac{b-a}{n}" },
@@ -109,6 +109,10 @@ export function riemann({ e, v, a, b, n, kind }: RiemannInput): { answers: Answe
         { latex: "R=w\\sum_{i=0}^{n-1}f\\left(a+w\\left(i+t\\right)\\right)" },
       ],
       bounds: { left: a - pad, right: b + pad, bottom: low - room, top: high + room },
+      readouts: [
+        { label: "סכום המלבנים", latex: "R" },
+        { label: "האינטגרל", latex: desmosNumber(integral) },
+      ],
     },
   };
 }

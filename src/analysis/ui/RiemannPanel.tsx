@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import type { ToolProps } from "../../board/boardActions";
+import { GraphButton } from "../../graph/GraphButton";
 import { need } from "../../draw/nice";
 import { attempt, Field, Pick, Preview, Problem, useKept } from "../../draw/ui";
 import { readFunction } from "../../investigate/investigate";
@@ -38,7 +39,7 @@ export function RiemannPanel({ board, onClose, selected }: ToolProps) {
           <div className="tool-row">
             <button className="btn small" onClick={() => board.diagram(value.picture)}>הוסף ציור</button>
             <button className="btn small" onClick={() => board.simulation("riemann", value.sim)}>הוסף הדמיה</button>
-            {slider && <button className="btn small" onClick={() => board.graph(value.seed)}>גרף עם מחוון ל-n</button>}
+            {slider && <GraphButton board={board} seed={value.seed}>גרף עם מחוון ל-n</GraphButton>}
           </div>
           {!slider && <p className="tool-hint">בגרף עם מחוון יש קצה שמאלי, ימני ואמצע. בפונקציה עולה, הסכום התחתון הוא הקצה השמאלי והעליון הוא הימני.</p>}
           <AnswerList title="תשובות" answers={value.answers} board={board} resetKey={value} />

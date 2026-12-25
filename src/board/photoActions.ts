@@ -36,7 +36,7 @@ export async function setPhotoColors(api: ExcalidrawImperativeAPI, el: Excalidra
       .getSceneElementsIncludingDeleted()
       .map((e) =>
         e.id === el.id && e.type === "image"
-          ? newElementWith(e, { fileId: id, status: "saved", customData: { kind: "photo", colors } satisfies PhotoData })
+          ? newElementWith(e, { fileId: id, status: "saved", customData: { ...(e.customData as PhotoData | undefined), kind: "photo", colors } satisfies PhotoData })
           : e,
       ),
     captureUpdate: CaptureUpdateAction.NEVER,

@@ -14,6 +14,25 @@ export interface MenuItem {
 export interface MenuSection {
   title?: string;
   items: MenuItem[];
+  /** Takes the whole width of a wide menu, with descriptions. The other sections are then short lists. */
+  main?: boolean;
+}
+
+/**
+ * What is left of a menu while searching: every word has to be in the item or in the title of its section.
+ * Items whose own name fits come first, because Enter opens the first one.
+ */
+export function filterSections(sections: MenuSection[], query: string): MenuSection[] {
+  const plain = (s: string) => s.toLowerCase().replace(/["'״׳\-]/g, "");
+  const words = plain(query).split(/\s+/).filter(Boolean);
+  if (!words.length) return sections;
+  const fits = (text: string) => words.every((w) => plain(text).includes(w));
+  const named = (items: MenuSection["items"]) => items.filter((i) => fits(i.label));
+  return sections
+    .map((s) => ({ ...s, items: s.items.filter((i) => fits(`${i.label} ${i.description ?? ""} ${s.title ?? ""}`)) }))
+    .filter((s) => s.items.length)
+    .map((s) => ({ ...s, items: [...named(s.items), ...s.items.filter((i) => !fits(i.label))] }))
+    .sort((x, y) => Number(named(y.items).length > 0) - Number(named(x.items).length > 0));
 }
 
 /**
@@ -26,6 +45,7 @@ export function Menu({
   className = "tool-btn",
   sections,
   wide = false,
+  search,
 }: {
   button: ReactNode;
   title: string;
@@ -33,11 +53,16 @@ export function Menu({
   sections: MenuSection[];
   /** Two columns, for long menus. */
   wide?: boolean;
+  /** Shows a search field with this label at the top. */
+  search?: string;
 }) {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
   const open = anchor !== null;
+  const [query, setQuery] = useState("");
+  const shown = filterSections(sections, query);
+  const hasMain = sections.some((s) => s.main);
 
   const close = (refocus = true) => {
     setAnchor(null);
@@ -46,8 +71,9 @@ export function Menu({
 
   useEffect(() => {
     if (!open) return;
+    setQuery("");
     const items = () => [...(listRef.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? [])];
-    items()[0]?.focus();
+    (listRef.current?.querySelector("input") ?? items()[0])?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
@@ -58,7 +84,12 @@ export function Menu({
         e.stopPropagation();
         const all = items();
         const i = all.indexOf(document.activeElement as HTMLButtonElement);
-        all[(i + (e.key === "ArrowDown" ? 1 : -1) + all.length) % all.length]?.focus();
+        if (i === -1) all[e.key === "ArrowDown" ? 0 : all.length - 1]?.focus();
+        else all[(i + (e.key === "ArrowDown" ? 1 : -1) + all.length) % all.length].focus();
+      } else if (e.key === "Enter" && document.activeElement instanceof HTMLInputElement) {
+        e.preventDefault();
+        e.stopPropagation();
+        items()[0]?.click();
       } else if (e.key === "Tab") close();
       else e.stopPropagation(); // board shortcuts stay quiet while a menu is open
     };
@@ -96,14 +127,22 @@ export function Menu({
           <>
             <div className="menu-overlay" onClick={() => close(false)} />
             <div ref={listRef} className={`dropdown ${wide ? "wide" : ""}`} role="menu" dir="rtl" style={{ position: "fixed", ...vertical(anchor), ...place(anchor) }}>
-              {sections.map((s, i) => (
-                <div key={s.title ?? i} className="dropdown-section">
+              {search && (
+                <label className="dropdown-search">
+                  <Icon name="search" size={16} />
+                  <input value={query} placeholder={search} aria-label={search} onChange={(e) => setQuery(e.target.value)} />
+                </label>
+              )}
+              {shown.length === 0 && <div className="dropdown-group">לא נמצא "{query.trim()}". אפשר לנסות מילה אחרת.</div>}
+              {shown.map((s, i) => (
+                <div key={s.title ?? i} className={`dropdown-section ${s.main ? "main" : ""}`}>
                   {s.title && <div className="dropdown-group">{s.title}</div>}
                   {s.items.map((item) => (
                     <button
                       key={item.id}
                       role="menuitem"
                       disabled={item.disabled}
+                      title={hasMain && !s.main ? item.description : undefined}
                       onClick={() => {
                         close(false);
                         item.onSelect();
@@ -112,7 +151,7 @@ export function Menu({
                       {item.icon && <Icon name={item.icon} />}
                       <span className="dropdown-label">
                         {item.label}
-                        {item.description && <small>{item.description}</small>}
+                        {item.description && (!hasMain || s.main) && <small>{item.description}</small>}
                       </span>
                       {item.shortcut && <kbd dir="ltr">{item.shortcut}</kbd>}
                     </button>

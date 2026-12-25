@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { graphExpressions, mergeExpressions } from "./fromLatex";
+import { desmosNumber } from "./seed";
 
 const s = String.raw;
 const draw = (latex: string) => graphExpressions(latex).map((e) => e.latex.replace(/\\left|\\right|\s/g, ""));
@@ -49,5 +50,11 @@ describe("adding to a graph that has expressions", () => {
   it("doesn't draw the same thing twice", () => {
     expect(mergeExpressions(["y=x"], [{ latex: "y=x" }])).toEqual([]);
     expect(mergeExpressions(["y=x"], [{ latex: "y=2x" }]).map((e) => e.latex)).toEqual(["y=2x"]);
+  });
+});
+
+describe("numbers for Desmos", () => {
+  it("never uses the e notation", () => {
+    expect([0.1 + 0.2, -2, 1e-7, 2.5e-9, 1.5e21].map((v) => desmosNumber(v))).toEqual(["0.3", "-2", s`1\cdot10^{-7}`, s`2.5\cdot10^{-9}`, s`1.5\cdot10^{21}`]);
   });
 });

@@ -1,17 +1,22 @@
-import { CaptureUpdateAction, newElementWith } from "@excalidraw/excalidraw";
-import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+import { CaptureUpdateAction, convertToExcalidrawElements, newElementWith } from "@excalidraw/excalidraw";
+import type { AppState, BinaryFileData, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type {
   ExcalidrawElement,
   ExcalidrawEmbeddableElement,
+  FileId,
   NonDeleted,
 } from "@excalidraw/excalidraw/element/types";
-import { insertEmbed } from "../board/embed";
+import { useSyncExternalStore } from "react";
+import type { FigureSource, GraphLink } from "../board/boardActions";
+import { embedElement, insertEmbed } from "../board/embed";
+import { wrapRaster, type PhotoData } from "../board/photo";
+import { answersHidden } from "../settings";
 import { currentTheme, type Theme } from "../theme/theme";
 import { Icon } from "../ui/icons";
 import { mergeExpressions, type GraphExpression } from "./fromLatex";
 import type { GraphSeed } from "./seed";
-import { viewBox } from "../board/sceneUtils";
-import { overlaps } from "../board/placement";
+import { ensureVisible, viewBox } from "../board/sceneUtils";
+import { findFreeSpot, overlaps, type Box } from "../board/placement";
 
 export type GraphEngine = "geogebra" | "desmos";
 export type GgbApp = "graphing" | "3d";
@@ -27,6 +32,11 @@ export interface GraphData {
   state?: string;
   /** What a new Desmos graph starts with, until it has a saved state of its own. */
   seed?: GraphSeed;
+  /** The seed is newer than the saved state: the tool changed it while the graph wasn't loaded. */
+  pending?: boolean;
+  /** Set on a graph that a tool made: which one it is, and how to open the tool again. */
+  link?: string;
+  source?: FigureSource;
   /** Bumped to reload the iframe when it couldn't be updated in place. */
   rev?: number;
   /** PNG snapshot used for page thumbnails and PDF export. */
@@ -76,10 +86,76 @@ function preferredScale(): number {
 let apiGetter: (() => ExcalidrawImperativeAPI | null) | null = null;
 /** Set by the board: opens a graph over the whole screen. */
 let focusRequest: ((elementId: string, app: GgbApp) => void) | null = null;
+/** Set by the board: turns a graph into a picture and picks up the pen. */
+let freezeRequest: ((elementId: string) => void) | null = null;
+export const onGraphFreeze = (fn: typeof freezeRequest) => {
+  freezeRequest = fn;
+  return () => {
+    freezeRequest = null;
+  };
+};
 export const onGraphFocus = (fn: typeof focusRequest) => {
   focusRequest = fn;
   return () => {
     focusRequest = null;
+  };
+};
+
+// ---------- a graph beside the board ----------
+
+let docked: string | null = null;
+const dockListeners = new Set<() => void>();
+/** The graph that is open beside the board, if any. Its place on the board shows a note meanwhile. */
+export const useDocked = () =>
+  useSyncExternalStore(
+    (fn) => {
+      dockListeners.add(fn);
+      return () => void dockListeners.delete(fn);
+    },
+    () => docked,
+  );
+export function dockGraph(id: string | null) {
+  if (docked === id) return;
+  flushGraphs(); // the frame moves, and a moved iframe starts again from what was saved
+  docked = id;
+  dockListeners.forEach((fn) => fn());
+}
+
+/** What desmos.html offers to the board. */
+interface GraphWindow {
+  calculator?: { getState: () => DesmosState; setState: (s: unknown) => void; setExpression: (e: object) => void };
+  applySeed?: (seed: GraphSeed) => void;
+  takePicture?: (width: number, height: number) => Promise<string>;
+  flushSave?: () => void;
+}
+const frameOf = (key: string) => document.querySelector<HTMLIFrameElement>(`iframe.graph-frame[data-key="${CSS.escape(key)}"]`);
+const windowOf = (key: string) => (frameOf(key)?.contentWindow ?? null) as GraphWindow | null;
+
+/** Saves changes that graphs are still holding, before their page or their frame goes away. */
+export const flushGraphs = () =>
+  document.querySelectorAll<HTMLIFrameElement>("iframe.graph-frame").forEach((frame) => (frame.contentWindow as GraphWindow | null)?.flushSave?.());
+
+export const graphSrc = (id: string, data: GraphData) =>
+  `${PAGES[engineOf(data)]}?key=${encodeURIComponent(id)}&app=${data.app}${data.rev ? `&rev=${data.rev}` : ""}`;
+
+function GraphFrame({ id, data }: { id: string; data: GraphData }) {
+  const engine = engineOf(data);
+  if (useDocked() === id)
+    return (
+      <div className="graph-away">
+        <span>הגרף פתוח לצד הלוח</span>
+        <button className="btn small" onClick={() => dockGraph(null)}>החזר לכאן</button>
+      </div>
+    );
+  return <iframe data-key={id} className={`graph-frame ${engine}`} title={ENGINE_LABEL[engine]} src={graphSrc(id, data)} />;
+}
+
+/** Set by the board: opens the tool that made a graph, with its values. */
+let toolRequest: ((graph: GraphData) => void) | null = null;
+export const onGraphTool = (fn: typeof toolRequest) => {
+  toolRequest = fn;
+  return () => {
+    toolRequest = null;
   };
 };
 
@@ -148,30 +224,138 @@ export function renderEmbeddable(el: NonDeleted<ExcalidrawEmbeddableElement>, ap
           </button>
         </span>
         {engine === "desmos" && (
-          <button className="graph-expand" onClick={() => focusRequest?.(el.id, data.app)} title="פתיחת הגרף על כל המסך">
-            <Icon name="expand" size={14} /> מסך מלא
-          </button>
+          <>
+            {data.source && (
+              <button className="graph-expand" onClick={() => toolRequest?.(data)} title="פותח את הכלי שיצר את הגרף. הגרף יתעדכן עם כל שינוי בכלי">
+                <Icon name="edit" size={14} /> ערוך בכלי
+              </button>
+            )}
+            <button className="graph-expand" onClick={() => freezeRequest?.(el.id)} title="הופך את הגרף לתמונה שאפשר לצייר עליה. אפשר לחזור לגרף אחר כך">
+              <Icon name="pen" size={14} /> צייר עליו
+            </button>
+            <button className="graph-expand" onClick={() => dockGraph(el.id)} title="חצי מסך לוח, חצי מסך גרף">
+              <Icon name="columns" size={14} /> לצד הלוח
+            </button>
+            <button className="graph-expand" onClick={() => { dockGraph(null); focusRequest?.(el.id, data.app); }} title="פתיחת הגרף על כל המסך">
+              <Icon name="expand" size={14} /> מסך מלא
+            </button>
+          </>
         )}
       </div>
-      <iframe
-        data-key={el.id}
-        className={`graph-frame ${engine}`}
-        title={ENGINE_LABEL[engine]}
-        src={`${PAGES[engine]}?key=${encodeURIComponent(el.id)}&app=${data.app}${data.rev ? `&rev=${data.rev}` : ""}`}
-      />
+      <GraphFrame id={el.id} data={data} />
     </div>
   );
 }
 
-export function insertGraph(api: ExcalidrawImperativeAPI, app: GgbApp = "graphing", engine: GraphEngine = "desmos", seed?: GraphSeed) {
+export function insertGraph(api: ExcalidrawImperativeAPI, app: GgbApp = "graphing", seed?: GraphSeed, extra?: Pick<GraphData, "link" | "source">, beside = docked !== null): string {
   const s = api.getAppState();
   const zoom = s.zoom.value;
   // an empty page gets a graph that fills it; next to other work it leaves room for the work
   const empty = api.getSceneElements().length === 0;
-  const width = ((s.width - 40) / zoom) * (empty ? 0.92 : 0.6);
-  const height = ((s.height - 40) / zoom) * (empty ? 0.8 : 0.7);
-  const data: GraphData = { kind: "ggb", engine, app, uiScale: preferredScale(), ...(seed ? { seed } : {}) };
-  insertEmbed(api, { width, height, link: LINKS[engine], data: data as unknown as Record<string, unknown> });
+  const width = beside ? 420 / zoom : ((s.width - 40) / zoom) * (empty ? 0.92 : 0.6);
+  const height = beside ? 300 / zoom : ((s.height - 40) / zoom) * (empty ? 0.8 : 0.7);
+  const data: GraphData = { kind: "ggb", engine: "desmos", app, uiScale: preferredScale(), ...(seed ? { seed } : {}), ...extra };
+  const embed = { width, height, link: LINKS.desmos, data: data as unknown as Record<string, unknown> };
+  if (!beside) return insertEmbed(api, embed);
+  // the graph is used beside the board; its place on the board is a small one, low on the side that stays visible
+  const view = viewBox(api);
+  const side = docked ? view : { ...view, x: view.x + view.width / 2, width: view.width / 2 };
+  const id = insertEmbed(api, embed, findFreeSpot({ ...side, y: side.y + side.height * 0.4, height: side.height * 0.5 }, api.getSceneElements(), width, height));
+  dockGraph(id);
+  return id;
+}
+
+/** The graph beside the board, if nothing was drawn in it yet. */
+function blankDocked(api: ExcalidrawImperativeAPI) {
+  const el = docked ? api.getSceneElements().find((e) => e.id === docked) : null;
+  const data = getGraphData(el);
+  const list = docked ? windowOf(docked)?.calculator?.getState().expressions?.list : null;
+  return el && data?.app === "graphing" && !data.seed && list && !list.some((e) => e.latex) ? el : null;
+}
+
+/** Adds the graph of a tool, or changes the one that the tool already has on this page. */
+export function linkGraph(api: ExcalidrawImperativeAPI, seed: GraphSeed, app: GgbApp, { key, update, source }: GraphLink) {
+  const el = api.getSceneElements().filter((e) => getGraphData(e)?.link === key).pop() ?? (update || app !== "graphing" ? null : blankDocked(api));
+  if (!el) {
+    if (!update) insertGraph(api, app, seed, { link: key, source });
+    return;
+  }
+  const data = getGraphData(el)!;
+  const frame = windowOf(el.id);
+  const live = Boolean(frame?.applySeed);
+  replaceData(api, el.id, { ...data, seed, link: key, source: source ?? data.source, pending: !live });
+  if (live) frame!.applySeed!(seed); // fires "change", which saves the new state
+  if (!update) {
+    api.updateScene({ appState: { selectedElementIds: { [el.id]: true } } });
+    ensureVisible(api, [el]);
+  }
+}
+
+function replaceData(api: ExcalidrawImperativeAPI, id: string, data: GraphData) {
+  api.updateScene({
+    elements: api.getSceneElementsIncludingDeleted().map((e) => (e.id === id ? newElementWith(e, { customData: data }) : e)),
+    captureUpdate: CaptureUpdateAction.NEVER,
+  });
+}
+
+// ---------- drawing on a graph ----------
+
+/** A live graph always covers the ink, so to draw on it the graph becomes a picture that remembers the graph. */
+export interface FrozenGraph extends PhotoData {
+  graph: GraphData;
+  /** The size of the graph with its bar; the picture is only the part under the bar. */
+  size: { width: number; height: number };
+}
+export function getFrozenGraph(el: ExcalidrawElement | null | undefined): FrozenGraph | null {
+  const data = el?.customData as FrozenGraph | undefined;
+  return el?.type === "image" && data?.kind === "photo" && data.graph ? data : null;
+}
+
+/** Puts `next` where the element was, and hides the element. One undo brings it back. */
+function swapElement(api: ExcalidrawImperativeAPI, id: string, next: ExcalidrawElement, select: boolean) {
+  api.updateScene({
+    elements: api.getSceneElementsIncludingDeleted().flatMap((e) => (e.id === id ? [newElementWith(e, { isDeleted: true }), next] : e)),
+    appState: { selectedElementIds: select ? { [next.id]: true } : {} },
+    captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+  });
+}
+
+export async function freezeGraph(api: ExcalidrawImperativeAPI, id: string): Promise<void> {
+  const take = windowOf(id)?.takePicture;
+  if (!take) throw new Error("הגרף עוד נטען. נסה שוב בעוד רגע");
+  flushGraphs();
+  const el = api.getSceneElements().find((e) => e.id === id);
+  const data = getGraphData(el);
+  if (!el || !data) return;
+  let place: Box = el;
+  if (docked === id) {
+    // the place that a graph beside the board keeps on it is too small to draw on
+    const view = viewBox(api);
+    const [w, h] = [Math.max(el.width, view.width * 0.8), Math.max(el.height, view.height * 0.6)];
+    const spot = findFreeSpot(view, api.getSceneElements().filter((e) => e.id !== id), w, h);
+    place = { x: spot.x - w / 2, y: spot.y - h / 2, width: w, height: h };
+  }
+  // the bar takes the top 28 pixels of the graph's own scale, which is what the picture is measured in
+  const scale = (data.uiScale ?? 1) / api.getAppState().zoom.value;
+  const bar = 28 * scale;
+  const [width, height] = [Math.round(place.width / scale), Math.round((place.height - bar) / scale)];
+  const png = await take(width, height);
+  dockGraph(null);
+  const fileId = crypto.randomUUID() as FileId;
+  api.addFiles([{ id: fileId, dataURL: wrapRaster(png, width * 2, height * 2) as BinaryFileData["dataURL"], mimeType: "image/svg+xml", created: Date.now() }]);
+  const [image] = convertToExcalidrawElements([
+    { type: "image", fileId, x: place.x, y: place.y + bar, width: place.width, height: place.height - bar, status: "saved" },
+  ]);
+  const { snapshot: _, ...graph } = data;
+  swapElement(api, id, { ...image, customData: { kind: "photo", colors: "board", graph, size: { width: place.width, height: place.height } } satisfies FrozenGraph }, false);
+}
+
+/** The picture goes back to being a live graph. What was drawn on it stays on the board, under the graph. */
+export function thawGraph(api: ExcalidrawImperativeAPI, el: ExcalidrawElement) {
+  const frozen = getFrozenGraph(el);
+  if (!frozen) return;
+  const { width, height } = frozen.size;
+  swapElement(api, el.id, embedElement({ x: el.x + (el.width - width) / 2, y: el.y + el.height - height, width, height, link: LINKS.desmos, data: frozen.graph as unknown as Record<string, unknown> }), true);
 }
 
 interface DesmosState {
@@ -190,21 +374,20 @@ export function visibleGraph(api: ExcalidrawImperativeAPI): string | null {
 
 /** Adds expressions to a graph on the board. false: they were all there already. */
 export function addToGraph(api: ExcalidrawImperativeAPI, key: string, added: readonly GraphExpression[]): boolean {
-  const frame = document.querySelector<HTMLIFrameElement>(`iframe.graph-frame[data-key="${CSS.escape(key)}"]`);
-  const live = (frame?.contentWindow as { calculator?: { getState: () => DesmosState; setExpression: (e: object) => void } } | null)?.calculator;
+  const live = windowOf(key)?.calculator;
   const data = getGraphData(api.getSceneElements().find((el) => el.id === key));
   if (!data) return false;
   const saved: DesmosState | null = live ? live.getState() : data.state ? (JSON.parse(data.state) as DesmosState) : null;
   const before = saved ? (saved.expressions?.list ?? []).map((e) => e.latex ?? "") : (data.seed?.expressions ?? []).map((e) => e.latex);
   const next = mergeExpressions(before, added);
   if (!next.length) return false;
-  const items = next.map((e) => ({ id: `board-${crypto.randomUUID()}`, latex: e.latex, ...(e.color ? { color: e.color } : {}), ...(e.label ? { label: e.label, showLabel: true } : {}) }));
+  const items = next.map((e) => ({ id: `board-${crypto.randomUUID()}`, latex: e.latex, ...(e.color ? { color: e.color } : {}), ...(e.label ? { label: e.label, showLabel: true } : {}), ...(e.slider ? { slider: e.slider } : {}) }));
   if (live) {
-    items.forEach((e) => live.setExpression(e)); // fires "change", which saves the new state
+    items.forEach(({ slider, ...e }) => live.setExpression({ ...e, ...(slider ? { sliderBounds: { min: slider.min, max: slider.max, step: slider.step } } : {}) })); // fires "change", which saves the new state
     return true;
   }
   // the graph hasn't loaded yet: change what it is going to start with
-  const list = items.map((e) => ({ type: "expression", ...e }));
+  const list = items.map(({ slider, ...e }) => ({ type: "expression", ...e, ...(slider ? { slider: { hardMin: true, hardMax: true, min: String(slider.min), max: String(slider.max), step: String(slider.step) } } : {}) }));
   const patch: Partial<GraphData> = saved
     ? { state: JSON.stringify({ ...saved, expressions: { ...saved.expressions, list: [...(saved.expressions?.list ?? []), ...list] } }) }
     : { seed: { ...data.seed, expressions: [...(data.seed?.expressions ?? []), ...next] } };
@@ -217,8 +400,7 @@ export function addToGraph(api: ExcalidrawImperativeAPI, key: string, added: rea
 
 /** Shows a state that was changed in full screen in the small graph on the board. */
 export function pushDesmosState(key: string, state: string) {
-  const frame = document.querySelector<HTMLIFrameElement>(`iframe.graph-frame[data-key="${CSS.escape(key)}"]`);
-  const calculator = (frame?.contentWindow as { calculator?: { setState: (s: unknown) => void } } | null)?.calculator;
+  const calculator = windowOf(key)?.calculator;
   try {
     if (!calculator) throw new Error("not loaded");
     calculator.setState(JSON.parse(state)); // fires "change", which also saves a fresh snapshot
@@ -239,7 +421,7 @@ export function pushDesmosState(key: string, state: string) {
 declare global {
   interface Window {
     mlGgbBridge?: {
-      getInitial: (key: string) => (Pick<GraphData, "app" | "base64" | "state" | "seed"> & { engine: GraphEngine }) | null;
+      getInitial: (key: string) => (Pick<GraphData, "app" | "base64" | "state" | "seed" | "pending"> & { engine: GraphEngine; covered: boolean }) | null;
       /** `data` is the GeoGebra base64 file or the Desmos state JSON, depending on the engine. */
       onChange: (key: string, data: string, snapshot: string | null) => void;
       /** Asked again by the iframe whenever a setting changes (it gets a "storage" event). */
@@ -259,7 +441,7 @@ export function installGgbBridge(getApi: () => ExcalidrawImperativeAPI | null) {
     theme: currentTheme,
     getInitial(key) {
       const data = getGraphData(find(key));
-      return data ? { engine: engineOf(data), app: data.app, base64: data.base64, state: data.state, seed: data.seed } : null;
+      return data ? { engine: engineOf(data), app: data.app, base64: data.base64, state: data.state, seed: data.seed, pending: data.pending, covered: answersHidden() } : null;
     },
     onChange(key, payload, snapshot) {
       const api = getApi();
@@ -267,8 +449,8 @@ export function installGgbBridge(getApi: () => ExcalidrawImperativeAPI | null) {
       const data = getGraphData(el);
       if (!api || !el || !data) return;
       const field = engineOf(data) === "desmos" ? "state" : "base64";
-      const next: GraphData = { ...data, [field]: payload, snapshot: snapshot ?? data.snapshot };
-      if (next[field] === data[field] && next.snapshot === data.snapshot) return;
+      const next: GraphData = { ...data, [field]: payload, snapshot: snapshot ?? data.snapshot, pending: undefined };
+      if (next[field] === data[field] && next.snapshot === data.snapshot && !data.pending) return;
       api.updateScene({
         elements: api
           .getSceneElementsIncludingDeleted()

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseExpr } from "../investigate/expr";
+import { evaluate, parseExpr } from "../investigate/expr";
 import { latexToSvg } from "../math/latexToSvg";
 import { mathFragments, parseParagraph } from "../para/parse";
 import { antiderivativeAnswers, applications, newtonLeibniz } from "./applications";
@@ -9,6 +9,7 @@ import { describe as words, discontinuities } from "./points";
 import { quad } from "./quadrature";
 import { riemann } from "./riemann";
 import { taylorLab } from "./taylor";
+import type { GraphSeed } from "../graph/seed";
 
 const e = parseExpr;
 const valid = (answers: { answer: string }[]) => {
@@ -38,7 +39,35 @@ describe("epsilon", () => {
   });
 });
 
+describe("sliders of the epsilon graph", () => {
+  // T holds N or δ for every value of ε that the slider stops at
+  const table = (seed: GraphSeed) => {
+    const eps = seed.expressions.find((x) => x.slider)!.slider!;
+    const T = seed.expressions.find((x) => x.latex.startsWith("T="))!.latex.slice(String.raw`T=\left[`.length, -String.raw`\right]`.length).split(",").map(Number);
+    expect(T).toHaveLength(Math.round((eps.max - eps.min) / eps.step) + 1);
+    return T.map((found, i) => ({ eps: eps.min + i * eps.step, found }));
+  };
+  it.each([["(2n+1)/(n+3)", 0.1, 2], ["(-1)^n/sqrt(n)", 0.3, 0], ["(2n+1)/(n+3)", 0.01, 2]])("N of %s fits every ε", (s, start, L) => {
+    const gap = (n: number) => Math.abs(evaluate(e(s), { n }) - L);
+    for (const { eps, found } of table(sequenceEpsilon(e(s), start, null).seed)) {
+      if (found > 0) expect(gap(found), `ε=${eps}`).toBeGreaterThanOrEqual(eps * (1 - 1e-6));
+      for (let n = found + 1; n < found + 300; n++) expect(gap(n), `ε=${eps} n=${n}`).toBeLessThan(eps * (1 + 1e-6));
+    }
+  });
+  it.each([["x^2", 3, 0.1, 9], ["x*sin(1/x)", 0, 0.1, 0], ["(x^2-4)/(x-2)", 2, 0.001, 4]])("δ of %s fits every ε", (s, a, start, L) => {
+    for (const { eps, found } of table(functionEpsilon(e(s), "x", a, start, null).seed)) {
+      expect(found).toBeGreaterThan(0);
+      for (let i = 1; i < 200; i++) for (const side of [-1, 1]) expect(Math.abs(evaluate(e(s), { x: a + (side * found * i) / 200 }) - L), `ε=${eps}`).toBeLessThan(eps * (1 + 1e-6));
+    }
+  });
+});
+
 describe("Taylor lab", () => {
+  it("the slider stops where the derivatives do", () => {
+    const max = (s: string, order: number) => taylorLab({ f: e(s), v: "x", at: 0, order, x: null, error: null }).seed.expressions.find((x) => x.slider)!.slider!.max;
+    expect(max("exp(x)", 3)).toBe(12);
+    expect(max("exp(x)", 15)).toBe(15);
+  });
   it("polynomial, bound and smallest order", () => {
     const r = taylorLab({ f: e("exp(x)"), v: "x", at: 0, order: 3, x: 1, error: 0.001 });
     expect(r.needed).toBe(6);

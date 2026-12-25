@@ -1,4 +1,4 @@
-import type { ToolId } from "../profiles/profiles";
+import { PROFILES, type ProfileId, type ToolId } from "../profiles/profiles";
 import type { IconName } from "../ui/icons";
 
 /** The tools that add something to the board. Shown in the tools menu and in the knowledge panel. */
@@ -31,7 +31,7 @@ export const TOOLS: Partial<Record<ToolId, { title: string; description: string;
   graph: { title: "גרף", description: "מערכת צירים אינטראקטיבית", icon: "graph", shortcut: "Alt+G" },
 };
 
-/** How the tools menu is divided. The graph has its own button. */
+/** All the tools by subject. The graph has its own button. */
 export const TOOL_GROUPS: { title: string; tools: ToolId[] }[] = [
   { title: "המחשה", tools: ["sims"] },
   { title: "פונקציות וסדרות", tools: ["investigate", "related", "sequence", "growth"] },
@@ -40,3 +40,11 @@ export const TOOL_GROUPS: { title: string; tools: ToolId[] }[] = [
   { title: "גאומטריה וטריגונומטריה", tools: ["geometry", "proof", "triangle", "unit-circle"] },
   { title: "מרחב, וקטורים ומרוכבים", tools: ["solids", "vectors", "gauss"] },
 ];
+
+/** The tools menu: first what this lesson's profile uses, in the order of its tabs, and then the rest by subject. */
+export function toolGroups(profile: ProfileId): { title: string; tools: ToolId[]; main?: boolean }[] {
+  const known = new Set(TOOL_GROUPS.flatMap((g) => g.tools));
+  const mine = [...new Set(PROFILES[profile].tabs.flatMap((t) => t.tools))].filter((id) => known.has(id));
+  const rest = TOOL_GROUPS.map((g) => ({ ...g, tools: g.tools.filter((id) => !mine.includes(id)) })).filter((g) => g.tools.length);
+  return [...(mine.length ? [{ title: `לשיעור הזה: ${PROFILES[profile].short}`, tools: mine, main: true }] : []), ...rest];
+}

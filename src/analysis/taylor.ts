@@ -1,6 +1,6 @@
 import type { Answer } from "../draw/answers";
 import { decimal } from "../draw/nice";
-import type { GraphSeed } from "../graph/seed";
+import { desmosNumber, type GraphSeed } from "../graph/seed";
 import { evaluate, factorial, toLatex, toNotebook, type Expr } from "../investigate/expr";
 import { equalsTo, exact } from "./exact";
 import { taylor } from "./jet";
@@ -25,6 +25,8 @@ export interface TaylorResult {
 }
 
 const MAX_ORDER = 40;
+/** How far the slider under the graph goes, at least. */
+const SLIDER_ORDER = 12;
 const dec = (v: number) => decimal(v, 8).latex;
 const small = (v: number) => {
   if (v === 0 || Math.abs(v) >= 1e-4) return decimal(v, 6).latex;
@@ -34,12 +36,12 @@ const small = (v: number) => {
 
 const base = (v: string, at: number) => (at === 0 ? v : `\\left(${v}${at < 0 ? "+" : "-"}${exact(Math.abs(at)).latex}\\right)`);
 
-/** Σ cₖ (x − a)ᵏ, without the zero terms. `exactly` false writes decimals, for Desmos. */
-export function polynomial(coefs: readonly number[], v: string, at: number, exactly = true): string {
+/** Σ cₖ (x − a)ᵏ, without the zero terms. */
+function polynomial(coefs: readonly number[], v: string, at: number): string {
   const parts = coefs.flatMap((c, k) => {
     if (Math.abs(c) < 1e-14) return [];
-    const size = exactly ? exact(Math.abs(c)).latex : String(Number(Math.abs(c).toPrecision(15))).replace(/e(-?\d+)/, " \\cdot 10^{$1}");
-    const x = k === 0 ? "" : `${exactly ? base(v, at) : at === 0 ? v : `\\left(${v}-\\left(${at}\\right)\\right)`}${k === 1 ? "" : `^{${k}}`}`;
+    const size = exact(Math.abs(c)).latex;
+    const x = k === 0 ? "" : `${base(v, at)}${k === 1 ? "" : `^{${k}}`}`;
     return [`${c < 0 ? "-" : "+"}${size === "1" && k > 0 ? "" : size}${x}`];
   });
   return parts.length ? parts.join("").replace(/^\+/, "") : "0";
@@ -101,6 +103,10 @@ export function taylorLab({ f, v, at, order, x, error }: TaylorInput): TaylorRes
   const ys = Array.from({ length: 80 }, (_, i) => evaluate(f, { [v]: at - width + (width * i) / 40 })).filter(Number.isFinite).sort((p, q) => p - q);
   const [low, high] = [ys[Math.floor(ys.length * 0.08)] ?? -1, ys[Math.floor(ys.length * 0.92)] ?? 1];
   const pad = Math.max(1, (high - low) * 0.4);
+  // the slider can go past the order in the panel
+  const all = taylor(f, v, at, Math.max(order, SLIDER_ORDER));
+  const missing = all.findIndex((c) => !Number.isFinite(c));
+  const more = missing === -1 ? all : all.slice(0, missing);
   const inX = (s: string) => s.replace(new RegExp(`(?<![\\\\a-zA-Z])${v}(?![a-zA-Z])`, "g"), "x");
   return {
     coefs,
@@ -108,10 +114,14 @@ export function taylorLab({ f, v, at, order, x, error }: TaylorInput): TaylorRes
     answers,
     seed: {
       expressions: [
-        { latex: `y=${inX(toLatex(f))}`, color: "#2d70b3" },
-        { latex: `y=${polynomial(coefs, "x", at, false)}`, color: "#c74440", dashed: true },
-        { latex: `\\left(${dec(at)},${dec(coefs[0])}\\right)`, color: "#000000" },
+        { latex: `f\\left(x\\right)=${inX(toLatex(f))}`, color: "#2d70b3" },
+        { latex: `P\\left(x\\right)=C\\left[1\\right]+\\sum_{k=1}^{n}C\\left[k+1\\right]\\left(x-a\\right)^{k}`, color: "#c74440", dashed: true },
+        { latex: `\\left(a,C\\left[1\\right]\\right)`, color: "#000000" },
+        { latex: `n=${order}`, slider: { min: 0, max: more.length - 1, step: 1, caption: "הסדר" } },
+        { latex: `a=${desmosNumber(at)}` },
+        { latex: `C=\\left[${more.map((c) => desmosNumber(c)).join(",")}\\right]` },
       ],
+      ...(x === null ? {} : { readouts: [{ label: `השגיאה ב-${v}=${decimal(x, 6).text}`, latex: `\\left|f\\left(${desmosNumber(x)}\\right)-P\\left(${desmosNumber(x)}\\right)\\right|` }] }),
       bounds: { left: at - width, right: at + width, bottom: low - pad, top: high + pad },
     },
   };
