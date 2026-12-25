@@ -45,6 +45,7 @@ import { loadSetting, saveSetting } from "../settings";
 import { toolGroups, TOOLS } from "./tools";
 import { PagesPanel } from "./PagesPanel";
 import { elementAtClientPoint, singleSelected } from "./sceneUtils";
+import { holdsMatrix } from "../linalg/input";
 import { EquationEditor, type SubmitMode } from "../math/EquationEditor";
 import { EQUATION_DEFAULTS, getMathData, isMathElement, upsertEquation, type EquationValue } from "../math/insertEquation";
 import { getParaData, isParaElement, PARA_DEFAULTS, upsertParagraph, type ParagraphValue } from "../para/insertParagraph";
@@ -567,6 +568,7 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
       if (math) {
         const { latex, fontSize, color } = math;
         if (canGraph(latex)) actions.push({ id: "graph", label: "הצג בגרף", icon: "graph", title: "מוסיף לגרף שעל המסך, או פותח גרף חדש", onSelect: () => showInGraph(latex) });
+        if (holdsMatrix(latex)) actions.push({ id: "reduce", label: "פתח בדירוג", icon: "matrix", title: "דירוג, פתרון המערכת וחקירת פרמטר, צעד אחר צעד", onSelect: () => openTool("rowreduce") });
         actions.push({
           id: "next",
           label: "שורה הבאה",

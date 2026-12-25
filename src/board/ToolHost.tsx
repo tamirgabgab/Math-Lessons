@@ -19,6 +19,10 @@ import { KeptScope } from "../draw/ui";
 import { DynamicPanel } from "../geo/DynamicPanel";
 import { GraphsPanel } from "../graph/GraphsPanel";
 import { GraphLinksContext, linksFrom } from "../graph/GraphButton";
+import { MapPanel } from "../linalg/ui/MapPanel";
+import { MatrixPanel } from "../linalg/ui/MatrixPanel";
+import { RowReducePanel } from "../linalg/ui/RowReducePanel";
+import { SpacePanel } from "../linalg/ui/SpacePanel";
 import { SimsPanel } from "../sim/SimsPanel";
 import { PanelNote } from "../ui/ToolPanel";
 import type { BoardActions, ToolProps } from "./boardActions";
@@ -51,6 +55,10 @@ const PANELS: Partial<Record<ToolId, ComponentType<ToolProps>>> = {
   sims: SimsPanel,
   dynamic: DynamicPanel,
   graphs: GraphsPanel,
+  rowreduce: RowReducePanel,
+  matrix: MatrixPanel,
+  space: SpacePanel,
+  linmap: MapPanel,
 };
 
 export const hasPanel = (id: ToolId) => id in PANELS;

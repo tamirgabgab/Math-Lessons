@@ -29,6 +29,10 @@ export const TOOLS: Partial<Record<ToolId, { title: string; description: string;
   sequence: { title: "טבלת סדרה", description: "חשבונית, הנדסית, נוסחה או נסיגה", icon: "table" },
   growth: { title: "גדילה ודעיכה", description: "מוצא כמות, קצב, זמן ומחצית חיים", icon: "function" },
   vectors: { title: "מחשבון וקטורים", description: "מכפלות, מישורים, ישרים ומרחקים", icon: "matrix" },
+  rowreduce: { title: "דירוג מטריצות ומערכות", description: "פעולות שורה צעד-צעד, פתרון מערכת וחקירת פרמטר", icon: "matrix" },
+  matrix: { title: "דטרמיננטה, הופכית וכפל", description: "החישוב המלא בצעדים, עד 5×5", icon: "matrix" },
+  space: { title: "תלות, בסיס וחיתוך", description: "וקטורים, פולינומים ומטריצות: פרישה, שייכות, חיתוך וסכום", icon: "list" },
+  linmap: { title: "העתקות לינאריות", description: "גרעין, תמונה, מטריצה מייצגת ומטריצת מעבר", icon: "function" },
   gauss: { title: "מישור גאוס", description: "מרוכבים, שורשים ומקום גאומטרי", icon: "graph" },
   graph: { title: "גרף", description: "מערכת צירים אינטראקטיבית", icon: "graph", shortcut: "Alt+G" },
 };
@@ -40,6 +44,7 @@ export const TOOL_GROUPS: { title: string; tools: ToolId[] }[] = [
   { title: "חדו״א 1", tools: ["series", "epsilon", "taylor", "integral", "riemann"] },
   { title: "הסתברות", tools: ["prob", "table", "binomial", "distribution", "counting", "transform", "joint", "clt"] },
   { title: "גאומטריה וטריגונומטריה", tools: ["geometry", "proof", "triangle", "unit-circle"] },
+  { title: "אלגברה לינארית", tools: ["rowreduce", "matrix", "space", "linmap"] },
   { title: "מרחב, וקטורים ומרוכבים", tools: ["solids", "vectors", "gauss"] },
 ];
 

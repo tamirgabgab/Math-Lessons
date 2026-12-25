@@ -78,7 +78,7 @@ export function Check({ label, value, onChange }: { label: string; value: boolea
 }
 
 /** Chips for one choice out of a few. */
-export function Choice<T extends string>({ label, value, onChange, options }: { label: string; value: T; onChange: (v: T) => void; options: readonly (readonly [T, string])[] }) {
+export function Choice<T extends string>({ label, value, onChange, options }: { label: string; value: T; onChange: (v: T) => void; options: readonly (readonly [T, ReactNode])[] }) {
   const id = useId();
   return (
     <div className="tool-section" role="group" aria-labelledby={id}>

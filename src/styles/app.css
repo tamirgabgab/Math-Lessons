@@ -64,6 +64,7 @@ button, input, select { font: inherit; color: inherit; }
   border: 1px solid transparent; border-radius: 8px; background: transparent; cursor: pointer;
 }
 .icon-btn:hover:not(:disabled) { background: var(--raised); }
+.btn:disabled { opacity: 0.45; cursor: default; }
 .icon-btn:disabled { opacity: 0.35; cursor: default; }
 .icon-btn.danger:hover:not(:disabled) { background: var(--danger-soft); color: var(--danger); }
 
@@ -694,6 +695,18 @@ button.lib-title { width: 100%; padding: 0; border: 0; background: none; color: 
 .proof-editor td:first-child { width: 20px; color: var(--muted); text-align: center; }
 .proof-editor td:last-child { width: 30px; }
 .proof-editor input { width: 100%; height: 34px; padding: 0 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); font-size: 15px; }
+
+/* ---------- linear algebra ---------- */
+.lin-grid { display: grid; gap: 4px; }
+.lin-grid input { width: 100%; min-width: 0; height: 36px; padding: 0 4px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); font-size: 15px; text-align: center; }
+.lin-grid input.bar { box-shadow: -4px 0 0 -2px var(--primary); }
+.lin-formula { overflow-x: auto; padding: 4px 0; text-align: center; }
+.lin-formula .math-img { max-width: none; }
+.lin-text { width: 100%; padding: 7px 9px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); font: 15px/1.5 Rubik, Arial, sans-serif; resize: vertical; }
+.lin-steps { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
+.lin-steps li { padding: 8px 10px; border-inline-start: 2px solid var(--border); }
+.lin-steps li.done { border-color: var(--ok); }
+.lin-do { align-self: flex-end; height: 34px; }
 
 /* ---------- simulations ---------- */
 /* laid out like a graph: the bar belongs to the board, the rest gets the mouse */
