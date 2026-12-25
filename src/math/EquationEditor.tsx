@@ -1,0 +1,232 @@
+import { useEffect, useRef, useState } from "react";
+import { MathfieldElement } from "mathlive";
+import { latexToSvg } from "./latexToSvg";
+import type { EquationValue } from "./insertEquation";
+import { EXTRA_SHORTCUTS, PALETTE } from "./palette";
+import { useSlashMenu } from "../para/SlashMenu";
+import { QuickSolvePanel } from "../solve/QuickSolvePanel";
+import { getCas } from "../solve/cas";
+import { COLORS, EditorDock, SizeAndColor } from "../ui/EditorDock";
+import { Icon } from "../ui/icons";
+
+MathfieldElement.fontsDirectory = "/mathlive/fonts";
+MathfieldElement.soundsDirectory = null;
+
+export type SubmitMode =
+  /** Add or update, and close the editor. */
+  | "done"
+  /** Add as the next line and keep writing. */
+  | "next";
+
+// remembered while the app is open
+const memory = { keyboard: false, code: true, tab: PALETTE[0].id };
+
+/** LaTeX that MathJax can render (MathLive placeholders/macros removed). */
+function cleanLatex(mf: MathfieldElement): string {
+  return mf
+    .getValue("latex-expanded")
+    .replace(/\\placeholder(\[[^\]]*\])?\{[^}]*\}/g, "{}")
+    .trim();
+}
+
+export function EquationEditor({
+  initial,
+  editing,
+  onSubmit,
+  onCancel,
+}: {
+  initial?: Partial<EquationValue>;
+  /** An existing equation is being changed (otherwise a new one is written). */
+  editing: boolean;
+  onSubmit: (value: EquationValue, mode: SubmitMode) => void;
+  onCancel: () => void;
+}) {
+  const mfRef = useRef<MathfieldElement>(null);
+  const codeRef = useRef<HTMLTextAreaElement>(null);
+  const [fontSize, setFontSize] = useState(initial?.fontSize ?? 28);
+  const [color, setColor] = useState(initial?.color ?? COLORS[0].value);
+  const [keyboardOpen, setKeyboardOpen] = useState(memory.keyboard);
+  const [codeOpen, setCodeOpen] = useState(memory.code);
+  const [tab, setTab] = useState(memory.tab);
+  const [error, setError] = useState<string | null>(null);
+  // the LaTeX code box mirrors the visual editor; whichever was edited last wins
+  const [latexText, setLatexText] = useState(initial?.latex ?? "");
+  const sourceRef = useRef<"visual" | "latex">("latex");
+
+  const syncFromVisual = () => {
+    const mf = mfRef.current;
+    if (!mf) return;
+    sourceRef.current = "visual";
+    setLatexText(cleanLatex(mf));
+  };
+
+  const setCode = (value: string) => {
+    setLatexText(value);
+    setError(null);
+    sourceRef.current = "latex";
+    mfRef.current?.setValue(value, { silenceNotifications: true });
+  };
+
+  const slash = useSlashMenu({ ref: codeRef, value: latexText, onChange: setCode, context: "latex" });
+
+  const currentLatex = () => {
+    const mf = mfRef.current;
+    if (!mf) return "";
+    return sourceRef.current === "latex" ? latexText.trim() : cleanLatex(mf);
+  };
+
+  const submit = (mode: SubmitMode) => {
+    const latex = currentLatex();
+    if (!latex) return setError("אין עדיין משוואה להוסיף");
+    try {
+      latexToSvg(latex, { fontSize, color }); // validate before adding
+    } catch (e) {
+      return setError(`אי אפשר להציג את המשוואה: ${(e as Error).message}`);
+    }
+    onSubmit({ latex, fontSize, color }, mode);
+    if (mode === "next") {
+      // keep the expression, with the caret at its end, ready for the next step
+      mfRef.current?.focus();
+      mfRef.current?.executeCommand("moveToMathfieldEnd");
+    }
+  };
+  const submitRef = useRef(submit);
+  submitRef.current = submit;
+
+  useEffect(() => {
+    const mf = mfRef.current;
+    if (!mf) return;
+    mf.mathModeSpace = "\\:";
+    mf.smartFence = true;
+    mf.inlineShortcuts = { ...mf.inlineShortcuts, ...EXTRA_SHORTCUTS };
+    mf.value = initial?.latex ?? "";
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Enter" && !e.ctrlKey && !e.altKey) {
+        e.preventDefault();
+        e.stopPropagation();
+        submitRef.current(e.shiftKey ? "next" : "done");
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        onCancel();
+      }
+    };
+    const onInput = () => {
+      setError(null);
+      syncFromVisual();
+    };
+    mf.addEventListener("keydown", onKeyDown, { capture: true });
+    mf.addEventListener("input", onInput);
+    const t = setTimeout(() => {
+      mf.focus();
+      mf.executeCommand("moveToMathfieldEnd");
+    }, 30);
+    // warm up the solver in the background so "quick solve" answers right away
+    const warm = setTimeout(() => getCas().catch(() => {}), 1500);
+    return () => {
+      clearTimeout(t);
+      clearTimeout(warm);
+      mf.removeEventListener("keydown", onKeyDown, { capture: true });
+      mf.removeEventListener("input", onInput);
+      window.mathVirtualKeyboard?.hide();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    memory.keyboard = keyboardOpen;
+    if (keyboardOpen) window.mathVirtualKeyboard?.show();
+    else window.mathVirtualKeyboard?.hide();
+  }, [keyboardOpen]);
+
+  const insert = (latex: string) => {
+    const mf = mfRef.current;
+    if (!mf) return;
+    mf.insert(latex, { selectionMode: "placeholder", format: "latex" });
+    syncFromVisual();
+    mf.focus();
+  };
+
+  const noBlur = (e: React.MouseEvent) => e.preventDefault();
+
+  return (
+    <EditorDock
+      title={editing ? "עריכת משוואה" : "משוואה חדשה"}
+      onClose={onCancel}
+      tools={
+        <>
+          <div className="seg" role="tablist" aria-label="סמלים">
+            {PALETTE.map((g) => (
+              <button
+                key={g.id}
+                role="tab"
+                aria-selected={g.id === tab}
+                className={g.id === tab ? "on" : ""}
+                onMouseDown={noBlur}
+                onClick={() => setTab((memory.tab = g.id))}
+              >
+                {g.title}
+              </button>
+            ))}
+          </div>
+          <span className="spacer" />
+          <SizeAndColor fontSize={fontSize} color={color} onSize={setFontSize} onColor={setColor} />
+          <button className={`chip-btn ${codeOpen ? "on" : ""}`} aria-pressed={codeOpen} onClick={() => setCodeOpen((memory.code = !codeOpen))}>קוד LaTeX</button>
+          <button className={`icon-btn ${keyboardOpen ? "on" : ""}`} aria-pressed={keyboardOpen} title="מקלדת מתמטית" aria-label="מקלדת מתמטית" onClick={() => setKeyboardOpen((v) => !v)}><Icon name="keyboard" /></button>
+        </>
+      }
+    >
+      <div className="eq-keys" dir="ltr">
+        {PALETTE.find((g) => g.id === tab)!.items.map((item) => (
+          <button key={item.latex} className="eq-key" title={item.hint ?? item.latex} onMouseDown={noBlur} onClick={() => insert(item.latex)}>
+            {item.label}
+          </button>
+        ))}
+      </div>
+      <div className="editor-row">
+        <div dir="ltr" className="eq-field-wrap">
+          <math-field ref={mfRef} math-virtual-keyboard-policy="manual" style={{ fontSize: 26, color }} />
+        </div>
+        <div className="editor-submit">
+          <button className="btn primary" onClick={() => submit("done")} title="Enter">{editing ? "עדכן" : "הוסף ללוח"} <kbd dir="ltr">Enter</kbd></button>
+          <button className="btn" onClick={() => submit("next")} title="מוסיף שורה ללוח ומשאיר את הביטוי בעורך"><Icon name="nextLine" size={16} /> שורה הבאה <kbd dir="ltr">Shift+Enter</kbd></button>
+        </div>
+      </div>
+      {codeOpen && (
+        <div className="slash-anchor">
+          <textarea
+            ref={codeRef}
+            className="code-input"
+            dir="ltr"
+            aria-label="קוד LaTeX"
+            placeholder={String.raw`\frac{x^2-4}{x+2}`}
+            spellCheck={false}
+            rows={1}
+            value={latexText}
+            onChange={(e) => {
+              setCode(e.target.value);
+              slash.refresh();
+            }}
+            onKeyDown={(e) => {
+              if (slash.onKeyDown(e)) return;
+              if (e.key === "Enter" && !e.altKey) {
+                e.preventDefault();
+                submit(e.shiftKey ? "next" : "done");
+              }
+            }}
+          />
+          {slash.menu}
+        </div>
+      )}
+      {error && <div className="eq-error" role="alert">{error}</div>}
+      <QuickSolvePanel
+        latex={latexText}
+        getLatex={currentLatex}
+        onInsert={(latex) => onSubmit({ latex, fontSize, color }, "next")}
+        onUseInEditor={(latex) => {
+          setCode(latex);
+          mfRef.current?.focus();
+        }}
+      />
+    </EditorDock>
+  );
+}

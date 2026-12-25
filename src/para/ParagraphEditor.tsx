@@ -1,0 +1,141 @@
+import { useEffect, useRef, useState } from "react";
+import { svgToDataURL } from "../math/latexToSvg";
+import type { SubmitMode } from "../math/EquationEditor";
+import { EditorDock, SizeAndColor } from "../ui/EditorDock";
+import { PARA_DEFAULTS, type ParagraphValue } from "./insertParagraph";
+import { parseParagraph } from "./parse";
+import { renderParagraph } from "./renderParagraph";
+import { useSlashMenu } from "./SlashMenu";
+
+const WIDTHS = [
+  { label: "צר", value: 420 },
+  { label: "רגיל", value: 640 },
+  { label: "רחב", value: 900 },
+];
+
+// the last choice is kept for the next paragraph
+let lastStyle = { ...PARA_DEFAULTS };
+
+export function ParagraphEditor({
+  initial,
+  editing,
+  onSubmit,
+  onCancel,
+}: {
+  initial?: Partial<ParagraphValue>;
+  editing: boolean;
+  onSubmit: (value: ParagraphValue, mode: SubmitMode) => void;
+  onCancel: () => void;
+}) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  const [source, setSource] = useState(initial?.source ?? "");
+  const [style, setStyle] = useState({
+    fontSize: initial?.fontSize ?? lastStyle.fontSize,
+    color: initial?.color ?? lastStyle.color,
+    width: initial?.width ?? lastStyle.width,
+  });
+  const [preview, setPreview] = useState<{ url: string; width: number } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const slash = useSlashMenu({ ref, value: source, onChange: setSource, context: "para" });
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const el = ref.current;
+      el?.focus();
+      el?.setSelectionRange(el.value.length, el.value.length);
+    }, 30);
+    return () => clearTimeout(t);
+  }, []);
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      if (!source.trim()) {
+        setPreview(null);
+        setError(null);
+        return;
+      }
+      try {
+        const r = renderParagraph(parseParagraph(source), { ...style, pixelScale: 2 });
+        setPreview({ url: svgToDataURL(r.svg), width: r.width });
+        setError(null);
+      } catch (e) {
+        setError((e as Error).message); // the last good preview stays while a formula is half typed
+      }
+    }, 150);
+    return () => clearTimeout(t);
+  }, [source, style]);
+
+  const submit = (mode: SubmitMode) => {
+    if (!source.trim()) return setError("אין עדיין טקסט להוסיף");
+    try {
+      renderParagraph(parseParagraph(source), style);
+    } catch (e) {
+      return setError((e as Error).message);
+    }
+    lastStyle = style;
+    onSubmit({ source: source.trim(), ...style }, mode);
+    if (mode === "next") {
+      setSource("");
+      ref.current?.focus();
+    }
+  };
+
+  return (
+    <EditorDock
+      title={editing ? "עריכת פסקה" : "פסקה חדשה"}
+      onClose={onCancel}
+      tools={
+        <>
+          <span className="muted small">
+            נוסחה בין <code dir="ltr">$ $</code> · סימנים ותבניות עם <code dir="ltr">/</code> · הדגשה עם <code dir="ltr">** **</code>
+          </span>
+          <span className="spacer" />
+          <SizeAndColor
+            fontSize={style.fontSize}
+            color={style.color}
+            onSize={(fontSize) => setStyle((s) => ({ ...s, fontSize }))}
+            onColor={(color) => setStyle((s) => ({ ...s, color }))}
+          />
+          <select aria-label="רוחב השורה" title="רוחב השורה" value={style.width} onChange={(e) => setStyle((s) => ({ ...s, width: Number(e.target.value) }))}>
+            {WIDTHS.map((w) => (
+              <option key={w.value} value={w.value}>{w.label}</option>
+            ))}
+          </select>
+        </>
+      }
+    >
+      <div className="para-body">
+        <div className="slash-anchor">
+          <textarea
+            ref={ref}
+            className="para-input"
+            dir="rtl"
+            aria-label="טקסט הפסקה"
+            value={source}
+            onChange={(e) => {
+              setSource(e.target.value);
+              slash.refresh();
+            }}
+            onKeyDown={(e) => {
+              if (slash.onKeyDown(e)) return;
+              if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+                e.preventDefault();
+                submit(e.shiftKey ? "next" : "done");
+              }
+            }}
+          />
+          {slash.menu}
+        </div>
+        <div className="para-preview" aria-label="תצוגה מקדימה">
+          {preview ? <img className="math-img" src={preview.url} alt="" style={{ width: preview.width }} /> : <span className="muted small">כאן מופיעה הפסקה כמו שתיראה בלוח</span>}
+        </div>
+      </div>
+      <div className="editor-foot">
+        {error && <span className="eq-error" role="alert">{error}</span>}
+        <span className="spacer" />
+        <button className="btn" onClick={() => submit("next")}>הוסף והמשך <kbd dir="ltr">Ctrl+Shift+Enter</kbd></button>
+        <button className="btn primary" onClick={() => submit("done")}>{editing ? "עדכן" : "הוסף ללוח"} <kbd dir="ltr">Ctrl+Enter</kbd></button>
+      </div>
+    </EditorDock>
+  );
+}

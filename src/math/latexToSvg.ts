@@ -25,6 +25,8 @@ export interface RenderedMath {
   /** Size in px at the requested font size. */
   width: number;
   height: number;
+  /** For inline formulas: how far below the text baseline the picture goes (px, negative = down). */
+  verticalAlign: number;
 }
 
 /**
@@ -33,14 +35,15 @@ export interface RenderedMath {
  */
 export function latexToSvg(
   latex: string,
-  { fontSize, color, pixelScale = 1 }: { fontSize: number; color: string; pixelScale?: number },
+  { fontSize, color, pixelScale = 1, inline = false }: { fontSize: number; color: string; pixelScale?: number; inline?: boolean },
 ): RenderedMath {
-  const node = doc.convert(latex, { display: true, em: fontSize, ex: fontSize * EX_RATIO });
+  const node = doc.convert(latex, { display: !inline, em: fontSize, ex: fontSize * EX_RATIO });
   let svg = adaptor.innerHTML(node);
 
   const exPx = fontSize * EX_RATIO;
   const widthEx = parseFloat(/width="([\d.]+)ex"/.exec(svg)?.[1] ?? "0");
   const heightEx = parseFloat(/height="([\d.]+)ex"/.exec(svg)?.[1] ?? "0");
+  const verticalAlign = parseFloat(/vertical-align:\s*(-?[\d.]+)ex/.exec(svg)?.[1] ?? "0") * exPx;
   const width = Math.max(1, widthEx * exPx);
   const height = Math.max(1, heightEx * exPx);
 
@@ -50,7 +53,7 @@ export function latexToSvg(
     .replace(/style="vertical-align:[^"]*"/, "")
     .replace(/currentColor/g, color);
 
-  return { svg, width, height };
+  return { svg, width, height, verticalAlign };
 }
 
 export function svgToDataURL(svg: string): string {

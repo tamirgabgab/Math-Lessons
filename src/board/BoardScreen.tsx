@@ -35,8 +35,10 @@ import { DEFAULT_PROFILE, PROFILE_LIST, PROFILES, type ProfileId } from "../prof
 import { SettingsDialog } from "../home/SettingsDialog";
 import { PagesPanel } from "./PagesPanel";
 import { elementAtClientPoint, singleSelected } from "./sceneUtils";
-import { EquationDialog, type EquationValue } from "../math/EquationDialog";
-import { getMathData, isMathElement, upsertEquation } from "../math/insertEquation";
+import { EquationEditor, type SubmitMode } from "../math/EquationEditor";
+import { getMathData, isMathElement, upsertEquation, type EquationValue } from "../math/insertEquation";
+import { getParaData, isParaElement, upsertParagraph, type ParagraphValue } from "../para/insertParagraph";
+import { ParagraphEditor } from "../para/ParagraphEditor";
 import {
   insertGraph,
   installGgbBridge,
@@ -101,11 +103,20 @@ const HIGHLIGHTER = { currentItemStrokeColor: "#fab005", currentItemStrokeWidth:
 const SAVE_DELAY = 1000;
 
 /** Which of our own item types is this? They get the floating actions instead of Excalidraw's properties. */
-function customKind(el: ExcalidrawElement | null | undefined): "math" | "graph" | "photo" | null {
+function customKind(el: ExcalidrawElement | null | undefined): "math" | "para" | "graph" | "photo" | null {
   if (isMathElement(el)) return "math";
+  if (isParaElement(el)) return "para";
   if (getGraphData(el)) return "graph";
   return getPhotoData(el) ? "photo" : null;
 }
+
+/** What the editor under the board is working on. A new `key` starts a fresh editor. */
+type EditorState = { key: number; existing?: ExcalidrawImageElement } & (
+  | { kind: "math"; initial?: Partial<EquationValue> }
+  | { kind: "para"; initial?: Partial<ParagraphValue> }
+);
+
+const isEditable = (el: ExcalidrawElement | null | undefined): el is ExcalidrawImageElement => isMathElement(el) || isParaElement(el);
 
 const dialogOpen = () => document.querySelector(".modal, .dropdown") !== null;
 
@@ -129,7 +140,7 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
   apiRef.current = api;
 
   const [saveState, setSaveState] = useState<SaveState>("saved");
-  const [eqDialog, setEqDialog] = useState<null | { existing?: ExcalidrawImageElement }>(null);
+  const [editor, setEditor] = useState<EditorState | null>(null);
   const [probDialog, setProbDialog] = useState(false);
   const [selectedKind, setSelectedKind] = useState<ReturnType<typeof customKind>>(null);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
@@ -258,6 +269,7 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
       if (index === pageIndexRef.current) return;
       await saveNow();
       lastHashRef.current = null;
+      setEditor((ed) => (ed?.existing ? null : ed)); // the edited element is on the page we leave
       setApi(null);
       setPageIndex(index);
     },
@@ -320,13 +332,31 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
     });
 
   // ---------- tools ----------
-  const openEquationEditor = useCallback((existing?: ExcalidrawImageElement) => {
-    setEqDialog({ existing });
+  const openEquationEditor = useCallback((initial?: Partial<EquationValue>) => {
+    setEditor({ key: Date.now(), kind: "math", initial });
+  }, []);
+  const openParagraphEditor = useCallback((initial?: Partial<ParagraphValue>) => {
+    setEditor({ key: Date.now(), kind: "para", initial });
+  }, []);
+  const openEditorFor = useCallback((el: ExcalidrawImageElement) => {
+    const math = getMathData(el);
+    if (math) setEditor({ key: Date.now(), kind: "math", existing: el, initial: math });
+    const para = getParaData(el);
+    if (para) setEditor({ key: Date.now(), kind: "para", existing: el, initial: para });
   }, []);
 
-  const onEquationSubmit = (value: EquationValue, asNew?: boolean) => {
-    if (api) upsertEquation(api, value, asNew ? undefined : eqDialog?.existing);
-    setEqDialog(null);
+  const closeEditor = () => {
+    setEditor(null);
+    document.querySelector<HTMLElement>(".excalidraw-container")?.focus(); // keyboard shortcuts go back to the board
+  };
+
+  const onEditorSubmit = (insert: (api: ExcalidrawImperativeAPI, existing?: ExcalidrawImageElement) => void, mode: SubmitMode) => {
+    const api = apiRef.current;
+    if (!api) return;
+    // "next line" never changes the equation it started from
+    insert(api, mode === "done" ? editor?.existing : undefined);
+    if (mode === "done") closeEditor();
+    else if (editor?.existing) setEditor({ ...editor, existing: undefined });
   };
 
   const activateHighlighter = () => {
@@ -359,8 +389,22 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
   /** Floating actions for the selected item. */
   const contextActions = (el: ExcalidrawElement): ContextAction[] => {
     if (!api) return [];
-    if (isMathElement(el)) {
-      return [{ id: "edit", label: "ערוך", icon: "edit", title: "עריכת המשוואה (Enter או לחיצה כפולה)", onSelect: () => openEquationEditor(el) }];
+    if (isEditable(el)) {
+      const actions: ContextAction[] = [
+        { id: "edit", label: "ערוך", icon: "edit", title: "עריכה (Enter או לחיצה כפולה)", onSelect: () => openEditorFor(el) },
+      ];
+      const math = getMathData(el);
+      if (math) {
+        const { latex, fontSize, color } = math;
+        actions.push({
+          id: "next",
+          label: "שורה הבאה",
+          icon: "nextLine",
+          title: "פותח את אותו ביטוי כשורה חדשה מתחת",
+          onSelect: () => openEquationEditor({ latex, fontSize, color }),
+        });
+      }
+      return actions;
     }
     const photo = getPhotoData(el);
     if (photo) {
@@ -385,11 +429,11 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
   // double-click an equation → edit it (instead of Excalidraw's image crop)
   const onDoubleClickCapture = (e: React.MouseEvent) => {
     if (!api || isTypingTarget(e.target)) return;
-    const el = elementAtClientPoint(api, e.clientX, e.clientY, isMathElement);
+    const el = elementAtClientPoint(api, e.clientX, e.clientY, isEditable);
     if (!el) return;
     e.preventDefault();
     e.stopPropagation();
-    openEquationEditor(el);
+    openEditorFor(el);
   };
 
   // keyboard shortcuts
@@ -419,6 +463,9 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
         // same shortcut as Word's "insert equation"
         handled();
         openEquationEditor();
+      } else if (e.altKey && (k === "t" || e.code === "KeyT")) {
+        handled();
+        openParagraphEditor();
       } else if (e.altKey && (k === "p" || e.code === "KeyP")) {
         handled();
         setProbDialog(true);
@@ -430,23 +477,22 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
         insertGraph(api, "graphing");
       } else if (!e.altKey && (k === "m" || e.code === "KeyM")) {
         handled();
-        const el = singleSelected(api);
-        openEquationEditor(isMathElement(el) ? el : undefined);
+        openEquationEditor();
       } else if (!e.altKey && (k === "u" || e.code === "KeyU")) {
         handled();
         activateHighlighter();
       } else if (e.key === "Enter") {
         // Excalidraw would start cropping the image
         const el = singleSelected(api);
-        if (!isMathElement(el)) return;
+        if (!isEditable(el)) return;
         handled();
-        openEquationEditor(el);
+        openEditorFor(el);
       }
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [api, presenting, switchToPage, openEquationEditor]);
+  }, [api, presenting, switchToPage, openEquationEditor, openParagraphEditor, openEditorFor]);
 
   // ---------- presentation mode ----------
   const togglePresenting = async () => {
@@ -577,6 +623,9 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
             <button className="tool-btn" onClick={() => openEquationEditor()} title="משוואה (M)">
               <SigmaIcon /> <span className="tool-label">משוואה</span>
             </button>
+            <button className="tool-btn" onClick={() => openParagraphEditor()} title="פסקה עם נוסחאות (Alt+T)">
+              <Icon name="text" /> <span className="tool-label">פסקה</span>
+            </button>
             <Menu
               title="גרף (Alt+G)"
               button={<><Icon name="graph" /> <span className="tool-label">גרף</span></>}
@@ -630,6 +679,7 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
             onMove={movePage}
           />
         )}
+        <div className="canvas-column">
         <div className="canvas-wrap" data-selected={selectedKind ?? undefined} onDoubleClickCapture={onDoubleClickCapture}>
           <Excalidraw
             key={page.id}
@@ -648,10 +698,13 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
           >
             <WelcomeScreen>
               <WelcomeScreen.Center>
-                <WelcomeScreen.Center.Heading>עמוד ריק — מה נוסיף?</WelcomeScreen.Center.Heading>
+                <WelcomeScreen.Center.Heading>מה נוסיף לעמוד?</WelcomeScreen.Center.Heading>
                 <WelcomeScreen.Center.Menu>
                   <WelcomeScreen.Center.MenuItem onSelect={() => openEquationEditor()} shortcut="M" icon={<SigmaIcon />}>
-                    משוואה — כמו ב-Word, או בקוד LaTeX
+                    משוואה
+                  </WelcomeScreen.Center.MenuItem>
+                  <WelcomeScreen.Center.MenuItem onSelect={() => openParagraphEditor()} shortcut="Alt+T" icon={<Icon name="text" />}>
+                    פסקה עם נוסחאות
                   </WelcomeScreen.Center.MenuItem>
                   <WelcomeScreen.Center.MenuItem onSelect={() => addGraph("graphing")} shortcut="Alt+G" icon={<Icon name="graph" />}>
                     גרף ומערכת צירים
@@ -695,19 +748,31 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
             )}
           </PenBar>
         </div>
+        {editor?.kind === "math" && (
+          <EquationEditor
+            key={editor.key}
+            initial={editor.initial}
+            editing={Boolean(editor.existing)}
+            onSubmit={(value, mode) => onEditorSubmit((api, existing) => upsertEquation(api, value, existing), mode)}
+            onCancel={closeEditor}
+          />
+        )}
+        {editor?.kind === "para" && (
+          <ParagraphEditor
+            key={editor.key}
+            initial={editor.initial}
+            editing={Boolean(editor.existing)}
+            onSubmit={(value, mode) => onEditorSubmit((api, existing) => upsertParagraph(api, value, existing), mode)}
+            onCancel={closeEditor}
+          />
+        )}
+        </div>
       </div>
 
       {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
       {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
       {probDialog && <ProbabilityDialog onInsert={onProbabilityInsert} onCancel={() => setProbDialog(false)} />}
 
-      {eqDialog && (
-        <EquationDialog
-          initial={eqDialog.existing ? (getMathData(eqDialog.existing) ?? undefined) : undefined}
-          onSubmit={onEquationSubmit}
-          onCancel={() => setEqDialog(null)}
-        />
-      )}
     </div>
   );
 }

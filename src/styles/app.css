@@ -521,3 +521,34 @@ math-field { background: #fff !important; filter: var(--ink-filter); }
 .switch::after { content: ""; position: absolute; top: 2px; inset-inline-start: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--muted); }
 .switch:checked { background: var(--primary); border-color: var(--primary); }
 .switch:checked::after { inset-inline-start: 20px; background: var(--on-primary); }
+
+/* ---------- editor under the board ---------- */
+.canvas-column { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.canvas-wrap { min-height: 0; }
+.editor-dock { flex: none; max-height: 55vh; overflow: visible; display: flex; flex-direction: column; gap: 8px; padding: 8px 12px 10px; background: var(--surface); border-top: 1px solid var(--border); }
+.editor-head { display: flex; align-items: center; gap: 10px; }
+.editor-head h2 { margin: 0; font-size: 15px; font-weight: 500; white-space: nowrap; }
+.editor-head select { height: 30px; padding: 0 6px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); }
+.editor-head code { background: var(--raised); padding: 0 5px; border-radius: 4px; }
+.spacer { flex: 1; }
+.eq-keys { display: flex; flex-wrap: wrap; gap: 4px; }
+.editor-row { display: flex; gap: 10px; align-items: stretch; }
+.editor-row .eq-field-wrap { flex: 1; min-width: 0; }
+.editor-row .eq-field-wrap math-field { min-height: 60px; padding: 6px 12px; }
+.editor-submit { display: flex; flex-direction: column; gap: 6px; justify-content: center; }
+.editor-submit .btn { justify-content: space-between; padding: 5px 12px; }
+.btn.primary kbd { color: inherit; border-color: currentColor; opacity: 0.75; }
+.code-input { width: 100%; font: 14px/1.5 Consolas, "Courier New", monospace; padding: 5px 10px; resize: vertical; border: 1px solid var(--border); border-radius: 8px; background: var(--raised); color: var(--text); display: block; }
+.editor-dock .quick-solve { padding: 6px 10px; }
+.para-body { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.para-input { width: 100%; height: 168px; padding: 10px 12px; resize: none; font: 16px/1.6 Rubik, "Segoe UI", sans-serif; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); display: block; }
+.para-preview { height: 168px; overflow: auto; padding: 10px 12px; border: 1px dashed var(--border); border-radius: 8px; background: var(--canvas); }
+.para-preview img { max-width: 100%; }
+.editor-foot { display: flex; align-items: center; gap: 8px; }
+.slash-anchor { position: relative; min-width: 0; }
+.slash-menu { position: absolute; bottom: calc(100% + 4px); inset-inline-start: 0; z-index: 30; width: 320px; max-height: 300px; overflow-y: auto; padding: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow); }
+.slash-menu button { width: 100%; display: flex; justify-content: space-between; gap: 10px; padding: 6px 10px; border: 0; border-radius: 7px; background: transparent; cursor: pointer; text-align: start; }
+.slash-menu button.active, .slash-menu button:hover { background: var(--primary-soft); }
+.slash-menu code { color: var(--muted); font-size: 12px; }
+/* the dock has its own keyboard button */
+math-field::part(virtual-keyboard-toggle), math-field::part(menu-toggle) { display: none; }
