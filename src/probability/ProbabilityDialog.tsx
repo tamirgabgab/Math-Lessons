@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { Preview } from "../draw/ui";
+import type { FigureSource } from "../board/boardActions";
+import { KeptScope, Preview, useKept } from "../draw/ui";
 import { Modal } from "../ui/Modal";
 import type { Skeleton } from "./shapes";
 import { buildTree, treeBranches, treeWarnings, type TreeDirection } from "./tree";
@@ -17,20 +18,30 @@ const splitLabels = (s: string) =>
 const resize = <T,>(arr: T[], n: number, fill: (i: number) => T) =>
   Array.from({ length: n }, (_, i) => (i < arr.length ? arr[i] : fill(i)));
 
-// Remember the last values between openings of the dialog (same session).
-const memory: { tab: Tab } = { tab: "tree" };
+/** useKept with the function form of setState, which these forms use. */
+function useKeptUpdate<T>(key: string, initial: T): [T, (next: T | ((previous: T) => T)) => void] {
+  const [value, set] = useKept<T>(key, initial);
+  return [value, (next) => set(typeof next === "function" ? (next as (previous: T) => T)(value) : next)];
+}
 
-export function ProbabilityDialog({
-  onInsert,
-  onCancel,
-}: {
-  onInsert: (skeletons: Skeleton[]) => void;
+export function ProbabilityDialog(props: {
+  onInsert: (skeletons: Skeleton[], source: FigureSource) => void;
   onCancel: () => void;
+  /** Opened from a diagram on the board. */
+  editing?: boolean;
 }) {
-  const [tab, setTab] = useState<Tab>(memory.tab);
+  const [kept] = useState(() => new Map<string, unknown>());
+  return (
+    <KeptScope.Provider value={kept}>
+      <Dialog {...props} onInsert={(skeletons) => props.onInsert(skeletons, { tool: "prob", config: Object.fromEntries(kept) })} />
+    </KeptScope.Provider>
+  );
+}
+
+function Dialog({ onInsert, onCancel, editing }: { onInsert: (skeletons: Skeleton[]) => void; onCancel: () => void; editing?: boolean }) {
+  const [tab, setTab] = useKept<Tab>("prob.tab", "tree");
   const [skeletons, setSkeletons] = useState<Skeleton[]>([]);
   const [warnings, setWarnings] = useState<string[]>([]);
-  memory.tab = tab;
 
   return (
     <Modal
@@ -41,7 +52,7 @@ export function ProbabilityDialog({
         <>
           <span className="hint">אחרי ההוספה אפשר להזיז את הכול יחד, או ללחוץ פעמיים כדי לערוך טקסט בודד</span>
           <button className="btn" onClick={onCancel}>ביטול</button>
-          <button className="btn primary" onClick={() => onInsert(skeletons)} disabled={skeletons.length === 0}>הוסף ללוח</button>
+          <button className="btn primary" onClick={() => onInsert(skeletons)} disabled={skeletons.length === 0}>{editing ? "עדכן את הציור" : "הוסף ללוח"}</button>
         </>
       }
     >
@@ -93,15 +104,15 @@ export function ProbabilityDialog({
 const DEFAULT_STAGE_LABELS = ["A, Ā", "B, B̄", "C, C̄"];
 
 function TreeForm({ onChange, onWarnings }: { onChange: (s: Skeleton[]) => void; onWarnings: (w: string[]) => void }) {
-  const [stagesText, setStagesText] = useState<string[]>(DEFAULT_STAGE_LABELS.slice(0, 2));
-  const [uniform, setUniform] = useState(true);
-  const [stageProbs, setStageProbs] = useState<string[][]>([
+  const [stagesText, setStagesText] = useKeptUpdate<string[]>("prob.stages", DEFAULT_STAGE_LABELS.slice(0, 2));
+  const [uniform, setUniform] = useKeptUpdate("prob.uniform", true);
+  const [stageProbs, setStageProbs] = useKeptUpdate<string[][]>("prob.stageProbs", [
     ["1/3", "2/3"],
     ["1/4", "3/4"],
   ]);
-  const [nodeProbs, setNodeProbs] = useState<Record<string, string>>({});
-  const [direction, setDirection] = useState<TreeDirection>("ltr");
-  const [showProducts, setShowProducts] = useState(true);
+  const [nodeProbs, setNodeProbs] = useKeptUpdate<Record<string, string>>("prob.nodeProbs", {});
+  const [direction, setDirection] = useKeptUpdate<TreeDirection>("prob.direction", "ltr");
+  const [showProducts, setShowProducts] = useKeptUpdate("prob.products", true);
 
   const stages = useMemo(() => stagesText.map(splitLabels), [stagesText]);
 
@@ -249,11 +260,11 @@ function regionTitle(region: VennRegion, labels: string[], sets: 2 | 3): string 
 }
 
 function VennForm({ onChange }: { onChange: (s: Skeleton[]) => void }) {
-  const [sets, setSets] = useState<2 | 3>(2);
-  const [labels, setLabels] = useState(["A", "B", "C"]);
-  const [regions, setRegions] = useState<Partial<Record<VennRegion, string>>>({});
-  const [universe, setUniverse] = useState(true);
-  const [universeLabel, setUniverseLabel] = useState("Ω");
+  const [sets, setSets] = useKeptUpdate<2 | 3>("prob.sets", 2);
+  const [labels, setLabels] = useKeptUpdate("prob.labels", ["A", "B", "C"]);
+  const [regions, setRegions] = useKeptUpdate<Partial<Record<VennRegion, string>>>("prob.regions", {});
+  const [universe, setUniverse] = useKeptUpdate("prob.universe", true);
+  const [universeLabel, setUniverseLabel] = useKeptUpdate("prob.universeLabel", "Ω");
 
   useEffect(() => {
     onChange(buildVenn({ sets, labels, regions, universe, universeLabel }));
@@ -304,15 +315,15 @@ function VennForm({ onChange }: { onChange: (s: Skeleton[]) => void }) {
 // ---------------- table ----------------
 
 function TableForm({ onChange }: { onChange: (s: Skeleton[]) => void }) {
-  const [rowHeaders, setRowHeaders] = useState(["A", "Ā"]);
-  const [colHeaders, setColHeaders] = useState(["B", "B̄"]);
-  const [cells, setCells] = useState<string[][]>([
+  const [rowHeaders, setRowHeaders] = useKeptUpdate("prob.rows", ["A", "Ā"]);
+  const [colHeaders, setColHeaders] = useKeptUpdate("prob.cols", ["B", "B̄"]);
+  const [cells, setCells] = useKeptUpdate<string[][]>("prob.cells", [
     ["", ""],
     ["", ""],
   ]);
-  const [corner, setCorner] = useState("");
-  const [totals, setTotals] = useState(true);
-  const [rtl, setRtl] = useState(true);
+  const [corner, setCorner] = useKeptUpdate("prob.corner", "");
+  const [totals, setTotals] = useKeptUpdate("prob.totals", true);
+  const [rtl, setRtl] = useKeptUpdate("prob.rtl", true);
 
   useEffect(() => {
     onChange(buildTable({ rowHeaders, colHeaders, cells, corner, totals, rtl }));

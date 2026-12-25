@@ -1,13 +1,22 @@
 import type { GraphSeed } from "../graph/seed";
 import type { Skeleton } from "../probability/shapes";
+import type { ToolId } from "../profiles/profiles";
+import type { SimId, SimState } from "../sim/types";
+
+/** Where a figure came from, so that it can be opened again in the same tool with the same values. */
+export interface FigureSource {
+  tool: ToolId;
+  config: Record<string, unknown>;
+}
 
 /** What a tool can add to the board. New lines go under the selected item. */
 export interface BoardActions {
   paragraph: (source: string) => void;
   equation: (latex: string, fontSize?: number) => void;
-  diagram: (skeletons: Skeleton[]) => void;
+  diagram: (skeletons: Skeleton[], source?: FigureSource) => void;
   graph: (seed: GraphSeed, app?: "graphing" | "3d") => void;
   picture: (picture: { svg: string; width: number; height: number }) => void;
+  simulation: (sim: SimId, state?: SimState) => void;
 }
 
 export interface ToolProps {
@@ -15,4 +24,6 @@ export interface ToolProps {
   onClose: () => void;
   /** LaTeX of the equation that was selected when the tool was opened. */
   selected?: string;
+  /** The tool was opened from an item on the board, and changes it instead of adding another one. */
+  editing?: boolean;
 }

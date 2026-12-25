@@ -141,6 +141,7 @@ export function TeacherScreen({ boardId }: { boardId: string }) {
             focusSearch={focusSearch}
             onInsert={(item) => { send({ type: "insert", item }); added(); }}
             onEdit={(item) => send({ type: "edit", item })}
+            onSimulate={board.simulation}
             onTool={openTool}
             onPin={(id) => void patchStudent({ pinned: student!.pinned.includes(id) ? student!.pinned.filter((p) => p !== id) : [...student!.pinned, id] })}
             onProgress={(topic) => void patchStudent({ progress: nextProgress(student!.progress, topic) })}
@@ -170,7 +171,7 @@ export function TeacherScreen({ boardId }: { boardId: string }) {
           </section>
         )}
       </main>
-      {tool?.id === "prob" && <ProbabilityDialog onInsert={(s) => { board.diagram(s); setTool(null); }} onCancel={() => setTool(null)} />}
+      {tool?.id === "prob" && <ProbabilityDialog onInsert={(s, source) => { board.diagram(s, source); setTool(null); }} onCancel={() => setTool(null)} />}
     </div>
   );
 }

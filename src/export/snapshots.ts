@@ -2,12 +2,16 @@ import { convertToExcalidrawElements, exportToCanvas } from "@excalidraw/excalid
 import type { BinaryFiles, BinaryFileData } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawElement, FileId } from "@excalidraw/excalidraw/element/types";
 import { getGraphData } from "../graph/graphs";
+import { svgToDataURL } from "../math/latexToSvg";
+import { simPicture } from "../sim";
+import { getSimData } from "../sim/simElement";
 import { pngSize } from "./png";
 
 /**
  * Live GeoGebra graphs can't be drawn by the exporter, so swap each one for an
  * image of its last saved snapshot. The snapshot only contains the graph area
  * (not GeoGebra's side panel), so it is fitted into the frame keeping its proportions.
+ * A simulation is drawn from its saved state.
  */
 export function replaceGraphsWithSnapshots(
   elements: readonly ExcalidrawElement[],
@@ -17,20 +21,23 @@ export function replaceGraphsWithSnapshots(
   const out: ExcalidrawElement[] = [];
   for (const el of elements) {
     const graph = getGraphData(el);
-    if (!graph) {
+    const sim = getSimData(el);
+    if (!graph && !sim) {
       out.push(el);
       continue;
     }
-    if (!graph.snapshot) continue; // never loaded — nothing to show
+    const picture = sim && simPicture(sim.sim, sim.state, sim.shown ?? []);
+    const dataURL = picture ? svgToDataURL(picture.svg) : graph?.snapshot;
+    if (!dataURL) continue; // never loaded — nothing to show
     const fileId = `ggb-snapshot-${el.id}` as FileId;
     const file: BinaryFileData = {
       id: fileId,
-      dataURL: graph.snapshot as BinaryFileData["dataURL"],
-      mimeType: "image/png",
+      dataURL: dataURL as BinaryFileData["dataURL"],
+      mimeType: picture ? "image/svg+xml" : "image/png",
       created: Date.now(),
     };
     outFiles[fileId] = file;
-    const size = pngSize(graph.snapshot);
+    const size = picture ?? pngSize(dataURL);
     const scale = size ? Math.min(el.width / size.width, el.height / size.height) : 1;
     const width = size ? size.width * scale : el.width;
     const height = size ? size.height * scale : el.height;

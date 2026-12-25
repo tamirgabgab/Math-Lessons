@@ -1,12 +1,19 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { Skeleton } from "../probability/shapes";
 import { previewSvg } from "../probability/materialize";
 
 const memory = new Map<string, unknown>();
 
+/** Collects the settings of the tool it surrounds, so that they can be saved with the figure. */
+export const KeptScope = createContext<Map<string, unknown> | null>(null);
+/** Brings settings back before the tool is opened. */
+export const restoreKept = (config: Record<string, unknown>) => Object.entries(config).forEach(([key, value]) => memory.set(key, value));
+
 /** Like useState, but the value is still there when the tool is opened again (until the page is reloaded). */
 export function useKept<T>(key: string, initial: T): [T, (value: T) => void] {
   const [value, setValue] = useState<T>(() => (memory.has(key) ? (memory.get(key) as T) : initial));
+  const scope = useContext(KeptScope);
+  useEffect(() => void scope?.set(key, value), [scope, key, value]);
   const set = (next: T) => {
     memory.set(key, next);
     setValue(next);

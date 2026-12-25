@@ -29,7 +29,7 @@ export const boardChannel = (boardId: string) => new BroadcastChannel(`math-less
 /** Board actions that run in the other window. */
 export function remoteActions(send: (message: ToBoard) => void): BoardActions {
   const run = (action: keyof BoardActions) => (...args: unknown[]) => send({ type: "do", action, args });
-  return { paragraph: run("paragraph"), equation: run("equation"), diagram: run("diagram"), graph: run("graph"), picture: run("picture") };
+  return { paragraph: run("paragraph"), equation: run("equation"), diagram: run("diagram"), graph: run("graph"), picture: run("picture"), simulation: run("simulation") };
 }
 
 /** Opens (or brings back) the teacher window. false = the browser blocked it. */
