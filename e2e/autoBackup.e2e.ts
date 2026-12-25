@@ -1,7 +1,21 @@
-import { addParagraph, expect, newLesson, test } from "./app";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { addParagraph, expect, newLesson, test as base } from "./app";
 
-// The full Chrome: the small headless one crashes when a folder is kept in IndexedDB.
-test.use({ channel: "chromium" });
+/**
+ * A profile on the disk, like the teacher's own. The other tests run in incognito windows,
+ * and there Chrome crashes when a folder is kept in IndexedDB.
+ */
+const test = base.extend({
+  context: async ({ playwright, baseURL, locale, viewport }, use) => {
+    const profile = await mkdtemp(join(tmpdir(), "math-lessons-e2e-"));
+    const context = await playwright.chromium.launchPersistentContext(profile, { baseURL, locale, viewport });
+    await use(context);
+    await context.close();
+    await rm(profile, { recursive: true, force: true });
+  },
+});
 
 const TITLE = "שיעור בדיקה";
 
