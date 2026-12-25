@@ -37,6 +37,8 @@ export const TOOLS: Partial<Record<ToolId, { title: string; description: string;
   matrix: { title: "דטרמיננטה, הופכית וכפל", description: "החישוב המלא בצעדים, עד 5×5", icon: "matrix" },
   space: { title: "תלות, בסיס וחיתוך", description: "וקטורים, פולינומים ומטריצות: פרישה, שייכות, חיתוך וסכום", icon: "list" },
   linmap: { title: "העתקות לינאריות", description: "גרעין, תמונה, מטריצה מייצגת ומטריצת מעבר", icon: "function" },
+  eigen: { title: "לכסון וז׳ורדן", description: "ערכים עצמיים, P ו-D, חזקות, נוסחת נסיגה וצורת ז׳ורדן", icon: "matrix" },
+  gramschmidt: { title: "תהליך גרם-שמידט", description: "בסיס אורתונורמלי, לווקטורים ולפולינומים", icon: "list" },
   gauss: { title: "מישור גאוס", description: "מרוכבים, שורשים ומקום גאומטרי", icon: "graph" },
   graph: { title: "גרף", description: "מערכת צירים אינטראקטיבית", icon: "graph", shortcut: "Alt+G" },
 };
@@ -49,7 +51,7 @@ export const TOOL_GROUPS: { title: string; tools: ToolId[] }[] = [
   { title: "הסתברות", tools: ["prob", "table", "binomial", "distribution", "counting", "transform", "joint", "clt"] },
   { title: "סטטיסטיקה", tools: ["data", "interval", "hypothesis"] },
   { title: "גאומטריה וטריגונומטריה", tools: ["geometry", "proof", "triangle", "unit-circle"] },
-  { title: "אלגברה לינארית", tools: ["rowreduce", "matrix", "space", "linmap"] },
+  { title: "אלגברה לינארית", tools: ["rowreduce", "matrix", "space", "linmap", "eigen", "gramschmidt"] },
   { title: "מרחב, וקטורים ומרוכבים", tools: ["solids", "vectors", "gauss"] },
 ];
 

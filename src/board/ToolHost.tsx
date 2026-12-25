@@ -24,6 +24,8 @@ import { DynamicPanel } from "../geo/DynamicPanel";
 import { GraphsPanel } from "../graph/GraphsPanel";
 import { GraphLinksContext, linksFrom } from "../graph/GraphButton";
 import { MapPanel } from "../linalg/ui/MapPanel";
+import { EigenPanel } from "../linalg/ui/EigenPanel";
+import { GramSchmidtPanel } from "../linalg/ui/GramSchmidtPanel";
 import { MatrixPanel } from "../linalg/ui/MatrixPanel";
 import { RowReducePanel } from "../linalg/ui/RowReducePanel";
 import { SpacePanel } from "../linalg/ui/SpacePanel";
@@ -67,6 +69,8 @@ const PANELS: Partial<Record<ToolId, ComponentType<ToolProps>>> = {
   matrix: MatrixPanel,
   space: SpacePanel,
   linmap: MapPanel,
+  eigen: EigenPanel,
+  gramschmidt: GramSchmidtPanel,
 };
 
 export const hasPanel = (id: ToolId) => id in PANELS;

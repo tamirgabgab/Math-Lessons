@@ -9,7 +9,7 @@ export type ToolId =
   | "distribution" | "counting" | "transform" | "joint" | "clt"
   | "interval" | "hypothesis" | "data"
   | "sims" | "dynamic" | "graphs"
-  | "rowreduce" | "matrix" | "space" | "linmap";
+  | "rowreduce" | "matrix" | "space" | "linmap" | "eigen" | "gramschmidt";
 
 export interface TabDef {
   id: string;
@@ -65,9 +65,9 @@ export const PROFILES: Record<ProfileId, Profile> = {
       { id: "matrices", title: "מטריצות", topics: ["linalg.matrices", "linalg.det"], tools: ["matrix", "rowreduce", "sims"] },
       { id: "spaces", title: "מרחבים ובסיס", topics: ["linalg.spaces", "linalg.basis", "linalg.proofs"], tools: ["space", "rowreduce"] },
       { id: "maps", title: "העתקות", topics: ["linalg.maps"], tools: ["linmap", "space", "sims"] },
-      { id: "eigen", title: "ערכים עצמיים", topics: ["linalg.eigen"], tools: ["sims"] },
-      { id: "inner", title: "מכפלה פנימית", topics: ["linalg.inner"], tools: ["sims"] },
-      { id: "jordan", title: "ז׳ורדן ותבניות", topics: ["linalg.jordan", "linalg.bilinear"], tools: [] },
+      { id: "eigen", title: "ערכים עצמיים", topics: ["linalg.eigen"], tools: ["eigen", "sims"] },
+      { id: "inner", title: "מכפלה פנימית", topics: ["linalg.inner"], tools: ["gramschmidt", "eigen", "sims"] },
+      { id: "jordan", title: "ז׳ורדן ותבניות", topics: ["linalg.jordan", "linalg.bilinear"], tools: ["eigen"] },
       { id: "geometry3", title: "וקטורים במרחב", topics: ["vec.basics", "vec.lines", "vec.planes"], tools: ["sims", "vectors", "solids"] },
       { id: "complex", title: "מרוכבים ושדות", topics: ["linalg.complex", "linalg.fields", "cx.algebra", "cx.polar"], tools: ["gauss"] },
     ],

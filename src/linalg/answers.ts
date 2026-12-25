@@ -100,13 +100,14 @@ export function bestLine(F: F_, M: Matrix<El>): Line {
 }
 const entries = (M: Matrix<El>, { row, index }: Line) => M.map((_, k) => (row ? { i: index, j: k } : { i: k, j: index })).map(({ i, j }) => ({ i, j, x: M[i][j] }));
 
-export function determinantByExpansion(F: F_, A: Matrix<El>, line: Line): Step[] {
+/** `factored`: is the result written as a product? */
+export function determinantByExpansion(F: F_, A: Matrix<El>, line: Line, name = "\\left|A\\right|", factored = true): Step[] {
   const bars = (M: Matrix<El>) => matrixTex(F, M, [], "||");
   const two = (M: Matrix<El>) => {
     const [[a, b], [c, d]] = M;
     return `${wrap(F.tex(a))}\\cdot ${wrap(F.tex(d))}-${wrap(F.tex(b))}\\cdot ${wrap(F.tex(c))}`;
   };
-  const value = (M: Matrix<El>) => F.tex(determinant(F, M), true);
+  const value = (M: Matrix<El>) => F.tex(determinant(F, M), factored);
   const full = (M: Matrix<El>, l: Line, name: string): Step[] => {
     if (M.length === 1) return [{ latex: `${name} = ${F.tex(M[0][0])}` }];
     if (M.length === 2) return [{ latex: `${name} = ${bars(M)} = ${two(M)} = ${value(M)}`, why: "דטרמיננטה 2×2: מכפלת האלכסון הראשי פחות מכפלת האלכסון המשני" }];
@@ -127,7 +128,7 @@ export function determinantByExpansion(F: F_, A: Matrix<El>, line: Line): Step[]
     const inner = signed.flatMap(({ m, i, j }) => full(m, bestLine(F, m), `\\left|M_{${i + 1}${j + 1}}\\right|`));
     return [first, ...inner, { latex: `${name} = ${sum((m) => wrap(value(m)))} = ${value(M)}`, why: "מציבים את המינורים שחושבו" }];
   };
-  return full(A, line, "\\left|A\\right|");
+  return full(A, line, name);
 }
 
 export function determinantByReduction(F: F_, A: Matrix<El>): Step[] {

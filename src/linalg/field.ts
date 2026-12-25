@@ -41,7 +41,7 @@ export function rat(n: bigint, d = 1n): Rat {
   const g = (gcd(n, d) || 1n) * (d < 0n ? -1n : 1n);
   return { n: n / g, d: d / g };
 }
-const toNumber = (a: Rat) => Number(a.n) / Number(a.d);
+export const toNumber = (a: Rat) => Number(a.n) / Number(a.d);
 const lcmOf = (list: readonly Rat[]) => list.reduce((l, x) => (l / gcd(l, x.d)) * x.d, 1n);
 
 export const Q: Field<Rat> = {
@@ -98,6 +98,44 @@ export const Qi: Field<Gauss> = {
       div(Qi, gauss(rat(BigInt(Math.round(x * lr - y * li))), rat(BigInt(Math.round(x * li + y * lr)))), lead));
   },
 };
+
+// ---------- the rational numbers with one square root ----------
+
+/** a + b√d */
+export interface Surd { a: Rat; b: Rat }
+/** d is a whole number without square factors. For a negative d these are complex numbers. */
+export function surds(d: bigint): Field<Surd> {
+  const D = rat(d);
+  const root = d === -1n ? "i" : d < 0n ? `\\sqrt{${-d}}i` : `\\sqrt{${d}}`;
+  const F: Field<Surd> = {
+    zero: { a: Q.zero, b: Q.zero },
+    one: { a: Q.one, b: Q.zero },
+    add: (x, y) => ({ a: Q.add(x.a, y.a), b: Q.add(x.b, y.b) }),
+    mul: (x, y) => ({ a: Q.add(Q.mul(x.a, y.a), Q.mul(D, Q.mul(x.b, y.b))), b: Q.add(Q.mul(x.a, y.b), Q.mul(x.b, y.a)) }),
+    neg: (x) => ({ a: Q.neg(x.a), b: Q.neg(x.b) }),
+    inv(x) {
+      const size = sub(Q, Q.mul(x.a, x.a), Q.mul(D, Q.mul(x.b, x.b)));
+      return { a: div(Q, x.a, size), b: Q.neg(div(Q, x.b, size)) };
+    },
+    isZero: (x) => !x.a.n && !x.b.n,
+    int: (n) => ({ a: rat(n), b: Q.zero }),
+    weight: (x) => (x.b.n ? 5 : Q.weight(x.a)),
+    content: (list) => ({ a: Q.content!(list.flatMap((x) => [x.a, x.b]).filter((x) => x.n)), b: Q.zero }),
+    tex(x) {
+      if (!x.b.n) return Q.tex(x.a);
+      // 1/√5, not √5/5
+      if (!x.a.n && d > 0n && x.b.d % d === 0n) return `${x.b.n < 0n ? "-" : ""}\\frac{${abs(x.b.n)}}{${times1(String(x.b.d / d), root)}}`;
+      const l = lcmOf([x.a, x.b]);
+      let [a, b] = [(x.a.n * l) / x.a.d, (x.b.n * l) / x.b.d];
+      const minus = l > 1n && a <= 0n && b < 0n;
+      if (minus) [a, b] = [-a, -b];
+      const top = joinTerms([...(a ? [String(a)] : []), times1(String(b), root)]);
+      if (l === 1n) return top;
+      return `${minus ? "-" : ""}\\frac{${top}}{${l}}`;
+    },
+  };
+  return F;
+}
 
 // ---------- the integers modulo a prime ----------
 
@@ -162,7 +200,7 @@ const derivative = <T>(F: Field<T>, p: Poly<T>) => trim(F, p.slice(1).map((c, i)
 type C = [number, number];
 const times = ([a, b]: C, [c, d]: C): C => [a * c - b * d, a * d + b * c];
 /** All complex roots at once (Durand–Kerner). The polynomial has no double roots. */
-function numericRoots(p: C[]): C[] {
+export function numericRoots(p: C[]): C[] {
   const n = p.length - 1;
   const [lr, li] = p[n];
   const s = lr * lr + li * li;
@@ -265,7 +303,12 @@ function polyTex<T>(F: Field<T>, p: Poly<T>, v: string, factored = false): strin
     const base = F.isZero(x) ? v : `(${plain(factor)})`;
     out += k > 1 ? `${base}^{${k}}` : base;
   }
-  return out ? times1(plain(rest), out) : plain(p);
+  if (!out) return plain(p);
+  if (rest.length < 2) return times1(plain(rest), out);
+  // −(λ−1)(λ²+λ+1): the minus goes before the product
+  const lead = F.tex(rest[rest.length - 1]);
+  const minus = lead.startsWith("-") && !compound(lead);
+  return `${minus ? "-" : ""}${out}(${plain(minus ? polyScale(F, rest, F.neg(F.one)) : rest)})`;
 }
 
 // ---------- expressions with a parameter ----------
@@ -325,7 +368,7 @@ function fractionTex(top: string, bottom: string): string {
 /** x = above/below in whole numbers, where x is a positive rational number. */
 function parts<T>(F: Field<T>, x: T): { above: T; below: T } {
   const real = (x as { re?: Rat }).re ?? (x as unknown as Rat);
-  return typeof real === "object" && "d" in real ? { above: F.int(real.n), below: F.int(real.d) } : { above: x, below: F.one };
+  return typeof real === "object" && typeof real.d === "bigint" ? { above: F.int(real.n), below: F.int(real.d) } : { above: x, below: F.one };
 }
 
 export const letterOf = <T>(F: Field<T>): Frac<T> => ({ n: [F.zero, F.one], d: [F.one] });

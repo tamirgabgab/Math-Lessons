@@ -166,3 +166,19 @@ test("an equation of the board is solved in steps, with the explanations", async
   await panel.getByRole("button", { name: "הצג כאן" }).click();
   await expect(panel).toContainText("כלל לופיטל");
 });
+
+test("a matrix of the board is diagonalized, and Gram–Schmidt works on polynomials", async ({ page }) => {
+  await newLesson(page);
+  await addEquation(page, String.raw`\begin{pmatrix}4&1\\2&3\end{pmatrix}`);
+  await pick(page, "כלים", "לכסון וז׳ורדן");
+  const panel = page.locator(".tool-panel");
+  await panel.getByRole("button", { name: "הצג כאן" }).click();
+  await expect(panel).toContainText("ערכים עצמיים שונים");
+  await panel.getByRole("button", { name: "צורת ז׳ורדן" }).click();
+  await panel.getByRole("button", { name: "הוסף את הצעד הבא" }).click();
+  await expect.poll(() => kinds(page)).toEqual(["math", "math"]);
+  await pick(page, "כלים", "תהליך גרם-שמידט");
+  await panel.getByRole("button", { name: "פולינומים" }).click();
+  await panel.getByRole("button", { name: "הצג כאן" }).click();
+  await expect(panel).toContainText("רק עכשיו מנרמלים");
+});
