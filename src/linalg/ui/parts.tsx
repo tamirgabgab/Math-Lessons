@@ -120,25 +120,27 @@ export function useCases(data: { s: Setting; cores: Matrix<El>[] } | null): { ca
 export const addStep = (board: BoardActions, step: Step) => (step.latex ? board.equation(step.latex, 24) : step.text && board.paragraph(step.text));
 const frame = () => new Promise((done) => setTimeout(done, 60));
 /** One after the other, so that each finds its place under the previous one. */
-export async function addSteps(board: BoardActions, steps: readonly Step[]) {
+export async function addSteps(board: BoardActions, steps: readonly Step[], why = false) {
   for (const s of steps) {
-    addStep(board, s);
+    if (why && s.why) board.paragraph(`${s.why}: ${s.latex ? `$\\displaystyle ${s.latex}$` : (s.text ?? "")}`);
+    else addStep(board, s);
     await frame();
   }
 }
 
 /** A solution that is added to the board a step at a time. The steps to come are covered. */
-export function StepList({ title, steps, board }: { title: string; steps: readonly Step[]; board: BoardActions }) {
+export function StepList({ title, steps, board, explained = false }: { title: string; steps: readonly Step[]; board: BoardActions; explained?: boolean }) {
   const [done, setDone] = useState(0);
   const [seen, setSeen] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [why, setWhy] = useKept("steps.why", explained);
   useEffect(() => {
     setDone(0);
     setSeen(answersHidden() ? 0 : steps.length);
   }, [steps]);
   const add = async (to: number) => {
     setBusy(true);
-    await addSteps(board, steps.slice(done, to));
+    await addSteps(board, steps.slice(done, to), why);
     setBusy(false);
     setDone(to);
     setSeen(Math.max(seen, to));
@@ -156,6 +158,7 @@ export function StepList({ title, steps, board }: { title: string; steps: readon
         {done > 0 && <button className="btn small" disabled={busy} onClick={() => setDone(0)}>התחל מחדש</button>}
         {left > 0 && <button className="btn small" onClick={() => setSeen(seen >= steps.length ? done : steps.length)}>{seen >= steps.length && seen > done ? "הסתר" : "הצג כאן"}</button>}
       </div>
+      {steps.some((s) => s.why) && <Check label="להוסיף ללוח גם את ההסבר של כל צעד" value={why} onChange={setWhy} />}
       {seen > 0 && (
         <ol className="lin-steps">
           {steps.slice(0, seen).map((s, i) => (

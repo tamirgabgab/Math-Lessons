@@ -145,3 +145,24 @@ test("a formula sheet: one row, the whole sheet, and PDF from the board and from
   await dialog.getByRole("button", { name: /הורד את כל/ }).click();
   expect(await sheetsIn(await all)).toBeGreaterThan(1);
 });
+
+test("an equation of the board is solved in steps, with the explanations", async ({ page }) => {
+  await newLesson(page);
+  await addEquation(page, "x^2-5x+6=0");
+  await action(page, "פתור בצעדים").click();
+  const panel = page.locator(".tool-panel");
+  await expect(panel).toContainText("משוואה: הפתרון");
+  await expect(panel.locator(".lin-steps li")).toHaveCount(0); // covered
+  await panel.getByRole("button", { name: "הוסף את הצעד הבא" }).click();
+  await expect.poll(() => kinds(page)).toEqual(["math", "para"]);
+  await panel.getByLabel(/ההסבר של כל צעד/).uncheck();
+  await panel.getByRole("button", { name: "הוסף הכול" }).click();
+  await expect.poll(async () => (await kinds(page)).filter((k) => k === "math").length).toBeGreaterThan(2);
+
+  await panel.getByRole("button", { name: "גבול", exact: true }).click();
+  await panel.getByRole("button", { name: "הצג כאן" }).click();
+  await expect(panel).toContainText("צמוד");
+  await panel.getByRole("button", { name: "פתור בלופיטל" }).click();
+  await panel.getByRole("button", { name: "הצג כאן" }).click();
+  await expect(panel).toContainText("כלל לופיטל");
+});

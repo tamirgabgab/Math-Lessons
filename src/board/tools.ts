@@ -4,6 +4,7 @@ import type { IconName } from "../ui/icons";
 /** The tools that add something to the board. Shown in the tools menu and in the knowledge panel. */
 export const TOOLS: Partial<Record<ToolId, { title: string; description: string; icon: IconName; shortcut?: string }>> = {
   investigate: { title: "חוקר הפונקציות", description: "תחום, אסימפטוטות, קיצון, פיתול, טבלה וגרף", icon: "function", shortcut: "Alt+I" },
+  steps: { title: "פתרון בצעדים", description: "משוואה, אי־שוויון, מערכת, גבול ונגזרת, שלב אחרי שלב", icon: "list" },
   related: { title: "פונקציות קשורות", description: "הנגזרת, ‎1/f, ערך מוחלט ועוד, עם כללי המעבר", icon: "graph" },
   prob: { title: "הסתברות", description: "עץ, דיאגרמת ון וטבלה דו-ממדית", icon: "tree", shortcut: "Alt+P" },
   table: { title: "טבלה משלימה", description: "משלימה טבלת הסתברות, גם עם נעלם", icon: "table" },
@@ -43,7 +44,7 @@ export const TOOLS: Partial<Record<ToolId, { title: string; description: string;
 /** All the tools by subject. The graph has its own button. */
 export const TOOL_GROUPS: { title: string; tools: ToolId[] }[] = [
   { title: "המחשה", tools: ["sims", "dynamic", "graphs"] },
-  { title: "פונקציות וסדרות", tools: ["investigate", "related", "sequence", "growth"] },
+  { title: "פונקציות וסדרות", tools: ["steps", "investigate", "related", "sequence", "growth"] },
   { title: "חדו״א 1", tools: ["series", "epsilon", "taylor", "integral", "riemann"] },
   { title: "הסתברות", tools: ["prob", "table", "binomial", "distribution", "counting", "transform", "joint", "clt"] },
   { title: "סטטיסטיקה", tools: ["data", "interval", "hypothesis"] },

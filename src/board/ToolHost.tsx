@@ -10,6 +10,7 @@ import { IntegralPanel } from "../analysis/ui/IntegralPanel";
 import { RiemannPanel } from "../analysis/ui/RiemannPanel";
 import { SeriesPanel } from "../analysis/ui/SeriesPanel";
 import { TaylorPanel } from "../analysis/ui/TaylorPanel";
+import { StepsPanel } from "../steps/ui/StepsPanel";
 import { CltPanel } from "../stats/ui/CltPanel";
 import { CountingPanel } from "../stats/ui/CountingPanel";
 import { DataPanel } from "../stats/ui/DataPanel";
@@ -33,6 +34,7 @@ import type { BoardActions, ToolProps } from "./boardActions";
 /** Tools that open beside the board. */
 const PANELS: Partial<Record<ToolId, ComponentType<ToolProps>>> = {
   investigate: InvestigatePanel,
+  steps: StepsPanel,
   related: RelatedPanel,
   geometry: GeometryPanel,
   proof: ProofPanel,

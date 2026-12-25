@@ -9,6 +9,7 @@ import { getMathData, type EquationValue } from "../math/insertEquation";
 import { selectedFigure } from "../probability/materialize";
 import type { ToolId } from "../profiles/profiles";
 import { getSimData } from "../sim/simElement";
+import { solverFor } from "../steps/read";
 import type { BoardActions, FigureSource } from "./boardActions";
 import { isEditable } from "./boardItems";
 import type { ContextAction } from "./ContextBar";
@@ -46,6 +47,9 @@ export function contextActions(api: ExcalidrawImperativeAPI, el: ExcalidrawEleme
     if (math) {
       const { latex, fontSize, color } = math;
       if (canGraph(latex)) actions.push({ id: "graph", label: "הצג בגרף", icon: "graph", title: "מוסיף לגרף שעל המסך, או פותח גרף חדש", onSelect: () => on.graph(latex) });
+      const solver = solverFor(latex);
+      // a matrix has its own button
+      if (solver && solver !== "rowreduce") actions.push({ id: "solve", label: "פתור בצעדים", icon: "list", title: "פותח את הכלי שפותר את התרגיל שלב אחרי שלב", onSelect: () => on.tool(solver) });
       if (holdsMatrix(latex)) actions.push({ id: "reduce", label: "פתח בדירוג", icon: "matrix", title: "דירוג, פתרון המערכת וחקירת פרמטר, צעד אחר צעד", onSelect: () => on.tool("rowreduce") });
       actions.push({
         id: "next",

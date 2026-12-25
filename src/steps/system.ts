@@ -1,0 +1,217 @@
+import { bin, evaluate, substitute, type Expr } from "../investigate/expr";
+import { constant, fromPoly, hasVariable, scaled, termsOf, toPoly, total } from "../analysis/poly";
+import { collect, factorsOf } from "../analysis/factors";
+import { expand } from "../analysis/simplify";
+import { close, fraction, gcd, Notes, NoWay, rounded, tex, whole, type Solved } from "./common";
+import { ALL, solveIt } from "./equation";
+import type { Root } from "./sets";
+
+export type Pair = [Expr, Expr];
+const names = (e: Expr, out = new Set<string>()): Set<string> => {
+  if (e.t === "var") out.add(e.name);
+  else if (e.t === "neg") names(e.a, out);
+  else if (e.t === "bin") { names(e.a, out); names(e.b, out); }
+  else if (e.t === "call") e.args.forEach((x) => names(x, out));
+  return out;
+};
+const has = (e: Expr, v: string) => names(e).has(v);
+const eq = ([L, R]: Pair) => `${tex(L)}=${tex(R)}`;
+const flat = (e: Expr) => collect(total(expand(e)), true);
+
+/** e = a·v + b, where a and b don't hold v. */
+function linearIn(e: Expr, v: string): { a: Expr; b: Expr } | null {
+  const a: Expr[] = [];
+  const b: Expr[] = [];
+  for (const t of expand(e)) {
+    if (!has(t, v)) {
+      b.push(t);
+      continue;
+    }
+    const f = factorsOf(t);
+    const own = f.items.filter((i) => has(i.base, v));
+    if (own.length !== 1 || own[0].base.t !== "var" || own[0].power !== 1) return null;
+    a.push(f.items.filter((i) => i !== own[0]).reduce<Expr>((x, i) => bin("*", x, i.power === 1 ? i.base : bin("^", i.base, constant(i.power))), constant(f.c)));
+  }
+  return a.length ? { a: total(a), b: total(b.length ? b : [constant(0)]) } : null;
+}
+
+/** Two equations with two unknowns. */
+export function solveSystem(pairs: readonly Pair[]): Solved {
+  if (pairs.length !== 2) throw new NoWay("הכלי פותר מערכת של שתי משוואות. למערכת לינארית גדולה יותר יש את הכלי \"דירוג מטריצות ומערכות\"");
+  const all = [...new Set(pairs.flatMap(([L, R]) => [...names(L), ...names(R)]))].sort();
+  if (all.length !== 2) throw new NoWay("במערכת צריכים להיות בדיוק שני נעלמים");
+  const [x, y] = all;
+  const notes = new Notes();
+  notes.say("המערכת", `\\begin{cases} ${pairs.map(eq).join(" \\\\ ")} \\end{cases}`);
+  const zero = pairs.map(([L, R]) => bin("-", L, R));
+  const holds = (a: number, b: number) => pairs.every(([L, R]) => close2(evaluate(L, { [x]: a, [y]: b }), evaluate(R, { [x]: a, [y]: b })));
+
+  const rows = zero.map((e) => linear2(e, x));
+  if (rows[0] && rows[1]) return linear(rows[0], rows[1]);
+
+  // one unknown from one equation, into the other
+  const ways = [0, 1].flatMap((i) => [y, x].map((v) => ({ i, v, line: linearIn(zero[i], v) }))).filter((w) => w.line);
+  const rank = (w: (typeof ways)[number]) => (hasVariable(w.line!.a) ? 4 : Math.abs(Math.abs(evaluate(w.line!.a, {})) - 1) < 1e-12 ? 0 : 2) + (rows[w.i] ? 0 : 1);
+  ways.sort((a, b) => rank(a) - rank(b));
+  // x² + y² = 5, x² − y² = 3
+  const removed = eliminate();
+  if (removed) return removed;
+  for (const w of ways) {
+    const { a, b } = w.line!;
+    const other = w.v === y ? x : y;
+    const one = !hasVariable(a) ? evaluate(a, {}) : null;
+    const value = one !== null ? flat(scaled(-1 / one, b)) : divided(b, a);
+    const mark = notes.steps.length;
+    notes.say(`מבודדים את $${w.v}$ מהמשוואה ה${w.i ? "שנייה" : "ראשונה"}`, `${w.v}=${tex(value)}`);
+    const rest = pairs[1 - w.i];
+    const put = rest.map((e) => substitute(e, w.v, value)) as Pair;
+    notes.say("מציבים במשוואה האחרת", eq(put));
+    try {
+      const found = solveIt(put[0], put[1], other, notes);
+      if (found === ALL) return finish([], `${w.v}=${tex(value)}`, "שתי המשוואות אומרות אותו דבר, ולכן יש אינסוף פתרונות");
+      const answers = found.map((r) => {
+        const second = evaluate(value, { [other]: r.value });
+        const s = back(second);
+        notes.say(`מוצאים את $${w.v}$`, `${other}=${tex(r.expr)}:\\quad ${w.v}=${tex(substitute(value, other, r.expr))}${tex(substitute(value, other, r.expr)) === tex(s) ? "" : `=${tex(s)}`}`);
+        return w.v === y ? ([r, { expr: s, value: second }] as const) : ([{ expr: s, value: second }, r] as const);
+      });
+      return finish(answers);
+    } catch (e) {
+      if (!(e instanceof NoWay)) throw e;
+      notes.steps.length = mark;
+    }
+  }
+  throw new NoWay("לא מצאתי דרך פשוטה לבודד נעלם באחת המשוואות");
+
+  function back(c: number): Expr {
+    return constant(c);
+  }
+
+  function finish(answers: readonly (readonly [Root, Root])[], free?: string, why?: string): Solved {
+    if (free) {
+      notes.say(why!, free);
+      return { steps: notes.steps, answer: free, verified: true };
+    }
+    const good = answers.filter(([a, b]) => holds(a.value, b.value)).sort((p, q) => p[0].value - q[0].value);
+    if (!good.length) {
+      notes.tell("**למערכת אין פתרון.**");
+      return { steps: notes.steps, answer: "אין פתרון", verified: !answers.length };
+    }
+    const approx = good.flat().some((r) => r.approx);
+    const latex = good.map(([a, b]) => `\\left(${tex(a.expr)},\\ ${tex(b.expr)}\\right)`).join(",\\quad ");
+    notes.say(`התשובה, כזוגות $(${x},${y})$`, `(${x},${y})${approx ? "\\approx " : "="}${latex}`);
+    return { steps: notes.steps, answer: rounded(`(${x},${y})=${latex}`), verified: good.length === answers.length, note: approx ? "הפתרונות מקורבים." : undefined };
+  }
+
+  function linear(p: [number, number, number], q: [number, number, number]): Solved {
+    const write = ([a, b, c]: readonly number[]) => `${tex(total([scaled(a, { t: "var", name: x }), scaled(b, { t: "var", name: y })]))}=${tex(constant(c))}`;
+    const [P, Q] = [p, q].map((r) => { const w = whole([r[2], r[1], r[0]].map((c) => c)); return [w[2] ?? 0, w[1] ?? 0, w[0]] as [number, number, number]; });
+    const tidy = `\\begin{cases} ${write(P)} \\\\ ${write(Q)} \\end{cases}`;
+    if (tidy !== notes.steps[0].latex) notes.say("מסדרים: נעלמים באגף שמאל ומספרים בימין", tidy);
+    const det = P[0] * Q[1] - P[1] * Q[0];
+    // the unknown that needs smaller multipliers goes
+    const col = [0, 1].filter((k) => P[k] && Q[k]).sort((a, b) => lcm(P[a], Q[a]) - lcm(P[b], Q[b]))[0];
+    let first: Root;
+    let known: 0 | 1;
+    if (col === undefined) {
+      // one of the equations has a single unknown
+      const single = [P, Q].find((r) => (r[0] === 0) !== (r[1] === 0));
+      if (!single || Math.abs(det) < 1e-12) return parallel(0);
+      known = single[0] ? 0 : 1;
+      const c = constant(single[2] / single[known]);
+      first = { expr: c, value: evaluate(c, {}) };
+      notes.say("באחת המשוואות יש נעלם אחד", `${[x, y][known]}=${tex(c)}`);
+    } else {
+      const m = lcm(P[col], Q[col]);
+      let [k, l] = [m / P[col], m / Q[col]];
+      if (k < 0) [k, l] = [-k, -l];
+      const [A, B] = [P.map((c) => c * k), Q.map((c) => c * l)] as [number, number, number][];
+      if (k !== 1 || Math.abs(l) !== 1) notes.say(`משווים את המקדמים של $${[x, y][col]}$`, `\\begin{cases} ${write(A)} \\\\ ${write(B.map((c) => c * Math.sign(l)))} \\end{cases}`);
+      const diff = A.map((c, i) => c - B[i]);
+      if (Math.abs(det) < 1e-12) {
+        notes.say(l > 0 ? "מחסרים את המשוואות" : "מחברים את המשוואות", `0=${tex(constant(diff[2]))}`);
+        return parallel(diff[2]);
+      }
+      known = (1 - col) as 0 | 1;
+      notes.say(l > 0 ? "מחסרים את המשוואות" : "מחברים את המשוואות", write(diff));
+      const c = constant(diff[2] / diff[known]);
+      first = { expr: c, value: evaluate(c, {}) };
+      notes.say("מוצאים את הנעלם הראשון", `${[x, y][known]}=${tex(c)}`);
+    }
+    const o = 1 - known;
+    const row = Math.abs(P[o]) && (!Q[o] || Math.abs(P[o]) <= Math.abs(Q[o])) ? P : Q;
+    const value = (row[2] - row[known] * first.value) / row[o];
+    const second = constant(value);
+    const line = substitute(total([scaled(row[0], { t: "var", name: x }), scaled(row[1], { t: "var", name: y })]), [x, y][known], first.expr);
+    if (row[known]) notes.say("מציבים באחת המשוואות", `${tex(line)}=${tex(constant(row[2]))}\\ \\Rightarrow\\ ${[x, y][o]}=${tex(second)}`);
+    else notes.say("מהמשוואה האחרת", `${[x, y][o]}=${tex(second)}`);
+    const other: Root = { expr: second, value };
+    return finish([known === 0 ? [first, other] : [other, first]]);
+
+    function parallel(c: number): Solved {
+      if (Math.abs(c) > 1e-12) return finish([]);
+      const v = P[1] ? y : x;
+      const i = P[1] ? 1 : 0;
+      const e = total([constant(P[2] / P[i]), scaled(-P[1 - i] / P[i], { t: "var", name: i ? x : y })]);
+      return finish([], `${v}=${tex(e)},\\quad ${i ? x : y}\\in\\mathbb{R}`, "המשוואות תלויות, ולכן יש אינסוף פתרונות");
+    }
+  }
+
+  /** The sum or the difference has a single unknown. */
+  function eliminate(): Solved | null {
+    if (ways.some((w) => rank(w) < 2)) return null;
+    for (const k of [1, -1]) {
+      const sum = flat(bin("+", zero[0], scaled(k, zero[1])));
+      const left = [...names(sum)];
+      if (left.length !== 1) continue;
+      const v = left[0];
+      const o = v === x ? y : x;
+      const p = toPoly(sum, v);
+      if (!p) continue;
+      const w = whole(p);
+      notes.say(k > 0 ? "מחברים את המשוואות" : "מחסרים את המשוואות", `${tex(fromPoly([0, ...w.slice(1)], v))}=${tex(constant(-w[0]))}`);
+      const found = solveIt(fromPoly([0, ...w.slice(1)], v), constant(-w[0]), v, notes);
+      if (found === ALL) return null;
+      const answers: [Root, Root][] = [];
+      const squares = new Map<string, Root[]>();
+      for (const r of found) {
+        const put = zero.map((e) => flat(substitute(e, v, r.expr))).find((e) => names(e).size) ?? null;
+        if (!put) continue;
+        // ±a give the same equation
+        const id = JSON.stringify(put);
+        let others = squares.get(id);
+        if (!others) {
+          const pair = pairs.find(([L, R]) => has(L, o) || has(R, o))!.map((e) => substitute(e, v, r.expr)) as Pair;
+          const q = toPoly(put, o);
+          notes.say(`מציבים $${v}=${found.length > 1 && close(found[0].value, -found[found.length - 1].value) ? "\\pm " : ""}${tex(found.length > 1 && close(found[0].value, -found[found.length - 1].value) ? found[found.length - 1].expr : r.expr)}$`, q ? `${tex(fromPoly([0, ...whole(q).slice(1)], o))}=${tex(constant(-whole(q)[0]))}` : eq(pair));
+          const s = q ? solveIt(fromPoly([0, ...whole(q).slice(1)], o), constant(-whole(q)[0]), o, notes) : solveIt(pair[0], pair[1], o, notes);
+          others = s === ALL ? [] : s;
+          squares.set(id, others);
+        }
+        for (const s of others) answers.push(v === x ? [r, s] : [s, r]);
+      }
+      return finish(answers);
+    }
+    return null;
+  }
+}
+const close2 = (a: number, b: number) => Math.abs(a - b) < 1e-6 * (1 + Math.abs(a) + Math.abs(b));
+const lcm = (a: number, b: number) => Math.abs(a * b) / (gcd(a, b) || 1);
+
+/** ax + by = c */
+function linear2(e: Expr, x: string): [number, number, number] | null {
+  const out: [number, number, number] = [0, 0, 0];
+  for (const t of termsOf(e).flatMap(expand)) {
+    const f = factorsOf(t);
+    if (!f.items.length) out[2] -= f.c;
+    else if (f.items.length === 1 && f.items[0].power === 1 && f.items[0].base.t === "var") out[f.items[0].base.name === x ? 0 : 1] += f.c;
+    else return null;
+  }
+  return out.every((c) => fraction(c)) ? out : null;
+}
+
+/** −b/a, where the sign goes to the numerator: (x² + 2)/x and not (−x² − 2)/(−x). */
+function divided(b: Expr, a: Expr): Expr {
+  const turn = factorsOf(a).c < 0;
+  return bin("/", flat(turn ? b : { t: "neg", a: b }), flat(turn ? { t: "neg", a } : a));
+}

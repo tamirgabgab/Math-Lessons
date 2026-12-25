@@ -327,7 +327,7 @@ export function toNotebook(e: Expr): string {
     notebook = false;
   }
 }
-const BARE = /\\(sin|cos|tan|cot|arcsin|arccos|arctan|sinh|cosh|tanh|ln|log)(\^\{\d+\})? [a-zA-Z]$/;
+const BARE = /\\(sin|cos|tan|cot|arcsin|arccos|arctan|sinh|cosh|tanh|ln|log)(\^\{\d+\})? ([a-zA-Z]|\d+)$/;
 
 /** LaTeX that both MathJax and Desmos read. */
 export function toLatex(e: Expr): string {
@@ -373,7 +373,7 @@ export function toLatex(e: Expr): string {
 
 function named(e: Extract<Expr, { t: "call" }>, power: string): string {
   const x = toLatex(e.args[0]);
-  return `${LATEX_FN[e.fn] ?? e.fn}${power}${notebook && e.args[0].t === "var" ? ` ${x}` : `\\left(${x}\\right)`}`;
+  return `${LATEX_FN[e.fn] ?? e.fn}${power}${notebook && (e.args[0].t === "var" || (e.args[0].t === "num" && /^\d+$/.test(x))) ? ` ${x}` : `\\left(${x}\\right)`}`;
 }
 
 export function hasTrig(e: Expr): boolean {
