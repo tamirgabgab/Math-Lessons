@@ -5,7 +5,9 @@ import { toast } from "../ui/dialogs";
 import { Icon } from "../ui/icons";
 import { Modal } from "../ui/Modal";
 import { useInstallPrompt } from "../pwa";
-import { downloadBackup, restoreBackup } from "./backup";
+import { readBackup, type ReadBackup } from "../storage/backupFile";
+import { downloadBackup } from "./backup";
+import { RestoreDialog } from "./RestoreDialog";
 
 /** Read by public/desmos.html. */
 const DESMOS_KEY = "math-lessons:desmosApiKey";
@@ -34,6 +36,7 @@ export function SettingsDialog({ onClose, onRestored }: { onClose: () => void; o
   });
   const [key, setKey] = useState(readKey);
   const [savedKey, setSavedKey] = useState(readKey);
+  const [restoring, setRestoring] = useState<ReadBackup | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const install = useInstallPrompt();
 
@@ -54,13 +57,11 @@ export function SettingsDialog({ onClose, onRestored }: { onClose: () => void; o
     }
   };
 
-  const onRestore = async (file: File) => {
+  const openBackup = async (file: File) => {
     try {
-      const count = await restoreBackup(file);
-      toast(`שוחזרו ${count} שיעורים ותבניות מהגיבוי.`);
-      onRestored?.();
+      setRestoring(readBackup(await file.text()));
     } catch (e) {
-      toast(`השחזור נכשל: ${(e as Error).message}`, "error");
+      toast(`אי אפשר לשחזר מהקובץ: ${(e as Error).message}.`, "error");
     }
   };
 
@@ -105,7 +106,7 @@ export function SettingsDialog({ onClose, onRestored }: { onClose: () => void; o
           <button className="btn" onClick={() => fileInput.current?.click()}><Icon name="upload" /> שחזר מגיבוי</button>
           {install && <button className="btn" onClick={() => void install()}><Icon name="window" /> התקן כתוכנה</button>}
         </div>
-        <span className="muted small">שחזור מוסיף את מה שבקובץ. שיעור עם אותו מזהה יוחלף בגרסה מהקובץ.</span>
+        <span className="muted small">לפני השחזור רואים מה יתווסף ומה יוחלף. שיעור שחדש יותר במחשב הזה נשאר כמו שהוא.</span>
         <input
           ref={fileInput}
           type="file"
@@ -113,11 +114,12 @@ export function SettingsDialog({ onClose, onRestored }: { onClose: () => void; o
           hidden
           onChange={(e) => {
             const f = e.target.files?.[0];
-            if (f) void onRestore(f);
+            if (f) void openBackup(f);
             e.target.value = "";
           }}
         />
       </section>
+      {restoring && <RestoreDialog {...restoring} onClose={() => setRestoring(null)} onRestored={onRestored} />}
     </Modal>
   );
 }

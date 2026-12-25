@@ -1,0 +1,97 @@
+import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+import type { ExcalidrawElement, ExcalidrawImageElement } from "@excalidraw/excalidraw/element/types";
+import { GEOMETRY } from "../draw/geometry";
+import { buildDynamic } from "../geo/templates";
+import { graphExpressions } from "../graph/fromLatex";
+import { engineOf, getFrozenGraph, getGraphData, thawGraph } from "../graph/graphs";
+import { holdsMatrix } from "../linalg/input";
+import { getMathData, type EquationValue } from "../math/insertEquation";
+import { selectedFigure } from "../probability/materialize";
+import type { ToolId } from "../profiles/profiles";
+import { getSimData } from "../sim/simElement";
+import type { BoardActions, FigureSource } from "./boardActions";
+import { isEditable } from "./boardItems";
+import type { ContextAction } from "./ContextBar";
+import { getPhotoData, setPhotoColors } from "./photoActions";
+import { hasPanel } from "./ToolHost";
+
+/** What the board does when an action is chosen. */
+interface Handlers {
+  edit: (el: ExcalidrawImageElement) => void;
+  nextLine: (initial: Partial<EquationValue>) => void;
+  save: (el: ExcalidrawElement) => void;
+  graph: (latex: string) => void;
+  tool: (id: ToolId) => void;
+  simulation: BoardActions["simulation"];
+  editFigure: (groupId: string, source: FigureSource) => void;
+  editGraph: (id: string) => void;
+  editSim: (el: ExcalidrawElement) => void;
+}
+
+const canGraph = (latex: string) => {
+  try {
+    return graphExpressions(latex).length > 0;
+  } catch {
+    return false;
+  }
+};
+
+/** Floating actions for the selected item. */
+export function contextActions(api: ExcalidrawImperativeAPI, el: ExcalidrawElement, on: Handlers): ContextAction[] {
+  if (isEditable(el)) {
+    const actions: ContextAction[] = [
+      { id: "edit", label: "ערוך", icon: "edit", title: "עריכה (Enter או לחיצה כפולה)", onSelect: () => on.edit(el) },
+    ];
+    const math = getMathData(el);
+    if (math) {
+      const { latex, fontSize, color } = math;
+      if (canGraph(latex)) actions.push({ id: "graph", label: "הצג בגרף", icon: "graph", title: "מוסיף לגרף שעל המסך, או פותח גרף חדש", onSelect: () => on.graph(latex) });
+      if (holdsMatrix(latex)) actions.push({ id: "reduce", label: "פתח בדירוג", icon: "matrix", title: "דירוג, פתרון המערכת וחקירת פרמטר, צעד אחר צעד", onSelect: () => on.tool("rowreduce") });
+      actions.push({
+        id: "next",
+        label: "שורה הבאה",
+        icon: "nextLine",
+        title: "פותח את אותו ביטוי כשורה חדשה מתחת",
+        onSelect: () => on.nextLine({ latex, fontSize, color }),
+      });
+    }
+    actions.push({ id: "save", label: "שמור לספרייה", icon: "star", title: "שומר לשימוש בשיעורים אחרים", onSelect: () => on.save(el) });
+    return actions;
+  }
+  const figure = selectedFigure(api);
+  if (figure && (figure.data.tool === "prob" || hasPanel(figure.data.tool))) {
+    const actions: ContextAction[] = [{ id: "figure", label: "ערוך ציור", icon: "edit", title: "פותח את הכלי עם הנתונים של הציור הזה", onSelect: () => on.editFigure(figure.groupId, figure.data) }];
+    const config = figure.data.config;
+    const template = figure.data.tool === "geometry" ? GEOMETRY.find((g) => g.id === config["geometry.id"]) : undefined;
+    if (template)
+      actions.push({
+        id: "dynamic",
+        label: "פתח כדינמי",
+        icon: "play",
+        title: "מוסיף ליד הציור עותק שאפשר לגרור את הנקודות שלו",
+        onSelect: () => on.simulation("geo", { doc: JSON.stringify(buildDynamic(template.id, String(config["geometry.letters"] ?? ""), template.letters)) }),
+      });
+    return actions;
+  }
+  const graph = getGraphData(el);
+  if (graph && engineOf(graph) === "desmos" && graph.app === "graphing")
+    return [{ id: "functions", label: "ערוך פונקציות", icon: "edit", title: "רשימת הפונקציות והמחוונים של הגרף, בעברית", onSelect: () => on.editGraph(el.id) }];
+  if (getFrozenGraph(el))
+    return [{ id: "thaw", label: "חזור לגרף חי", icon: "graph", title: "מה שציירת נשאר בלוח, מתחת לגרף", onSelect: () => thawGraph(api, el) }];
+  if (getSimData(el)?.state?.latex !== undefined)
+    return [{ id: "sim", label: "החלף פונקציה", icon: "edit", title: "פונקציה אחרת או קטע אחר, באותה הדמיה", onSelect: () => on.editSim(el) }];
+  const photo = getPhotoData(el);
+  if (photo) {
+    const toOriginal = photo.colors === "board";
+    return [
+      {
+        id: "colors",
+        icon: "image",
+        label: toOriginal ? "הצג בצבעי המקור" : "התאם לרקע כהה",
+        title: "ההבדל נראה רק בצבעים כהים",
+        onSelect: () => void setPhotoColors(api, el as ExcalidrawElement as ExcalidrawImageElement, toOriginal ? "original" : "board"),
+      },
+    ];
+  }
+  return [];
+}

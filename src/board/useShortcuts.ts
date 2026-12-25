@@ -1,0 +1,98 @@
+import { useEffect, useRef } from "react";
+import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+import type { ExcalidrawImageElement } from "@excalidraw/excalidraw/element/types";
+import { dialogOpen, isEditable, isTypingTarget } from "./boardItems";
+import { singleSelected } from "./sceneUtils";
+
+interface Handlers {
+  search: () => void;
+  present: () => void;
+  help: () => void;
+  /** Only while presenting. */
+  turnPage: ((delta: -1 | 1) => void) | null;
+  equation: () => void;
+  paragraph: () => void;
+  probability: () => void;
+  investigate: () => void;
+  graph: (app: "graphing" | "3d") => void;
+  marker: () => void;
+  edit: (el: ExcalidrawImageElement) => void;
+}
+
+/** The keyboard shortcuts of the board. They are listed for the teacher in ShortcutsDialog. */
+export function useShortcuts(api: ExcalidrawImperativeAPI | null, handlers: Handlers) {
+  const latest = useRef({ api, on: handlers });
+  latest.current = { api, on: handlers };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const { api, on } = latest.current;
+      const handled = () => {
+        e.preventDefault();
+        e.stopPropagation(); // Excalidraw has its own meaning for some of these keys
+      };
+      if (dialogOpen()) return;
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.code === "KeyK") {
+        // Excalidraw uses Ctrl+K for links; here it searches the library
+        handled();
+        on.search();
+        return;
+      }
+      if (e.altKey && !e.shiftKey && !e.ctrlKey && !e.metaKey && e.code === "KeyC") {
+        // also while a field of a tool has the focus
+        handled();
+        on.present();
+        return;
+      }
+      if (isTypingTarget(e.target) || e.ctrlKey || e.metaKey) return;
+      if (!api) return;
+      if (api.getAppState().editingTextElement) return;
+      const k = e.key.toLowerCase();
+      if (e.key === "?") {
+        handled();
+        on.help();
+        return;
+      }
+      if (on.turnPage && (e.key === "PageDown" || e.key === "PageUp")) {
+        handled();
+        on.turnPage(e.key === "PageDown" ? 1 : -1);
+        return;
+      }
+      if (e.target instanceof Element && e.target.closest(".sim-body")) return; // moving a point with the arrows
+      if (e.altKey && (e.key === "=" || e.code === "Equal")) {
+        // same shortcut as Word's "insert equation"
+        handled();
+        on.equation();
+      } else if (e.altKey && (k === "t" || e.code === "KeyT")) {
+        handled();
+        on.paragraph();
+      } else if (e.altKey && (k === "p" || e.code === "KeyP")) {
+        handled();
+        on.probability();
+      } else if (e.altKey && (k === "i" || e.code === "KeyI")) {
+        handled();
+        on.investigate();
+      } else if (e.altKey && (e.key === "3" || e.code === "Digit3")) {
+        handled();
+        on.graph("3d");
+      } else if (e.altKey && (k === "g" || e.code === "KeyG")) {
+        handled();
+        on.graph("graphing");
+      } else if (!e.altKey && (k === "m" || e.code === "KeyM")) {
+        handled();
+        on.equation();
+      } else if (!e.altKey && (k === "u" || e.code === "KeyU")) {
+        handled();
+        on.marker();
+      } else if (e.key === "Enter") {
+        // Excalidraw would start cropping the image
+        const el = singleSelected(api);
+        if (!isEditable(el)) return;
+        handled();
+        on.edit(el);
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
+}

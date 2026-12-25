@@ -1,10 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  CaptureUpdateAction,
   Excalidraw,
-  FONT_FAMILY,
   MainMenu,
-  WelcomeScreen,
   hashElementsVersion,
 } from "@excalidraw/excalidraw";
 import type {
@@ -17,7 +14,6 @@ import type {
   ExcalidrawElement,
   ExcalidrawImageElement,
 } from "@excalidraw/excalidraw/element/types";
-import "@excalidraw/excalidraw/index.css";
 import "./excalidrawSetup";
 
 import {
@@ -36,7 +32,7 @@ import {
   type Page,
   type Student,
 } from "../storage/db";
-import { DEFAULT_PROFILE, PROFILE_LIST, PROFILES, type ProfileId, type ToolId } from "../profiles/profiles";
+import { DEFAULT_PROFILE, PROFILES, type ProfileId, type ToolId } from "../profiles/profiles";
 import { SettingsDialog } from "../home/SettingsDialog";
 import { KnowledgePanel } from "../library/KnowledgePanel";
 import { SnippetDialog } from "../library/SnippetDialog";
@@ -45,16 +41,13 @@ import { loadSetting, saveSetting } from "../settings";
 import { toolGroups, TOOLS } from "./tools";
 import { PagesPanel } from "./PagesPanel";
 import { elementAtClientPoint, singleSelected } from "./sceneUtils";
-import { holdsMatrix } from "../linalg/input";
 import { EquationEditor, type SubmitMode } from "../math/EquationEditor";
-import { EQUATION_DEFAULTS, getMathData, isMathElement, upsertEquation, type EquationValue } from "../math/insertEquation";
-import { getParaData, isParaElement, PARA_DEFAULTS, upsertParagraph, type ParagraphValue } from "../para/insertParagraph";
+import { EQUATION_DEFAULTS, getMathData, upsertEquation, type EquationValue } from "../math/insertEquation";
+import { getParaData, PARA_DEFAULTS, upsertParagraph, type ParagraphValue } from "../para/insertParagraph";
 import { ParagraphEditor } from "../para/ParagraphEditor";
 import {
   insertGraph,
   installGgbBridge,
-  renderEmbeddable,
-  validateEmbeddable,
   getGraphData,
   onGraphFocus,
   onGraphFreeze,
@@ -63,118 +56,57 @@ import {
   visibleGraph,
   linkGraph,
   freezeGraph,
-  thawGraph,
-  getFrozenGraph,
   dockGraph,
   useDocked,
   flushGraphs,
   type GgbApp,
   changeGraph,
-  engineOf,
   readGraph,
   type GraphData,
 } from "../graph/graphs";
 import { ProbabilityDialog } from "../probability/ProbabilityDialog";
-import { insertDiagram, selectedFigure } from "../probability/materialize";
+import { insertDiagram } from "../probability/materialize";
 import { graphExpressions, mergeExpressions } from "../graph/fromLatex";
 import { listOf } from "../graph/list";
-import { GEOMETRY } from "../draw/geometry";
-import { buildDynamic } from "../geo/templates";
 import { restoreKept } from "../draw/ui";
-import { SIMS } from "../sim";
 import { fieldsOf } from "../sim/edit";
-import { getSimData, insertSim, installSims, isSimLink, renderSim, SimFocus, updateSim } from "../sim/simElement";
+import { getSimData, insertSim, installSims, SimFocus, updateSim } from "../sim/simElement";
 import { flushSims } from "../sim/store";
 import type { Skeleton } from "../probability/shapes";
 import { makeThumbnail } from "../export/snapshots";
 import { exportBoardPdf } from "../export/exportPdf";
 import { toggleTheme, useTheme } from "../theme/theme";
-import { ThemeSwitch } from "../theme/ThemeSwitch";
 import { askConfirm, askText, toast } from "../ui/dialogs";
-import { Icon, SigmaIcon } from "../ui/icons";
-import { Menu, type MenuItem, type MenuSection } from "../ui/Menu";
-import { ContextBar, type ContextAction } from "./ContextBar";
+import type { MenuItem, MenuSection } from "../ui/Menu";
+import { CARRIED_KEYS, DEFAULT_APP_STATE, HIGHLIGHTER } from "./boardDefaults";
+import { customKind, isEditable, isKnownEmbed, isTypingTarget, renderEmbed, simTitle } from "./boardItems";
+import { ContextBar } from "./ContextBar";
+import { contextActions } from "./contextActions";
+import { BoardWelcome } from "./BoardWelcome";
 import { PenBar } from "./PenBar";
+import { PresentBar } from "./PresentBar";
+import { TopBar, type SaveState } from "./TopBar";
+import { usePresenting } from "./usePresenting";
+import { useRightEdge } from "./useRightEdge";
+import { useShortcuts } from "./useShortcuts";
+import { useTeacherWindow } from "./useTeacherWindow";
 import type { BoardActions, FigureSource } from "./boardActions";
 import { hasPanel, ToolHost } from "./ToolHost";
 import { upsertSvg } from "./svgElement";
 import { DockedGraph } from "../graph/DockedGraph";
 import { GraphFocus } from "../graph/GraphFocus";
 import { ShortcutsDialog } from "./ShortcutsDialog";
-import { getPhotoData, insertPicture, newPhotos, setPhotoColors } from "./photoActions";
+import { insertPicture, newPhotos, setPhotoColors } from "./photoActions";
 import { PdfDialog } from "../pdf/PdfDialog";
-import { boardChannel, openTeacherWindow, type BoardState, type ToBoard, type ToTeacher } from "../teacher/channel";
-
-type SaveState = "saved" | "dirty" | "saving" | "error";
-
-/** Clean, "math notebook" defaults instead of Excalidraw's hand-drawn look. */
-const DEFAULT_APP_STATE: Partial<AppState> = {
-  viewBackgroundColor: "#ffffff",
-  currentItemRoughness: 0,
-  currentItemFontFamily: FONT_FAMILY.Nunito,
-  currentItemStrokeWidth: 2,
-  currentItemArrowType: "sharp",
-  currentItemRoundness: "sharp",
-  currentItemTextAlign: "right",
-  gridModeEnabled: true,
-  gridSize: 20,
-  gridStep: 5,
-};
-
-/** Tool settings carried over when switching pages. */
-const CARRIED_KEYS = [
-  "currentItemStrokeColor",
-  "currentItemBackgroundColor",
-  "currentItemStrokeWidth",
-  "currentItemStrokeStyle",
-  "currentItemFillStyle",
-  "currentItemFontSize",
-  "currentItemFontFamily",
-  "currentItemTextAlign",
-  "currentItemOpacity",
-  "currentItemRoughness",
-  "currentItemArrowType",
-  "currentItemRoundness",
-  "gridModeEnabled",
-  "objectsSnapModeEnabled",
-] as const satisfies readonly (keyof AppState)[];
-
-const HIGHLIGHTER = { currentItemStrokeColor: "#fab005", currentItemStrokeWidth: 4, currentItemOpacity: 40 };
+import { openTeacherWindow, type BoardState, type ToBoard } from "../teacher/channel";
 
 const SAVE_DELAY = 1000;
-
-/** Which of our own item types is this? They get the floating actions instead of Excalidraw's properties. */
-function customKind(el: ExcalidrawElement | null | undefined): "math" | "para" | "graph" | "sim" | "photo" | "picture" | null {
-  if (isMathElement(el)) return "math";
-  if (isParaElement(el)) return "para";
-  if (getGraphData(el)) return "graph";
-  if (getSimData(el)) return "sim";
-  if ((el?.customData as { kind?: string } | undefined)?.kind === "picture") return "picture";
-  return getPhotoData(el) ? "photo" : null;
-}
 
 /** What the editor under the board is working on. A new `key` starts a fresh editor. */
 type EditorState = { key: number; existing?: ExcalidrawImageElement } & (
   | { kind: "math"; initial?: Partial<EquationValue> }
   | { kind: "para"; initial?: Partial<ParagraphValue> }
 );
-
-/** Graphs and simulations are both live items inside the board. */
-const isKnownEmbed = (link: string) => isSimLink(link) || validateEmbeddable(link);
-const renderEmbed: typeof renderEmbeddable = (el, appState) => renderSim(el, appState) ?? renderEmbeddable(el, appState);
-
-const simTitle = (api: ExcalidrawImperativeAPI | null, id: string) => {
-  const data = getSimData(api?.getSceneElements().find((el) => el.id === id));
-  return data ? SIMS[data.sim].title : "הדמיה";
-};
-
-const canGraph = (latex: string) => {
-  try {
-    return graphExpressions(latex).length > 0;
-  } catch {
-    return false;
-  }
-};
 
 /** A tool that is open beside the board. `replace` is the item it was opened from: a group of a figure, or a simulation. */
 interface OpenTool {
@@ -186,15 +118,7 @@ interface OpenTool {
   linked?: string;
 }
 
-const isEditable = (el: ExcalidrawElement | null | undefined): el is ExcalidrawImageElement => isMathElement(el) || isParaElement(el);
-
-const dialogOpen = () => document.querySelector(".modal, .dropdown, .graph-focus") !== null;
-
-const isTypingTarget = (t: EventTarget | null) =>
-  t instanceof HTMLElement &&
-  (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT", "MATH-FIELD"].includes(t.tagName));
-
-export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (studentId?: string) => void }) {
+export function BoardScreen({ boardId, onExit, onRestored }: { boardId: string; onExit: (studentId?: string) => void; onRestored: () => void }) {
   const [meta, setMeta] = useState<BoardMeta | null>(null);
   const [student, setStudent] = useState<Student | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -225,9 +149,7 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
   const [pdfOpen, setPdfOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const theme = useTheme();
-  const [presenting, setPresenting] = useState(false);
-  /** The knowledge panel while presenting. It starts closed, whatever it was before. */
-  const [presentPanel, setPresentPanel] = useState(false);
+  const { presenting, presentPanel, setPresentPanel, togglePresenting, shownTool } = usePresenting(tool);
   const [exporting, setExporting] = useState(false);
 
   const lastHashRef = useRef<number | null>(null);
@@ -554,83 +476,7 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
     setTool({ id: "graphs", key: Date.now(), replace: id });
   };
 
-  /** Floating actions for the selected item. */
-  const contextActions = (el: ExcalidrawElement): ContextAction[] => {
-    if (!api) return [];
-    if (isEditable(el)) {
-      const actions: ContextAction[] = [
-        { id: "edit", label: "ערוך", icon: "edit", title: "עריכה (Enter או לחיצה כפולה)", onSelect: () => openEditorFor(el) },
-      ];
-      const math = getMathData(el);
-      if (math) {
-        const { latex, fontSize, color } = math;
-        if (canGraph(latex)) actions.push({ id: "graph", label: "הצג בגרף", icon: "graph", title: "מוסיף לגרף שעל המסך, או פותח גרף חדש", onSelect: () => showInGraph(latex) });
-        if (holdsMatrix(latex)) actions.push({ id: "reduce", label: "פתח בדירוג", icon: "matrix", title: "דירוג, פתרון המערכת וחקירת פרמטר, צעד אחר צעד", onSelect: () => openTool("rowreduce") });
-        actions.push({
-          id: "next",
-          label: "שורה הבאה",
-          icon: "nextLine",
-          title: "פותח את אותו ביטוי כשורה חדשה מתחת",
-          onSelect: () => openEquationEditor({ latex, fontSize, color }),
-        });
-      }
-      actions.push({ id: "save", label: "שמור לספרייה", icon: "star", title: "שומר לשימוש בשיעורים אחרים", onSelect: () => saveToLibrary(el) });
-      return actions;
-    }
-    const figure = selectedFigure(api);
-    if (figure && (figure.data.tool === "prob" || hasPanel(figure.data.tool))) {
-      const actions: ContextAction[] = [{ id: "figure", label: "ערוך ציור", icon: "edit", title: "פותח את הכלי עם הנתונים של הציור הזה", onSelect: () => editFigure(figure.groupId, figure.data) }];
-      const config = figure.data.config;
-      const template = figure.data.tool === "geometry" ? GEOMETRY.find((g) => g.id === config["geometry.id"]) : undefined;
-      if (template)
-        actions.push({
-          id: "dynamic",
-          label: "פתח כדינמי",
-          icon: "play",
-          title: "מוסיף ליד הציור עותק שאפשר לגרור את הנקודות שלו",
-          onSelect: () => boardActions.simulation("geo", { doc: JSON.stringify(buildDynamic(template.id, String(config["geometry.letters"] ?? ""), template.letters)) }),
-        });
-      return actions;
-    }
-    const graph = getGraphData(el);
-    if (graph && engineOf(graph) === "desmos" && graph.app === "graphing")
-      return [{ id: "functions", label: "ערוך פונקציות", icon: "edit", title: "רשימת הפונקציות והמחוונים של הגרף, בעברית", onSelect: () => editGraph(el.id) }];
-    if (getFrozenGraph(el))
-      return [{ id: "thaw", label: "חזור לגרף חי", icon: "graph", title: "מה שציירת נשאר בלוח, מתחת לגרף", onSelect: () => thawGraph(api, el) }];
-    if (getSimData(el)?.state?.latex !== undefined)
-      return [{ id: "sim", label: "החלף פונקציה", icon: "edit", title: "פונקציה אחרת או קטע אחר, באותה הדמיה", onSelect: () => editSim(el) }];
-    const photo = getPhotoData(el);
-    if (photo) {
-      const toOriginal = photo.colors === "board";
-      return [
-        {
-          id: "colors",
-          icon: "image",
-          label: toOriginal ? "הצג בצבעי המקור" : "התאם לרקע כהה",
-          title: "ההבדל נראה רק בצבעים כהים",
-          onSelect: () => void setPhotoColors(api, el as ExcalidrawElement as ExcalidrawImageElement, toOriginal ? "original" : "board"),
-        },
-      ];
-    }
-    return [];
-  };
-
-  // Excalidraw keeps the left edge in place when the canvas changes width. Hebrew work starts on the right,
-  // so when the side panel opens the content has to stay fixed to the right edge.
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!api || !canvas) return;
-    let width = contentRef.current?.pages[pageIndexRef.current]?.view?.width ?? canvas.clientWidth;
-    const observer = new ResizeObserver(() => {
-      const delta = canvas.clientWidth - width;
-      if (!delta || !canvas.clientWidth) return;
-      width = canvas.clientWidth;
-      const s = api.getAppState();
-      api.updateScene({ appState: { scrollX: s.scrollX + delta / s.zoom.value }, captureUpdate: CaptureUpdateAction.NEVER });
-    });
-    observer.observe(canvas);
-    return () => observer.disconnect();
-  }, [api]);
+  useRightEdge(api, canvasRef, () => contentRef.current?.pages[pageIndexRef.current]?.view?.width);
 
   // ---------- knowledge panel ----------
   const refreshSnippets = useCallback(async () => setSnippets(await listSnippets()), []);
@@ -688,8 +534,6 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
       setTool({ id, key: Date.now(), selected: getMathData(el)?.latex });
     }
   };
-  const openToolRef = useRef(openTool);
-  openToolRef.current = openTool;
 
   const closeTool = () => {
     setTool(null);
@@ -737,7 +581,6 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
     : boardActions;
 
   // ---------- teacher window ----------
-  const channelRef = useRef<BroadcastChannel | null>(null);
   const boardState: BoardState = {
     title: meta?.title ?? "",
     profileId: meta?.profile ?? student?.profile ?? DEFAULT_PROFILE,
@@ -746,11 +589,8 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
     page: pageIndex + 1,
     pageCount: pages.length,
   };
-  const ready = meta !== null && pages.length > 0;
-  const sendState = () => ready && channelRef.current?.postMessage({ type: "state", state: boardState } satisfies ToTeacher);
   const onTeacher = (message: ToBoard) => {
     if (message.type === "hello") {
-      sendState();
       setPanelOpen(false); // the teacher window has its own panel, so the student gets a bigger board
     } else if (message.type === "bye") setPanelOpen(loadSetting("panelOpen"));
     else if (message.type === "do") (boardActions[message.action] as (...args: unknown[]) => void)(...message.args);
@@ -759,21 +599,7 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
     else if (message.type === "tool") openTool(message.id);
     else if (student) void db.students.get(student.id).then((s) => s && setStudent(s));
   };
-  const onTeacherRef = useRef(onTeacher);
-  onTeacherRef.current = onTeacher;
-  useEffect(() => {
-    const channel = boardChannel(boardId);
-    channelRef.current = channel;
-    channel.onmessage = (e: MessageEvent<ToBoard>) => onTeacherRef.current(e.data);
-    const closed = () => channel.postMessage({ type: "closed" } satisfies ToTeacher);
-    window.addEventListener("pagehide", closed);
-    return () => {
-      window.removeEventListener("pagehide", closed);
-      closed();
-      channel.close();
-    };
-  }, [boardId]);
-  useEffect(() => void sendState(), [ready, ...Object.values(boardState)]);
+  useTeacherWindow(boardId, meta && pages.length > 0 ? boardState : null, onTeacher);
 
   const showTeacherWindow = () => {
     if (!openTeacherWindow(boardId)) toast("הדפדפן חסם את החלון. אפשר לאשר חלונות קופצים לאתר הזה ולנסות שוב.", "error");
@@ -793,101 +619,28 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
     openEditorFor(el);
   };
 
-  // keyboard shortcuts
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (dialogOpen()) return;
-      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.code === "KeyK") {
-        // Excalidraw uses Ctrl+K for links; here it searches the library
-        e.preventDefault();
-        e.stopPropagation();
-        setTool(null);
-        (presenting ? setPresentPanel : setPanelOpen)(true);
-        setFocusSearch(Date.now());
-        return;
-      }
-      if (isTypingTarget(e.target) || e.ctrlKey || e.metaKey) return;
-      const api = apiRef.current;
-      if (!api) return;
-      if (api.getAppState().editingTextElement) return;
-      const k = e.key.toLowerCase();
-      const handled = () => {
-        e.preventDefault();
-        e.stopPropagation(); // Excalidraw has its own meaning for some of these keys
-      };
-      if (e.key === "?") {
-        handled();
-        setShortcutsOpen(true);
-        return;
-      }
-      if (presenting && (e.key === "PageDown" || e.key === "PageUp")) {
-        handled();
-        const next = pageIndexRef.current + (e.key === "PageDown" ? 1 : -1);
-        if (next >= 0 && next < (contentRef.current?.pages.length ?? 0)) void switchToPage(next);
-        return;
-      }
-      if (e.target instanceof Element && e.target.closest(".sim-body")) return; // moving a point with the arrows
-      if (e.altKey && (e.key === "=" || e.code === "Equal")) {
-        // same shortcut as Word's "insert equation"
-        handled();
-        openEquationEditor();
-      } else if (e.altKey && (k === "t" || e.code === "KeyT")) {
-        handled();
-        openParagraphEditor();
-      } else if (e.altKey && (k === "p" || e.code === "KeyP")) {
-        handled();
-        setProbDialog({});
-      } else if (e.altKey && (k === "i" || e.code === "KeyI")) {
-        handled();
-        openToolRef.current("investigate");
-      } else if (e.altKey && (e.key === "3" || e.code === "Digit3")) {
-        handled();
-        insertGraph(api, "3d");
-      } else if (e.altKey && (k === "g" || e.code === "KeyG")) {
-        handled();
-        insertGraph(api, "graphing");
-      } else if (!e.altKey && (k === "m" || e.code === "KeyM")) {
-        handled();
-        openEquationEditor();
-      } else if (!e.altKey && (k === "u" || e.code === "KeyU")) {
-        handled();
-        activateHighlighter();
-      } else if (e.key === "Enter") {
-        // Excalidraw would start cropping the image
-        const el = singleSelected(api);
-        if (!isEditable(el)) return;
-        handled();
-        openEditorFor(el);
-      }
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [api, presenting, switchToPage, openEquationEditor, openParagraphEditor, openEditorFor]);
-
-  // ---------- presentation mode ----------
-  const togglePresenting = async () => {
-    if (!presenting) {
-      setPresenting(true);
-      setPresentPanel(false);
-      setTool(null);
-      try {
-        await document.documentElement.requestFullscreen();
-      } catch {
-        // fullscreen not allowed — presentation mode still hides the UI
-      }
-    } else {
-      setPresenting(false);
-      if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
-    }
-  };
-  useEffect(() => {
-    const onFs = () => {
-      if (!document.fullscreenElement) setPresenting(false);
-    };
-    document.addEventListener("fullscreenchange", onFs);
-    return () => document.removeEventListener("fullscreenchange", onFs);
-  }, []);
+  useShortcuts(api, {
+    search: () => {
+      if (shownTool) setTool(null);
+      (presenting ? setPresentPanel : setPanelOpen)(true);
+      setFocusSearch(Date.now());
+    },
+    present: () => void togglePresenting(false),
+    help: () => setShortcutsOpen(true),
+    turnPage: presenting
+      ? (delta) => {
+          const next = pageIndexRef.current + delta;
+          if (next >= 0 && next < (contentRef.current?.pages.length ?? 0)) void switchToPage(next);
+        }
+      : null,
+    equation: () => openEquationEditor(),
+    paragraph: () => openParagraphEditor(),
+    probability: () => setProbDialog({}),
+    investigate: () => openTool("investigate"),
+    graph: addGraph,
+    marker: activateHighlighter,
+    edit: openEditorFor,
+  });
 
   // ---------- meta ----------
   const renameBoard = async (title: string) => {
@@ -904,6 +657,13 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
     await updateBoardMeta(meta.id, { profile: id });
   };
 
+  /** The restored lesson may be this one: load it again, and don't save the old scene over it. */
+  const afterRestore = () => {
+    window.clearTimeout(saveTimerRef.current);
+    contentRef.current = null;
+    onRestored();
+  };
+
   const exit = async () => {
     await saveNow();
     onExit(meta?.studentId);
@@ -914,7 +674,7 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
     setExporting(true);
     try {
       await saveNow();
-      await exportBoardPdf(meta.title, contentRef.current);
+      await exportBoardPdf(meta, contentRef.current);
     } catch (e) {
       toast((e as Error).message, "error");
     } finally {
@@ -946,9 +706,11 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
     }),
   }));
   const toggleKnowledge = () => {
-    if (tool) setTool(null);
-    showPanel(tool ? true : !panelShown);
+    if (shownTool) setTool(null);
+    showPanel(shownTool ? true : !panelShown);
   };
+
+  const knowledgeShown = !shownTool && panelShown;
 
   // ---------- render ----------
   const page = pages[pageIndex];
@@ -985,82 +747,32 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
   return (
     <div className={`board-screen ${presenting ? "presenting" : ""}`}>
       {!presenting && (
-        <header className="topbar">
-          <div className="topbar-group">
-            <button className="icon-btn" onClick={exit} title={student ? `חזרה אל ${student.name}` : "חזרה למסך הבית"} aria-label="חזרה"><Icon name="back" /></button>
-            <input
-              className="title-input"
-              defaultValue={meta.title}
-              key={meta.title}
-              onBlur={(e) => renameBoard(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
-              aria-label="שם השיעור"
-            />
-            <Menu
-              title="פרופיל השיעור"
-              className="chip chip-menu"
-              button={[student?.name, PROFILES[profileId].short].filter(Boolean).join(" · ")}
-              sections={[
-                {
-                  title: "פרופיל לשיעור הזה בלבד",
-                  items: PROFILE_LIST.map((p) => ({ id: p.id, label: p.title, icon: p.id === profileId ? "check" : "book", onSelect: () => void setLessonProfile(p.id) })),
-                },
-              ]}
-            />
-            {meta.isTemplate && <span className="template-badge">תבנית</span>}
-            <SaveIndicator state={saveState} />
-          </div>
-
-          <div className="topbar-group tools">
-            <button className="tool-btn" onClick={() => openEquationEditor()} title="משוואה (M)">
-              <SigmaIcon /> <span className="tool-label">משוואה</span>
-            </button>
-            <button className="tool-btn" onClick={() => openParagraphEditor()} title="פסקה עם נוסחאות (Alt+T)">
-              <Icon name="text" /> <span className="tool-label">פסקה</span>
-            </button>
-            <Menu
-              title="גרף (Alt+G)"
-              button={<><Icon name="graph" /> <span className="tool-label">גרף</span></>}
-              sections={[{ items: graphItems }]}
-            />
-            <Menu
-              title="כלים"
-              button={<><Icon name="tools" /> <span className="tool-label">כלים</span></>}
-              wide
-              search="חיפוש כלי"
-              sections={toolSections}
-            />
-          </div>
-
-          <div className="topbar-group end">
-            <button className={`tool-btn ${panelOpen && !tool ? "on" : ""}`} aria-pressed={panelOpen && !tool} onClick={toggleKnowledge} title="נוסחאות, משפטים ושיטות (Ctrl+K)">
-              <Icon name="book" /> <span className="tool-label">ידע</span>
-            </button>
-            <ThemeSwitch />
-            <Menu
-              title="עוד פעולות"
-              className="icon-btn"
-              button={<Icon name="more" />}
-              sections={[
-                {
-                  items: [
-                    { id: "import", icon: "upload", label: "ייבא שאלה מ-PDF", description: "סימון שאלה מתוך קובץ במחשב", onSelect: () => setPdfOpen(true) },
-                    ...(loadSetting("teacherWindow") ? [{ id: "teacher", icon: "window" as const, label: "פתח חלון מורה", description: "פאנל, תשובות והערות. ב-Zoom משתפים רק את חלון הלוח", onSelect: showTeacherWindow }] : []),
-                    { id: "pdf", icon: "download", label: exporting ? "מייצא…" : "הורד PDF", description: "כל העמודים, על רקע לבן", disabled: exporting, onSelect: exportPdf },
-                    ...(meta.isTemplate ? [] : [{ id: "tpl", icon: "star" as const, label: "שמור כתבנית", description: "עותק לשימוש חוזר", onSelect: saveTemplate }]),
-                  ],
-                },
-                { items: [{ id: "settings", icon: "settings", label: "הגדרות", onSelect: () => setSettingsOpen(true) }, { id: "keys", icon: "keyboard", label: "קיצורי מקלדת", shortcut: "?", onSelect: () => setShortcutsOpen(true) }] },
-              ]}
-            />
-            <button className="btn primary" onClick={togglePresenting} title="מסך מלא בלי סרגלים, לשיתוף מסך">
-              <Icon name="present" /> <span className="tool-label">הצג</span>
-            </button>
-          </div>
-        </header>
+        <TopBar
+          meta={meta}
+          student={student}
+          profileId={profileId}
+          saveState={saveState}
+          exporting={exporting}
+          knowledgeOpen={panelOpen && !tool}
+          graphItems={graphItems}
+          toolSections={toolSections}
+          onExit={() => void exit()}
+          onRename={(title) => void renameBoard(title)}
+          onProfile={(id) => void setLessonProfile(id)}
+          onEquation={() => openEquationEditor()}
+          onParagraph={() => openParagraphEditor()}
+          onKnowledge={toggleKnowledge}
+          onPdf={() => void exportPdf()}
+          onImport={() => setPdfOpen(true)}
+          onTeacher={showTeacherWindow}
+          onTemplate={() => void saveTemplate()}
+          onSettings={() => setSettingsOpen(true)}
+          onShortcuts={() => setShortcutsOpen(true)}
+          onPresent={() => void togglePresenting(true)}
+        />
       )}
 
-      <div className={`board-body ${docked ? (tool ? "split with-tool" : "split") : ""}`}>
+      <div className={`board-body ${docked ? (shownTool ? "split with-tool" : "split") : ""}`}>
         {!presenting && (
           <PagesPanel
             pages={pages}
@@ -1073,7 +785,7 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
           />
         )}
         <div className="canvas-column">
-        <div className="canvas-wrap" ref={canvasRef} data-selected={selectedKind ?? (tool ? "tool" : undefined)} onDoubleClickCapture={onDoubleClickCapture}>
+        <div className="canvas-wrap" ref={canvasRef} data-selected={selectedKind ?? (shownTool ? "tool" : undefined)} onDoubleClickCapture={onDoubleClickCapture}>
           <Excalidraw
             key={page.id}
             excalidrawAPI={setApi}
@@ -1089,28 +801,7 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
               canvasActions: { loadScene: false, saveToActiveFile: false, export: false },
             }}
           >
-            <WelcomeScreen>
-              <WelcomeScreen.Center>
-                <WelcomeScreen.Center.Heading>מה נוסיף לעמוד?</WelcomeScreen.Center.Heading>
-                <WelcomeScreen.Center.Menu>
-                  <WelcomeScreen.Center.MenuItem onSelect={() => openEquationEditor()} shortcut="M" icon={<SigmaIcon />}>
-                    משוואה
-                  </WelcomeScreen.Center.MenuItem>
-                  <WelcomeScreen.Center.MenuItem onSelect={() => openParagraphEditor()} shortcut="Alt+T" icon={<Icon name="text" />}>
-                    פסקה עם נוסחאות
-                  </WelcomeScreen.Center.MenuItem>
-                  <WelcomeScreen.Center.MenuItem onSelect={() => addGraph("graphing")} shortcut="Alt+G" icon={<Icon name="graph" />}>
-                    גרף ומערכת צירים
-                  </WelcomeScreen.Center.MenuItem>
-                  <WelcomeScreen.Center.MenuItem onSelect={() => addGraph("3d")} shortcut="Alt+3" icon={<Icon name="cube" />}>
-                    גרף תלת-ממדי
-                  </WelcomeScreen.Center.MenuItem>
-                  <WelcomeScreen.Center.MenuItem onSelect={() => setProbDialog({})} shortcut="Alt+P" icon={<Icon name="tree" />}>
-                    עץ הסתברויות, דיאגרמת ון וטבלה
-                  </WelcomeScreen.Center.MenuItem>
-                </WelcomeScreen.Center.Menu>
-              </WelcomeScreen.Center>
-            </WelcomeScreen>
+            <BoardWelcome onEquation={() => openEquationEditor()} onParagraph={() => openParagraphEditor()} onGraph={addGraph} onProbability={() => setProbDialog({})} />
             <MainMenu>
               <MainMenu.DefaultItems.SaveAsImage />
               <MainMenu.DefaultItems.ClearCanvas />
@@ -1118,7 +809,24 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
               <MainMenu.Item onSelect={toggleTheme}>החלף בין כהה לבהיר</MainMenu.Item>
             </MainMenu>
           </Excalidraw>
-          {api && <ContextBar api={api} actionsFor={contextActions} />}
+          {api && (
+            <ContextBar
+              api={api}
+              actionsFor={(el) =>
+                contextActions(api, el, {
+                  edit: openEditorFor,
+                  nextLine: openEquationEditor,
+                  save: saveToLibrary,
+                  graph: showInGraph,
+                  tool: openTool,
+                  simulation: boardActions.simulation,
+                  editFigure,
+                  editGraph,
+                  editSim,
+                })
+              }
+            />
+          )}
           <PenBar
             api={api}
             onSelect={() => api?.setActiveTool({ type: "selection" })}
@@ -1128,19 +836,18 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
             onLaser={() => api?.setActiveTool({ type: "laser" })}
           >
             {presenting && (
-              <>
-                <span className="divider" />
-                <button className="icon-btn" onClick={() => openEquationEditor()} title="משוואה (M)" aria-label="משוואה"><SigmaIcon /></button>
-                <Menu title="גרף (Alt+G)" className="icon-btn" button={<Icon name="graph" />} sections={[{ items: graphItems }]} />
-                <Menu title="כלים" className={`icon-btn ${tool ? "on" : ""}`} button={<Icon name="tools" />} wide search="חיפוש כלי" sections={toolSections} />
-                <button className={`icon-btn ${panelShown && !tool ? "on" : ""}`} aria-pressed={panelShown && !tool} onClick={toggleKnowledge} title="נוסחאות, משפטים ושיטות (Ctrl+K)" aria-label="ידע"><Icon name="book" /></button>
-                <span className="divider" />
-                <button className="icon-btn" onClick={() => switchToPage(pageIndex - 1)} disabled={pageIndex === 0} title="עמוד קודם (PageUp)" aria-label="עמוד קודם"><Icon name="back" /></button>
-                <span className="page-indicator">{pageIndex + 1} מתוך {pages.length}</span>
-                <button className="icon-btn" onClick={() => switchToPage(pageIndex + 1)} disabled={pageIndex === pages.length - 1} title="עמוד הבא (PageDown)" aria-label="עמוד הבא"><Icon name="forward" /></button>
-                <span className="divider" />
-                <button className="btn small" onClick={togglePresenting}>סיים הצגה</button>
-              </>
+              <PresentBar
+                pageIndex={pageIndex}
+                pageCount={pages.length}
+                toolOpen={shownTool !== null}
+                knowledgeOpen={knowledgeShown}
+                graphItems={graphItems}
+                toolSections={toolSections}
+                onEquation={() => openEquationEditor()}
+                onKnowledge={toggleKnowledge}
+                onPage={(index) => void switchToPage(index)}
+                onStop={() => void togglePresenting(false)}
+              />
             )}
           </PenBar>
         </div>
@@ -1164,8 +871,13 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
         )}
         </div>
         {docked && dockedGraph && <DockedGraph id={docked} data={dockedGraph} onFreeze={() => void drawOnGraph(docked)} />}
-        {tool && <ToolHost linked={tool.linked} key={tool.key} id={tool.id} selected={tool.selected} editing={Boolean(tool.replace)} board={toolActions} onClose={closeTool} />}
-        {!tool && panelShown && (
+        {tool && (
+          <div style={{ display: shownTool ? "contents" : "none" }}>
+            <ToolHost linked={tool.linked} key={tool.key} id={tool.id} selected={tool.selected} editing={Boolean(tool.replace)} board={toolActions} onClose={closeTool} />
+          </div>
+        )}
+        {(knowledgeShown || (presenting && panelOpen && !tool)) && (
+          <div style={{ display: knowledgeShown ? "contents" : "none" }}>
           <KnowledgePanel
             profileId={profileId}
             student={student}
@@ -1180,6 +892,7 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
             onEditSnippet={(item) => setSnippetDialog({ item, isNew: false })}
             onDeleteSnippet={(item) => void removeSnippet(item)}
           />
+          </div>
         )}
       </div>
 
@@ -1197,7 +910,7 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
         />
       )}
 
-      {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
+      {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} onRestored={afterRestore} />}
       {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
       {focusSim && <SimFocus id={focusSim} title={simTitle(api, focusSim)} onClose={() => setFocusSim(null)} />}
       {focusGraph && <GraphFocus {...focusGraph} onClose={() => setFocusGraph(null)} />}
@@ -1214,9 +927,4 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
 
     </div>
   );
-}
-
-function SaveIndicator({ state }: { state: SaveState }) {
-  const text = { saved: "נשמר", dirty: "שומר…", saving: "שומר…", error: "השמירה נכשלה" }[state];
-  return <span className={`save-indicator ${state}`}>{text}</span>;
 }

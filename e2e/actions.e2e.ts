@@ -1,0 +1,105 @@
+import type { Page } from "@playwright/test";
+import { addPage, addParagraph, elementsOf, expect, newLesson, pick, test } from "./app";
+
+const TITLE = "שיעור בדיקה";
+const editor = (page: Page) => page.locator(".canvas-column textarea").last();
+const action = (page: Page, name: string) => page.locator(".context-bar").getByRole("button", { name });
+const kinds = async (page: Page) => (await elementsOf(page, TITLE)).map((e) => e.customData?.kind);
+
+async function addEquation(page: Page, latex: string) {
+  await page.keyboard.press("m");
+  await editor(page).fill(latex);
+  await page.locator(".canvas-column .btn.primary").last().click();
+  await expect(page.locator(".context-bar")).toBeVisible(); // the new item is selected
+}
+
+test("Enter and a double click open the selected item, and editing replaces it", async ({ page }) => {
+  await newLesson(page);
+  await addParagraph(page, "ראשון");
+  await page.keyboard.press("Enter");
+  await expect(editor(page)).toHaveValue("ראשון");
+  await expect(editor(page)).toBeFocused();
+  await page.waitForTimeout(200); // the editor puts the cursor at the end of the text
+  await editor(page).fill("שני");
+  await editor(page).press("Control+Enter");
+  const sources = async () => (await elementsOf(page, TITLE)).map((e) => e.customData?.source);
+  await expect.poll(sources).toEqual(["שני"]);
+
+  const bar = (await page.locator(".context-bar").boundingBox())!;
+  await page.mouse.dblclick(bar.x + bar.width / 2, bar.y - 30);
+  await expect(editor(page)).toHaveValue("שני");
+});
+
+test("the actions of an equation: next line, graph, reduction", async ({ page }) => {
+  await newLesson(page);
+  await addEquation(page, "y=x^2");
+  await action(page, "שורה הבאה").click();
+  await expect(editor(page)).toHaveValue("y=x^2");
+  await editor(page).press("Escape");
+  await expect(editor(page)).toBeHidden();
+  await action(page, "הצג בגרף").click();
+  await expect(page.frameLocator(".canvas-wrap iframe").locator("body")).toContainText("y=x^{2}");
+
+  await addPage(page);
+  await expect(page.locator(".canvas-wrap iframe")).toHaveCount(0);
+  await addEquation(page, "\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}");
+  await action(page, "פתח בדירוג").click();
+  await expect(page.locator(".tool-panel")).toContainText("דירוג מטריצות");
+});
+
+test("the keyboard shortcuts of the board", async ({ page }) => {
+  await newLesson(page);
+  await page.keyboard.press("Alt+i");
+  await expect(page.locator(".tool-panel")).toContainText("חוקר");
+  await page.locator(".tool-panel").getByRole("button", { name: "סגור את הכלי" }).click();
+  await page.keyboard.press("u");
+  await expect(page.getByRole("button", { name: "מרקר (U)" })).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Alt+p");
+  await expect(page.locator(".modal")).toBeVisible();
+  await page.keyboard.press("m"); // the board doesn't react behind a dialog
+  await page.keyboard.press("Escape");
+  await expect(editor(page)).toBeHidden();
+  await page.keyboard.press("Control+k");
+  await expect(page.locator(".library-panel input").first()).toBeFocused();
+  await page.locator(".canvas-wrap").click({ position: { x: 80, y: 700 } });
+  await page.keyboard.press("?");
+  await expect(page.getByRole("dialog", { name: "קיצורי מקלדת" })).toContainText("Alt+C");
+});
+
+test("a figure opens again in its tool and is replaced in place", async ({ page }) => {
+  await newLesson(page);
+  await pick(page, "כלים", "סרטוטי גאומטריה");
+  await page.locator(".tool-panel .btn.primary").first().click();
+  await expect.poll(async () => (await elementsOf(page, TITLE)).length).toBeGreaterThan(2);
+  const before = (await elementsOf(page, TITLE)).length;
+  await action(page, "ערוך ציור").click();
+  await page.locator(".tool-panel .btn.primary").first().click();
+  await page.waitForTimeout(1500);
+  expect((await elementsOf(page, TITLE)).length).toBe(before);
+});
+
+test("page keys work while presenting, and equations can still be added", async ({ page }) => {
+  await newLesson(page);
+  await addPage(page);
+  await page.keyboard.press("Alt+c");
+  await expect(page.locator(".page-indicator")).toHaveText("2 מתוך 2");
+  await page.keyboard.press("PageUp");
+  await expect(page.locator(".page-indicator")).toHaveText("1 מתוך 2");
+  await page.locator(".canvas-wrap").click({ position: { x: 200, y: 600 } });
+  await addEquation(page, "a=1");
+  await expect.poll(() => kinds(page)).toEqual(["math"]);
+});
+
+test("the teacher window adds to the board and closes with it", async ({ page, context }) => {
+  await page.addInitScript(() => localStorage.setItem("math-lessons:teacherWindow", "true"));
+  await newLesson(page);
+  const opened = context.waitForEvent("page");
+  await pick(page, "עוד פעולות", "פתח חלון מורה");
+  const teacher = await opened;
+  await expect(teacher.locator("body")).toContainText(TITLE);
+  await expect(page.locator(".library-panel")).toHaveCount(0);
+  await teacher.locator(".library-panel").getByRole("button", { name: /הוסף/ }).first().click();
+  await expect.poll(() => kinds(page)).toEqual(["math"]);
+  await teacher.close();
+  await expect(page.locator(".library-panel")).toBeVisible();
+});

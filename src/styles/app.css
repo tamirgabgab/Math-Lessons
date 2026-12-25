@@ -514,6 +514,8 @@ math-field { background: #fff !important; filter: var(--ink-filter); }
 
 .settings-dialog section { display: flex; flex-direction: column; gap: 10px; }
 .settings-dialog section + section { border-top: 1px solid var(--border); padding-top: 14px; }
+.restore-list { margin: 0; padding: 0 18px 0 0; display: flex; flex-direction: column; gap: 8px; }
+.restore-list .error-text { color: var(--danger); }
 .settings-dialog h3 { margin: 0; font-size: 14px; font-weight: 500; color: var(--muted); }
 .setting-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 4px 0; }
 .setting-row > div:first-child { display: flex; flex-direction: column; gap: 2px; }

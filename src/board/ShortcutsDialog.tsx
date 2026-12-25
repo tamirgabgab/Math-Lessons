@@ -37,6 +37,7 @@ const GROUPS: { title: string; items: [string, string][] }[] = [
   {
     title: "לוח ועמודים",
     items: [
+      ["Alt+C", "לוח נקי בלי סרגלים, ושוב כדי להחזיר הכול"],
       ["Enter", "עריכת הפריט המסומן"],
       ["Ctrl+Z", "ביטול פעולה"],
       ["Ctrl+D", "שכפול הפריט המסומן"],

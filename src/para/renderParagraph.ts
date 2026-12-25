@@ -9,7 +9,8 @@ export interface ParaRenderOptions {
   pixelScale?: number;
 }
 
-const FONT = `"Segoe UI", Rubik, Arial, sans-serif`;
+/** Fonts of the computer only: a picture can't load a web font such as Rubik, so measuring with one gives the wrong width and cuts the text. */
+const FONT = `"Segoe UI", Arial, sans-serif`;
 
 const CSS = `
 .p{direction:rtl;text-align:right;line-height:1.6;box-sizing:border-box;padding:2px}

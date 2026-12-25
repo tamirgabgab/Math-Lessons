@@ -5,6 +5,7 @@ import { currentIds } from "../library/aliases";
 import { upgradeSnippet, type OldSnippet } from "../library/legacy";
 import type { LibraryItem, TopicId } from "../library/types";
 import type { ProfileId } from "../profiles/profiles";
+import { BACKUP_VERSION, compare, compareSnippets, type BackupFile, type Comparison } from "./backupFile";
 
 export interface PageView {
   scrollX: number;
@@ -301,21 +302,10 @@ export const deleteSnippet = (id: string) => db.snippets.delete(id);
 
 // ---------- backup ----------
 
-interface BackupFile {
-  app: "math-lessons";
-  /** 1 had no students and snippets. 2 may hold library items in the old format. */
-  version: 1 | 2 | 3;
-  exportedAt: number;
-  boards: BoardMeta[];
-  contents: BoardContent[];
-  students?: Student[];
-  snippets?: (LibraryItem | OldSnippet)[];
-}
-
 export async function exportBackup(): Promise<Blob> {
   const backup: BackupFile = {
     app: "math-lessons",
-    version: 3,
+    version: BACKUP_VERSION,
     exportedAt: Date.now(),
     boards: await db.boards.toArray(),
     contents: await db.contents.toArray(),
@@ -325,19 +315,38 @@ export async function exportBackup(): Promise<Blob> {
   return new Blob([JSON.stringify(backup)], { type: "application/json" });
 }
 
-/** Restores boards from a backup file; existing boards with the same id are overwritten. */
-export async function importBackup(text: string): Promise<number> {
-  const data = JSON.parse(text) as BackupFile;
-  if (data.app !== "math-lessons" || !Array.isArray(data.boards) || !Array.isArray(data.contents)) {
-    throw new Error("הקובץ אינו קובץ גיבוי של לוח השיעורים");
-  }
-  await db.transaction("rw", db.boards, db.contents, db.students, db.snippets, async () => {
-    await db.students.bulkPut(data.students ?? []);
-    await db.snippets.bulkPut((data.snippets ?? []).map(upgradeSnippet));
-    const { students, links } = linkStudents(data.boards, await db.students.toArray());
+export interface RestorePlan {
+  boards: Comparison<BoardMeta>;
+  students: Comparison<Student>;
+  snippets: Comparison<LibraryItem>;
+}
+
+/** What restoring this backup would change on this computer. Writes nothing. */
+export async function planRestore(backup: BackupFile): Promise<RestorePlan> {
+  const [boards, students, snippets] = await Promise.all([db.boards.toArray(), db.students.toArray(), db.snippets.toArray()]);
+  return {
+    boards: compare(backup.boards, boards),
+    students: compare(backup.students, students),
+    snippets: compareSnippets(backup.snippets.map(upgradeSnippet), snippets),
+  };
+}
+
+/**
+ * Adds what the backup holds. A record that is newer on this computer is kept, unless `replaceNewer`.
+ * Returns the number of lessons and templates that were written.
+ */
+export async function restoreBackup(backup: BackupFile, { replaceNewer = false } = {}): Promise<number> {
+  return db.transaction("rw", db.boards, db.contents, db.students, db.snippets, async () => {
+    const plan = await planRestore(backup);
+    const chosen = <T>(c: Comparison<T>) => [...c.added, ...c.older, ...(replaceNewer ? c.newer : [])];
+    const boards = chosen(plan.boards);
+    const ids = new Set(boards.map((b) => b.id));
+    await db.students.bulkPut(chosen(plan.students));
+    await db.snippets.bulkPut(chosen(plan.snippets));
+    const { students, links } = linkStudents(boards, await db.students.toArray());
     await db.students.bulkAdd(students);
-    await db.boards.bulkPut(data.boards.map((b) => (links[b.id] ? { ...b, studentId: links[b.id] } : b)));
-    await db.contents.bulkPut(data.contents);
+    await db.boards.bulkPut(boards.map((b) => (links[b.id] ? { ...b, studentId: links[b.id] } : b)));
+    await db.contents.bulkPut(backup.contents.filter((c) => ids.has(c.id)));
+    return boards.length;
   });
-  return data.boards.length;
 }

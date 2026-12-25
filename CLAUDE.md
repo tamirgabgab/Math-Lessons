@@ -15,17 +15,19 @@ npm test               # vitest run (all unit tests)
 npx vitest run src/solve/solve.test.ts      # one test file
 npx vitest run -t "two-way table"           # tests matching a name
 npx tsc --noEmit -p .  # type-check only
+npm run e2e            # Playwright tests of the production build (run `npm run build` first)
 npm run deploy         # manual fallback: npx vercel --prod (needs an interactive Vercel login by the user)
 ```
 
 - `predev`/`prebuild` run `scripts/copy-assets.mjs`, which copies the MathLive and Excalidraw fonts, and the PDF.js decoders and fonts, from `node_modules` into `public/` (gitignored). The app needs them to work offline.
 - `start.bat` is the double-click launcher for the owner.
 - The port is fixed at 5173 on purpose. IndexedDB is per origin, including the port, so a different port means the lessons seem to "disappear".
+- `e2e/*.e2e.ts` are the browser tests, with a fake Desmos. They cover what the unit tests can't reach, mainly `BoardScreen`. GitHub Actions (`.github/workflows/ci.yml`) runs both kinds on every push.
 - Unit tests run in Node. Anything that imports `@excalidraw/excalidraw` at runtime fails under Vitest (JSON import error), so pure logic is kept in separate modules: `probability/{tree,venn,table,fraction,shapes}.ts`, `sim/*.ts`, `graph/{fromLatex,list,ready}.ts`, `geo/*.ts`, `draw/*.ts`, `investigate/*.ts`, `analysis/*.ts`, `stats/*.ts`, `linalg/*.ts`, `solve/{latexToGgb,ggbToLatex,quickSolve}.ts`, `para/{parse,slashInsert}.ts`, `board/{placement,photo}.ts`, `pdf/crop.ts`, `export/{pdfLayout,png}.ts`. `library/library.test.ts` renders every formula of the built-in content. `storage/db.test.ts` uses `fake-indexeddb`.
 
 ## Architecture
 
-**Routing and screens.** `App.tsx` is a tiny hash router: `#/board/<id>` shows `BoardScreen`, `#/student/<id>` shows `StudentPage`, `#/teacher/<board id>` shows `TeacherScreen`, anything else shows `HomeScreen` (students, lessons, templates). Backup/restore is in `SettingsDialog`.
+**Routing and screens.** `App.tsx` is a tiny hash router: `#/board/<id>` shows `BoardScreen`, `#/student/<id>` shows `StudentPage`, `#/teacher/<board id>` shows `TeacherScreen`, anything else shows `HomeScreen` (students, lessons, templates). The screens other than home are loaded lazily (`screen()`), and the board is fetched in the background right after the home screen shows. Nothing that the home screen imports may import Excalidraw or MathJax. Backup/restore is in `SettingsDialog`.
 
 **Storage (`storage/db.ts`, Dexie, schema version 3).** There are four tables:
 - `boards` holds light metadata for the library list.
@@ -35,13 +37,15 @@ npm run deploy         # manual fallback: npx vercel --prod (needs an interactiv
 
 Two released versions of the app both used schema number 2: the October 2026 site (no students, snippets sorted by course) and the U5 branch. Version 2 therefore declares the tables of both, and the version 3 upgrade must work from either one and from version 1: it creates students from the free-text names and converts old snippets (`library/legacy.ts`). `db.test.ts` covers all the starting points. Any further change needs version 4.
 
-Templates are boards with `isTemplate: true`. Backup and restore is a JSON dump of all tables (files of versions 1 and 2 still load, old snippets included). Per-browser preferences are in `settings.ts` (localStorage).
+Templates are boards with `isTemplate: true`. Backup and restore is a JSON dump of all tables (files of versions 1 and 2 still load, old snippets included). `backupFile.ts` (pure) checks a file and compares it with this computer; `RestoreDialog` shows the result, and a record that is newer here is replaced only when the teacher asks. Per-browser preferences are in `settings.ts` (localStorage).
 
 **Board (`board/BoardScreen.tsx`).**
+- `BoardScreen` holds the state, saving, pages and insertions. Around it: `TopBar`, `PresentBar` and `BoardWelcome` (what is shown), `useShortcuts`, `usePresenting`, `useRightEdge` and `useTeacherWindow` (behaviour), `contextActions.ts` (buttons of the selected item), `boardItems.ts` and `boardDefaults.ts`.
 - Each page is its own Excalidraw scene. The `<Excalidraw key={page.id}>` remounts on every page switch, so `initialData` is only read at mount.
 - Before switching, `saveNow()` copies the live scene into `contentRef`. The API is set to `null` while remounting so nothing reads the old scene.
 - Autosave is debounced from `onChange`, which compares `hashElementsVersion`.
 - Tool settings (`CARRIED_KEYS`) carry over between pages.
+- While presenting (the button: full screen, Alt+C: inside the window) an open tool and the knowledge panel stay mounted but hidden, so they come back as they were (`hiddenTool`).
 - `excalidrawSetup.ts` force-registers the `he-IL` locale. Excalidraw hides locales below 85% translated, and Hebrew is about 77%.
 
 **Custom element types** are plain Excalidraw elements, marked by `customData`:
@@ -99,10 +103,10 @@ Templates are boards with `isTemplate: true`. Backup and restore is a JSON dump 
 - `ggbToLatex` parses GeoGebra output (e.g. `{x = -2, x = 2}`, `1 / 3 x³ + c_{1}`) back into LaTeX.
 - `evalCommandCAS` returns `"?"` until Giac has loaded, which is why `getCas()` polls `1+1`.
 
-**PDF export (`export/exportPdf.ts`).** Each non-empty page becomes one A4 page through `exportToCanvas`. The Hebrew caption is drawn on a canvas and added as an image, because jsPDF can't render Hebrew without an embedded font.
+**PDF export (`export/exportPdf.ts`).** Each non-empty page is rendered once through `exportToCanvas`, and `splitOnA4` (`pdfLayout.ts`, pure) puts it on one A4 sheet, or cuts a long page between its items into several. The lesson, student and date are on the first sheet only. Hebrew text is drawn on a canvas and added as an image, because jsPDF can't render it without an embedded font.
 
 **PWA and deploy.**
-- `vite-plugin-pwa` (`vite.config.ts`) precaches the app shell but excludes the 13 MB Xiaolai CJK font.
+- `vite-plugin-pwa` (`vite.config.ts`) precaches the app shell, so that every tool works offline after one visit. It excludes the 13 MB Xiaolai CJK font and the chunks that only unused parts of Excalidraw need (Mermaid diagrams, other languages; `findUnusedChunks`).
 - `src/pwa.ts` captures `beforeinstallprompt` for the "Install app" button.
 - The GitHub repo is connected to the Vercel project `math-lessons`: a push to `main` goes live, other branches get previews. `vercel.json` and `.vercelignore` configure a Vite static deploy.
 - `base` is `"./"`, so the build also works under a sub-path. Files from `public/` are addressed with `import.meta.env.BASE_URL`, or with `assetUrl()` when a library resolves the path itself (MathLive, the PDF worker). Such mistakes show up only in the production build: check with `npm run build`, then `npm run preview`.
@@ -110,6 +114,8 @@ Templates are boards with `isTemplate: true`. Backup and restore is a JSON dump 
 
 ## Gotchas
 
+- Excalidraw's stylesheet is imported in `main.tsx`, before `app.css`, which overrides it. With the lazy board it would load last and win.
+- A paragraph's font must be one that is installed on the computer: an SVG picture can't load a web font, so its text would come out wider than was measured.
 - GeoGebra and Desmos load from the internet. Drawing and equations work offline.
 - `public/desmos.html` holds the owner's Desmos API key as the default (HANDOFF.md, section 3: a client-side key is visible anyway). A key in `localStorage["math-lessons:desmosApiKey"]` (settings dialog) replaces it. Don't copy the key into other files or into docs. The Desmos UI has no Hebrew. `Calculator3D.asyncScreenshot` throws, so `desmos.html` falls back to `screenshot()`, which keeps the dark colours and is inverted there.
 - Under 500px of height Excalidraw switches to its phone layout and its buttons move. `.canvas-wrap > .excalidraw` therefore has a minimum height, and an open editor covers its bottom part (`viewBox` accounts for this).
