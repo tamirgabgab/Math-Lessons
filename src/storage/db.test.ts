@@ -54,6 +54,28 @@ describe("upgrade from version 1", () => {
   });
 });
 
+describe("upgrade from the October 2026 site (also called version 2)", () => {
+  it("keeps lessons and personal snippets, and adds students", async () => {
+    db.close();
+    await Dexie.delete("math-lessons");
+    const old = new Dexie("math-lessons");
+    old.version(2).stores({ boards: "id, updatedAt", contents: "id", snippets: "id, topic, updatedAt" });
+    await old.table("boards").bulkAdd([oldBoard("a", "דני", 5), oldBoard("b", "", 9)]);
+    await old.table("contents").bulkAdd(["a", "b"].map((id) => ({ id, pages: [{ id: `p${id}`, elements: [] }], files: {} })));
+    await old.table("snippets").add({ id: "s", topic: "infi1", subtopic: "סדרות", title: "שלי", kind: "para", body: "**משפט.** $a_n$", builtin: false, createdAt: 1, updatedAt: 1 });
+    old.close();
+
+    await db.open();
+    expect((await listBoards()).map((b) => b.id)).toEqual(["b", "a"]);
+    const [student] = await listStudents();
+    expect(student.name).toBe("דני");
+    expect((await getBoard("a"))!.meta.studentId).toBe(student.id);
+    expect(await db.snippets.toArray()).toEqual([
+      { id: "s", topic: "inf.sequences", kind: "theorem", title: "שלי", body: "**משפט.** $a_n$", keywords: ["סדרות"], builtin: false },
+    ]);
+  });
+});
+
 describe("students", () => {
   it("renaming updates the lessons; deleting keeps them", async () => {
     const s = await createStudent("דני", "u5");

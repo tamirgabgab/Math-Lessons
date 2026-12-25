@@ -70,6 +70,9 @@ function tokenize(s: string): Token[] {
 
 /** Marks a rendered inner list (one solution of a system) until the outer list decides how to show it. */
 const INNER = "\u0001";
+/** Between the items of an inner list. */
+const SEP = "\u0002";
+const showInner = (x: string) => x.slice(1).split(SEP).join(",\\; ");
 
 /** "or" between alternative solutions. */
 export const OR = "\\;\\text{ או }\\;";
@@ -234,13 +237,18 @@ class Parser {
     }
     this.expect("}");
     this.listDepth--;
-    if (this.listDepth > 0) return INNER + items.join(",\\; ");
+    // a list deeper than two levels is flattened into its row
+    if (this.listDepth > 0) return INNER + items.map((x) => (x.startsWith(INNER) ? showInner(x) : x)).join(SEP);
+    // a list of rows without relations is a matrix; one with relations is the solutions of a system
+    if (items.length && items.every((x) => x.startsWith(INNER)) && !items.some((x) => / (=|<|>|\\le|\\ge|\\ne) /.test(x))) {
+      return `\\begin{pmatrix} ${items.map((x) => x.slice(1).split(SEP).join(" & ")).join(" \\\\ ")} \\end{pmatrix}`;
+    }
     // several solutions of a system: put each one in parentheses
     const many = items.length > 1;
     // the parts of an inequality's solution are alternatives: x < -2 or x > 2
     if (many && items.some((x) => /[<>]|\\[lg]e\b/.test(x)) && !items.some((x) => x.startsWith(INNER))) return items.join(OR);
     return items
-      .map((x) => (x.startsWith(INNER) ? (many ? `\\left(${x.slice(1)}\\right)` : x.slice(1)) : x))
+      .map((x) => (x.startsWith(INNER) ? (many ? `\\left(${showInner(x)}\\right)` : showInner(x)) : x))
       .join(",\\quad ");
   }
 }

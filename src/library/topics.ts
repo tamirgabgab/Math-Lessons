@@ -57,14 +57,18 @@ export const TOPICS: Record<TopicId, Topic> = {
   "cx.algebra": { title: "הצגה אלגברית" },
   "cx.polar": { title: "הצגה קוטבית" },
   "cx.locus": { title: "מישור גאוס" },
-  // linear algebra (content is written in PHASE AL)
+  // linear algebra (basic cards; the full content is written in PHASE AL)
+  "linalg.fields": { title: "שדות" },
   "linalg.systems": { title: "מערכות ודירוג" },
   "linalg.matrices": { title: "מטריצות" },
   "linalg.det": { title: "דטרמיננטה" },
   "linalg.spaces": { title: "מרחבים וקטוריים" },
   "linalg.basis": { title: "בסיס וממד" },
   "linalg.maps": { title: "העתקות לינאריות" },
-  "linalg.eigen": { title: "ערכים עצמיים" },
+  "linalg.eigen": { title: "ערכים עצמיים ולכסון" },
+  "linalg.inner": { title: "מכפלה פנימית" },
+  "linalg.jordan": { title: "צורת ז'ורדן" },
+  "linalg.forms": { title: "תבניות בילינאריות" },
   // calculus 1
   "inf.limits": { title: "גבולות" },
   "inf.continuity": { title: "רציפות ומשפטים" },

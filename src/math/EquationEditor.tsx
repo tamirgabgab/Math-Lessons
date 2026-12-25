@@ -9,7 +9,7 @@ import { getCas } from "../solve/cas";
 import { COLORS, EditorDock, SizeAndColor } from "../ui/EditorDock";
 import { Icon } from "../ui/icons";
 
-MathfieldElement.fontsDirectory = "/mathlive/fonts";
+MathfieldElement.fontsDirectory = `${import.meta.env.BASE_URL}mathlive/fonts`;
 MathfieldElement.soundsDirectory = null;
 
 export type SubmitMode =

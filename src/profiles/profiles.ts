@@ -58,8 +58,10 @@ export const PROFILES: Record<ProfileId, Profile> = {
       { id: "spaces", title: "מרחבים ובסיס", topics: ["linalg.spaces", "linalg.basis"], tools: [] },
       { id: "maps", title: "העתקות", topics: ["linalg.maps"], tools: [] },
       { id: "eigen", title: "ערכים עצמיים", topics: ["linalg.eigen"], tools: [] },
+      { id: "inner", title: "מכפלה פנימית", topics: ["linalg.inner"], tools: [] },
+      { id: "jordan", title: "ז'ורדן ותבניות", topics: ["linalg.jordan", "linalg.forms"], tools: [] },
       { id: "geometry3", title: "וקטורים במרחב", topics: ["vec.basics", "vec.lines", "vec.planes"], tools: ["vectors", "solids"] },
-      { id: "complex", title: "מרוכבים", topics: ["cx.algebra", "cx.polar"], tools: ["gauss"] },
+      { id: "complex", title: "מרוכבים ושדות", topics: ["cx.algebra", "cx.polar", "linalg.fields"], tools: ["gauss"] },
     ],
   },
   calc1: {

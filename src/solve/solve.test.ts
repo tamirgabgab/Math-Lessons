@@ -227,3 +227,53 @@ describe("planSolve / runPlan", () => {
     expect(run("limit", "\\frac{\\sin x}{x}", { limitTo: "0" }).line).toBe("\\lim_{x \\to 0} \\frac{\\sin x}{x} = 1");
   });
 });
+
+describe("matrices, sums and limits", () => {
+  const g = (latex: string) => latexToGgb(latex).ggb;
+  const M = String.raw`\begin{pmatrix}1&2\\3&4\end{pmatrix}`;
+
+  it("converts matrices, determinants, transpose and inverse", () => {
+    expect(g(M)).toBe("{{1,2},{3,4}}");
+    expect(g(String.raw`\begin{vmatrix}a&b\\c&d\end{vmatrix}`)).toBe("Determinant({{a,b},{c,d}})");
+    expect(g(`\\det${M}`)).toBe("Determinant({{1,2},{3,4}})");
+    expect(g(`${M}^{T}`)).toBe("Transpose({{1,2},{3,4}})");
+    expect(g(`${M}^{-1}`)).toBe("Invert({{1,2},{3,4}})");
+    expect(g(`${M}${M}`)).toBe("{{1,2},{3,4}}*{{1,2},{3,4}}");
+    expect(g(`2${M}^2`)).toBe("2{{1,2},{3,4}}^(2)");
+    expect(g(String.raw`\begin{pmatrix}\frac{1}{2}&kx\end{pmatrix}`)).toBe("{{((1)/(2)),k*x}}");
+    expect(() => g(String.raw`\begin{pmatrix}1&\\3&4\end{pmatrix}`)).toThrow("תא ריק");
+  });
+
+  it("converts sums, products and limits, up to a relation or a closing bracket", () => {
+    expect(g(String.raw`\sum_{k=1}^{n}k^2`)).toBe("Sum(k^(2),k,1,n)");
+    expect(g(String.raw`3\sum_{n=1}^{\infty}\left(\frac12\right)^n=6`)).toBe("3Sum((((1)/(2)))^(n),n,1,infinity)=6");
+    expect(g(String.raw`\left(\sum_{k=1}^{3}k\right)+1`)).toBe("(Sum(k,k,1,3))+1");
+    expect(g(String.raw`\prod_{k=1}^{4}k`)).toBe("Product(k,k,1,4)");
+    expect(g(String.raw`\lim_{x\to 0^{+}}\frac{1}{x}`)).toBe("LimitAbove(((1)/(x)),x,0)");
+    expect(g(String.raw`\lim\limits_{n\to\infty}\frac1n`)).toBe("Limit(((1)/(n)),n,infinity)");
+    expect(() => g(String.raw`\sum k`)).toThrow("חסרים גבולות");
+  });
+
+  it("shows matrices and eigenvalues", () => {
+    expect(ggbToLatex("{{1, 2}, {3, 4}}").latex).toBe(String.raw`\begin{pmatrix} 1 & 2 \\ 3 & 4 \end{pmatrix}`);
+    expect(ggbToLatex("{2, 5}").latex).toBe(String.raw`2,\quad 5`);
+    expect(ggbToLatex("{{x = 1, y = 2}, {x = 3, y = 4}}").latex).toBe(String.raw`\left(x = 1,\; y = 2\right),\quad \left(x = 3,\; y = 4\right)`);
+  });
+
+  it("plans the matrix and series commands", () => {
+    const run = (op: Parameters<typeof planSolve>[0], latex: string, answer: string, opts = {}) => {
+      const plan = planSolve(op, latex, opts);
+      return { command: plan.commands[0], ...runPlan(plan, (c) => (c === plan.commands[0] ? answer : "?"), op) };
+    };
+    expect(run("det", M, "-2")).toMatchObject({ command: "Determinant({{1,2},{3,4}})", line: `\\det ${M} = -2` });
+    expect(run("rank", M, "2").note).toBeUndefined();
+    expect(run("rank", String.raw`\begin{pmatrix}1&a\\a&1\end{pmatrix}`, "2").note).toContain("הפרמטר");
+    expect(run("taylor", "e^x", "1 + x", { degree: "1" })).toMatchObject({ command: "TaylorPolynomial(ℯ^(x), x, 0, 1)", line: "T_{1}(x) = 1 + x" });
+    expect(run("series", String.raw`\frac{1}{2^n}`, "1", { from: "1", to: "∞" })).toMatchObject({
+      command: "Sum(((1)/(2^(n))), n, 1, infinity)",
+      line: String.raw`\sum_{n=1}^{\infty} \frac{1}{2^n} = 1`,
+    });
+    expect(run("series", String.raw`\sum_{k=1}^{3}k`, "6").line).toBe(String.raw`\sum_{k=1}^{3}k = 6`);
+    expect(() => planSolve("taylor", "e^x", { degree: "x" })).toThrow("מספר שלם");
+  });
+});

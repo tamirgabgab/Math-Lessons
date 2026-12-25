@@ -4,6 +4,9 @@ import { boardSize, type Crop } from "./crop";
 /** The file stays open until the app is reloaded, so the next question starts where the last one was taken. */
 export const opened: { doc: PDFDocumentProxy | null; name: string; page: number } = { doc: null, name: "", page: 1 };
 
+// absolute, because the worker resolves relative addresses against its own file
+const assets = () => new URL(`${import.meta.env.BASE_URL}pdfjs/`, document.baseURI).href;
+
 /** The PDF library is large, so it is loaded only when a file is opened. The file never leaves the computer. */
 export async function openPdf(file: File): Promise<PDFDocumentProxy> {
   const [pdfjs, { default: workerUrl }] = await Promise.all([import("pdfjs-dist"), import("pdfjs-dist/build/pdf.worker.min.mjs?url")]);
@@ -11,7 +14,7 @@ export async function openPdf(file: File): Promise<PDFDocumentProxy> {
   let doc: PDFDocumentProxy;
   try {
     // wasm decodes scanned pages, standard_fonts are for files that don't embed theirs (see scripts/copy-assets.mjs)
-    doc = await pdfjs.getDocument({ data: await file.arrayBuffer(), wasmUrl: "/pdfjs/wasm/", standardFontDataUrl: "/pdfjs/standard_fonts/" }).promise;
+    doc = await pdfjs.getDocument({ data: await file.arrayBuffer(), wasmUrl: `${assets()}wasm/`, standardFontDataUrl: `${assets()}standard_fonts/` }).promise;
   } catch (e) {
     const name = (e as Error).name;
     throw new Error(name === "PasswordException" ? "הקובץ מוגן בסיסמה. אפשר לשמור עותק בלי סיסמה ולנסות שוב" : "לא הצלחתי לפתוח את הקובץ. כדאי לבדוק שהוא קובץ PDF תקין");

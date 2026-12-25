@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { getCas } from "./cas";
-import { planSolve, runPlan, SOLVE_OPS, type SolveOp, type SolveOptions, type SolveOutcome } from "./quickSolve";
+import { hasMatrix, MATRIX_OPS, planSolve, runPlan, SERIES_OPS, SOLVE_OPS, type SolveOp, type SolveOptions, type SolveOutcome } from "./quickSolve";
 import { byLikelyUnknown, integralParts, latexToGgb } from "./latexToGgb";
 import { MathView } from "../math/MathView";
 import { answersHidden } from "../settings";
@@ -12,7 +12,13 @@ type Status =
   | { kind: "done"; op: SolveOp; outcome: SolveOutcome };
 
 /** Ops that need an extra value before computing. */
-const NEEDS_PARAMS: SolveOp[] = ["limit", "integral"];
+const NEEDS_PARAMS: SolveOp[] = ["limit", "integral", "series", "taylor"];
+
+/** True when the editor already holds everything the operation needs, e.g. a sum with its bounds. */
+const isComplete = (op: SolveOp, latex: string) =>
+  op === "integral"
+    ? integralParts(latex) !== null
+    : (op === "series" && /^\\(sum|prod)(?![a-zA-Z])/.test(latex.trim())) || (op === "limit" && /^\\lim(?![a-zA-Z])/.test(latex.trim()));
 
 let casLoadedOnce = false;
 
@@ -45,6 +51,8 @@ export function QuickSolvePanel({
   const [side, setSide] = useState<"" | "+" | "-">("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  const [point, setPoint] = useState("0");
+  const [degree, setDegree] = useState("3");
   const [variable, setVariable] = useState("");
   const [complex, setComplex] = useState<boolean | null>(null);
   const [revealed, setRevealed] = useState(false);
@@ -62,6 +70,8 @@ export function QuickSolvePanel({
       side: side || undefined,
       from,
       to,
+      point,
+      degree,
       ...override,
     };
     let plan;
@@ -90,13 +100,13 @@ export function QuickSolvePanel({
   };
 
   const onOp = (op: SolveOp) => {
-    const complete = op === "integral" && integralParts(getLatex()) !== null;
+    const complete = isComplete(op, getLatex());
     if (NEEDS_PARAMS.includes(op) && pending !== op && !complete) {
       setPending(op);
       setStatus({ kind: "idle" });
       return;
     }
-    if (!NEEDS_PARAMS.includes(op)) setPending(null);
+    if (!NEEDS_PARAMS.includes(op) || complete) setPending(null);
     void compute(op);
   };
 
@@ -104,7 +114,7 @@ export function QuickSolvePanel({
     <div className="quick-solve">
       <div className="quick-solve-row">
         <span className="quick-solve-title">פתרון מהיר:</span>
-        {SOLVE_OPS.map((o) => (
+        {(hasMatrix(latex) ? MATRIX_OPS : [...SOLVE_OPS, ...SERIES_OPS]).map((o) => (
           <button
             key={o.op}
             className={`btn small ${pending === o.op ? "active" : ""}`}
@@ -173,6 +183,34 @@ export function QuickSolvePanel({
           </label>
           <span className="muted small">בלי גבולות: אינטגרל לא מסוים</span>
           <button className="btn small primary" onClick={() => compute("integral")}>חשב אינטגרל</button>
+        </div>
+      )}
+
+      {pending === "series" && (
+        <div className="quick-solve-params">
+          <label>
+            סכום מ-
+            <input dir="ltr" value={from} onChange={(e) => setFrom(e.target.value)} placeholder="1" />
+          </label>
+          <label>
+            עד
+            <input dir="ltr" value={to} onChange={(e) => setTo(e.target.value)} placeholder="n, ∞" />
+          </label>
+          <button className="btn small" onClick={() => setTo("∞")}>∞</button>
+          <button className="btn small primary" onClick={() => compute("series")}>חשב סכום</button>
+        </div>
+      )}
+      {pending === "taylor" && (
+        <div className="quick-solve-params">
+          <label>
+            סביב
+            <input dir="ltr" value={point} onChange={(e) => setPoint(e.target.value)} placeholder="0" />
+          </label>
+          <label>
+            סדר
+            <input dir="ltr" inputMode="numeric" value={degree} onChange={(e) => setDegree(e.target.value)} placeholder="3" />
+          </label>
+          <button className="btn small primary" onClick={() => compute("taylor")}>חשב פולינום</button>
         </div>
       )}
 

@@ -32,13 +32,40 @@
         var app = init.app || params.get("app") || "graphing";
         var status = document.getElementById("status");
 
-        var script = document.createElement("script");
-        script.src = "https://www.desmos.com/api/v1.12/calculator.js?apiKey=" + encodeURIComponent(apiKey);
-        script.onerror = function () {
-          status.textContent = "לא ניתן לטעון את Desmos — בדוק את החיבור לאינטרנט.";
-        };
-        script.onload = start;
-        document.head.appendChild(script);
+        // A hosting page's Content-Security-Policy blocks desmos.com silently; this event tells it
+        // apart from a network failure.
+        var blockedByPolicy = false;
+        document.addEventListener("securitypolicyviolation", function (e) {
+          if (/desmos\.com/.test(e.blockedURI || "")) blockedByPolicy = true;
+        });
+
+        function showError() {
+          status.innerHTML = "";
+          var box = document.createElement("div");
+          var p = document.createElement("div");
+          p.textContent = blockedByPolicy
+            ? "הדף שבו נפתח הלוח חוסם אתרים חיצוניים, ולכן Desmos לא נטען כאן. באתר עצמו ובהרצה מקומית הגרף עובד."
+            : "Desmos לא נטען. כדאי לבדוק את החיבור לאינטרנט, חוסם פרסומות, ואת מפתח Desmos בהגדרות.";
+          var retry = document.createElement("button");
+          retry.textContent = "נסה שוב";
+          retry.style.cssText = "margin-top:10px;font:inherit;padding:4px 14px;cursor:pointer;";
+          retry.onclick = loadScript;
+          box.appendChild(p);
+          box.appendChild(retry);
+          status.appendChild(box);
+        }
+
+        function loadScript() {
+          status.textContent = "טוען גרף…";
+          blockedByPolicy = false;
+          var script = document.createElement("script");
+          script.src = "https://www.desmos.com/api/v1.12/calculator.js?apiKey=" + encodeURIComponent(apiKey);
+          // the policy event comes before onerror, but give it a moment to be safe
+          script.onerror = function () { setTimeout(showError, 50); };
+          script.onload = start;
+          document.head.appendChild(script);
+        }
+        loadScript();
 
         function start() {
           var el = document.getElementById("calc");

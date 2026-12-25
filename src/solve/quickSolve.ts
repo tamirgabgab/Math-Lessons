@@ -9,7 +9,10 @@ import {
 } from "./latexToGgb";
 import { ggbToLatex } from "./ggbToLatex";
 
-export type SolveOp = "solve" | "derivative" | "integral" | "limit" | "simplify" | "factor" | "expand";
+export type SolveOp =
+  | "solve" | "derivative" | "integral" | "limit" | "simplify" | "factor" | "expand"
+  | "det" | "inverse" | "rank" | "rref" | "eigenvalues" | "eigenvectors" | "transpose"
+  | "series" | "taylor";
 
 export const SOLVE_OPS: { op: SolveOp; label: string; title: string }[] = [
   { op: "solve", label: "פתור", title: "פתרון משוואה, אי-שוויון או מערכת משוואות" },
@@ -21,6 +24,25 @@ export const SOLVE_OPS: { op: SolveOp; label: string; title: string }[] = [
   { op: "expand", label: "פתח סוגריים", title: "פתיחת סוגריים" },
 ];
 
+export const SERIES_OPS: typeof SOLVE_OPS = [
+  { op: "series", label: "∑ טור", title: "סכום טור, סופי או אינסופי" },
+  { op: "taylor", label: "טיילור", title: "פולינום טיילור סביב נקודה" },
+];
+
+/** Shown instead of the usual buttons when the editor holds a matrix. */
+export const MATRIX_OPS: typeof SOLVE_OPS = [
+  { op: "det", label: "דטרמיננטה", title: "דטרמיננטה של מטריצה ריבועית" },
+  { op: "inverse", label: "הופכית", title: "המטריצה ההופכית" },
+  { op: "rank", label: "דרגה", title: "דרגת המטריצה" },
+  { op: "rref", label: "דירוג", title: "צורה מדורגת קנונית" },
+  { op: "eigenvalues", label: "ערכים עצמיים", title: "ערכים עצמיים" },
+  { op: "eigenvectors", label: "וקטורים עצמיים", title: "וקטורים עצמיים, כעמודות של מטריצה" },
+  { op: "transpose", label: "שחלוף", title: "המטריצה המשוחלפת" },
+  { op: "simplify", label: "חשב", title: "מחשב ביטוי עם מטריצות, למשל מכפלה" },
+];
+
+export const hasMatrix = (latex: string) => /\\begin\{[pbvBV]?matrix\}/.test(latex);
+
 export interface SolveOptions {
   /** Limit point, e.g. "0", "\infty", "-\infty". */
   limitTo?: string;
@@ -29,6 +51,9 @@ export interface SolveOptions {
   /** Definite integral bounds (both or neither). */
   from?: string;
   to?: string;
+  /** Taylor: the expansion point (default 0) and the degree (default 3). */
+  point?: string;
+  degree?: string;
   /** Solve for / differentiate by this variable; every other letter is a parameter. */
   variable?: string;
   /** Solve over the complex numbers ("i" is the imaginary unit). Defaults to true when the unknown is z. */
@@ -79,7 +104,14 @@ function boundToGgb(raw: string): string {
 const boundToLatex = (raw: string) =>
   raw.trim().replace(/∞|(?<!\\)(infinity|inf)\b/gi, "\\infty").replace(/(?<![\\a-z])pi\b/g, "\\pi").replace(/^\+/, "");
 
+/** The CAS row-reduces as if every expression with a parameter were non-zero. */
+const parameterNote = (variables: string[]) =>
+  variables.length ? "נכון לערך כללי של הפרמטר. ערכים שמאפסים איבר פותח צריך לבדוק בנפרד" : undefined;
+
 const imaginary = (ggb: string) => ggb.replace(/(?<![a-zA-Z_{])i(?![a-zA-Z])/g, "ί");
+
+/** How a matrix expression is written before "^{-1}" or after "det". */
+const matrixOperand = (latex: string) => (/^([a-zA-Z]|\\begin\{pmatrix\}[\s\S]*\\end\{pmatrix\})$/.test(latex) ? latex : `\\left(${latex}\\right)`);
 
 /** Decides which CAS command(s) to run for a button press, and how to show the answer. */
 export function planSolve(op: SolveOp, latex: string, opts: SolveOptions = {}): SolvePlan {
@@ -151,6 +183,8 @@ export function planSolve(op: SolveOp, latex: string, opts: SolveOptions = {}): 
       };
     }
     case "limit": {
+      // the editor already holds "\lim_{x \to a} …"
+      if (/^Limit(Above|Below)?\(/.test(e)) return { ...base, commands: [e], present: (r) => `${exprLatex} = ${r}` };
       const to = boundToGgb(options.limitTo ?? "");
       const fn = options.side === "+" ? "LimitAbove" : options.side === "-" ? "LimitBelow" : "Limit";
       const side = options.side ? `^{${options.side}}` : "";
@@ -171,6 +205,44 @@ export function planSolve(op: SolveOp, latex: string, opts: SolveOptions = {}): 
       return { ...base, commands: [`Factor(${e})`], present: (r) => `${exprLatex} = ${r}` };
     case "expand":
       return { ...base, commands: [`Expand(${e})`], present: (r) => `${exprLatex} = ${r}` };
+    case "det": {
+      const already = e.startsWith("Determinant(");
+      return {
+        ...base,
+        commands: [already ? e : `Determinant(${e})`],
+        present: (r) => (already ? `${exprLatex} = ${r}` : `\\det ${matrixOperand(exprLatex)} = ${r}`),
+      };
+    }
+    case "inverse":
+      return { ...base, commands: [`Invert(${e})`], present: (r) => `${matrixOperand(exprLatex)}^{-1} = ${r}` };
+    case "rank":
+      return { ...base, commands: [`MatrixRank(${e})`], present: (r) => `\\operatorname{rank} ${matrixOperand(exprLatex)} = ${r}`, note: parameterNote(variables) };
+    case "rref":
+      return { ...base, commands: [`ReducedRowEchelonForm(${e})`], present: (r) => `${exprLatex} \\sim ${r}`, note: parameterNote(variables) };
+    case "eigenvalues":
+      return { ...base, commands: [`Eigenvalues(${e})`], present: (r) => `\\lambda:\\ ${r}` };
+    case "eigenvectors":
+      return { ...base, commands: [`Eigenvectors(${e})`], present: (r) => r, note: "כל עמודה היא וקטור עצמי" };
+    case "transpose":
+      return { ...base, commands: [`Transpose(${e})`], present: (r) => `${matrixOperand(exprLatex)}^{T} = ${r}` };
+    case "taylor": {
+      const degree = options.degree?.trim() || "3";
+      if (!/^\d{1,2}$/.test(degree)) throw new LatexConvertError("הסדר צריך להיות מספר שלם, למשל 3");
+      const point = boundToGgb(options.point?.trim() || "0");
+      return { ...base, commands: [`TaylorPolynomial(${e}, ${v}, ${point}, ${degree})`], present: (r) => `T_{${degree}}(${v}) = ${r}` };
+    }
+    case "series": {
+      // the editor already holds "\sum_{k=a}^{b} …"
+      if (/^(Sum|Product)\(/.test(e)) return { ...base, commands: [e, `Numeric(${e})`], present: (r) => `${exprLatex} = ${r}` };
+      const from = boundToGgb(options.from ?? "");
+      const to = boundToGgb(options.to ?? "");
+      const sum = `Sum(${e}, ${v}, ${from}, ${to})`;
+      return {
+        ...base,
+        commands: [sum, `Numeric(${sum})`],
+        present: (r) => `\\sum_{${v}=${boundToLatex(options.from!)}}^{${boundToLatex(options.to!)}} ${integrand(exprLatex)} = ${r}`,
+      };
+    }
   }
 }
 
