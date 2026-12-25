@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { A4, layoutOnA4, splitOnA4, type Span } from "./pdfLayout";
+import { A4, layoutOnA4, splitColumns, splitOnA4, stackOnPages, type Span } from "./pdfLayout";
 
 describe("layoutOnA4", () => {
   it("uses landscape for wide content and keeps the aspect ratio", () => {
@@ -82,5 +82,19 @@ describe("splitOnA4", () => {
     const parts = splitOnA4(1500, 5000, lines(62, 60, 20));
     expect(parts.length).toBeGreaterThan(1);
     expect(parts[0].orientation).toBe("landscape");
+  });
+});
+
+describe("formula sheets", () => {
+  it("divides the groups into even columns", () => {
+    expect(splitColumns([10, 10, 10, 10])).toBe(2);
+    expect(splitColumns([30, 10, 10])).toBe(1);
+    expect(splitColumns([10, 10, 30])).toBe(2);
+    expect(splitColumns([10])).toBe(1);
+  });
+
+  it("starts a new page only for a sheet that doesn't fit", () => {
+    expect(stackOnPages([50, 40, 30], 100, 5)).toEqual([{ page: 0, y: 0 }, { page: 0, y: 55 }, { page: 1, y: 0 }]);
+    expect(stackOnPages([150], 100, 5)).toEqual([{ page: 0, y: 0 }]);
   });
 });

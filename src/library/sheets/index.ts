@@ -1,0 +1,32 @@
+import { PROFILE_LIST, type ProfileId } from "../../profiles/profiles";
+import { normalize } from "../search";
+import algebra from "./algebra";
+import calculus from "./calculus";
+import linear from "./linear";
+import probability from "./probability";
+import type { Sheet } from "./types";
+
+export const SHEETS: readonly Sheet[] = [...algebra, ...calculus, ...linear, ...probability];
+
+export const sheetsOf = (profile: ProfileId) => SHEETS.filter((s) => s.profiles.includes(profile));
+
+/** Sheets with every word of the search in their title, keywords or labels. Those of this profile come first. */
+export function searchSheets(query: string, profile: ProfileId, limit = 4): { sheet: Sheet; from?: string }[] {
+  const words = normalize(query).split(" ").filter(Boolean);
+  if (!words.length) return [];
+  return SHEETS.map((sheet) => {
+    const title = normalize(sheet.title);
+    const rest = normalize([...sheet.keywords, ...sheet.groups.flatMap((g) => [g.title, ...g.rows.map((x) => x.label ?? "")])].join(" "));
+    const score = words.reduce((sum, w) => {
+      const bare = w.length > 4 && /^[הבלומכש]/.test(w) ? w.slice(1) : w;
+      const found = title.includes(bare) ? 3 : rest.includes(bare) ? 1 : 0;
+      return found && sum >= 0 ? sum + found : -1;
+    }, 0);
+    const mine = sheet.profiles.includes(profile);
+    return { sheet, score, mine, from: mine ? undefined : PROFILE_LIST.find((p) => sheet.profiles.includes(p.id))?.short };
+  })
+    .filter((x) => x.score > 0)
+    .sort((a, b) => Number(b.mine) - Number(a.mine) || b.score - a.score)
+    .slice(0, limit)
+    .map(({ sheet, from }) => ({ sheet, from }));
+}

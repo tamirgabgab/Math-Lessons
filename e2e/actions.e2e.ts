@@ -1,4 +1,5 @@
-import type { Page } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+import type { Download, Page } from "@playwright/test";
 import { addPage, addParagraph, elementsOf, expect, newLesson, pick, test } from "./app";
 
 const TITLE = "שיעור בדיקה";
@@ -118,4 +119,29 @@ test("a hypothesis test stays covered until it's asked for, and adds the marked 
   await expect(panel).not.toContainText("לא דוחים את");
   await panel.getByRole("button", { name: "הוסף קטע מהטבלה" }).click();
   await expect.poll(async () => (await elementsOf(page, TITLE)).length).toBeGreaterThan(20);
+});
+
+const sheetsIn = async (download: Download) => (await readFile(await download.path(), "latin1")).match(/\/Type \/Page\b(?!s)/g)?.length;
+
+test("a formula sheet: one row, the whole sheet, and PDF from the board and from home", async ({ page }) => {
+  await newLesson(page);
+  const panel = page.locator(".library-panel");
+  if (!(await panel.isVisible())) await page.keyboard.press("Control+k");
+  await panel.getByRole("button", { name: "דפי נוסחאות" }).click();
+  await panel.getByRole("button", { name: "חוקי לוגריתמים" }).click();
+  await panel.getByRole("button", { name: "הוסף ללוח: מעבר בסיס" }).click();
+  await panel.getByRole("button", { name: "הוסף את כל הדף" }).click();
+  await expect.poll(() => kinds(page)).toEqual(["math", "para"]);
+
+  const one = page.waitForEvent("download");
+  await panel.getByRole("button", { name: "הורד PDF" }).click();
+  expect(await sheetsIn(await one)).toBe(1);
+
+  await page.goto("./");
+  await page.getByRole("button", { name: "דפי נוסחאות" }).click();
+  const dialog = page.getByRole("dialog", { name: "דפי נוסחאות" });
+  await dialog.locator("select").selectOption("al");
+  const all = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: /הורד את כל/ }).click();
+  expect(await sheetsIn(await all)).toBeGreaterThan(1);
 });

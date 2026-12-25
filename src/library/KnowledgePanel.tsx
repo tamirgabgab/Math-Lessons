@@ -8,6 +8,8 @@ import { Icon } from "../ui/icons";
 import { BUILTIN } from "./content";
 import { LibraryCard } from "./LibraryCard";
 import { searchLibrary } from "./search";
+import { SheetCard, SheetList } from "./SheetCard";
+import { searchSheets } from "./sheets";
 import { TOPICS, topicTitle } from "./topics";
 import type { LibraryItem, TopicId } from "./types";
 
@@ -23,6 +25,7 @@ export interface PanelActions {
 }
 
 const PINNED = "__pinned__";
+const SHEETS_TAB = "__sheets__";
 
 // remembered per profile while the app is open
 const lastTab = new Map<ProfileId, string>();
@@ -89,6 +92,8 @@ export function KnowledgePanel({
   const tab = tabs.find((t) => t.id === tabId) ?? tabs[0];
   const showPinned = tabId === PINNED && pinned.length > 0;
   const results = useMemo(() => searchLibrary(items, query, viewed), [items, query, viewed]);
+  const sheets = useMemo(() => searchSheets(query, viewed), [query, viewed]);
+  const showSheets = tabId === SHEETS_TAB;
   const searching = query.trim() !== "";
 
   const card = (item: LibraryItem, from?: string) => (
@@ -176,23 +181,29 @@ export function KnowledgePanel({
 
       <div className="lib-body">
         <nav className="lib-tabs" aria-label="לשוניות">
+          <button className={showSheets && !searching ? "on" : ""} onClick={() => selectTab(SHEETS_TAB)}>דפי נוסחאות</button>
           {pinned.length > 0 && (
             <button className={showPinned && !searching ? "on" : ""} onClick={() => selectTab(PINNED)}><Icon name="pin" size={14} /> מוצמד</button>
           )}
           {tabs.map((t) => (
-            <button key={t.id} className={!searching && !showPinned && t.id === tab?.id ? "on" : ""} onClick={() => selectTab(t.id)}>{t.title}</button>
+            <button key={t.id} className={!searching && !showPinned && !showSheets && t.id === tab?.id ? "on" : ""} onClick={() => selectTab(t.id)}>{t.title}</button>
           ))}
         </nav>
         <div className="lib-list" ref={listRef}>
           {searching ? (
-            results.length > 0 ? (
-              results.map(({ item, from }) => card(item, from ?? topicTitle(item.topic)))
+            results.length + sheets.length > 0 ? (
+              <>
+                {sheets.map(({ sheet, from }) => <SheetCard key={sheet.id} sheet={sheet} from={from} onInsert={actions.onInsert} />)}
+                {results.map(({ item, from }) => card(item, from ?? topicTitle(item.topic)))}
+              </>
             ) : (
               <div className="empty-state small">
                 <p>לא נמצא "{query.trim()}" באף פרופיל.</p>
                 <button className="btn small" onClick={() => setQuery("")}>נקה חיפוש</button>
               </div>
             )
+          ) : showSheets ? (
+            <SheetList key={viewed} profile={viewed} onInsert={actions.onInsert} />
           ) : showPinned ? (
             <>
               {pinned.filter((id) => !TOPICS[id]).map((id) => items.find((i) => i.id === id)).filter((i): i is LibraryItem => Boolean(i)).map((i) => card(i, topicTitle(i.topic)))}

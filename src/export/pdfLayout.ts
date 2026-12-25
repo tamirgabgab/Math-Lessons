@@ -115,3 +115,27 @@ function bestCut(spans: readonly Span[], from: number, room: number): number {
     return difference < 0 || (difference === 0 && y > best) ? y : best;
   });
 }
+
+/** The number of blocks that go in the first of two columns, in reading order, so that the columns are as even as possible. */
+export function splitColumns(heights: readonly number[]): number {
+  const sum = (list: readonly number[]) => list.reduce((a, b) => a + b, 0);
+  let best = heights.length;
+  let least = Infinity;
+  for (let k = heights.length; k > 0; k--) {
+    const tall = Math.max(sum(heights.slice(0, k)), sum(heights.slice(k)));
+    if (tall <= least) [best, least] = [k, tall];
+  }
+  return best;
+}
+
+/** Puts blocks one below the other, and moves a block that doesn't fit to the next page. */
+export function stackOnPages(heights: readonly number[], room: number, gap: number): { page: number; y: number }[] {
+  let page = 0;
+  let y = 0;
+  return heights.map((height) => {
+    if (y > 0 && y + height > room) [page, y] = [page + 1, 0];
+    const place = { page, y };
+    y += height + gap;
+    return place;
+  });
+}

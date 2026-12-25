@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import {
   createBoard,
   createFromTemplate,
@@ -22,6 +22,9 @@ import { SettingsDialog } from "./SettingsDialog";
 import { StudentForm } from "./StudentForm";
 import { TrashList } from "./TrashList";
 
+/** Loaded when opened: the formulas need MathJax. */
+const SheetsDialog = lazy(() => import("./SheetsDialog").then((m) => ({ default: m.SheetsDialog })));
+
 type Tab = "students" | "lessons" | "templates" | "trash";
 type Form = null | { mode: "new"; templateId?: string } | { mode: "edit"; board: BoardMeta };
 
@@ -36,6 +39,7 @@ export function HomeScreen({ onOpen, onOpenStudent }: { onOpen: (id: string, pag
   const [form, setForm] = useState<Form>(null);
   const [addingStudent, setAddingStudent] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [sheetsOpen, setSheetsOpen] = useState(false);
   const [trash, setTrash] = useState<BoardMeta[]>([]);
 
   const refresh = async () => {
@@ -117,6 +121,7 @@ export function HomeScreen({ onOpen, onOpenStudent }: { onOpen: (id: string, pag
         <h1>לוח שיעורים</h1>
         <div className="home-actions">
           <ThemeSwitch />
+          <button className="btn" onClick={() => setSheetsOpen(true)}><Icon name="book" /> דפי נוסחאות</button>
           <button className="btn" onClick={() => setSettingsOpen(true)}><Icon name="settings" /> הגדרות</button>
           <button className="btn" onClick={() => setAddingStudent(true)}><Icon name="user" /> תלמיד חדש</button>
           <button className="btn primary" onClick={() => setForm({ mode: "new" })}><Icon name="plus" /> שיעור חדש</button>
@@ -216,6 +221,7 @@ export function HomeScreen({ onOpen, onOpenStudent }: { onOpen: (id: string, pag
         </div>
       )}
 
+      {sheetsOpen && <Suspense fallback={null}><SheetsDialog onClose={() => setSheetsOpen(false)} /></Suspense>}
       {form && (
         <BoardForm
           title={form.mode === "new" ? "שיעור חדש" : form.board.isTemplate ? "פרטי התבנית" : "פרטי השיעור"}

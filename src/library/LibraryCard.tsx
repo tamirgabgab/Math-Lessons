@@ -11,7 +11,7 @@ import type { LibraryItem } from "./types";
 const htmlCache = new Map<string, string>();
 
 /** The item's content as HTML. Text is escaped by paragraphHtml; formulas are MathJax SVG. */
-function itemHtml(item: LibraryItem): string {
+export function itemHtml(item: LibraryItem): string {
   const key = item.kind + item.body;
   let html = htmlCache.get(key);
   if (html === undefined) {
