@@ -1,25 +1,38 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { getCas } from "./cas";
-import { planSolve, runPlan, SOLVE_OPS, type SolveOp, type SolveOutcome } from "./quickSolve";
-import { latexToSvg, svgToDataURL } from "../math/latexToSvg";
+import { planSolve, runPlan, SOLVE_OPS, type SolveOp, type SolveOptions, type SolveOutcome } from "./quickSolve";
+import { byLikelyUnknown, integralParts, latexToGgb } from "./latexToGgb";
+import { MathView } from "../math/MathView";
+import { loadSetting } from "../settings";
 
 type Status =
   | { kind: "idle" }
   | { kind: "loading"; firstTime: boolean }
   | { kind: "error"; message: string }
-  | { kind: "done"; outcome: SolveOutcome; image: string; width: number };
+  | { kind: "done"; op: SolveOp; outcome: SolveOutcome };
 
 /** Ops that need an extra value before computing. */
 const NEEDS_PARAMS: SolveOp[] = ["limit", "integral"];
 
 let casLoadedOnce = false;
 
+function lettersIn(latex: string): string[] {
+  try {
+    return byLikelyUnknown(latexToGgb(latex).variables);
+  } catch {
+    return [];
+  }
+}
+
 export function QuickSolvePanel({
+  latex,
   getLatex,
   onInsert,
   onUseInEditor,
 }: {
-  /** Current content of the equation editor. */
+  /** Live content of the editor (for the variable chips). */
+  latex: string;
+  /** Content of the equation editor at the moment of the click. */
   getLatex: () => string;
   /** Adds a LaTeX line to the board as a new equation. */
   onInsert: (latex: string) => void;
@@ -29,13 +42,31 @@ export function QuickSolvePanel({
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const [pending, setPending] = useState<SolveOp | null>(null);
   const [limitTo, setLimitTo] = useState("0");
+  const [side, setSide] = useState<"" | "+" | "-">("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  const [variable, setVariable] = useState("");
+  const [complex, setComplex] = useState<boolean | null>(null);
+  const [revealed, setRevealed] = useState(false);
 
-  const compute = async (op: SolveOp) => {
+  const letters = useMemo(() => lettersIn(latex), [latex]);
+  const isComplex = complex ?? (letters.includes("z") && !letters.includes("x"));
+  const unknowns = isComplex ? letters.filter((l) => l !== "i") : letters;
+  const chosen = unknowns.includes(variable) ? variable : unknowns[0];
+
+  const compute = async (op: SolveOp, override: SolveOptions = {}) => {
+    const options: SolveOptions = {
+      variable: unknowns.includes(variable) ? variable : undefined,
+      complex: complex ?? undefined,
+      limitTo,
+      side: side || undefined,
+      from,
+      to,
+      ...override,
+    };
     let plan;
     try {
-      plan = planSolve(op, getLatex(), { limitTo, from, to });
+      plan = planSolve(op, getLatex(), options);
     } catch (e) {
       setStatus({ kind: "error", message: (e as Error).message });
       return;
@@ -46,24 +77,26 @@ export function QuickSolvePanel({
       cas = await getCas();
       casLoadedOnce = true;
     } catch {
-      setStatus({ kind: "error", message: "לא ניתן לטעון את מנוע הפתרון של GeoGebra — בדוק את החיבור לאינטרנט." });
+      setStatus({ kind: "error", message: "מנוע הפתרון של GeoGebra לא נטען. כדאי לבדוק את החיבור לאינטרנט ולנסות שוב." });
       return;
     }
     try {
       const outcome = runPlan(plan, (cmd) => cas.evalCommandCAS(cmd), op);
-      const rendered = latexToSvg(outcome.line, { fontSize: 22, color: "#1e1e1e", pixelScale: 2 });
-      setStatus({ kind: "done", outcome, image: svgToDataURL(rendered.svg), width: rendered.width });
+      setRevealed(!loadSetting("hideAnswers"));
+      setStatus({ kind: "done", op, outcome });
     } catch (e) {
       setStatus({ kind: "error", message: (e as Error).message });
     }
   };
 
   const onOp = (op: SolveOp) => {
-    if (NEEDS_PARAMS.includes(op) && pending !== op) {
+    const complete = op === "integral" && integralParts(getLatex()) !== null;
+    if (NEEDS_PARAMS.includes(op) && pending !== op && !complete) {
       setPending(op);
       setStatus({ kind: "idle" });
       return;
     }
+    if (!NEEDS_PARAMS.includes(op)) setPending(null);
     void compute(op);
   };
 
@@ -82,6 +115,34 @@ export function QuickSolvePanel({
             {o.label}
           </button>
         ))}
+        {unknowns.length > 1 && (
+          <span className="chips" role="radiogroup" aria-label="המשתנה">
+            <span className="muted small">המשתנה:</span>
+            {unknowns.map((l) => (
+              <button
+                key={l}
+                role="radio"
+                aria-checked={l === chosen}
+                className={`chip-btn ${l === chosen ? "on" : ""}`}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => setVariable(l)}
+              >
+                <bdi>{l.replace(/_\{(.*)\}/, "$1")}</bdi>
+              </button>
+            ))}
+          </span>
+        )}
+        {letters.length > 0 && (
+          <button
+            className={`chip-btn ${isComplex ? "on" : ""}`}
+            aria-pressed={isComplex}
+            title="פתרון גם במספרים מרוכבים (i הוא היחידה המדומה)"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => setComplex(!isComplex)}
+          >
+            מעל ℂ
+          </button>
+        )}
       </div>
 
       {pending === "limit" && (
@@ -91,7 +152,12 @@ export function QuickSolvePanel({
             <input dir="ltr" value={limitTo} onChange={(e) => setLimitTo(e.target.value)} placeholder="0, ∞, -∞" />
           </label>
           <button className="btn small" onClick={() => setLimitTo("∞")}>∞</button>
-          <button className="btn small" onClick={() => setLimitTo("-∞")}>-∞</button>
+          <button className="btn small" onClick={() => setLimitTo("-∞")}>‎-∞</button>
+          <select value={side} onChange={(e) => setSide(e.target.value as "" | "+" | "-")} aria-label="כיוון">
+            <option value="">משני הצדדים</option>
+            <option value="+">מימין</option>
+            <option value="-">משמאל</option>
+          </select>
           <button className="btn small primary" onClick={() => compute("limit")}>חשב גבול</button>
         </div>
       )}
@@ -105,24 +171,41 @@ export function QuickSolvePanel({
             עד
             <input dir="ltr" value={to} onChange={(e) => setTo(e.target.value)} placeholder="b" />
           </label>
-          <span className="muted small">השאר ריק לאינטגרל לא מסוים</span>
+          <span className="muted small">בלי גבולות: אינטגרל לא מסוים</span>
           <button className="btn small primary" onClick={() => compute("integral")}>חשב אינטגרל</button>
         </div>
       )}
 
       {status.kind === "loading" && (
-        <div className="muted small">{status.firstTime ? "טוען את מנוע הפתרון של GeoGebra (פעם ראשונה — כמה שניות)…" : "מחשב…"}</div>
+        <div className="muted small">{status.firstTime ? "טוען את מנוע הפתרון (רק בפעם הראשונה)…" : "מחשב…"}</div>
       )}
-      {status.kind === "error" && <div className="eq-error">{status.message}</div>}
+      {status.kind === "error" && <div className="eq-error" role="alert">{status.message}</div>}
       {status.kind === "done" && (
         <div className="quick-solve-result">
-          <div className="quick-solve-answer" dir="ltr">
-            <img src={status.image} alt={status.outcome.line} style={{ width: status.width }} />
-          </div>
-          {status.outcome.note && <span className="quick-solve-note">{status.outcome.note}</span>}
+          {revealed ? (
+            <div className="quick-solve-answer" dir="ltr">
+              <MathView latex={status.outcome.line} fontSize={22} />
+            </div>
+          ) : (
+            <button className="quick-solve-hidden" onClick={() => setRevealed(true)}>
+              התשובה מוכנה. לחיצה חושפת אותה
+            </button>
+          )}
+          {revealed && status.outcome.note && <span className="quick-solve-note">{status.outcome.note}</span>}
           <div className="quick-solve-actions">
+            {revealed && status.outcome.tryComplex && (
+              <button
+                className="btn small"
+                onClick={() => {
+                  setComplex(true);
+                  void compute(status.op, { complex: true });
+                }}
+              >
+                פתור מעל ℂ
+              </button>
+            )}
             <button className="btn small primary" onClick={() => onInsert(status.outcome.line)}>הוסף ללוח</button>
-            <button className="btn small" onClick={() => onUseInEditor(status.outcome.line)}>העבר לעורך</button>
+            {revealed && <button className="btn small" onClick={() => onUseInEditor(status.outcome.line)}>העבר לעורך</button>}
           </div>
         </div>
       )}

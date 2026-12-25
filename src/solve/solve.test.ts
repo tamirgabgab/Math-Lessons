@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { definitionParts, findVariables, latexToGgb } from "./latexToGgb";
+import { byLikelyUnknown, definitionParts, denominators, findVariables, integralParts, latexToGgb } from "./latexToGgb";
 import { ggbToLatex } from "./ggbToLatex";
-import { planSolve, runPlan } from "./quickSolve";
+import { absoluteLogs, planSolve, runPlan } from "./quickSolve";
 
 describe("latexToGgb", () => {
   const g = (latex: string) => latexToGgb(latex).ggb;
@@ -23,11 +23,11 @@ describe("latexToGgb", () => {
 
   it("handles constants, operators, abs and spacing", () => {
     expect(g("e^{2x}")).toBe("ℯ^(2x)");
-    expect(g("2\\pi r")).toBe("2pi r".replace(" ", ""));
+    expect(g("2\\pi r")).toBe("2pi*r");
     expect(g("3\\cdot x\\times2")).toBe("3*x*2");
     expect(g("\\left|x-1\\right|")).toBe("abs(x-1)");
     expect(g("x\\le 3")).toBe("x<=3");
-    expect(g("x^2\\,dx")).toBe("x^(2)dx");
+    expect(g("x^2\\,y")).toBe("x^(2)*y");
   });
 
   it("converts a system of equations", () => {
@@ -53,13 +53,62 @@ describe("latexToGgb", () => {
   });
 });
 
+describe("products are written explicitly (GeoGebra reads kx as one name)", () => {
+  const g = (latex: string) => latexToGgb(latex).ggb;
+  const cases: [string, string][] = [
+    ["kx^3-3x^2+8kx", "k*x^(3)-3x^(2)+8k*x"],
+    ["ax^3+bx^2", "a*x^(3)+b*x^(2)"],
+    ["x^2-ax=0", "x^(2)-a*x=0"],
+    ["ax=5", "a*x=5"],
+    ["mx+n=0", "m*x+n=0"],
+    ["a(x-1)=2", "a*(x-1)=2"],
+    ["a\\left(x-1\\right)", "a*(x-1)"],
+    ["(x-1)(x+2)", "(x-1)*(x+2)"],
+    ["2(x+1)", "2(x+1)"],
+    ["x\\ln x", "x*ln(x)"],
+    ["x\\left(3-\\ln x\\right)", "x*(3-ln(x))"],
+    ["\\sqrt{5x^2-kx}", "sqrt(5x^(2)-k*x)"],
+    ["\\frac{\\sqrt{5x^2-kx}}{x^3}", "((sqrt(5x^(2)-k*x))/(x^(3)))"],
+    ["4e^x-x+9\\ln(4-e^x)", "4ℯ^(x)-x+9ln(4-ℯ^(x))"],
+    ["xe^{x}", "x*ℯ^(x)"],
+    ["\\sin 2x\\cos x", "sin(2x)*cos(x)"],
+    ["\\sin kx", "sin(k*x)"],
+    ["\\cos x^2", "cos(x^(2))"],
+    ["\\ln\\left|x\\right|", "ln(abs(x))"],
+    ["\\ln\\sqrt{x}", "ln(sqrt(x))"],
+    ["\\sin\\frac{x}{2}", "sin(((x)/(2)))"],
+    ["\\sin^{-1}\\left(x\\right)", "asin(x)"],
+    ["|x-3|<5", "abs(x-3)<5"],
+    ["x|x-1|", "x*abs(x-1)"],
+    ["||x|-2|=1", "abs(abs(x)-2)=1"],
+    ["a_1q^2", "a_{1}*q^(2)"],
+    ["f(x)+g(x)", "f(x)+g(x)"],
+    ["\\frac{1}{x}\\left(a+\\frac{1}{\\ln^2x}\\right)", "((1)/(x))*(a+((1)/((ln(x))^(2))))"],
+  ];
+  it.each(cases)("%s", (latex, ggb) => expect(g(latex)).toBe(ggb));
+
+  it("chooses the unknown, not the parameter", () => {
+    expect(byLikelyUnknown(["a", "x"])).toEqual(["x", "a"]);
+    expect(byLikelyUnknown(["k", "t"])).toEqual(["t", "k"]);
+    expect(findVariables("2pi*x")).toEqual(["x"]);
+    expect(findVariables("f(x)+a")).toEqual(["x", "a"]);
+  });
+
+  it("reads whole integrals and denominators", () => {
+    expect(integralParts("\\int_{0}^{2} x^2\\,dx")).toEqual({ body: "x^2", variable: "x", from: "0", to: "2" });
+    expect(integralParts("\\int\\frac{1}{t}dt")).toMatchObject({ body: "\\frac{1}{t}", variable: "t" });
+    expect(denominators("\\frac{x^2-4}{x+2}+\\frac{1}{x}")).toEqual(["x+2", "x"]);
+  });
+});
+
 describe("ggbToLatex (real GeoGebra outputs)", () => {
   const l = (s: string) => ggbToLatex(s).latex;
 
   it("solutions", () => {
     expect(l("{x = -2, x = 2}")).toBe("x = -2,\\quad x = 2");
     expect(l("{x = -sqrt(2), x = sqrt(2)}")).toBe("x = -\\sqrt{2},\\quad x = \\sqrt{2}");
-    expect(l("{x < -2, x > 2}")).toBe("x < -2,\\quad x > 2");
+    expect(l("{x < -2, x > 2}")).toBe(String.raw`x < -2\;\text{ או }\;x > 2`);
+    expect(l("{(-1, 2), (1, -2)}")).toBe(String.raw`\left(-1, 2\right),\quad \left(1, -2\right)`);
     expect(l("{{x = 2, y = -1}}")).toBe("x = 2,\\; y = -1");
     expect(ggbToLatex("{}").empty).toBe(true);
   });
@@ -80,6 +129,9 @@ describe("ggbToLatex (real GeoGebra outputs)", () => {
     expect(l("{x = 2k_{1} π + 1 / 6 π, x = 2k_{1} π + 5 / 6 π}")).toBe(
       "x = 2 k \\pi + \\frac{\\pi}{6},\\quad x = 2 k \\pi + \\frac{5 \\pi}{6}",
     );
+    expect(l("{x = (-n) / m}")).toBe("x = -\\frac{n}{m}");
+    expect(l("5 * 1 (k - 4x)")).toBe("5 \\left(k - 4 x\\right)");
+    expect(l("sin⁻¹(k)")).toBe("\\arcsin\\left(k\\right)");
     expect(l("(x + 1)^(1 / 2)")).toBe("\\left(x + 1\\right)^{\\frac{1}{2}}");
   });
 });
@@ -99,6 +151,13 @@ describe("planSolve / runPlan", () => {
     "Limit(((sin(x))/(x)), x, 0)": "1",
     "Integral(((1)/(x)), x)": "ln(abs(x)) + c_{1}",
     "Solve({x+y=1, x-y=3}, {x, y})": "{{x = 2, y = -1}}",
+    "Solve(x^(2)-a*x=0, x)": "{x = 0, x = a}",
+    "Solve(x^(2)-a*x=0, a)": "{a = x}",
+    "CSolve(z^(2)+2z+5=0, z)": "{z = -1 + 2ί, z = -1 - 2ί}",
+    "Simplify(((x^(2)-4)/(x+2)))": "x - 2",
+    "Solve(x+2 = 0, x)": "{x = -2}",
+    "Solve(sin(x)=k, x)": "{x = 2k_{1} π + asin(k)}",
+    "Factor(Derivative(((x^(2)-4)/(x-1)), x))": "(x² - 2x + 4) / (x - 1)²",
   };
   const cas = (cmd: string) => answers[cmd] ?? "?";
   const run = (...args: Parameters<typeof planSolve>) => runPlan(planSolve(...args), cas, args[0]);
@@ -132,6 +191,36 @@ describe("planSolve / runPlan", () => {
 
   it("only parenthesises integrands that are sums", () => {
     expect(run("integral", String.raw`\frac{1}{x}`).line).toBe(String.raw`\int \frac{1}{x}\,dx = \ln\left(\left|x\right|\right) + C`);
+  });
+
+  it("keeps parameters apart from the unknown", () => {
+    expect(run("solve", "x^2-ax=0").answer).toBe("x = 0,\\quad x = a");
+    expect(run("solve", "x^2-ax=0", { variable: "a" }).answer).toBe("a = x");
+    expect(planSolve("derivative", "f(x)=kx^3-3x^2+8kx").commands[0]).toBe("Derivative(k*x^(3)-3x^(2)+8k*x, x)");
+  });
+
+  it("does not confuse a parameter k with the integer of a general solution", () => {
+    expect(run("solve", "\\sin x=k").line).toContain("n\\in\\mathbb{Z}");
+  });
+
+  it("solves over the complex numbers for z, and offers it otherwise", () => {
+    expect(run("solve", "z^2+2z+5=0").answer).toBe("z = -1 + 2 i,\\quad z = -1 - 2 i");
+    expect(run("solve", "x^2+1=0").tryComplex).toBe(true);
+  });
+
+  it("keeps the domain when a denominator cancels", () => {
+    expect(run("simplify", "\\frac{x^2-4}{x+2}").line).toBe("\\frac{x^2-4}{x+2} = x - 2,\\quad x \\ne -2");
+  });
+
+  it("factors the derivative of a quotient", () => {
+    expect(run("derivative", "\\frac{x^2-4}{x-1}").answer).toBe("\\frac{x^{2} - 2 x + 4}{\\left(x - 1\\right)^{2}}");
+  });
+
+  it("adds the absolute value that GeoGebra drops", () => {
+    const evaluate = (cmd: string) => (cmd === "Solve(x² + 1 <= 0, x)" ? "{}" : "{x < 1}");
+    expect(absoluteLogs("-ln(ln(x) - 3) + c_{1}", "((1)/(x*(3-ln(x))))", evaluate, "x")).toBe("-ln(abs(ln(x) - 3)) + c_{1}");
+    expect(absoluteLogs("ln(x² + 1)", "((2x)/(x^(2)+1))", evaluate, "x")).toBe("ln(x² + 1)");
+    expect(absoluteLogs("x ln(x) - x", "ln(x)", evaluate, "x")).toBe("x ln(x) - x");
   });
 
   it("limits", () => {

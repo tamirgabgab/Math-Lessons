@@ -1,63 +1,39 @@
 import { viewportCoordsToSceneCoords } from "@excalidraw/excalidraw";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
+import { findFreeSpot, lineBelow, type Box } from "./placement";
 
-/** Scene coordinates of the middle of the visible canvas. */
-export function viewportCenter(api: ExcalidrawImperativeAPI) {
+/** The visible part of the board, in scene coordinates. */
+export function viewBox(api: ExcalidrawImperativeAPI): Box {
   const s = api.getAppState();
-  return {
-    x: -s.scrollX + s.width / 2 / s.zoom.value,
-    y: -s.scrollY + s.height / 2 / s.zoom.value,
-  };
+  return { x: -s.scrollX, y: -s.scrollY, width: s.width / s.zoom.value, height: s.height / s.zoom.value };
 }
 
-type Box = { x: number; y: number; width: number; height: number };
-const overlaps = (a: Box, b: Box) =>
-  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+/** Centre for a new item of the given size, without covering anything that's already on the page. */
+export function placementCenter(api: ExcalidrawImperativeAPI, width: number, height: number) {
+  return findFreeSpot(viewBox(api), api.getSceneElements(), width, height);
+}
 
 /**
- * Where to put the centre of a new item of the given size: the middle of the screen,
- * unless that would hide it under a live graph (graphs are drawn above everything
- * else) — then next to the graph, preferring spots that are still on screen.
+ * Top-left corner for a new line of work: right under the selected element (typically the previous
+ * step of a solution), or a free spot on screen.
  */
-export function placementCenter(api: ExcalidrawImperativeAPI, width: number, height: number) {
-  const center = viewportCenter(api);
-  const graphs: Box[] = api.getSceneElements().filter((el) => el.type === "embeddable");
-  const boxAt = (cx: number, cy: number): Box => ({ x: cx - width / 2, y: cy - height / 2, width, height });
-  const free = (cx: number, cy: number) => !graphs.some((g) => overlaps(boxAt(cx, cy), g));
-  if (free(center.x, center.y)) return center;
-
-  const s = api.getAppState();
-  const view: Box = { x: -s.scrollX, y: -s.scrollY, width: s.width / s.zoom.value, height: s.height / s.zoom.value };
-  const gap = 30;
-  const candidates = graphs
-    .filter((g) => overlaps(boxAt(center.x, center.y), g))
-    .flatMap((g) => [
-      { x: g.x - gap - width / 2, y: center.y }, // left of the graph
-      { x: g.x + g.width + gap + width / 2, y: center.y }, // right
-      { x: center.x, y: g.y + g.height + gap + height / 2 }, // below
-      { x: center.x, y: g.y - gap - height / 2 }, // above
-    ])
-    .filter((c) => free(c.x, c.y));
-  const onScreen = candidates.filter((c) => {
-    const b = boxAt(c.x, c.y);
-    return b.x >= view.x && b.y >= view.y && b.x + b.width <= view.x + view.width && b.y + b.height <= view.y + view.height;
-  });
-  if (onScreen[0]) return onScreen[0];
-  // nothing fits on screen: take the spot that shows the most of the item (the caller scrolls to it)
-  const visibleArea = (c: { x: number; y: number }) => {
-    const b = boxAt(c.x, c.y);
-    const w = Math.max(0, Math.min(b.x + b.width, view.x + view.width) - Math.max(b.x, view.x));
-    const h = Math.max(0, Math.min(b.y + b.height, view.y + view.height) - Math.max(b.y, view.y));
-    return w * h;
-  };
-  return [...candidates].sort((a, b) => visibleArea(b) - visibleArea(a))[0] ?? center;
+export function placeNewItem(
+  api: ExcalidrawImperativeAPI,
+  width: number,
+  height: number,
+  opts?: { align?: "left" | "right"; gap?: number },
+) {
+  const prev = singleSelected(api);
+  const next = prev && prev.type !== "embeddable" ? lineBelow(prev, api.getSceneElements(), width, height, opts) : null;
+  if (next) return next;
+  const center = placementCenter(api, width, height);
+  return { x: center.x - width / 2, y: center.y - height / 2 };
 }
 
 /** Scrolls the board so the given (just added) elements are in view, if they aren't already. */
 export function ensureVisible(api: ExcalidrawImperativeAPI, elements: readonly ExcalidrawElement[]) {
-  const s = api.getAppState();
-  const view: Box = { x: -s.scrollX, y: -s.scrollY, width: s.width / s.zoom.value, height: s.height / s.zoom.value };
+  const view = viewBox(api);
   const inView = elements.every(
     (el) => el.x >= view.x && el.y >= view.y && el.x + el.width <= view.x + view.width && el.y + el.height <= view.y + view.height,
   );

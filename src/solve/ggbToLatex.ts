@@ -71,6 +71,9 @@ function tokenize(s: string): Token[] {
 /** Marks a rendered inner list (one solution of a system) until the outer list decides how to show it. */
 const INNER = "\u0001";
 
+/** "or" between alternative solutions. */
+export const OR = "\\;\\text{ או }\\;";
+
 class Parser {
   i = 0;
   listDepth = 0;
@@ -129,11 +132,15 @@ class Parser {
     }
     const join = (parts: string[]) =>
       parts.reduce((acc, p) => (!acc ? p : /[0-9]$/.test(acc) && /^[0-9]/.test(p) ? `${acc} \\cdot ${p}` : `${acc} ${p}`), "");
-    const n = num.length > 1 && num[0] === "1" ? num.slice(1) : num;
+    const factors = num.filter((x) => x !== "1");
+    const n = num.length > 1 && factors.length ? factors : num;
     if (den.length === 0) return join(n);
     // a lone parenthesised numerator/denominator doesn't need its parentheses inside \frac
     const part = (xs: string[]) => (xs.length === 1 ? stripParens(xs[0]) : join(xs));
-    return `\\frac{${part(n)}}{${part(den)}}`;
+    const top = part(n);
+    // (-n) / m reads better as -(n / m)
+    const negative = /^-[^+-]+$/.test(top);
+    return `${negative ? "-" : ""}\\frac{${negative ? top.slice(1) : top}}{${part(den)}}`;
   }
 
   startsFactor() {
@@ -168,6 +175,11 @@ class Parser {
     }
     if (t.t === "id") {
       this.i++;
+      const next = this.peek();
+      if (next?.t === "sup" && next.v === "-1" && ["sin", "cos", "tan"].includes(t.v)) {
+        this.i++; // sin⁻¹(k) is arcsin, not 1 / sin
+        t.v = `a${t.v}`;
+      }
       if (this.isOp("(")) {
         this.i++;
         const args: string[] = [];
@@ -185,9 +197,14 @@ class Parser {
     }
     if (t.v === "(") {
       this.i++;
-      const inner = this.relation();
+      // "(a)" is a parenthesised value, "(a, b)" is a point
+      const parts = [this.relation()];
+      while (this.isOp(",")) {
+        this.i++;
+        parts.push(this.relation());
+      }
       this.expect(")");
-      return `\\left(${inner}\\right)`;
+      return `\\left(${parts.join(", ")}\\right)`;
     }
     if (t.v === "{") return this.list();
     if (t.v === "-") {
@@ -213,6 +230,8 @@ class Parser {
     if (this.listDepth > 0) return INNER + items.join(",\\; ");
     // several solutions of a system: put each one in parentheses
     const many = items.length > 1;
+    // the parts of an inequality's solution are alternatives: x < -2 or x > 2
+    if (many && items.some((x) => /[<>]|\\[lg]e\b/.test(x)) && !items.some((x) => x.startsWith(INNER))) return items.join(OR);
     return items
       .map((x) => (x.startsWith(INNER) ? (many ? `\\left(${x.slice(1)}\\right)` : x.slice(1)) : x))
       .join(",\\quad ");

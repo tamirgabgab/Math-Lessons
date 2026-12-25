@@ -1,0 +1,51 @@
+/** Per-browser preferences (localStorage). Lesson data lives in storage/db.ts. */
+
+export type ThemeChoice = "auto" | "dark" | "light";
+
+export interface Settings {
+  theme: ThemeChoice;
+  /** Quick-solve and tool answers stay covered until clicked, because the student sees the screen. */
+  hideAnswers: boolean;
+  /** Shows the "teacher window" button (for sharing only the board window on Zoom). */
+  teacherWindow: boolean;
+  /** Pasted pictures are inverted in dark mode, so white exam scans don't glare. */
+  invertImages: boolean;
+  panelOpen: boolean;
+}
+
+const DEFAULTS: Settings = {
+  theme: "auto",
+  hideAnswers: true,
+  teacherWindow: false,
+  invertImages: true,
+  panelOpen: true,
+};
+
+const PREFIX = "math-lessons:";
+type Listener = () => void;
+const listeners = new Set<Listener>();
+
+export function loadSetting<K extends keyof Settings>(key: K): Settings[K] {
+  try {
+    const raw = localStorage.getItem(PREFIX + key);
+    if (raw === null) return DEFAULTS[key];
+    const value = JSON.parse(raw) as Settings[K];
+    return typeof value === typeof DEFAULTS[key] ? value : DEFAULTS[key];
+  } catch {
+    return DEFAULTS[key];
+  }
+}
+
+export function saveSetting<K extends keyof Settings>(key: K, value: Settings[K]) {
+  try {
+    localStorage.setItem(PREFIX + key, JSON.stringify(value));
+  } catch {
+    // storage unavailable — the choice lasts until the page is closed
+  }
+  listeners.forEach((fn) => fn());
+}
+
+export function onSettingsChange(fn: Listener): () => void {
+  listeners.add(fn);
+  return () => void listeners.delete(fn);
+}

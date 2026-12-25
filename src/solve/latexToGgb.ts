@@ -1,13 +1,18 @@
 /**
  * Converts the LaTeX produced by the equation editor into GeoGebra CAS input syntax,
  * e.g. "\frac{x^2-4}{x+2}" → "((x^(2)-4)/(x+2))". Covers school algebra & calculus notation.
+ *
+ * GeoGebra reads adjacent letters as ONE name ("kx" is a variable called kx) and "a(x-1)" as a
+ * function call, so products are always written with an explicit "*".
  */
 
 const FUNCTIONS: Record<string, string> = {
   sin: "sin",
   cos: "cos",
   tan: "tan",
+  tg: "tan",
   cot: "cot",
+  ctg: "cot",
   sec: "sec",
   csc: "csc",
   arcsin: "asin",
@@ -22,9 +27,11 @@ const FUNCTIONS: Record<string, string> = {
   log: "lg",
 };
 
-const SYMBOLS: Record<string, string> = {
-  pi: "pi",
-  infty: "infinity",
+/** sin^{-1} means arcsin on every school calculator. */
+const INVERSE: Record<string, string> = { sin: "asin", cos: "acos", tan: "atan" };
+
+/** Operators and relations. */
+const OPERATORS: Record<string, string> = {
   cdot: "*",
   times: "*",
   div: "/",
@@ -36,20 +43,32 @@ const SYMBOLS: Record<string, string> = {
   neq: "!=",
   lt: "<",
   gt: ">",
+};
+
+/** Symbols that stand for a value (they multiply with their neighbours). */
+const VALUES: Record<string, string> = {
+  pi: "pi",
+  infty: "infinity",
   alpha: "α",
   beta: "β",
   gamma: "γ",
   delta: "δ",
+  epsilon: "ε",
+  varepsilon: "ε",
   theta: "θ",
   lambda: "λ",
   mu: "μ",
+  rho: "ρ",
   sigma: "σ",
   varphi: "φ",
   phi: "φ",
   omega: "ω",
 };
 
-const IGNORED = new Set(["left", "right", "displaystyle", "big", "Big", "bigg", "Bigg", ",", ":", ";", "!", " ", "quad", "qquad"]);
+const IGNORED = new Set(["displaystyle", "big", "Big", "bigg", "Bigg", ",", ":", ";", "!", " ", "quad", "qquad", "limits", "nolimits"]);
+
+/** Letters that mean "a function" when followed by a parenthesis; any other letter is a factor. */
+const FUNCTION_LETTERS = new Set(["f", "g", "h"]);
 
 export class LatexConvertError extends Error {}
 
@@ -61,6 +80,9 @@ class Reader {
   }
   peek(offset = 0) {
     return this.s[this.i + offset];
+  }
+  startsWith(text: string) {
+    return this.s.startsWith(text, this.i);
   }
   skipSpaces() {
     while (!this.done && /\s/.test(this.s[this.i])) this.i++;
@@ -104,78 +126,207 @@ class Reader {
     }
     throw new LatexConvertError(`חסר ${close}`);
   }
+  /** Reads "\left| … \right|" (nesting allowed) and returns the inside. Assumes it starts here. */
+  leftBar(): string {
+    const start = this.i + "\\left|".length;
+    let depth = 0;
+    for (; this.i < this.s.length; this.i++) {
+      if (this.startsWith("\\left|")) depth++;
+      else if (this.startsWith("\\right|") && --depth === 0) {
+        const inner = this.s.slice(start, this.i);
+        this.i += "\\right|".length;
+        return inner;
+      }
+    }
+    throw new LatexConvertError("חסר |");
+  }
+}
+
+/** What the output ends with: nothing to multiply, a number, a name, or a finished factor. */
+type End = "none" | "number" | "name" | "factor";
+
+class Output {
+  text = "";
+  end: End = "none";
+  /** Last single letter written, to recognise f(x). */
+  letter = "";
+
+  /** Text that doesn't take part in a product: operators, relations, commas. */
+  raw(piece: string) {
+    this.text += piece;
+    this.end = "none";
+    this.letter = "";
+  }
+  /** Something that multiplies what came before it. "3x" and "2(x+1)" need no "*". */
+  value(piece: string, end: End) {
+    if (this.end === "name" || this.end === "factor") this.text += "*";
+    this.text += piece;
+    this.end = end;
+    this.letter = end === "name" ? piece : "";
+  }
+  digit(c: string) {
+    if (this.end === "number") this.text += c;
+    else this.value(c, "number");
+  }
+  /** An opening parenthesis, which is a function call right after f, g or h. */
+  open(piece = "(") {
+    if (this.end === "name" && FUNCTION_LETTERS.has(this.letter[0]) && /^.'*$/.test(this.letter) && piece === "(") this.text += piece;
+    else this.value(piece, "none");
+    this.end = "none";
+    this.letter = "";
+  }
+  /** Something glued to the previous factor: a closing parenthesis, a power, "!". */
+  suffix(piece: string, end: End = "factor") {
+    this.text += piece;
+    this.end = end;
+    if (end !== "name") this.letter = "";
+  }
 }
 
 function convert(latex: string): string {
   const r = new Reader(latex);
-  let out = "";
+  const out = new Output();
+  let bars = 0;
   while (!r.done) {
     const c = r.peek();
     if (c === "\\") {
+      if (r.startsWith("\\left|")) {
+        out.value(`abs(${convert(r.leftBar())})`, "factor");
+        continue;
+      }
       const name = r.command();
       if (name === "frac" || name === "dfrac" || name === "tfrac") {
         const a = r.group();
         const b = r.group();
-        out += `((${convert(a)})/(${convert(b)}))`;
+        out.value(`((${convert(a)})/(${convert(b)}))`, "factor");
       } else if (name === "sqrt") {
         r.skipSpaces();
         const n = r.peek() === "[" ? r.balanced("[", "]") : null;
         const g = r.group();
-        out += n ? `nroot(${convert(g)},${convert(n)})` : `sqrt(${convert(g)})`;
+        out.value(n ? `nroot(${convert(g)},${convert(n)})` : `sqrt(${convert(g)})`, "factor");
+      } else if (name === "binom") {
+        const n = r.group();
+        const k = r.group();
+        out.value(`nCr(${convert(n)},${convert(k)})`, "factor");
       } else if (name in FUNCTIONS) {
-        out += convertFunction(name, r);
+        out.value(convertFunction(name, r), "factor");
       } else if (name === "operatorname" || name === "mathrm" || name === "text" || name === "mathit") {
         const inner = r.group();
-        out += inner in FUNCTIONS ? convertFunction(inner, r) : convert(inner);
-      } else if (name === "left" && r.peek() === "|") {
-        r.i++;
-        out += "abs(";
-      } else if (name === "right" && r.peek() === "|") {
-        r.i++;
-        out += ")";
+        if (inner in FUNCTIONS) out.value(convertFunction(inner, r), "factor");
+        else if (inner.trim()) out.value(convert(inner), "factor");
       } else if (name === "left" || name === "right") {
         r.skipSpaces();
         if (r.peek() === "\\") {
           const d = r.command();
-          out += d === "{" ? "(" : d === "}" ? ")" : "";
+          if (d === "{") out.open();
+          else if (d === "}") out.suffix(")");
         }
-      } else if (name in SYMBOLS) {
-        out += SYMBOLS[name];
+        // "\left(" / "\right)": the parenthesis itself is read on the next round
+      } else if (name in OPERATORS) {
+        out.raw(OPERATORS[name]);
+      } else if (name in VALUES) {
+        out.value(VALUES[name], "name");
       } else if (IGNORED.has(name)) {
         // spacing / sizing — nothing to emit
-      } else if (name === "{" || name === "}") {
-        out += name === "{" ? "(" : ")";
+      } else if (name === "{") {
+        out.open();
+      } else if (name === "}") {
+        out.suffix(")");
       } else {
         throw new LatexConvertError(`הסימן \\${name} לא נתמך בפתרון המהיר`);
       }
     } else if (c === "^") {
       r.i++;
-      out += `^(${convert(r.group())})`;
+      out.suffix(`^(${convert(r.group())})`);
     } else if (c === "_") {
       r.i++;
-      out += `_{${convert(r.group())}}`;
+      out.suffix(`_{${convert(r.group())}}`, "name");
     } else if (c === "{") {
-      out += `(${convert(r.balanced("{", "}"))})`;
-    } else if (c === "e" && !/[a-zA-Z]/.test(r.s[r.i - 1] ?? "") && !/[a-zA-Z]/.test(r.peek(1) ?? "")) {
-      // a lone "e" is Euler's number
+      out.value(`(${convert(r.balanced("{", "}"))})`, "factor");
+    } else if (c === "(" || c === "[") {
       r.i++;
-      out += "ℯ";
+      out.open();
+    } else if (c === ")" || c === "]") {
+      r.i++;
+      out.suffix(")");
     } else if (c === "|") {
-      // plain |x| without \left \right: alternate open/close
+      // plain |x| without \left \right: closes only when a bar is open and something was written in it
       r.i++;
-      const opens = (out.match(/abs\(/g) ?? []).length;
-      const closes = (out.match(/\)/g) ?? []).length;
-      out += opens > 0 && closes >= opens ? ")" : "abs(";
-    } else if (c === "&" || c === "~") {
+      if (bars > 0 && out.end !== "none") {
+        bars--;
+        out.suffix(")");
+      } else {
+        bars++;
+        out.open("abs(");
+      }
+    } else if (c === "&" || c === "~" || /\s/.test(c)) {
       r.i++;
-    } else if (/\s/.test(c)) {
+    } else if (/[0-9.]/.test(c)) {
       r.i++;
+      out.digit(c);
+    } else if (c === "'") {
+      r.i++;
+      out.text += c;
+      out.letter += c;
+    } else if (c === "!") {
+      r.i++;
+      out.suffix(c);
+    } else if (/[\u0590-\u05ff]/.test(c)) {
+      throw new LatexConvertError("טקסט בעברית לא נתמך בפתרון המהיר");
+    } else if (/\p{L}/u.test(c)) {
+      r.i++;
+      // a lone "e" is Euler's number
+      out.value(c === "e" ? "ℯ" : c, "name");
     } else {
-      out += c;
       r.i++;
+      out.raw(c);
     }
   }
-  return out;
+  return out.text;
+}
+
+/** Source of a function's argument written without parentheses: "\sin 2x", "\ln\sqrt{x}", "\cos x^2". */
+function bareArgument(r: Reader): string {
+  const start = r.i;
+  if (r.peek() === "|") {
+    const close = r.s.indexOf("|", r.i + 1);
+    if (close < 0) throw new LatexConvertError("חסר |");
+    r.i = close + 1;
+    return r.s.slice(start, r.i);
+  }
+  while (!r.done) {
+    const c = r.peek();
+    if (/[0-9.a-zA-Z]/.test(c)) {
+      r.i++;
+    } else if (c === "\\") {
+      const save = r.i;
+      const name = r.command();
+      if (name === "frac" || name === "dfrac" || name === "tfrac") {
+        if (save !== start) {
+          r.i = save;
+          break;
+        }
+        r.group();
+        r.group();
+        break;
+      }
+      if (name === "sqrt") {
+        r.skipSpaces();
+        if (r.peek() === "[") r.balanced("[", "]");
+        r.group();
+        break;
+      }
+      if (!(name in VALUES)) {
+        r.i = save;
+        break;
+      }
+      r.skipSpaces();
+    } else if ((c === "^" || c === "_") && r.i > start) {
+      r.i++;
+      r.group();
+    } else break;
+  }
+  return r.s.slice(start, r.i);
 }
 
 /** "\sin^2 x", "\sin(x)", "\log_2 8", "\ln x" … */
@@ -193,29 +344,27 @@ function convertFunction(name: string, r: Reader): string {
       power = convert(r.group());
     }
   }
+  if (power === "-1" && name in INVERSE) {
+    fn = INVERSE[name];
+    power = null;
+  }
   r.skipSpaces();
+  while (r.startsWith("\\,") || r.startsWith("\\:") || r.startsWith("\\!")) r.i += 2;
   let arg: string;
   if (r.peek() === "(") {
     arg = convert(r.balanced("(", ")"));
-  } else if (r.s.startsWith("\\left(", r.i)) {
+  } else if (r.startsWith("\\left(")) {
     r.i += "\\left".length;
-    const inner = r.balanced("(", ")");
-    arg = convert(inner.replace(/\\right$/, ""));
+    arg = convert(r.balanced("(", ")").replace(/\\right$/, ""));
+  } else if (r.startsWith("\\left|")) {
+    arg = `abs(${convert(r.leftBar())})`;
   } else if (r.peek() === "{") {
     arg = convert(r.balanced("{", "}"));
   } else {
-    // a single atom: number or variable, e.g. "\sin x", "\ln 2x"
-    const m = /^[0-9.]*[a-zA-Z]?/.exec(r.s.slice(r.i));
-    if (!m || !m[0]) throw new LatexConvertError(`חסר ארגומנט ל-${name}`);
-    r.i += m[0].length;
-    arg = convert(m[0]);
+    arg = convert(bareArgument(r));
+    if (!arg) throw new LatexConvertError(`חסר ארגומנט ל-${name}`);
   }
-  if (base !== null) {
-    fn = "log";
-    const call = `log(${base},${arg})`;
-    return power ? `(${call})^(${power})` : call;
-  }
-  const call = `${fn}(${arg})`;
+  const call = base !== null ? `log(${base},${arg})` : `${fn}(${arg})`;
   return power ? `(${call})^(${power})` : call;
 }
 
@@ -228,13 +377,26 @@ export interface ParsedInput {
   variables: string[];
 }
 
-const NOT_VARIABLES = /\b(sqrt|nroot|sin|cos|tan|cot|sec|csc|asin|acos|atan|sinh|cosh|tanh|ln|lg|log|exp|abs|pi|infinity)\b/g;
+const NOT_VARIABLES =
+  /(?<![a-zA-Z])(sqrt|nroot|nCr|sin|cos|tan|cot|sec|csc|asin|acos|atan|sinh|cosh|tanh|ln|lg|log|exp|abs|pi|infinity)(?![a-zA-Z])/g;
 
 export function findVariables(ggb: string): string[] {
-  const cleaned = ggb.replace(NOT_VARIABLES, " ");
+  const cleaned = ggb.replace(NOT_VARIABLES, " ").replace(/(?<![a-zA-Z])[fgh]'*\(/g, "(");
   const found = cleaned.match(/[a-zA-Zα-ωΑ-Ω](_\{[^}]*\})?/g) ?? [];
   const unique = [...new Set(found)];
   return unique.sort((a, b) => (a === "x" ? -1 : b === "x" ? 1 : a.localeCompare(b)));
+}
+
+/** Which letters are usually the unknown; everything else is treated as a parameter. */
+const UNKNOWNS = ["x", "y", "z", "t", "w", "q", "n"];
+
+/** Orders variables from "surely the unknown" to "surely a parameter". */
+export function byLikelyUnknown(variables: string[]): string[] {
+  const rank = (v: string) => {
+    const i = UNKNOWNS.indexOf(v);
+    return i < 0 ? UNKNOWNS.length : i;
+  };
+  return [...variables].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
 }
 
 export function latexToGgb(latex: string): ParsedInput {
@@ -252,6 +414,24 @@ export function latexToGgb(latex: string): ParsedInput {
   return { ggb, variables: findVariables(ggb) };
 }
 
+/** Denominators that appear in the LaTeX (outermost first), for "x ≠ …" conditions. */
+export function denominators(latex: string): string[] {
+  const out: string[] = [];
+  const re = /\\[dt]?frac/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(latex))) {
+    const r = new Reader(latex);
+    r.i = m.index + m[0].length;
+    try {
+      r.group();
+      out.push(r.group());
+    } catch {
+      return out;
+    }
+  }
+  return out;
+}
+
 /**
  * Splits "f(x)=x^2+1" / "y=..." into its right-hand side, so derivative/integral
  * buttons work on the expression. Returns null when there's no such definition.
@@ -265,9 +445,33 @@ export function definitionParts(latex: string): { lhs: string; rhs: string } | n
     else if (c === "=" && depth === 0) {
       const lhs = latex.slice(0, i).trim();
       const rhs = latex.slice(i + 1).trim();
-      if (/^([a-zA-Z](\\left)?\(\s*[a-zA-Z]\s*(\\right)?\)|y)$/.test(lhs) && rhs) return { lhs, rhs };
+      if (/^([a-zA-Z]'*(\\left)?\(\s*[a-zA-Z]\s*(\\right)?\)|y)$/.test(lhs) && rhs) return { lhs, rhs };
       return null;
     }
   }
   return null;
+}
+
+/** Reads "\int_{a}^{b} f(x)\,dx" typed as a whole. */
+export function integralParts(latex: string): { body: string; variable: string; from?: string; to?: string } | null {
+  const text = latex.trim();
+  if (!text.startsWith("\\int")) return null;
+  const r = new Reader(text);
+  r.i = "\\int".length;
+  let from: string | undefined;
+  let to: string | undefined;
+  for (let k = 0; k < 2; k++) {
+    r.skipSpaces();
+    if (r.startsWith("\\limits")) r.i += "\\limits".length;
+    if (r.peek() === "_") {
+      r.i++;
+      from = r.group();
+    } else if (r.peek() === "^") {
+      r.i++;
+      to = r.group();
+    }
+  }
+  const m = /^([\s\S]*?)(?:\\[,:;! ]|\s)*(?:d|\\mathrm\{d\}|\\differentialD)\s*([a-zA-Z])\s*$/.exec(text.slice(r.i));
+  if (!m || !m[1].trim()) return null;
+  return { body: m[1].trim(), variable: m[2], from, to };
 }
