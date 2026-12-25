@@ -228,6 +228,9 @@ export function BoardScreen({ boardId, onExit, onRestored }: { boardId: string; 
   const [presenting, setPresenting] = useState(false);
   /** The knowledge panel while presenting. It starts closed, whatever it was before. */
   const [presentPanel, setPresentPanel] = useState(false);
+  /** Key of the tool that was open when presenting began. It stays loaded, so it comes back exactly as it was. */
+  const [hiddenTool, setHiddenTool] = useState<number | null>(null);
+  const shownTool = tool && tool.key !== hiddenTool ? tool : null;
   const [exporting, setExporting] = useState(false);
 
   const lastHashRef = useRef<number | null>(null);
@@ -801,9 +804,16 @@ export function BoardScreen({ boardId, onExit, onRestored }: { boardId: string; 
         // Excalidraw uses Ctrl+K for links; here it searches the library
         e.preventDefault();
         e.stopPropagation();
-        setTool(null);
+        if (shownTool) setTool(null);
         (presenting ? setPresentPanel : setPanelOpen)(true);
         setFocusSearch(Date.now());
+        return;
+      }
+      if (e.altKey && !e.shiftKey && !e.ctrlKey && !e.metaKey && e.code === "KeyC") {
+        // also while a field of a tool has the focus
+        e.preventDefault();
+        e.stopPropagation();
+        void togglePresenting(false);
         return;
       }
       if (isTypingTarget(e.target) || e.ctrlKey || e.metaKey) return;
@@ -863,27 +873,32 @@ export function BoardScreen({ boardId, onExit, onRestored }: { boardId: string; 
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [api, presenting, switchToPage, openEquationEditor, openParagraphEditor, openEditorFor]);
+  }, [api, presenting, shownTool, tool, switchToPage, openEquationEditor, openParagraphEditor, openEditorFor]);
 
   // ---------- presentation mode ----------
-  const togglePresenting = async () => {
+  const stopPresenting = () => {
+    setPresenting(false);
+    setHiddenTool(null);
+  };
+  /** The button opens a full screen, Alt+C stays in the window (the way a window is shared in Zoom). */
+  const togglePresenting = async (fullscreen: boolean) => {
     if (!presenting) {
       setPresenting(true);
       setPresentPanel(false);
-      setTool(null);
-      try {
+      setHiddenTool(tool?.key ?? null);
+      if (fullscreen) try {
         await document.documentElement.requestFullscreen();
       } catch {
         // fullscreen not allowed — presentation mode still hides the UI
       }
     } else {
-      setPresenting(false);
+      stopPresenting();
       if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
     }
   };
   useEffect(() => {
     const onFs = () => {
-      if (!document.fullscreenElement) setPresenting(false);
+      if (!document.fullscreenElement) stopPresenting();
     };
     document.addEventListener("fullscreenchange", onFs);
     return () => document.removeEventListener("fullscreenchange", onFs);
@@ -953,9 +968,11 @@ export function BoardScreen({ boardId, onExit, onRestored }: { boardId: string; 
     }),
   }));
   const toggleKnowledge = () => {
-    if (tool) setTool(null);
-    showPanel(tool ? true : !panelShown);
+    if (shownTool) setTool(null);
+    showPanel(shownTool ? true : !panelShown);
   };
+
+  const knowledgeShown = !shownTool && panelShown;
 
   // ---------- render ----------
   const page = pages[pageIndex];
@@ -1060,14 +1077,14 @@ export function BoardScreen({ boardId, onExit, onRestored }: { boardId: string; 
                 { items: [{ id: "settings", icon: "settings", label: "הגדרות", onSelect: () => setSettingsOpen(true) }, { id: "keys", icon: "keyboard", label: "קיצורי מקלדת", shortcut: "?", onSelect: () => setShortcutsOpen(true) }] },
               ]}
             />
-            <button className="btn primary" onClick={togglePresenting} title="מסך מלא בלי סרגלים, לשיתוף מסך">
+            <button className="btn primary" onClick={() => void togglePresenting(true)} title="מסך מלא בלי סרגלים, לשיתוף מסך. Alt+C: לוח נקי בתוך החלון">
               <Icon name="present" /> <span className="tool-label">הצג</span>
             </button>
           </div>
         </header>
       )}
 
-      <div className={`board-body ${docked ? (tool ? "split with-tool" : "split") : ""}`}>
+      <div className={`board-body ${docked ? (shownTool ? "split with-tool" : "split") : ""}`}>
         {!presenting && (
           <PagesPanel
             pages={pages}
@@ -1080,7 +1097,7 @@ export function BoardScreen({ boardId, onExit, onRestored }: { boardId: string; 
           />
         )}
         <div className="canvas-column">
-        <div className="canvas-wrap" ref={canvasRef} data-selected={selectedKind ?? (tool ? "tool" : undefined)} onDoubleClickCapture={onDoubleClickCapture}>
+        <div className="canvas-wrap" ref={canvasRef} data-selected={selectedKind ?? (shownTool ? "tool" : undefined)} onDoubleClickCapture={onDoubleClickCapture}>
           <Excalidraw
             key={page.id}
             excalidrawAPI={setApi}
@@ -1139,14 +1156,14 @@ export function BoardScreen({ boardId, onExit, onRestored }: { boardId: string; 
                 <span className="divider" />
                 <button className="icon-btn" onClick={() => openEquationEditor()} title="משוואה (M)" aria-label="משוואה"><SigmaIcon /></button>
                 <Menu title="גרף (Alt+G)" className="icon-btn" button={<Icon name="graph" />} sections={[{ items: graphItems }]} />
-                <Menu title="כלים" className={`icon-btn ${tool ? "on" : ""}`} button={<Icon name="tools" />} wide search="חיפוש כלי" sections={toolSections} />
-                <button className={`icon-btn ${panelShown && !tool ? "on" : ""}`} aria-pressed={panelShown && !tool} onClick={toggleKnowledge} title="נוסחאות, משפטים ושיטות (Ctrl+K)" aria-label="ידע"><Icon name="book" /></button>
+                <Menu title="כלים" className={`icon-btn ${shownTool ? "on" : ""}`} button={<Icon name="tools" />} wide search="חיפוש כלי" sections={toolSections} />
+                <button className={`icon-btn ${panelShown && !shownTool ? "on" : ""}`} aria-pressed={panelShown && !shownTool} onClick={toggleKnowledge} title="נוסחאות, משפטים ושיטות (Ctrl+K)" aria-label="ידע"><Icon name="book" /></button>
                 <span className="divider" />
                 <button className="icon-btn" onClick={() => switchToPage(pageIndex - 1)} disabled={pageIndex === 0} title="עמוד קודם (PageUp)" aria-label="עמוד קודם"><Icon name="back" /></button>
                 <span className="page-indicator">{pageIndex + 1} מתוך {pages.length}</span>
                 <button className="icon-btn" onClick={() => switchToPage(pageIndex + 1)} disabled={pageIndex === pages.length - 1} title="עמוד הבא (PageDown)" aria-label="עמוד הבא"><Icon name="forward" /></button>
                 <span className="divider" />
-                <button className="btn small" onClick={togglePresenting}>סיים הצגה</button>
+                <button className="btn small" onClick={() => void togglePresenting(false)} title="חזרה לכל הסרגלים (Alt+C)">סיים הצגה</button>
               </>
             )}
           </PenBar>
@@ -1171,8 +1188,13 @@ export function BoardScreen({ boardId, onExit, onRestored }: { boardId: string; 
         )}
         </div>
         {docked && dockedGraph && <DockedGraph id={docked} data={dockedGraph} onFreeze={() => void drawOnGraph(docked)} />}
-        {tool && <ToolHost linked={tool.linked} key={tool.key} id={tool.id} selected={tool.selected} editing={Boolean(tool.replace)} board={toolActions} onClose={closeTool} />}
-        {!tool && panelShown && (
+        {tool && (
+          <div style={{ display: shownTool ? "contents" : "none" }}>
+            <ToolHost linked={tool.linked} key={tool.key} id={tool.id} selected={tool.selected} editing={Boolean(tool.replace)} board={toolActions} onClose={closeTool} />
+          </div>
+        )}
+        {(knowledgeShown || (presenting && panelOpen && !tool)) && (
+          <div style={{ display: knowledgeShown ? "contents" : "none" }}>
           <KnowledgePanel
             profileId={profileId}
             student={student}
@@ -1187,6 +1209,7 @@ export function BoardScreen({ boardId, onExit, onRestored }: { boardId: string; 
             onEditSnippet={(item) => setSnippetDialog({ item, isNew: false })}
             onDeleteSnippet={(item) => void removeSnippet(item)}
           />
+          </div>
         )}
       </div>
 
