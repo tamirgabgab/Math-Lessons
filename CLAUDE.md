@@ -15,12 +15,14 @@ npm test               # vitest run (all unit tests)
 npx vitest run src/solve/solve.test.ts      # one test file
 npx vitest run -t "two-way table"           # tests matching a name
 npx tsc --noEmit -p .  # type-check only
+npm run e2e            # Playwright tests of the production build (run `npm run build` first)
 npm run deploy         # manual fallback: npx vercel --prod (needs an interactive Vercel login by the user)
 ```
 
 - `predev`/`prebuild` run `scripts/copy-assets.mjs`, which copies the MathLive and Excalidraw fonts, and the PDF.js decoders and fonts, from `node_modules` into `public/` (gitignored). The app needs them to work offline.
 - `start.bat` is the double-click launcher for the owner.
 - The port is fixed at 5173 on purpose. IndexedDB is per origin, including the port, so a different port means the lessons seem to "disappear".
+- `e2e/*.e2e.ts` are the browser tests, with a fake Desmos. They cover what the unit tests can't reach, mainly `BoardScreen`. GitHub Actions (`.github/workflows/ci.yml`) runs both kinds on every push.
 - Unit tests run in Node. Anything that imports `@excalidraw/excalidraw` at runtime fails under Vitest (JSON import error), so pure logic is kept in separate modules: `probability/{tree,venn,table,fraction,shapes}.ts`, `sim/*.ts`, `graph/{fromLatex,list,ready}.ts`, `geo/*.ts`, `draw/*.ts`, `investigate/*.ts`, `analysis/*.ts`, `stats/*.ts`, `linalg/*.ts`, `solve/{latexToGgb,ggbToLatex,quickSolve}.ts`, `para/{parse,slashInsert}.ts`, `board/{placement,photo}.ts`, `pdf/crop.ts`, `export/{pdfLayout,png}.ts`. `library/library.test.ts` renders every formula of the built-in content. `storage/db.test.ts` uses `fake-indexeddb`.
 
 ## Architecture
@@ -35,13 +37,14 @@ npm run deploy         # manual fallback: npx vercel --prod (needs an interactiv
 
 Two released versions of the app both used schema number 2: the October 2026 site (no students, snippets sorted by course) and the U5 branch. Version 2 therefore declares the tables of both, and the version 3 upgrade must work from either one and from version 1: it creates students from the free-text names and converts old snippets (`library/legacy.ts`). `db.test.ts` covers all the starting points. Any further change needs version 4.
 
-Templates are boards with `isTemplate: true`. Backup and restore is a JSON dump of all tables (files of versions 1 and 2 still load, old snippets included). Per-browser preferences are in `settings.ts` (localStorage).
+Templates are boards with `isTemplate: true`. Backup and restore is a JSON dump of all tables (files of versions 1 and 2 still load, old snippets included). `backupFile.ts` (pure) checks a file and compares it with this computer; `RestoreDialog` shows the result, and a record that is newer here is replaced only when the teacher asks. Per-browser preferences are in `settings.ts` (localStorage).
 
 **Board (`board/BoardScreen.tsx`).**
 - Each page is its own Excalidraw scene. The `<Excalidraw key={page.id}>` remounts on every page switch, so `initialData` is only read at mount.
 - Before switching, `saveNow()` copies the live scene into `contentRef`. The API is set to `null` while remounting so nothing reads the old scene.
 - Autosave is debounced from `onChange`, which compares `hashElementsVersion`.
 - Tool settings (`CARRIED_KEYS`) carry over between pages.
+- While presenting (the button: full screen, Alt+C: inside the window) an open tool and the knowledge panel stay mounted but hidden, so they come back as they were (`hiddenTool`).
 - `excalidrawSetup.ts` force-registers the `he-IL` locale. Excalidraw hides locales below 85% translated, and Hebrew is about 77%.
 
 **Custom element types** are plain Excalidraw elements, marked by `customData`:

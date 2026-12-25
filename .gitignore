@@ -5,3 +5,5 @@ public/excalidraw-assets
 public/pdfjs
 *.local
 *.tsbuildinfo
+test-results
+playwright-report
