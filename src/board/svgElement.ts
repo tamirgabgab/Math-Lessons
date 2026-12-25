@@ -14,7 +14,7 @@ export const PIXEL_SCALE = 3;
 export function upsertSvg(
   api: ExcalidrawImperativeAPI,
   rendered: { svg: string; width: number; height: number },
-  data: { baseWidth: number },
+  data: { kind: string; baseWidth: number },
   existing?: ExcalidrawImageElement,
   align: "left" | "right" = "left",
 ) {

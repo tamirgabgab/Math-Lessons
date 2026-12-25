@@ -180,7 +180,14 @@ class Parser {
         this.i++; // sin⁻¹(k) is arcsin, not 1 / sin
         t.v = `a${t.v}`;
       }
-      if (this.isOp("(")) {
+      // the CAS writes cos²(x) for (cos x)²
+      let power = "";
+      if (next?.t === "sup" && t.v in FUNCS && this.tokens[this.i + 1]?.v === "(") {
+        this.i++;
+        power = `^{${next.v}}`;
+      }
+      // "ℯ^x (x - 1)" is a product: only f, g, h and named functions are called
+      if (this.isOp("(") && (t.v.length > 1 || /[fgh]/.test(t.v)) && !(t.v in CONSTANTS)) {
         this.i++;
         const args: string[] = [];
         if (!this.isOp(")")) {
@@ -191,7 +198,7 @@ class Parser {
           }
         }
         this.expect(")");
-        return callToLatex(t.v, args);
+        return power ? `${FUNCS[t.v]}${power}\\left(${args.map(stripParens).join(", ")}\\right)` : callToLatex(t.v, args);
       }
       return identifier(t.v);
     }

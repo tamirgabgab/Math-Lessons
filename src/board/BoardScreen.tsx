@@ -55,8 +55,8 @@ import {
   renderEmbeddable,
   validateEmbeddable,
   getGraphData,
+  onGraphFocus,
   type GgbApp,
-  type GraphEngine,
 } from "../graph/graphs";
 import { ProbabilityDialog } from "../probability/ProbabilityDialog";
 import { insertDiagram } from "../probability/materialize";
@@ -70,6 +70,10 @@ import { Icon, SigmaIcon } from "../ui/icons";
 import { Menu } from "../ui/Menu";
 import { ContextBar, type ContextAction } from "./ContextBar";
 import { PenBar } from "./PenBar";
+import type { BoardActions } from "./boardActions";
+import { hasPanel, ToolHost } from "./ToolHost";
+import { upsertSvg } from "./svgElement";
+import { GraphFocus } from "../graph/GraphFocus";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { getPhotoData, newPhotos, setPhotoColors } from "./photoActions";
 
@@ -112,10 +116,11 @@ const HIGHLIGHTER = { currentItemStrokeColor: "#fab005", currentItemStrokeWidth:
 const SAVE_DELAY = 1000;
 
 /** Which of our own item types is this? They get the floating actions instead of Excalidraw's properties. */
-function customKind(el: ExcalidrawElement | null | undefined): "math" | "para" | "graph" | "photo" | null {
+function customKind(el: ExcalidrawElement | null | undefined): "math" | "para" | "graph" | "photo" | "picture" | null {
   if (isMathElement(el)) return "math";
   if (isParaElement(el)) return "para";
   if (getGraphData(el)) return "graph";
+  if ((el?.customData as { kind?: string } | undefined)?.kind === "picture") return "picture";
   return getPhotoData(el) ? "photo" : null;
 }
 
@@ -127,7 +132,7 @@ type EditorState = { key: number; existing?: ExcalidrawImageElement } & (
 
 const isEditable = (el: ExcalidrawElement | null | undefined): el is ExcalidrawImageElement => isMathElement(el) || isParaElement(el);
 
-const dialogOpen = () => document.querySelector(".modal, .dropdown") !== null;
+const dialogOpen = () => document.querySelector(".modal, .dropdown, .graph-focus") !== null;
 
 const isTypingTarget = (t: EventTarget | null) =>
   t instanceof HTMLElement &&
@@ -156,6 +161,8 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
   const [saveState, setSaveState] = useState<SaveState>("saved");
   const [editor, setEditor] = useState<EditorState | null>(null);
   const [probDialog, setProbDialog] = useState(false);
+  const [tool, setTool] = useState<{ id: ToolId; selected?: string } | null>(null);
+  const [focusGraph, setFocusGraph] = useState<{ id: string; app: GgbApp } | null>(null);
   const [selectedKind, setSelectedKind] = useState<ReturnType<typeof customKind>>(null);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const theme = useTheme();
@@ -186,6 +193,7 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
   }, [boardId]);
 
   useEffect(() => installGgbBridge(() => apiRef.current), []);
+  useEffect(() => onGraphFocus((id, app) => setFocusGraph({ id, app })), []);
 
   // ---------- saving ----------
   /** Copies the live scene of the current page into contentRef. */
@@ -503,10 +511,39 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
   const openTool = (id: ToolId) => {
     if (id === "prob") setProbDialog(true);
     else if (id === "graph") addGraph("graphing");
+    else if (hasPanel(id)) {
+      const el = apiRef.current ? singleSelected(apiRef.current) : null;
+      setTool({ id, selected: getMathData(el)?.latex });
+    }
+  };
+  const openToolRef = useRef(openTool);
+  openToolRef.current = openTool;
+
+  const closeTool = () => {
+    setTool(null);
+    document.querySelector<HTMLElement>(".excalidraw-container")?.focus();
   };
 
-  const addGraph = (app: GgbApp = "graphing", engine?: GraphEngine) => {
-    if (api) insertGraph(api, app, engine);
+  /** Runs an insertion and shows its error, if any, instead of failing silently. */
+  const insertSafely = (run: (api: ExcalidrawImperativeAPI) => void) => {
+    const api = apiRef.current;
+    if (!api) return;
+    try {
+      run(api);
+    } catch (e) {
+      toast((e as Error).message, "error");
+    }
+  };
+  const boardActions: BoardActions = {
+    paragraph: (source) => insertSafely((api) => upsertParagraph(api, { source, ...PARA_DEFAULTS })),
+    equation: (latex, fontSize = EQUATION_DEFAULTS.fontSize) => insertSafely((api) => upsertEquation(api, { latex, ...EQUATION_DEFAULTS, fontSize })),
+    diagram: (skeletons) => insertSafely((api) => insertDiagram(api, skeletons)),
+    graph: (seed, app = "graphing") => insertSafely((api) => insertGraph(api, app, "desmos", seed)),
+    picture: (picture) => insertSafely((api) => upsertSvg(api, picture, { kind: "picture", baseWidth: picture.width }, undefined, "right")),
+  };
+
+  const addGraph = (app: GgbApp = "graphing") => {
+    if (api) insertGraph(api, app);
   };
 
   // double-click an equation → edit it (instead of Excalidraw's image crop)
@@ -527,6 +564,7 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
         // Excalidraw uses Ctrl+K for links; here it searches the library
         e.preventDefault();
         e.stopPropagation();
+        setTool(null);
         setPanelOpen(true);
         setFocusSearch(Date.now());
         return;
@@ -561,6 +599,9 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
       } else if (e.altKey && (k === "p" || e.code === "KeyP")) {
         handled();
         setProbDialog(true);
+      } else if (e.altKey && (k === "i" || e.code === "KeyI")) {
+        handled();
+        openToolRef.current("investigate");
       } else if (e.altKey && (e.key === "3" || e.code === "Digit3")) {
         handled();
         insertGraph(api, "3d");
@@ -721,13 +762,14 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
             <Menu
               title="גרף (Alt+G)"
               button={<><Icon name="graph" /> <span className="tool-label">גרף</span></>}
-              sections={(["desmos", "geogebra"] as const).map((engine) => ({
-                title: engine === "desmos" ? "Desmos" : "GeoGebra",
-                items: [
-                  { id: "2d", icon: "graph", label: "גרף דו-ממדי", onSelect: () => addGraph("graphing", engine) },
-                  { id: "3d", icon: "cube", label: "גרף תלת-ממדי", onSelect: () => addGraph("3d", engine) },
-                ],
-              }))}
+              sections={[
+                {
+                  items: [
+                    { id: "2d", icon: "graph", label: "גרף דו-ממדי", shortcut: "Alt+G", onSelect: () => addGraph("graphing") },
+                    { id: "3d", icon: "cube", label: "גרף תלת-ממדי", shortcut: "Alt+3", onSelect: () => addGraph("3d") },
+                  ],
+                },
+              ]}
             />
             <Menu
               title="כלים"
@@ -737,7 +779,7 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
           </div>
 
           <div className="topbar-group end">
-            <button className={`tool-btn ${panelOpen ? "on" : ""}`} aria-pressed={panelOpen} onClick={() => showPanel(!panelOpen)} title="נוסחאות, משפטים ושיטות (Ctrl+K)">
+            <button className={`tool-btn ${panelOpen && !tool ? "on" : ""}`} aria-pressed={panelOpen && !tool} onClick={() => (tool ? (setTool(null), showPanel(true)) : showPanel(!panelOpen))} title="נוסחאות, משפטים ושיטות (Ctrl+K)">
               <Icon name="book" /> <span className="tool-label">ידע</span>
             </button>
             <ThemeSwitch />
@@ -862,7 +904,8 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
           />
         )}
         </div>
-        {!presenting && panelOpen && (
+        {!presenting && tool && <ToolHost key={tool.id} id={tool.id} selected={tool.selected} board={boardActions} onClose={closeTool} />}
+        {!presenting && !tool && panelOpen && (
           <KnowledgePanel
             profileId={profileId}
             student={student}
@@ -895,6 +938,7 @@ export function BoardScreen({ boardId, onExit }: { boardId: string; onExit: (stu
 
       {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
       {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
+      {focusGraph && <GraphFocus {...focusGraph} onClose={() => setFocusGraph(null)} />}
       {probDialog && <ProbabilityDialog onInsert={onProbabilityInsert} onCancel={() => setProbDialog(false)} />}
 
     </div>

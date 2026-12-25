@@ -10,6 +10,7 @@ const GROUPS: { title: string; items: [string, string][] }[] = [
       ["Alt+G", "גרף"],
       ["Alt+3", "גרף תלת-ממדי"],
       ["Alt+P", "כלי הסתברות"],
+      ["Alt+I", "חוקר הפונקציות"],
     ],
   },
   {

@@ -11,6 +11,8 @@ import type {
 } from "@excalidraw/excalidraw/element/types";
 import { ensureVisible, placementCenter } from "../board/sceneUtils";
 import { currentTheme, type Theme } from "../theme/theme";
+import { Icon } from "../ui/icons";
+import type { GraphSeed } from "./seed";
 
 export type GraphEngine = "geogebra" | "desmos";
 export type GgbApp = "graphing" | "3d";
@@ -24,6 +26,10 @@ export interface GraphData {
   base64?: string;
   /** Desmos calculator state (JSON of calculator.getState()). */
   state?: string;
+  /** What a new Desmos graph starts with, until it has a saved state of its own. */
+  seed?: GraphSeed;
+  /** Bumped to reload the iframe when it couldn't be updated in place. */
+  rev?: number;
   /** PNG snapshot used for page thumbnails and PDF export. */
   snapshot?: string;
   /** Size of the graph's own text/UI (1 = normal). */
@@ -54,7 +60,7 @@ export const validateEmbeddable = (link: string) =>
 
 export const GRAPH_SCALES = [0.8, 1, 1.25, 1.5, 1.75, 2];
 const SCALE_KEY = "math-lessons:graphScale";
-const DEFAULT_SCALE = 1.25;
+const DEFAULT_SCALE = 1;
 
 function preferredScale(): number {
   try {
@@ -66,6 +72,14 @@ function preferredScale(): number {
 }
 
 let apiGetter: (() => ExcalidrawImperativeAPI | null) | null = null;
+/** Set by the board: opens a graph over the whole screen. */
+let focusRequest: ((elementId: string, app: GgbApp) => void) | null = null;
+export const onGraphFocus = (fn: typeof focusRequest) => {
+  focusRequest = fn;
+  return () => {
+    focusRequest = null;
+  };
+};
 
 /** Changes how big the graph's own UI (equations, axes, labels) is drawn. */
 function setGraphScale(elementId: string, scale: number) {
@@ -131,43 +145,29 @@ export function renderEmbeddable(el: NonDeleted<ExcalidrawEmbeddableElement>, ap
             A+
           </button>
         </span>
+        {engine === "desmos" && (
+          <button className="graph-expand" onClick={() => focusRequest?.(el.id, data.app)} title="פתיחת הגרף על כל המסך">
+            <Icon name="expand" size={14} /> מסך מלא
+          </button>
+        )}
       </div>
       <iframe
+        data-key={el.id}
         className={`graph-frame ${engine}`}
         title={ENGINE_LABEL[engine]}
-        src={`${PAGES[engine]}?key=${encodeURIComponent(el.id)}&app=${data.app}`}
+        src={`${PAGES[engine]}?key=${encodeURIComponent(el.id)}&app=${data.app}${data.rev ? `&rev=${data.rev}` : ""}`}
       />
     </div>
   );
 }
 
-// ---------- preferred engine (remembered per browser) ----------
-
-const ENGINE_KEY = "math-lessons:graphEngine";
-
-export function preferredEngine(): GraphEngine {
-  try {
-    return localStorage.getItem(ENGINE_KEY) === "desmos" ? "desmos" : "geogebra";
-  } catch {
-    return "geogebra";
-  }
-}
-
-function rememberEngine(engine: GraphEngine) {
-  try {
-    localStorage.setItem(ENGINE_KEY, engine);
-  } catch {
-    // not available — nothing to remember
-  }
-}
-
-export function insertGraph(api: ExcalidrawImperativeAPI, app: GgbApp = "graphing", engine = preferredEngine()) {
-  rememberEngine(engine);
+export function insertGraph(api: ExcalidrawImperativeAPI, app: GgbApp = "graphing", engine: GraphEngine = "desmos", seed?: GraphSeed) {
   const s = api.getAppState();
   const zoom = s.zoom.value;
-  // a comfortable size on screen: up to 900×640 px, leaving some board around it
-  const width = Math.min(900, s.width * 0.75) / zoom;
-  const height = Math.min(640, s.height * 0.8) / zoom;
+  // an empty page gets a graph that fills it; next to other work it leaves room for the work
+  const empty = api.getSceneElements().length === 0;
+  const width = ((s.width - 40) / zoom) * (empty ? 0.92 : 0.6);
+  const height = ((s.height - 40) / zoom) * (empty ? 0.8 : 0.7);
   const center = placementCenter(api, width, height);
   // Build a rectangle skeleton and turn it into an embeddable (skeletons can't create embeddables).
   const [base] = convertToExcalidrawElements([
@@ -184,7 +184,7 @@ export function insertGraph(api: ExcalidrawImperativeAPI, app: GgbApp = "graphin
       roundness: null,
     },
   ]);
-  const data: GraphData = { kind: "ggb", engine, app, uiScale: preferredScale() };
+  const data: GraphData = { kind: "ggb", engine, app, uiScale: preferredScale(), ...(seed ? { seed } : {}) };
   const el = { ...base, type: "embeddable", link: LINKS[engine], customData: data } as ExcalidrawEmbeddableElement;
   api.updateScene({
     elements: [...api.getSceneElementsIncludingDeleted(), el],
@@ -194,16 +194,37 @@ export function insertGraph(api: ExcalidrawImperativeAPI, app: GgbApp = "graphin
   ensureVisible(api, [el]);
 }
 
+/** Shows a state that was changed in full screen in the small graph on the board. */
+export function pushDesmosState(key: string, state: string) {
+  const frame = document.querySelector<HTMLIFrameElement>(`iframe.graph-frame[data-key="${CSS.escape(key)}"]`);
+  const calculator = (frame?.contentWindow as { calculator?: { setState: (s: unknown) => void } } | null)?.calculator;
+  try {
+    if (!calculator) throw new Error("not loaded");
+    calculator.setState(JSON.parse(state)); // fires "change", which also saves a fresh snapshot
+  } catch {
+    const api = apiGetter?.();
+    api?.updateScene({
+      elements: api.getSceneElementsIncludingDeleted().map((e) => {
+        const data = e.id === key ? getGraphData(e) : null;
+        return data ? newElementWith(e, { customData: { ...data, rev: (data.rev ?? 0) + 1 } }) : e;
+      }),
+      captureUpdate: CaptureUpdateAction.NEVER,
+    });
+  }
+}
+
 // ---------- bridge used by public/ggb.html and public/desmos.html (same-origin iframes) ----------
 
 declare global {
   interface Window {
     mlGgbBridge?: {
-      getInitial: (key: string) => { engine: GraphEngine; app: GgbApp; base64?: string; state?: string } | null;
+      getInitial: (key: string) => (Pick<GraphData, "app" | "base64" | "state" | "seed"> & { engine: GraphEngine }) | null;
       /** `data` is the GeoGebra base64 file or the Desmos state JSON, depending on the engine. */
       onChange: (key: string, data: string, snapshot: string | null) => void;
       /** Asked again by the iframe whenever a setting changes (it gets a "storage" event). */
       theme: () => Theme;
+      /** Esc was pressed inside the full-screen graph. */
+      closeFocus?: () => void;
     };
   }
 }
@@ -217,7 +238,7 @@ export function installGgbBridge(getApi: () => ExcalidrawImperativeAPI | null) {
     theme: currentTheme,
     getInitial(key) {
       const data = getGraphData(find(key));
-      return data ? { engine: engineOf(data), app: data.app, base64: data.base64, state: data.state } : null;
+      return data ? { engine: engineOf(data), app: data.app, base64: data.base64, state: data.state, seed: data.seed } : null;
     },
     onChange(key, payload, snapshot) {
       const api = getApi();

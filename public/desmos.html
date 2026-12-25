@@ -70,6 +70,25 @@
           });
           if (init.state) {
             try { calc.setState(JSON.parse(init.state)); } catch (e) {}
+          } else if (init.seed) {
+            init.seed.expressions.forEach(function (x, i) {
+              var expression = { id: "seed" + i, latex: x.latex };
+              if (x.color) expression.color = x.color;
+              if (x.label) { expression.label = x.label; expression.showLabel = true; }
+              if (x.dashed) expression.lineStyle = "DASHED";
+              if (x.open) expression.pointStyle = "OPEN";
+              calc.setExpression(expression);
+            });
+            // the formulas are already on the board; the graph gets the room
+            calc.updateSettings({ expressionsCollapsed: true });
+            if (init.seed.bounds) calc.setMathBounds(init.seed.bounds);
+          }
+          if (params.get("focus")) {
+            // capture phase: Desmos keeps some keys to itself
+            window.addEventListener("keydown", function (e) {
+              if (e.key === "Escape" && bridge && bridge.closeFocus) { e.preventDefault(); bridge.closeFocus(); }
+            }, true);
+            return; // the board copy is updated once, when the full-screen graph closes
           }
 
           var timer = null;

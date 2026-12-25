@@ -39,3 +39,8 @@ describe("latexToSvg", () => {
     expect(decoded).toBe("<svg>שלום</svg>");
   });
 });
+
+it("Hebrew inside a formula stays whole words, in one text element per run", () => {
+  const { svg } = latexToSvg(String.raw`x\text{ או נקודת אי-רציפות 12 }y`, { fontSize: 20, color: "#000" });
+  expect([...svg.matchAll(/<text[^>]*>([^<]*)</g)].map((m) => m[1])).toEqual(["או נקודת אי-רציפות"]);
+});
