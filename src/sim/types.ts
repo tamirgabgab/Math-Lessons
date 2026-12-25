@@ -9,6 +9,7 @@ export type SimId =
   | "cobweb" | "sequence" | "integral-test"
   | "clt" | "bayes" | "normal"
   | "bounds" | "poisson" | "sum"
+  | "coverage" | "power"
   | "linear-map" | "det" | "eigen" | "projection";
 
 export type SimState = Record<string, string | number | boolean>;

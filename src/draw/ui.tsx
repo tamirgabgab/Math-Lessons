@@ -62,6 +62,16 @@ export function Field({ label, value, onChange, hint, width, dir = "ltr" }: { la
   );
 }
 
+/** A field of several lines, for data that is pasted. */
+export function Area({ label, value, onChange, rows = 4, hint }: { label: ReactNode; value: string; onChange: (v: string) => void; rows?: number; hint?: string }) {
+  return (
+    <label className="tool-field" style={{ width: "100%" }}>
+      <span>{label}</span>
+      <textarea dir="ltr" rows={rows} value={value} placeholder={hint} spellCheck={false} onChange={(e) => onChange(e.target.value)} />
+    </label>
+  );
+}
+
 export function Pick<T extends string>({ label, value, onChange, options }: { label: string; value: T; onChange: (v: T) => void; options: readonly (readonly [T, string])[] }) {
   return (
     <label className="tool-field">

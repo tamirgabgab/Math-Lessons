@@ -7,6 +7,7 @@ export type ToolId =
   | "gauss" | "sequence" | "binomial" | "table" | "growth" | "graph" | "vectors"
   | "series" | "epsilon" | "taylor" | "riemann" | "integral"
   | "distribution" | "counting" | "transform" | "joint" | "clt"
+  | "interval" | "hypothesis" | "data"
   | "sims" | "dynamic" | "graphs"
   | "rowreduce" | "matrix" | "space" | "linmap";
 
@@ -94,17 +95,25 @@ export const PROFILES: Record<ProfileId, Profile> = {
   },
   prob: {
     id: "prob",
-    title: "הסתברות",
-    short: "הסתברות",
-    filters: [],
+    title: "הסתברות וסטטיסטיקה",
+    short: "הסתברות וסטטיסטיקה",
+    filters: [
+      { id: "prob", title: "הסתברות", hint: "מרחב הסתברות, התפלגויות ומשפטי גבול" },
+      { id: "stat", title: "סטטיסטיקה", hint: "מדגם, אמידה, בדיקת השערות ורגרסיה" },
+    ],
+    defaultFilter: "prob",
     tabs: [
-      { id: "basics", title: "מרחב וקומבינטוריקה", topics: ["prob.space", "prob.counting", "prob.basics"], tools: ["counting", "prob"] },
-      { id: "conditional", title: "מותנית ובייס", topics: ["prob.conditional", "prob.independence"], tools: ["sims", "prob", "table"] },
-      { id: "discrete", title: "משתנים בדידים", topics: ["prob.discrete", "prob.discrete-dist", "prob.binomial"], tools: ["sims", "distribution", "binomial"] },
-      { id: "continuous", title: "משתנים רציפים", topics: ["prob.continuous", "prob.continuous-dist", "prob.normal", "prob.transform"], tools: ["sims", "distribution", "transform"] },
-      { id: "variables", title: "תוחלת ומומנטים", topics: ["prob.moments", "prob.mgf", "prob.variables"], tools: ["sims", "distribution"] },
-      { id: "joint", title: "דו-ממדיים", topics: ["prob.joint", "prob.condexp", "prob.sums"], tools: ["sims", "joint"] },
-      { id: "limits", title: "משפטי גבול", topics: ["prob.limits"], tools: ["sims", "clt", "distribution"] },
+      { id: "basics", title: "מרחב וקומבינטוריקה", filters: ["prob"], topics: ["prob.space", "prob.counting", "prob.basics"], tools: ["counting", "prob"] },
+      { id: "conditional", title: "מותנית ובייס", filters: ["prob"], topics: ["prob.conditional", "prob.independence"], tools: ["sims", "prob", "table"] },
+      { id: "discrete", title: "משתנים בדידים", filters: ["prob"], topics: ["prob.discrete", "prob.discrete-dist", "prob.binomial"], tools: ["sims", "distribution", "binomial"] },
+      { id: "continuous", title: "משתנים רציפים", filters: ["prob"], topics: ["prob.continuous", "prob.continuous-dist", "prob.normal", "prob.transform"], tools: ["sims", "distribution", "transform"] },
+      { id: "variables", title: "תוחלת ומומנטים", filters: ["prob"], topics: ["prob.moments", "prob.mgf", "prob.variables"], tools: ["sims", "distribution"] },
+      { id: "joint", title: "דו-ממדיים", filters: ["prob"], topics: ["prob.joint", "prob.condexp", "prob.sums"], tools: ["sims", "joint"] },
+      { id: "limits", title: "משפטי גבול", filters: ["prob"], topics: ["prob.limits"], tools: ["sims", "clt", "distribution"] },
+      { id: "sampling", title: "מדגם וסטטיסטיקה תיאורית", filters: ["stat"], topics: ["stat.descriptive", "stat.sampling"], tools: ["data", "clt"] },
+      { id: "estimation", title: "אמידה ורווח סמך", filters: ["stat"], topics: ["stat.estimation", "stat.intervals"], tools: ["interval", "sims"] },
+      { id: "testing", title: "בדיקת השערות", filters: ["stat"], topics: ["stat.testing", "stat.tests"], tools: ["hypothesis", "sims"] },
+      { id: "regression", title: "רגרסיה וניתוח שונות", filters: ["stat"], topics: ["stat.regression", "stat.anova"], tools: ["data"] },
     ],
   },
 };

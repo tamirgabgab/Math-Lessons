@@ -4,6 +4,7 @@ import { bayesSim } from "./bayes";
 import { bounds } from "./bounds";
 import { cltSim } from "./cltSim";
 import { cobweb } from "./cobweb";
+import { coverage } from "./coverage";
 import { ftc } from "./ftc";
 import { inscribed } from "./inscribed";
 import { integralTest } from "./integralTest";
@@ -14,6 +15,7 @@ import { detSim, eigenSim, linearMap, projection } from "./linear";
 import { meanValue } from "./meanValue";
 import { normalSim } from "./normalSim";
 import { poissonLimit } from "./poissonLimit";
+import { powerSim } from "./powerSim";
 import { riemannSim } from "./riemann";
 import { secant } from "./secant";
 import { sequence } from "./sequence";
@@ -34,6 +36,7 @@ export const SIMS = {
   sequence, cobweb, "integral-test": integralTest,
   trials, bayes: bayesSim, normal: normalSim, clt: cltSim,
   bounds, poisson: poissonLimit, sum: sumSim,
+  coverage, power: powerSim,
   projection, det: detSim, "linear-map": linearMap, eigen: eigenSim,
 } as unknown as Record<SimId, Sim<SimState>>;
 export const SIM_LIST = Object.values(SIMS);
@@ -44,6 +47,7 @@ export const SIM_GROUPS: { title: string; sims: SimId[] }[] = [
   { title: "אינטגרלים", sims: ["riemann", "ftc", "solid"] },
   { title: "סדרות וטורים", sims: ["sequence", "cobweb", "integral-test"] },
   { title: "הסתברות", sims: ["trials", "bayes", "poisson", "normal", "sum", "bounds", "clt"] },
+  { title: "סטטיסטיקה", sims: ["coverage", "power"] },
   { title: "וקטורים ולינארית", sims: ["projection", "det", "linear-map", "eigen"] },
   { title: "גאומטריה וטריגונומטריה", sims: ["inscribed", "unit-wave"] },
 ];
@@ -150,6 +154,14 @@ export const CARD_SIMS: Record<string, { sim: SimId; state?: SimState }> = {
   "prob.sums/convolution-steps": { sim: "sum" },
   "prob.sums/closed": { sim: "sum", state: { of: "normal", s: 1 } },
   "prob.sums/sum-densities": { sim: "sum" },
+  "stat.sampling/mean": { sim: "clt" },
+  "stat.intervals/definition": { sim: "coverage" },
+  "stat.intervals/meaning": { sim: "coverage" },
+  "stat.intervals/z-or-t": { sim: "coverage", state: { n: 5 } },
+  "stat.testing/errors": { sim: "power" },
+  "stat.testing/power": { sim: "power" },
+  "stat.testing/tradeoff": { sim: "power" },
+  "stat.testing/power-steps": { sim: "power" },
   "prob.limits/wlln": { sim: "trials", state: { mode: "share" } },
 };
 

@@ -12,7 +12,10 @@ import { SeriesPanel } from "../analysis/ui/SeriesPanel";
 import { TaylorPanel } from "../analysis/ui/TaylorPanel";
 import { CltPanel } from "../stats/ui/CltPanel";
 import { CountingPanel } from "../stats/ui/CountingPanel";
+import { DataPanel } from "../stats/ui/DataPanel";
 import { DistributionPanel } from "../stats/ui/DistributionPanel";
+import { HypothesisPanel } from "../stats/ui/HypothesisPanel";
+import { IntervalPanel } from "../stats/ui/IntervalPanel";
 import { JointPanel } from "../stats/ui/JointPanel";
 import { TransformPanel } from "../stats/ui/TransformPanel";
 import { KeptScope } from "../draw/ui";
@@ -52,6 +55,9 @@ const PANELS: Partial<Record<ToolId, ComponentType<ToolProps>>> = {
   transform: TransformPanel,
   joint: JointPanel,
   clt: CltPanel,
+  interval: IntervalPanel,
+  hypothesis: HypothesisPanel,
+  data: DataPanel,
   sims: SimsPanel,
   dynamic: DynamicPanel,
   graphs: GraphsPanel,

@@ -22,6 +22,10 @@ import probSpace from "./prob/space";
 import probability from "./probability";
 import sequences from "./sequences";
 import space from "./space";
+import statEstimation from "./stat/estimation";
+import statRegression from "./stat/regression";
+import statSampling from "./stat/sampling";
+import statTesting from "./stat/testing";
 import trig from "./trig";
 import vectors from "./vectors";
 import words from "./words";
@@ -31,4 +35,5 @@ export const BUILTIN: readonly LibraryItem[] = [
   algebra, words, sequences, probability, geometry, trig, calculus, powers, explog, analytic, space, vectors, complex, linalg,
   reals, infiSequences, series, limits, derivatives, integrals, proofs,
   probSpace, probDiscrete, probContinuous, probMoments, probJoint,
+  statSampling, statEstimation, statTesting, statRegression,
 ].flat();

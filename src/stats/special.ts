@@ -52,6 +52,8 @@ export function normalCdf(z: number): number {
 
 /** The x with cdf(x) = p, for a continuous increasing cdf. */
 export function invert(cdf: (x: number) => number, p: number, lo: number, hi: number): number {
+  // outside (0, 1) the search for the ends would never stop
+  if (!(p > 0 && p < 1)) return p === 0 ? lo : p === 1 ? hi : NaN;
   let a = Number.isFinite(lo) ? lo : -1;
   let b = Number.isFinite(hi) ? hi : Math.max(1, a + 1);
   while (!Number.isFinite(lo) && cdf(a) > p) a *= 2;
@@ -62,4 +64,29 @@ export function invert(cdf: (x: number) => number, p: number, lo: number, hi: nu
     else b = m;
   }
   return (a + b) / 2;
+}
+
+/** The regularised incomplete beta function I_x(a, b). */
+export function betaI(x: number, a: number, b: number): number {
+  if (x <= 0) return 0;
+  if (x >= 1) return 1;
+  // the continued fraction is quick only on this side
+  if (x > (a + 1) / (a + b + 2)) return 1 - betaI(1 - x, b, a);
+  const front = Math.exp(lnGamma(a + b) - lnGamma(a) - lnGamma(b) + a * Math.log(x) + b * Math.log1p(-x)) / a;
+  const tiny = 1e-300;
+  let c = 1;
+  let d = 1 / (1 - ((a + b) * x) / (a + 1) || tiny);
+  let h = d;
+  for (let m = 1; m < 10_000; m++) {
+    const even = (m * (b - m) * x) / ((a + 2 * m - 1) * (a + 2 * m));
+    d = 1 / (1 + even * d || tiny);
+    c = 1 + even / c || tiny;
+    h *= d * c;
+    const odd = (-(a + m) * (a + b + m) * x) / ((a + 2 * m) * (a + 2 * m + 1));
+    d = 1 / (1 + odd * d || tiny);
+    c = 1 + odd / c || tiny;
+    h *= d * c;
+    if (Math.abs(d * c - 1) < 1e-15) break;
+  }
+  return front * h;
 }

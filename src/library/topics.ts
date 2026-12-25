@@ -107,6 +107,15 @@ export const TOPICS: Record<TopicId, Topic> = {
   "prob.condexp": { title: "תוחלת מותנית" },
   "prob.sums": { title: "סכום של משתנים" },
   "prob.limits": { title: "משפטי גבול" },
+  // statistics
+  "stat.descriptive": { title: "סטטיסטיקה תיאורית" },
+  "stat.sampling": { title: "התפלגויות דגימה" },
+  "stat.estimation": { title: "אמידה נקודתית" },
+  "stat.intervals": { title: "רווח סמך" },
+  "stat.testing": { title: "בדיקת השערות: המושגים" },
+  "stat.tests": { title: "המבחנים" },
+  "stat.regression": { title: "רגרסיה ליניארית" },
+  "stat.anova": { title: "ניתוח שונות", tag: EXTRA },
 };
 
 export const topicTitle = (id: TopicId) => TOPICS[id]?.title ?? id;
