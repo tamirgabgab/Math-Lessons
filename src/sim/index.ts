@@ -14,6 +14,7 @@ import { limitSim } from "./limit";
 import { detSim, eigenSim, linearMap, projection } from "./linear";
 import { meanValue } from "./meanValue";
 import { normalSim } from "./normalSim";
+import { optimumSim } from "./optimum";
 import { poissonLimit } from "./poissonLimit";
 import { powerSim } from "./powerSim";
 import { riemannSim } from "./riemann";
@@ -31,7 +32,7 @@ import { unitWave } from "./unitWave";
 // each simulation knows its own state; the rest of the app only passes it around
 export const SIMS = {
   geo, inscribed, "unit-wave": unitWave,
-  secant, limit: limitSim, "mean-value": meanValue, taylor: taylorSim, riemann: riemannSim, solid,
+  secant, limit: limitSim, "mean-value": meanValue, optimum: optimumSim, taylor: taylorSim, riemann: riemannSim, solid,
   ivt, uniform, inverse, ftc,
   sequence, cobweb, "integral-test": integralTest,
   trials, bayes: bayesSim, normal: normalSim, clt: cltSim,
@@ -43,7 +44,7 @@ export const SIM_LIST = Object.values(SIMS);
 
 /** How the panel is divided. Dynamic geometry has a tool of its own. */
 export const SIM_GROUPS: { title: string; sims: SimId[] }[] = [
-  { title: "גבולות, רציפות ונגזרות", sims: ["limit", "ivt", "uniform", "inverse", "secant", "mean-value", "taylor"] },
+  { title: "גבולות, רציפות ונגזרות", sims: ["limit", "ivt", "uniform", "inverse", "secant", "mean-value", "taylor", "optimum"] },
   { title: "אינטגרלים", sims: ["riemann", "ftc", "solid"] },
   { title: "סדרות וטורים", sims: ["sequence", "cobweb", "integral-test"] },
   { title: "הסתברות", sims: ["trials", "bayes", "poisson", "normal", "sum", "bounds", "clt"] },
@@ -71,6 +72,10 @@ export const CARD_SIMS: Record<string, { sim: SimId; state?: SimState }> = {
   ...Object.fromEntries(Object.entries(FIGURES).map(([card, id]) => [card, figure(id)])),
   "geo.circle/inscribed": { sim: "inscribed" },
   "geo.circle/diameter": { sim: "inscribed", state: { a: 180, b: 0, p: 70 } },
+  "calc.optimization/steps": { sim: "optimum" },
+  "calc.optimization/geometry": { sim: "optimum", state: { kind: "circle", p1: 5, p2: 0, x: 3, from: 3, to: 3 } },
+  "calc.optimization/distance": { sim: "optimum", state: { kind: "distance", p1: 4, p2: 0, x: 1, from: 1, to: 1 } },
+  "calc.optimization/graph-segment": { sim: "optimum", state: { kind: "segment", p1: 2, p2: 3, x: 0, from: 0, to: 0 } },
   "calc.derivative/definition": { sim: "secant" },
   "calc.derivative/tangent": { sim: "secant", state: { tangent: true } },
   "inf.derivative/differentiable": { sim: "secant" },
