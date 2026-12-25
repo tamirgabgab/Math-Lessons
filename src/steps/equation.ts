@@ -783,7 +783,7 @@ export function solveEquation(L: Expr, R: Expr, v: string): Solved {
   const seen = numericRoots(D, v).filter((x) => inDomain(x));
   const complete = seen.every((x) => good.some((r) => Math.abs(r.value - x) < 1e-4 * (1 + Math.abs(x))));
   const approx = good.some((r) => r.approx);
-  return { steps: notes.steps, answer, verified: complete, note: approx ? "הפתרונות מקורבים: אין להם ביטוי פשוט, או שהכלי לא מכיר דרך אלגברית." : undefined };
+  return { steps: notes.steps, answer, verified: complete, solutions: good.map((r) => ({ [v]: r })), note: approx ? "הפתרונות מקורבים: אין להם ביטוי פשוט, או שהכלי לא מכיר דרך אלגברית." : undefined };
 }
 
 /** Only the solutions, for the other solvers. */
