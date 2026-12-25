@@ -32,8 +32,8 @@ const GROUPS: Record<"lines" | "planes" | "position", readonly Task[]> = { lines
 
 interface SolidData { base: readonly string[]; third: Third; value: string }
 const SOLIDS: Record<SolidKind, { title: string; base: readonly string[]; start: SolidData }> = {
-  box: { title: "תיבה", base: ["AB", "BC"], start: { base: ["3", "4"], third: "height", value: "12" } },
-  pyramid4: { title: "פירמידה ישרה, בסיס מלבן או ריבוע", base: ["AB", "BC"], start: { base: ["6", "6"], third: "edge", value: "5" } },
+  box: { title: "תיבה", base: ["AB", "BC"], start: { base: ["3", "4"], third: "height", value: "5" } },
+  pyramid4: { title: "פירמידה ישרה, בסיס מלבן או ריבוע", base: ["AB", "BC"], start: { base: ["6", "6"], third: "edge", value: "9" } },
   pyramid3: { title: "פירמידה ישרה, בסיס משולש שווה־צלעות", base: ["צלע הבסיס"], start: { base: ["6"], third: "height", value: "4" } },
   prism: { title: "מנסרה ישרה משולשת", base: ["AB", "AC", "הזווית A"], start: { base: ["5", "8", "60"], third: "diagonalAngle", value: "45" } },
   cone: { title: "חרוט", base: ["הרדיוס"], start: { base: ["3"], third: "slant", value: "5" } },

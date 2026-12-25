@@ -236,6 +236,16 @@ test("trigonometry, sequences, complex numbers and space: a solution on the scre
   }
 });
 
+test("an equation on the board opens in the tool for its subject", async ({ page }) => {
+  await newLesson(page);
+  const panel = page.locator(".tool-panel");
+  await addEquation(page, "z^2+2z+5=0");
+  await action(page, "פתור בצעדים").click();
+  await expect(panel).toContainText("מרוכבים בצעדים");
+  await expect(panel.locator("select").first()).toHaveValue("equation");
+  await expect(panel).not.toContainText("לא הצלחתי");
+});
+
 test("a motion problem and an induction: the table and the proof go to the board", async ({ page }) => {
   await newLesson(page);
   await pick(page, "כלים", "בעיות תנועה והספק");

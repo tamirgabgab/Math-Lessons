@@ -1,4 +1,4 @@
-import { along, angleMark, arc, arrow, centroid, polygon, rightAngle, seg, sideLabel, vertexLabel, type P } from "../draw/figures";
+import { along, angleMark, arc, arrow, centroid, polygon, rightAngle, seg, sideLabel, type P } from "../draw/figures";
 import { cross, dot, minus, norm, type Plane, type V3 } from "../draw/vectors";
 import { COLORS, dot as spot, text, type Skeleton } from "../probability/shapes";
 
@@ -16,8 +16,36 @@ export interface Scene {
   right?: (readonly [V3, V3, V3])[];
 }
 const add = (a: V3, b: V3, k = 1): V3 => [a[0] + k * b[0], a[1] + k * b[1], a[2] + k * b[2]];
+/** How the depth is drawn: so much to the side, and so much up. */
+type Depth = readonly [number, number];
+/** The angle between two directions of the picture, up to 90°. A direction that turns into a point counts as 0. */
+const turn = (a: P, b: P) => { const n = Math.hypot(...a) * Math.hypot(...b); return n < 1e-9 ? 0 : Math.asin(Math.min(1, Math.abs(a[0] * b[1] - a[1] * b[0]) / n)); };
+/** The first of the views in which no two of the directions almost cover each other, or the best one. */
+function clearest(views: readonly Depth[], pairs: readonly (readonly [V3, V3])[], flat: (p: V3, d: Depth) => P): Depth {
+  const real = pairs.filter(([a, b]) => norm(cross(a, b)) > 1e-6 * norm(a) * norm(b));
+  const score = (d: Depth) => Math.min(0.2, ...real.map(([a, b]) => turn(flat(a, d), flat(b, d))));
+  return views.reduce((best, d) => (score(d) > score(best) + 1e-6 ? d : best));
+}
+/** Where a letter near a point has the most room, away from the lines of the picture. */
+function freeLabel(p: P, name: string, middle: P, lines: readonly (readonly [P, P])[], size = 20): Skeleton {
+  const away = Math.atan2(p[1] - middle[1], p[0] - middle[0]);
+  const gap = (q: P) => Math.min(20, ...lines.map(([a, b]) => {
+    const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+    const t = Math.max(0, Math.min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / (dx * dx + dy * dy || 1)));
+    return Math.hypot(q[0] - a[0] - t * dx, q[1] - a[1] - t * dy);
+  }));
+  let best = { q: p, score: -Infinity };
+  for (let k = 0; k < 16; k++) {
+    const t = away + (k * Math.PI) / 8;
+    const q: P = [p[0] + 19 * Math.cos(t), p[1] + 19 * Math.sin(t)];
+    const score = gap(q) + 2.5 * Math.cos(t - away);
+    if (score > best.score + 1e-6) best = { q, score };
+  }
+  return text(best.q[0], best.q[1], name, { size });
+}
+
 /** x comes towards the viewer, y to the right, z up. */
-const flat = ([x, y, z]: V3): P => [y - 0.5 * x, -z + 0.36 * x];
+const flatten = ([x, y, z]: V3, [side, up]: Depth): P => [y - side * x, -z + up * x];
 
 export function drawScene(s: Scene): Skeleton[] {
   const marks = [...s.points.map((x) => x.p), ...(s.segments ?? []).flatMap((x) => [x.a, x.b])];
@@ -43,6 +71,9 @@ export function drawScene(s: Scene): Skeleton[] {
   const all = [...marks, ...lines.flatMap((l) => [l.a, l.b]), ...planes.flatMap((x) => x.corners)];
   const ends = [0, 1, 2].map((i) => Math.max(1, ...all.map((p) => p[i])) * 1.08);
   const axes = ends.map((v, i) => [0, 1, 2].map((j) => (i === j ? v : 0)) as unknown as V3);
+  const ways: V3[] = [...lines.map((l) => l.u), ...(s.segments ?? []).map((x) => minus(x.b, x.a)), [1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  const view = clearest([[0.5, 0.36], [0.7, 0.4], [0.35, 0.3], [0.6, 0.25]], ways.flatMap((a, i) => ways.slice(i + 1).map((b) => [a, b] as const)), flatten);
+  const flat = (p: V3) => flatten(p, view);
   const spread = [...all, ...axes, [0, 0, 0] as V3].map(flat);
   const width = Math.max(...spread.map((p) => p[0])) - Math.min(...spread.map((p) => p[0]));
   const height = Math.max(...spread.map((p) => p[1])) - Math.min(...spread.map((p) => p[1]));
@@ -70,6 +101,7 @@ export function drawScene(s: Scene): Skeleton[] {
     out.push(text(b[0] + 12, b[1] - 10, l.name, { size: 20, color: l.color ?? BLUE }));
   }
   const middle = centroid(s.points.map((x) => to(x.p)));
+  const drawn = [...axes.map((a) => [o, to(a)] as const), ...lines.map((l) => [to(l.a), to(l.b)] as const), ...(s.segments ?? []).map((x) => [to(x.a), to(x.b)] as const)];
   for (const x of s.segments ?? []) {
     const [a, b] = [to(x.a), to(x.b)];
     if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 1) continue;
@@ -79,7 +111,7 @@ export function drawScene(s: Scene): Skeleton[] {
   for (const [v, a, b] of s.right ?? []) if (norm(minus(v, a)) > 1e-9 && norm(minus(v, b)) > 1e-9) out.push(rightAngle(to(v), to(a), to(b), 11));
   for (const x of s.points) {
     const p = to(x.p);
-    out.push(spot(p[0], p[1], 4, x.color ?? COLORS.ink), vertexLabel(p, x.name, s.points.length > 1 ? middle : [p[0] - 10, p[1] + 10], 18));
+    out.push(spot(p[0], p[1], 4, x.color ?? COLORS.ink), freeLabel(p, x.name, s.points.length > 1 ? middle : [p[0] - 10, p[1] + 10], drawn));
   }
   return out;
 }
@@ -97,16 +129,19 @@ export interface Solid {
   angles?: { at: string; from: string; to: string; label: string; color?: string }[];
   labels?: { from: string; to: string; label: string; color?: string }[];
 }
-export const EYE: V3 = [0.5, -1, 0.38];
-const oblique = ([x, y, z]: V3): P => [x + 0.5 * y, -z - 0.38 * y];
+const oblique = ([x, y, z]: V3, [side, up]: Depth): P => [x + side * y, -z - up * y];
 
 export function drawSolid(s: Solid, size = 300): Skeleton[] {
   const names = Object.keys(s.vertices);
   const every = { ...s.vertices, ...s.points };
-  const raw = Object.values(every).map(oblique);
+  const sides = [...new Set(s.faces.flatMap((f) => f.map((x, i) => [x, f[(i + 1) % f.length]].sort().join("|"))))].map((x) => x.split("|"));
+  const from = (n: string) => sides.filter((x) => x.includes(n)).map((x) => minus(s.vertices[x[0] === n ? x[1] : x[0]], s.vertices[n]));
+  const view = clearest([[0.5, 0.38], [0.62, 0.3], [0.35, 0.42], [0.3, 0.25]], names.flatMap((n) => from(n).flatMap((a, i, all) => all.slice(i + 1).map((b) => [a, b] as const))), oblique);
+  const eye: V3 = [view[0], -1, view[1]];
+  const raw = Object.values(every).map((p) => oblique(p, view));
   const spread = (i: 0 | 1) => Math.max(...raw.map((p) => p[i])) - Math.min(...raw.map((p) => p[i]));
   const k = size / Math.max(spread(0), spread(1));
-  const at = (name: string): P => { const [x, y] = oblique(every[name]); return [x * k, y * k]; };
+  const at = (name: string): P => { const [x, y] = oblique(every[name], view); return [x * k, y * k]; };
   const middle3 = names.map((n) => s.vertices[n]).reduce((a, b) => add(a, b)).map((v) => v / names.length) as unknown as V3;
   // an edge is hidden when both of its faces look away
   const seen = new Map<string, boolean>();
@@ -114,7 +149,7 @@ export function drawSolid(s: Solid, size = 300): Skeleton[] {
     const [a, b, c] = f.map((n) => s.vertices[n]);
     const n = cross(minus(b, a), minus(c, a));
     const outward = dot(n, minus(a, middle3)) > 0 ? 1 : -1;
-    const shows = outward * dot(n, EYE) > 1e-9;
+    const shows = outward * dot(n, eye) > 1e-9;
     f.forEach((x, i) => { const key = [x, f[(i + 1) % f.length]].sort().join("|"); seen.set(key, seen.get(key) || shows); });
   }
   const out: Skeleton[] = [];
@@ -124,15 +159,22 @@ export function drawSolid(s: Solid, size = 300): Skeleton[] {
     if (!(s.segments ?? []).some((x) => x.arrow && [x.from, x.to].sort().join("|") === key)) out.push(seg(at(a), at(b), { dashed: !shows, width: shows ? 2 : 1 }));
   }
   const c = centroid(names.map(at));
+  const drawn: (readonly [P, P])[] = [...sides.map(([a, b]) => [at(a), at(b)] as const), ...(s.segments ?? []).map((x) => [at(x.from), at(x.to)] as const)];
   for (const x of s.segments ?? []) {
     out.push(x.arrow ? arrow(at(x.from), at(x.to), { color: x.color ?? BLUE }) : seg(at(x.from), at(x.to), { color: x.color ?? COLORS.ink, dashed: x.dashed, width: x.color ? 2 : 1 }));
     if (x.label) out.push(sideLabel(at(x.from), at(x.to), x.label, c, x.color ?? BLUE));
   }
   for (const [v, a, b] of s.right ?? []) out.push(rightAngle(at(v), at(a), at(b), 11));
-  for (const x of s.angles ?? []) out.push(...angleMark(at(x.at), at(x.from), at(x.to), { label: x.label, color: x.color ?? RED, r: 30 }));
+  for (const x of s.angles ?? []) {
+    const mark = angleMark(at(x.at), at(x.from), at(x.to), { label: x.label, color: x.color ?? RED, r: 24 });
+    out.push(...mark);
+    const letter = mark[mark.length - 1];
+    const spotAt: P = [letter.x ?? 0, letter.y ?? 0];
+    drawn.push([spotAt, spotAt]);
+  }
   for (const x of s.labels ?? []) out.push(sideLabel(at(x.from), at(x.to), x.label, c, x.color ?? COLORS.prob));
-  for (const n of names) out.push(vertexLabel(at(n), n, c));
-  for (const n of Object.keys(s.points ?? {})) { const p = at(n); out.push(spot(p[0], p[1], 4, COLORS.ink), text(p[0] + (n === "O" ? -12 : 14), p[1] + 16, n, { size: 20 })); }
+  for (const n of names) out.push(freeLabel(at(n), n, c, drawn));
+  for (const n of Object.keys(s.points ?? {})) { const p = at(n); out.push(spot(p[0], p[1], 4, COLORS.ink), freeLabel(p, n, n === "O" ? [p[0] + 10, p[1] - 14] : c, drawn)); }
   return out;
 }
 
