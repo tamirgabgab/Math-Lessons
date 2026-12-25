@@ -10,8 +10,11 @@ import { IntegralPanel } from "../analysis/ui/IntegralPanel";
 import { RiemannPanel } from "../analysis/ui/RiemannPanel";
 import { SeriesPanel } from "../analysis/ui/SeriesPanel";
 import { TaylorPanel } from "../analysis/ui/TaylorPanel";
+import { CltPanel } from "../stats/ui/CltPanel";
 import { CountingPanel } from "../stats/ui/CountingPanel";
 import { DistributionPanel } from "../stats/ui/DistributionPanel";
+import { JointPanel } from "../stats/ui/JointPanel";
+import { TransformPanel } from "../stats/ui/TransformPanel";
 import type { ToolProps } from "./boardActions";
 
 /** Tools that open beside the board. */
@@ -36,6 +39,9 @@ const PANELS: Partial<Record<ToolId, ComponentType<ToolProps>>> = {
   riemann: RiemannPanel,
   distribution: DistributionPanel,
   counting: CountingPanel,
+  transform: TransformPanel,
+  joint: JointPanel,
+  clt: CltPanel,
 };
 
 export const hasPanel = (id: ToolId) => id in PANELS;

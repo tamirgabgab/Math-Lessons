@@ -31,6 +31,12 @@ function splitSquare(n: number): [number, number] {
 }
 const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
 
+/** Like need, but ∞ is a legal answer. */
+export const bound = (raw: string, name: string): number => {
+  const m = /^\s*([+-]?)\s*(∞|inf|infinity|oo|אינסוף)\s*([+-]?)\s*$/i.exec(raw);
+  return m ? (m[1] === "-" || m[3] === "-" ? -Infinity : Infinity) : need(raw, name);
+};
+
 export interface Nice {
   latex: string;
   text: string;
@@ -39,6 +45,7 @@ export interface Nice {
 
 /** 0.75 → 3/4, 3.4641… → 2√3, 2.0943… → 2π/3, otherwise rounded. */
 export function nice(v: number, digits = 3): Nice {
+  if (Number.isNaN(v)) return { latex: "?", text: "?", exact: false };
   if (Math.abs(v) < 1e-12) return { latex: "0", text: "0", exact: true };
   const r = recognize(v);
   if (r) {

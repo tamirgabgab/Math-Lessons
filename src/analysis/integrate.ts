@@ -1,6 +1,6 @@
 import { bin, call, derive, evaluate, isConstant, neg, num, substitute, toNotebook as toLatex, variable, type Expr } from "../investigate/expr";
 import { exact } from "./exact";
-import { constant, degree, factorise, fromPoly, lnAbs, polyAt, polyDivide, polyMul, powerOf, scaled, solveLinear, termsOf, toPoly, toRational, total, type Poly } from "./poly";
+import { constant, degree, factorise, fromPoly, hasVariable, lnAbs, polyAt, polyDivide, polyMul, powerOf, scaled, solveLinear, termsOf, toPoly, toRational, total, type Poly } from "./poly";
 
 /** An antiderivative found the way it is taught, with every step in words. */
 export interface IntegralStep {
@@ -35,20 +35,20 @@ const linear = (e: Expr, v: string): [number, number] | null => {
   return p && degree(p) === 1 ? [p[1], p[0]] : null;
 };
 const key = (e: Expr) => JSON.stringify(e);
-const isExp = (e: Expr): Expr | null => (e.t === "call" && e.fn === "exp" ? e.args[0] : e.t === "bin" && e.op === "^" && e.a.t === "const" && e.a.name === "e" ? e.b : null);
-const expOf = (x: Expr) => bin("^", { t: "const", name: "e" }, x);
+export const isExp = (e: Expr): Expr | null => (e.t === "call" && e.fn === "exp" ? e.args[0] : e.t === "bin" && e.op === "^" && e.a.t === "const" && e.a.name === "e" ? e.b : null);
+export const expOf = (x: Expr) => bin("^", { t: "const", name: "e" }, x);
 const sqrt = (x: Expr) => call("sqrt", x);
 
-interface Item {
+export interface Item {
   base: Expr;
   power: number;
 }
-/** A product as a constant and factors with constant powers: x/√(x²+1) → x¹ · (x²+1)^(−1/2). */
-function factorsOf(e: Expr, v: string): { c: number; items: Item[] } {
+/** A product as a constant and factors with constant powers: x/√(x²+1) → x¹ · (x²+1)^(−1/2). Letters are kept as factors. */
+export function factorsOf(e: Expr): { c: number; items: Item[] } {
   let c = 1;
   const items: Item[] = [];
   const go = (x: Expr, power: number) => {
-    if (isConstant(x, v)) c *= evaluate(x, {}) ** power;
+    if (!hasVariable(x)) c *= evaluate(x, {}) ** power;
     else if (x.t === "neg") {
       c *= (-1) ** power;
       go(x.a, power);
@@ -58,7 +58,11 @@ function factorsOf(e: Expr, v: string): { c: number; items: Item[] } {
     } else if (x.t === "bin" && x.op === "/") {
       go(x.a, power);
       go(x.b, -power);
-    } else if (x.t === "bin" && x.op === "^" && isConstant(x.b, v)) go(x.a, power * evaluate(x.b, {}));
+    } else if (x.t === "bin" && x.op === "^" && !hasVariable(x.b)) {
+      const inner = evaluate(x.b, {});
+      // √(x²) is |x|
+      go(inner % 2 === 0 && !Number.isInteger(power) ? call("abs", x.a) : x.a, power * inner);
+    }
     else if (x.t === "call" && x.fn === "sqrt") go(x.args[0], power / 2);
     else {
       const same = items.find((i) => key(i.base) === key(x));
@@ -76,10 +80,10 @@ const itemExpr = ({ base, power }: Item): Expr => {
   if (power === -0.5) return bin("/", num(1), sqrt(base));
   return power < 0 ? bin("/", num(1), powerOf(base, -power)) : Number.isInteger(power) ? powerOf(base, power) : bin("^", base, constant(power));
 };
-/** The order factors are written in: x² (x + 1) e^x ln x sin x. */
-const rank = (e: Expr) => (e.t === "var" ? 0 : isExp(e) ? 2 : e.t === "call" && /^(ln|asin|acos|atan)$/.test(e.fn) ? 3 : e.t === "call" ? 4 : 1);
+/** The order factors are written in: λ x² (x + 1) e^x ln x sin x. */
+const rank = (e: Expr) => (e.t === "var" ? (/^[a-rα-ω]/.test(e.name) ? -1 : 0) : isExp(e) ? 2 : e.t === "call" && /^(ln|asin|acos|atan)$/.test(e.fn) ? 3 : e.t === "call" ? 4 : 1);
 /** Rebuilds a product, with the negative powers in one denominator. */
-function build(c: number, all: readonly Item[]): Expr {
+export function build(c: number, all: readonly Item[]): Expr {
   const items = [...all].sort((a, b) => rank(a.base) - rank(b.base));
   const up = items.filter((i) => i.power > 0).map(itemExpr);
   const down = items.filter((i) => i.power < 0).map((i) => itemExpr({ ...i, power: -i.power }));
@@ -92,7 +96,7 @@ const show = (e: Expr, v: string) => `\\int ${e.t === "bin" && (e.op === "+" || 
 
 /** Integrals known by heart, with a linear inside: the result is divided by the inner derivative. */
 function table(e: Expr, v: string): Expr | null {
-  const { c, items } = factorsOf(e, v);
+  const { c, items } = factorsOf(e);
   if (!items.length) return scaled(c, variable(v));
   if (items.length !== 1) return null;
   const { base, power } = items[0];
@@ -266,7 +270,7 @@ class Solver {
 
   /** f = k · h(g(x)) · g'(x) */
   substitution(e: Expr, v: string): Expr | null {
-    const { c, items } = factorsOf(e, v);
+    const { c, items } = factorsOf(e);
     const u = v === "u" ? "w" : "u";
     // first the plain h(g)·g', then the cases where some of g' has to be written in u as well
     for (const [exactly, g] of [true, false].flatMap((x) => candidates(e, v).map((g) => [x, g] as const))) {
@@ -283,7 +287,7 @@ class Solver {
       let k = asConstant(left, v);
       if (k === 0 || (k === null) === exactly) continue;
       if (k === null) {
-        const more = inTerms(product(left, v), g, v);
+        const more = inTerms(product(left), g, v);
         if (!more) continue;
         inside.push(more);
         k = 1;
@@ -316,7 +320,7 @@ class Solver {
     const u = variable("u");
     const x = fromPoly([-b / a, 0, 1 / a], "u");
     const swap = (y: Expr): Expr => (key(y) === key(g) ? u : y.t === "var" && y.name === v ? x : y.t === "neg" ? neg(swap(y.a)) : y.t === "bin" ? bin(y.op, swap(y.a), swap(y.b)) : y.t === "call" ? call(y.fn, ...y.args.map(swap)) : y);
-    const { c, items } = factorsOf(bin("*", swap(e), scaled(2 / a, u)), "u");
+    const { c, items } = factorsOf(bin("*", swap(e), scaled(2 / a, u)));
     const inU = build(c, items);
     this.add("substitution", `מציבים $u=${toLatex(g)}$, ולכן $${v}=${toLatex(x)}$ ו-$d${v}=${toLatex(scaled(2 / a, u))}\\,du$:\n$${show(e, v)}=${show(inU, "u")}$`);
     const F = this.solve(inU, "u");
@@ -356,7 +360,7 @@ class Solver {
   }
 
   trig(e: Expr, v: string): Expr | null {
-    const { c, items } = factorsOf(e, v);
+    const { c, items } = factorsOf(e);
     // tan and cot as quotients
     if (items.some((i) => i.base.t === "call" && (i.base.fn === "tan" || i.base.fn === "cot"))) {
       if (items.length === 1 && items[0].power === 2) {
@@ -371,7 +375,7 @@ class Solver {
         const [s, k] = [call("sin", ...i.base.args), call("cos", ...i.base.args)];
         return i.base.fn === "tan" ? [{ base: s, power: i.power }, { base: k, power: -i.power }] : [{ base: k, power: i.power }, { base: s, power: -i.power }];
       });
-      const next = build(1, factorsOf(build(1, swapped), v).items);
+      const next = build(1, factorsOf(build(1, swapped)).items);
       this.add("trig", `כותבים בעזרת סינוס וקוסינוס: $${toLatex(e)}=${toLatex(scaled(c, next))}$`);
       return this.solve(scaled(c, next), v);
     }
@@ -403,7 +407,7 @@ class Solver {
   }
 
   parts(e: Expr, v: string): Expr | null {
-    const { c, items } = factorsOf(e, v);
+    const { c, items } = factorsOf(e);
     const called = (names: string[]) => items.find((i) => i.base.t === "call" && names.includes(i.base.fn) && Number.isInteger(i.power) && i.power > 0);
     // ln and inverse functions are differentiated; the rest is integrated
     const inverse = called(["ln", "atan", "asin", "acos"]);
@@ -429,9 +433,9 @@ class Solver {
     const next = tidy(bin("*", V, du), v);
     const uv = bin("*", u, V);
     const [U, W] = v === "u" ? ["f", "g"] : ["u", "v"]; // after a substitution u is the variable
-    this.add("parts", `בוחרים $${U}=${toLatex(u)}$ ו-$${W}'=${toLatex(dv)}$. אז $${U}'=${toLatex(du)}$ ו-$${W}=${toLatex(V)}$:\n$${show(e, v)}=${toLatex(product(uv, v))}-${show(next, v)}$`);
+    this.add("parts", `בוחרים $${U}=${toLatex(u)}$ ו-$${W}'=${toLatex(dv)}$. אז $${U}'=${toLatex(du)}$ ו-$${W}=${toLatex(V)}$:\n$${show(e, v)}=${toLatex(product(uv))}-${show(next, v)}$`);
     const rest = this.solve(next, v);
-    return rest && total([product(uv, v), scaled(-1, rest)]);
+    return rest && total([product(uv), scaled(-1, rest)]);
   }
 
   /** e^(ax) sin(bx): twice by parts, and the integral comes back. */
@@ -452,7 +456,7 @@ class Solver {
 
   /** √(a² − x²) */
   special(e: Expr, v: string): Expr | null {
-    const { c, items } = factorsOf(e, v);
+    const { c, items } = factorsOf(e);
     if (items.length !== 1 || items[0].power !== 0.5) return null;
     const q = toPoly(items[0].base, v);
     if (!q || degree(q) !== 2 || q[1] !== 0 || q[2] !== -1 || q[0] <= 0) return null;
@@ -465,14 +469,14 @@ class Solver {
 
   /** (x + 1)·√x and the like: a sum times something, multiplied out. */
   expand(e: Expr, v: string): Expr | null {
-    const { c, items } = factorsOf(e, v);
+    const { c, items } = factorsOf(e);
     const i = items.findIndex((x) => x.power === 1 && x.base.t === "bin" && (x.base.op === "+" || x.base.op === "-"));
     if (i < 0 || items.length < 2) return null;
     const sum = items[i].base as Extract<Expr, { t: "bin" }>;
     const others = items.filter((_, k) => k !== i);
     const part = (x: Expr, k: number) => {
-      const f = factorsOf(x, v);
-      const all = factorsOf(build(1, [...others, ...f.items]), v);
+      const f = factorsOf(x);
+      const all = factorsOf(build(1, [...others, ...f.items]));
       return build(c * k * f.c * all.c, all.items);
     };
     const [a, b] = [part(sum.a, 1), part(sum.b, sum.op === "-" ? -1 : 1)];
@@ -491,14 +495,14 @@ function tidy(e: Expr, v: string): Expr {
     const [a, b] = [tidy(e.a, v), tidy(e.b, v)];
     return total([a, e.op === "-" ? scaled(-1, b) : b]);
   }
-  const { c, items } = factorsOf(e, v);
+  const { c, items } = factorsOf(e);
   return build(c, items);
 }
-const product = (e: Expr, v: string) => {
-  const { c, items } = factorsOf(e, v);
+export const product = (e: Expr) => {
+  const { c, items } = factorsOf(e);
   return build(c, items);
 };
-const simplifyFraction = (h: Expr) => (h.t === "bin" && h.op === "*" ? product(h, "u") : h);
+const simplifyFraction = (h: Expr) => (h.t === "bin" && h.op === "*" ? product(h) : h);
 
 interface Piece {
   factor: Poly;
@@ -545,13 +549,13 @@ function pieceIntegral({ factor, power, top }: Piece, v: string): Expr | null {
 }
 
 /** Joins equal terms: x/4 + x/8 → 3x/8. */
-function collect(F: Expr, v: string): Expr {
+export function collect(F: Expr, keepConstants = false): Expr {
   const out: { c: number; items: Item[] }[] = [];
   for (const t of termsOf(F)) {
-    const f = factorsOf(t, v);
+    const f = factorsOf(t);
     const same = out.find((x) => key(build(1, x.items)) === key(build(1, f.items)));
     if (same) same.c += f.c;
-    else if (f.items.length) out.push(f); // a constant belongs to C
+    else if (f.items.length || keepConstants) out.push(f); // otherwise a constant belongs to C
   }
   return total(out.filter((x) => Math.abs(x.c) > 1e-12).map((x) => build(x.c, x.items)));
 }
@@ -560,6 +564,6 @@ function collect(F: Expr, v: string): Expr {
 export function integrate(e: Expr, v: string): Antiderivative | null {
   const solver = new Solver();
   const found = solver.solve(e, v);
-  const F = found && collect(found, v);
+  const F = found && collect(found);
   return F && verifies(F, e, v) ? { F, steps: solver.steps } : null;
 }

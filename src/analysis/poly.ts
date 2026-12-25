@@ -92,7 +92,7 @@ export function constant(c: number): Expr {
   return inverse ? bin("/", num(1), parseExpr(inverse)) : num(c);
 }
 
-const hasVariable = (e: Expr): boolean => e.t === "var" || (e.t === "neg" ? hasVariable(e.a) : e.t === "bin" ? hasVariable(e.a) || hasVariable(e.b) : e.t === "call" && e.args.some(hasVariable));
+export const hasVariable = (e: Expr): boolean => e.t === "var" || (e.t === "neg" ? hasVariable(e.a) : e.t === "bin" ? hasVariable(e.a) || hasVariable(e.b) : e.t === "call" && e.args.some(hasVariable));
 
 /** The terms of a sum, each with its sign. */
 export function termsOf(e: Expr, sign = 1): Expr[] {

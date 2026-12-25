@@ -52,7 +52,7 @@ export function applications(e: Expr, v: string, a: number, b: number): Answer[]
 export function antiderivativeAnswers(e: Expr, v: string): { answers: Answer[]; F: Expr | null } {
   const r = integrate(e, v);
   const f = toNotebook(e);
-  if (!r) return { F: null, answers: [{ id: "none", title: "לא נמצאה שיטה", answer: "לא נמצאה דרך מהשיטות הנלמדות: הצבה, חלקים, שברים חלקיים וזהויות. ייתכן שלפונקציה אין קדומה אלמנטרית.", verified: false }] };
+  if (!r) return { F: null, answers: [{ id: "none", title: "לא נמצאה שיטה", answer: "לא נמצאה דרך מהשיטות הנלמדות: הצבה, חלקים, שברים חלקיים וזהויות. ייתכן שלפונקציה אין קדומה אלמנטרית. אפשר לבדוק גם בפתרון המהיר, בעורך המשוואות.", verified: false }] };
   return {
     F: r.F,
     answers: [

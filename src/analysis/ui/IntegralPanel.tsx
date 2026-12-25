@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import type { ToolProps } from "../../board/boardActions";
-import { need } from "../../draw/nice";
+import { bound } from "../../draw/nice";
 import { attempt, Choice, Field, Problem, useKept } from "../../draw/ui";
 import { readFunction } from "../../investigate/investigate";
 import { integralParts } from "../../solve/latexToGgb";
@@ -18,10 +18,6 @@ const read = (latex: string) => {
   const f = readFunction(integrand(latex));
   if (f.parameters.length) throw new Error(`יש בפונקציה פרמטר ${f.parameters[0]}. צריך להציב בו מספר`);
   return f;
-};
-const bound = (raw: string, name: string) => {
-  const m = /^\s*([+-]?)\s*(∞|inf|infinity|oo|אינסוף)\s*$/i.exec(raw);
-  return m ? (m[1] === "-" ? -Infinity : Infinity) : need(raw, name);
 };
 
 export function IntegralPanel({ board, onClose, selected }: ToolProps) {

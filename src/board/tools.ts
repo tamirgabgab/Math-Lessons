@@ -15,6 +15,9 @@ export const TOOLS: Partial<Record<ToolId, { title: string; description: string;
   riemann: { title: "סכומי רימן", description: "מלבנים, סכום עליון ותחתון", icon: "bars" },
   distribution: { title: "מחשבון התפלגויות", description: "11 התפלגויות: זיהוי, הסתברות, תוחלת וגרף", icon: "bars" },
   counting: { title: "מחשבון ספירה", description: "סדר וחזרות, איברים זהים, מעגל ותאים", icon: "list" },
+  transform: { title: "טרנספורמציה", description: "הצפיפות של Y=g(X), של מקסימום ושל מינימום", icon: "function" },
+  joint: { title: "מעבדה דו-ממדית", description: "שוליות, מותנות, מתאם וציור התחום", icon: "table" },
+  clt: { title: "משפט הגבול המרכזי", description: "סכום וממוצע מול הנורמלית", icon: "bars" },
   geometry: { title: "סרטוטי גאומטריה", description: "משולשים, מרובעים ומעגלים מוכנים", icon: "shapes" },
   proof: { title: "טבלת הוכחה", description: "טענה ונימוק, עם השלמה מהמשפטים", icon: "list" },
   triangle: { title: "פותר משולשים", description: "משפט הסינוסים והקוסינוסים", icon: "shapes" },
@@ -31,7 +34,7 @@ export const TOOLS: Partial<Record<ToolId, { title: string; description: string;
 export const TOOL_GROUPS: { title: string; tools: ToolId[] }[] = [
   { title: "פונקציות וסדרות", tools: ["investigate", "related", "sequence", "growth"] },
   { title: "חדו״א 1", tools: ["series", "epsilon", "taylor", "integral", "riemann"] },
-  { title: "הסתברות", tools: ["prob", "table", "binomial", "distribution", "counting"] },
+  { title: "הסתברות", tools: ["prob", "table", "binomial", "distribution", "counting", "transform", "joint", "clt"] },
   { title: "גאומטריה וטריגונומטריה", tools: ["geometry", "proof", "triangle", "unit-circle"] },
   { title: "מרחב, וקטורים ומרוכבים", tools: ["solids", "vectors", "gauss"] },
 ];

@@ -32,5 +32,5 @@ export function useFormula(key: string, example: string, selected: string | unde
       )}
     </>
   );
-  return [latex, field] as const;
+  return [latex, field, set] as const;
 }
