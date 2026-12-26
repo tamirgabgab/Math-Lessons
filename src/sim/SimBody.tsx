@@ -9,6 +9,7 @@ export function SimBody({ id }: { id: string }) {
   const open = useOpenSim(id);
   const svg = useRef<SVGSVGElement>(null);
   const dragging = useRef<string | null>(null);
+  const turning = useRef<[number, number] | null>(null);
   const drawn = useMemo(() => (open ? drawSim(open.sim, open.state, open.shown) : null), [open?.sim, open?.state, open?.shown]);
   if (!open || !drawn) return null;
   const sim = SIMS[open.sim];
@@ -40,16 +41,28 @@ export function SimBody({ id }: { id: string }) {
         viewBox={`0 0 ${W} ${H}`}
         direction="ltr"
         aria-label={sim.title}
-        style={sim.press && view.handles.length === 0 ? { cursor: "crosshair" } : undefined}
+        style={sim.turn ? { cursor: "move" } : sim.press && view.handles.length === 0 ? { cursor: "crosshair" } : undefined}
         onPointerDown={(e) => {
+          if (e.button === 0 && sim.turn && !dragging.current) {
+            e.preventDefault();
+            turning.current = place(e);
+            svg.current!.setPointerCapture(e.pointerId);
+            return;
+          }
           const next = e.button === 0 && sim.press ? sim.press(state, ...place(e)) : null;
           if (!next) return;
           e.preventDefault();
           set(next);
         }}
-        onPointerMove={(e) => dragging.current && set(sim.drag(state, dragging.current, ...place(e)))}
-        onPointerUp={() => (dragging.current = null)}
-        onPointerCancel={() => (dragging.current = null)}
+        onPointerMove={(e) => {
+          if (dragging.current) return set(sim.drag(state, dragging.current, ...place(e)));
+          if (!turning.current || !sim.turn) return;
+          const [now, before] = [place(e), turning.current];
+          turning.current = now;
+          set(sim.turn(state, now[0] - before[0], now[1] - before[1]));
+        }}
+        onPointerUp={() => (dragging.current = turning.current = null)}
+        onPointerCancel={() => (dragging.current = turning.current = null)}
       >
         <g dangerouslySetInnerHTML={{ __html: view.svg }} />
         {view.handles.map((h) => (
@@ -110,7 +123,7 @@ export function SimBody({ id }: { id: string }) {
               {c.options.map(([value, title]) => <button key={value} className={`chip-btn ${value === c.value ? "on" : ""}`} aria-pressed={value === c.value} onClick={() => set(c.set(value))}>{title}</button>)}
             </div>
           ) : c.kind === "text" ? (
-            <label key={c.label} className="mini-field">{c.label}<input className="sim-text" dir="auto" value={c.value} onChange={(e) => set(c.set(e.target.value))} /></label>
+            <label key={c.label} className="mini-field">{c.label}<input className={`sim-text ${c.wide ? "wide" : ""}`} dir="auto" value={c.value} onChange={(e) => set(c.set(e.target.value))} /></label>
           ) : (
             <button key={c.label} className="btn small" onClick={() => set(c.apply())}>{c.label}</button>
           ),

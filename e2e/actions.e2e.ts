@@ -579,3 +579,51 @@ test("vectors, complex numbers and triangles in steps", async ({ page }) => {
   await panel.getByRole("button", { name: "הצג כאן" }).click();
   await expect(panel).toContainText("המשולש השני");
 });
+
+test("Fourier series and numerical methods: the solution, the drawing and the simulation", async ({ page }) => {
+  await newLesson(page);
+  const panel = page.locator(".tool-panel");
+  await pick(page, "כלים", "טורי פורייה");
+  await panel.getByRole("button", { name: "גל ריבועי" }).click();
+  await panel.getByRole("button", { name: "הצג כאן" }).click();
+  await expect(panel).toContainText("הפתרון");
+  await expect(panel).not.toContainText("לא אומת");
+  await panel.getByLabel("מה מוצאים").selectOption("parseval");
+  await panel.getByRole("button", { name: "הצג כאן" }).click();
+  await expect(panel).toContainText("פרסבל");
+  await expect(panel).not.toContainText("לא אומת");
+  await panel.getByRole("button", { name: "הדמיה: הסכום מתקרב לפונקציה" }).click();
+  await expect.poll(() => kinds(page)).toEqual(["sim"]);
+
+  await pick(page, "כלים", "שיטות נומריות");
+  await panel.getByLabel("השיטה").selectOption("newton");
+  await panel.getByRole("button", { name: "הצג כאן" }).click();
+  await expect(panel).toContainText("התשובה");
+  await expect(panel).not.toContainText("לא אומת");
+  await panel.getByRole("button", { name: "הוסף את הציור" }).click();
+  await expect.poll(async () => (await kinds(page)).length).toBe(2);
+  await panel.getByRole("button", { name: "אינטגרל בקירוב" }).click();
+  await panel.getByLabel("השיטה").selectOption("simpson");
+  await panel.getByRole("button", { name: "הצג כאן" }).click();
+  await expect(panel).toContainText("פרבולה");
+  await expect(panel).not.toContainText("לא אומת");
+  await panel.getByRole("button", { name: "הוסף הדמיה, צעד אחרי צעד" }).click();
+  await expect.poll(async () => (await kinds(page)).filter((k) => k === "sim").length).toBe(2);
+});
+
+test("a body in space turns with the mouse", async ({ page }) => {
+  await newLesson(page);
+  await pick(page, "כלים", "הדמיות");
+  const panel = page.locator(".tool-panel");
+  await panel.getByRole("button", { name: "גוף במרחב" }).first().click();
+  await panel.getByRole("button", { name: "הוסף את ההדמיה" }).click();
+  const svg = page.locator(".sim-picture").first();
+  await expect(svg).toBeVisible();
+  const before = await svg.innerHTML();
+  const box = (await svg.boundingBox())!;
+  await page.mouse.move(box.x + box.width * 0.85, box.y + box.height * 0.5);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.45, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(() => svg.innerHTML()).not.toBe(before);
+});

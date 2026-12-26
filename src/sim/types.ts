@@ -16,7 +16,8 @@ export type SimId =
   | "slope" | "spring" | "phase" | "optimum"
   | "motion" | "projectile" | "pendulum" | "collision"
   | "charges" | "circuit" | "rc" | "cyclotron" | "resonance"
-  | "series-area" | "stairs" | "complex-product" | "complex-power" | "slope-graph" | "parameters";
+  | "series-area" | "stairs" | "complex-product" | "complex-power" | "slope-graph" | "parameters"
+  | "body" | "section" | "lines" | "uvw" | "locus" | "transform" | "fourier" | "roots" | "area-rules";
 
 export type SimState = Record<string, string | number | boolean>;
 
@@ -56,7 +57,7 @@ export type Control<S> =
   | { kind: "slider"; label: string; value: number; text: string; min: number; max: number; step: number; set: (value: number) => S }
   | { kind: "check"; label: string; value: boolean; set: (value: boolean) => S }
   | { kind: "tools"; label: string; value: string; options: readonly (readonly [string, string])[]; set: (value: string) => S }
-  | { kind: "text"; label: string; value: string; set: (value: string) => S }
+  | { kind: "text"; label: string; value: string; /** Room for an equation. */ wide?: boolean; set: (value: string) => S }
   | { kind: "button"; label: string; apply: () => S };
 
 export interface Sim<S extends SimState> {
@@ -72,6 +73,8 @@ export interface Sim<S extends SimState> {
   drag: (s: S, handle: string, x: number, y: number) => S;
   /** A press anywhere on the picture. null: nothing special, so points are dragged as usual. */
   press?: (s: S, x: number, y: number) => S | null;
+  /** Dragging an empty place turns what is drawn, by so much to the right and down. */
+  turn?: (s: S, dx: number, dy: number) => S;
   /** Before playing, e.g. back to the beginning when the last run has ended. */
   start?: (s: S) => S;
   step: (s: S, dt: number) => { state: S; done: boolean };
