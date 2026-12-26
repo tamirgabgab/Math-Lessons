@@ -8,6 +8,8 @@ import { holdsMatrix } from "../linalg/input";
 import { getMathData, type EquationValue } from "../math/insertEquation";
 import { colorable } from "../math/colorable";
 import { withoutColors } from "../math/parts";
+import { canSubstitute } from "../substitute/substitute";
+import { readAll } from "../numberline/ranges";
 import { selectedFigure } from "../probability/materialize";
 import type { ToolId } from "../profiles/profiles";
 import { getSimData } from "../sim/simElement";
@@ -33,11 +35,21 @@ interface Handlers {
   editGraph: (id: string) => void;
   editSim: (el: ExcalidrawElement) => void;
   colour: (el: ExcalidrawElement) => void;
+  /** Puts a number in a letter of the equation. */
+  substitute: (el: ExcalidrawElement) => void;
 }
 
 const canGraph = (latex: string) => {
   try {
     return graphExpressions(latex).length > 0;
+  } catch {
+    return false;
+  }
+};
+
+const onLine = (latex: string) => {
+  try {
+    return readAll([latex]).rows.length > 0;
   } catch {
     return false;
   }
@@ -57,6 +69,8 @@ export function contextActions(api: ExcalidrawImperativeAPI, el: ExcalidrawEleme
       const solver = solverFor(latex);
       // a matrix has its own button
       if (solver && solver !== "rowreduce") actions.push({ id: "solve", label: "פתור בצעדים", icon: "list", title: "פותח את הכלי שפותר את התרגיל שלב אחרי שלב", onSelect: () => on.tool(solver) });
+      if (canSubstitute(latex)) actions.push({ id: "substitute", label: "הצב", icon: "solve", title: "מציב מספר במקום אות, והחישוב נכתב בשורה מתחת", onSelect: () => on.substitute(el) });
+      if (/[<>]|\\(?:le|ge|ne)/.test(latex) && onLine(latex)) actions.push({ id: "line", label: "על ציר", icon: "bars", title: "מצייר את התחום על ציר מספרים", onSelect: () => on.tool("numberline") });
       if (holdsMatrix(latex)) actions.push({ id: "reduce", label: "פתח בדירוג", icon: "matrix", title: "דירוג, פתרון המערכת וחקירת פרמטר, צעד אחר צעד", onSelect: () => on.tool("rowreduce") });
       actions.push({
         id: "next",
@@ -93,6 +107,8 @@ export function contextActions(api: ExcalidrawImperativeAPI, el: ExcalidrawEleme
     return [{ id: "functions", label: "ערוך פונקציות", icon: "edit", title: "רשימת הפונקציות והמחוונים של הגרף, בעברית", onSelect: () => on.editGraph(el.id) }];
   if (getFrozenGraph(el))
     return [{ id: "thaw", label: "חזור לגרף חי", icon: "graph", title: "מה שציירת נשאר בלוח, מתחת לגרף", onSelect: () => thawGraph(api, el) }];
+  if (getSimData(el)?.sim === "numberline")
+    return [{ id: "sim", label: "ערוך תחומים", icon: "edit", title: "פותח את הכלי עם התחומים האלה", onSelect: () => on.editSim(el) }];
   if (getSimData(el)?.state?.latex !== undefined)
     return [{ id: "sim", label: "החלף פונקציה", icon: "edit", title: "פונקציה אחרת או קטע אחר, באותה הדמיה", onSelect: () => on.editSim(el) }];
   const photo = getPhotoData(el);

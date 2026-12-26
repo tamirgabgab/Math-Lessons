@@ -11,18 +11,35 @@ import { LEVELS, type Exercise, type Level } from "../types";
 type Insert = (item: LibraryItem) => void;
 type Bank = readonly Exercise[];
 
+/** What makes a similar exercise. It comes together with the bank, so a card always finds it. */
+let again: typeof import("../similar") | null = null;
+
 /** The exercises are a file of their own, loaded when they are first needed. */
 export function useBank(wanted: boolean): Bank | null {
   const [bank, setBank] = useState<Bank | null>(null);
   useEffect(() => {
-    if (wanted && !bank) void import("..").then((m) => setBank(m.EXERCISES));
+    if (wanted && !bank) void Promise.all([import(".."), import("../similar")]).then(([m, more]) => {
+      again = more;
+      setBank(m.EXERCISES);
+    });
   }, [wanted, bank]);
   return bank;
 }
 
 /** A question, and its solution that opens step by step or at once. It always starts closed: the student sees the screen. */
-export function ExerciseCard({ exercise: e, onInsert, onEdit }: { exercise: Exercise; onInsert: Insert; onEdit?: Insert }) {
+export function ExerciseCard({ exercise, onInsert, onEdit }: { exercise: Exercise; onInsert: Insert; onEdit?: Insert }) {
   const [shown, setShown] = useState(0);
+  // the same exercise with other numbers, the last one is what is shown
+  const [others, setOthers] = useState<readonly Exercise[]>([]);
+  const e = others.at(-1) ?? exercise;
+  const other = (next: readonly Exercise[]) => {
+    setOthers(next);
+    setShown(0);
+  };
+  const similar = () => {
+    const next = again?.similar(exercise, others.map((x) => x.question));
+    if (next) other([...others, next]);
+  };
   const all = e.solution.length;
   return (
     <article className="lib-card exercise-card" aria-label={`תרגיל: ${topicTitle(e.topic)}, ${LEVELS[e.level]}`}>
@@ -33,6 +50,12 @@ export function ExerciseCard({ exercise: e, onInsert, onEdit }: { exercise: Exer
         {onEdit && <button className="icon-btn small" onClick={() => onEdit(questionItem(e))} title="פתח בעורך לפני ההוספה" aria-label="פתח את התרגיל בעורך"><Icon name="edit" size={15} /></button>}
       </header>
       <div className="exercise-text"><ParaView source={e.question} fontSize={14} /></div>
+      {again?.hasSimilar(exercise.id) && (
+        <div className="exercise-similar">
+          <button className="chip-btn" title="אותו תרגיל עם מספרים אחרים, והפתרון מחושב מחדש" onClick={similar}><Icon name="again" size={14} /> תרגיל דומה</button>
+          {others.length > 0 && <button className="chip-btn" onClick={() => other([])}>התרגיל המקורי</button>}
+        </div>
+      )}
       <div className="exercise-actions">
         <button className="btn small" onClick={() => onInsert(questionItem(e))}><Icon name="plus" size={15} /> הוסף ללוח</button>
         <span className="spacer" />

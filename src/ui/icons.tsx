@@ -50,6 +50,12 @@ const PATHS = {
   play: "M8 5l11 7-11 7z",
   columns: "M4 5h16v14H4zM12 5v14",
   pause: "M8 5v14M16 5v14",
+  again: "M20 11a8 8 0 0 0-14-4L4 9M4 4v5h5M4 13a8 8 0 0 0 14 4l2-2M20 20v-5h-5",
+  lock: "M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3",
+  unlock: "M6 11h12v9H6zM8 11V8a4 4 0 0 1 7.500-2",
+  axes: "M12 3v18M3 12h18M9 6l3-3 3 3M18 9l3 3-3 3",
+  versus: "M3 5h7v14H3zM14 5h7v14h-7z",
+  calculator: "M6 3h12v18H6zM9 7h6M9 11h.01M12 11h.01M15 11h.01M9 14h.01M12 14h.01M15 14h.01M9 17h.01M12 17h.01M15 17h.01",
 } as const;
 
 export type IconName = keyof typeof PATHS;

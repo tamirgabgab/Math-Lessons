@@ -13,6 +13,8 @@ import {
 } from "../storage/db";
 import { findInPages, type TextMatch } from "../storage/searchText";
 import { DEFAULT_PROFILE, PROFILES } from "../profiles/profiles";
+import type { Hit } from "../search/find";
+import { leave } from "../search/handoff";
 import { ThemeSwitch } from "../theme/ThemeSwitch";
 import { Icon } from "../ui/icons";
 import { BackupBanner } from "./BackupBanner";
@@ -26,6 +28,8 @@ import { TrashList } from "./TrashList";
 
 /** Loaded when opened: the formulas need MathJax. */
 const SheetsDialog = lazy(() => import("./SheetsDialog").then((m) => ({ default: m.SheetsDialog })));
+
+const SearchWindow = lazy(() => import("../search/SearchWindow"));
 
 type Tab = "students" | "lessons" | "templates" | "trash";
 type Form = null | { mode: "new"; templateId?: string } | { mode: "edit"; board: BoardMeta };
@@ -43,6 +47,7 @@ export function HomeScreen({ onOpen, onOpenStudent }: { onOpen: (id: string, pag
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [sheetsOpen, setSheetsOpen] = useState(false);
   const [demosOpen, setDemosOpen] = useState(false);
+  const [searching, setSearching] = useState(false);
   const [trash, setTrash] = useState<BoardMeta[]>([]);
 
   const refresh = async () => {
@@ -58,6 +63,23 @@ export function HomeScreen({ onOpen, onOpenStudent }: { onOpen: (id: string, pag
     if (await indexOldBoards()) await refresh();
   };
   useEffect(() => void refreshAndIndex(), []);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.code !== "KeyK" || document.querySelector(".modal")) return;
+      e.preventDefault();
+      setSearching(true);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  /** A lesson or a student is opened. Anything else goes to a new lesson. */
+  const openHit = async (hit: Hit) => {
+    if (hit.kind === "lesson") return onOpen(hit.board.id, hit.page);
+    if (hit.kind === "student") return onOpenStudent(hit.student.id);
+    const board = await createBoard({ title: defaultTitle(), student: "", subject: "" });
+    leave(board.id, hit);
+    onOpen(board.id);
+  };
 
   const lessons = useMemo(() => (boards ?? []).filter((b) => !b.isTemplate), [boards]);
   const templates = useMemo(() => (boards ?? []).filter((b) => b.isTemplate), [boards]);
@@ -124,6 +146,7 @@ export function HomeScreen({ onOpen, onOpenStudent }: { onOpen: (id: string, pag
         <h1>לוח שיעורים</h1>
         <div className="home-actions">
           <ThemeSwitch />
+          <button className="btn" onClick={() => setSearching(true)} title="שיעור, תלמיד, נוסחה, כלי, הדמיה או תרגיל (Ctrl+K)"><Icon name="search" /> חיפוש</button>
           <button className="btn" onClick={() => setSheetsOpen(true)}><Icon name="book" /> דפי נוסחאות</button>
           <button className="btn" onClick={() => setDemosOpen(true)}><Icon name="star" /> שיעורי דוגמה</button>
           <button className="btn" onClick={() => setSettingsOpen(true)}><Icon name="settings" /> הגדרות</button>
@@ -230,6 +253,7 @@ export function HomeScreen({ onOpen, onOpenStudent }: { onOpen: (id: string, pag
       )}
 
       {sheetsOpen && <Suspense fallback={null}><SheetsDialog onClose={() => setSheetsOpen(false)} /></Suspense>}
+      {searching && <Suspense fallback={null}><SearchWindow home profile={DEFAULT_PROFILE} onPick={(hit) => void openHit(hit)} onClose={() => setSearching(false)} /></Suspense>}
       {demosOpen && <DemosDialog onOpen={onOpen} onClose={() => setDemosOpen(false)} />}
       {form && (
         <BoardForm

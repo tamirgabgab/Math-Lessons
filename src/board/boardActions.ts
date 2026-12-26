@@ -1,3 +1,4 @@
+import type { AxesConfig } from "../axes/axes";
 import type { GraphSeed } from "../graph/seed";
 import type { Skeleton } from "../probability/shapes";
 import type { ToolId } from "../profiles/profiles";
@@ -25,6 +26,8 @@ export interface BoardActions {
   graph: (seed: GraphSeed, app?: "graphing" | "3d", link?: GraphLink) => void;
   picture: (picture: { svg: string; width: number; height: number }) => void;
   simulation: (sim: SimId, state?: SimState) => void;
+  /** Empty axes to draw on by hand. */
+  axes: (config: AxesConfig) => void;
 }
 
 export interface ToolProps {

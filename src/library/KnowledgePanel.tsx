@@ -53,8 +53,8 @@ export function KnowledgePanel({
   profileId: ProfileId;
   student: Student | null;
   snippets: LibraryItem[];
-  /** Changes when Ctrl+K is pressed. */
-  focusSearch: number;
+  /** Changes when Ctrl+K is pressed in the teacher window. */
+  focusSearch?: number;
   onPin?: (id: string) => void;
   /** Moves a topic to the next progress state (teacher window only). */
   onProgress?: (topic: TopicId) => void;
@@ -181,7 +181,7 @@ export function KnowledgePanel({
           ref={searchRef}
           type="search"
           aria-label="חיפוש נוסחה, משפט או שיטה"
-          placeholder="חיפוש (Ctrl+K)"
+          placeholder="חיפוש בפאנל"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {

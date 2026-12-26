@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Excalidraw,
   MainMenu,
@@ -73,7 +73,7 @@ import { insertDiagram } from "../probability/materialize";
 import { graphExpressions, mergeExpressions } from "../graph/fromLatex";
 import { listOf } from "../graph/list";
 import { restoreKept } from "../draw/ui";
-import { fieldsOf } from "../sim/edit";
+import { fieldsOf, OWN_TOOL } from "../sim/edit";
 import { getSimData, insertSim, installSims, SimFocus, updateSim } from "../sim/simElement";
 import { flushSims } from "../sim/store";
 import type { Skeleton } from "../probability/shapes";
@@ -89,9 +89,17 @@ import { CARRIED_KEYS, DEFAULT_APP_STATE, HIGHLIGHTER } from "./boardDefaults";
 import { contentKey, customKind, isEditable, isKnownEmbed, isTypingTarget, renderEmbed, simTitle } from "./boardItems";
 import { ContextBar } from "./ContextBar";
 import { contextActions } from "./contextActions";
+import { insertAxes } from "./axesActions";
+import { AxesBars } from "./AxesBars";
 import { BoardWelcome } from "./BoardWelcome";
+import { Calculator } from "../calc/ui/Calculator";
 import { PenBar } from "./PenBar";
 import { PresentBar } from "./PresentBar";
+import { questionItem } from "../exercises/find";
+import { sheetItem } from "../library/sheets/types";
+import type { Hit } from "../search/find";
+import { take } from "../search/handoff";
+import { SubstituteBar } from "./SubstituteBar";
 import { TopBar, type SaveState } from "./TopBar";
 import { usePresenting } from "./usePresenting";
 import { useBoardLock, type BoardLock } from "./useBoardLock";
@@ -108,7 +116,14 @@ import { insertPicture, newPhotos, setPhotoColors } from "./photoActions";
 import { PdfDialog } from "../pdf/PdfDialog";
 import { openTeacherWindow, type BoardState, type ToBoard } from "../teacher/channel";
 
+const SearchWindow = lazy(() => import("../search/SearchWindow"));
+
 const SAVE_DELAY = 1000;
+/** The size and the colour of an equation, for the line that is written under it. */
+const styleOf = (api: ExcalidrawImperativeAPI, id: string) => {
+  const math = getMathData(api.getSceneElements().find((el) => el.id === id));
+  return math ? { fontSize: math.fontSize, color: math.color } : {};
+};
 
 /** What the editor under the board is working on. A new `key` starts a fresh editor. */
 type EditorState = { key: number; existing?: ExcalidrawImageElement } & (
@@ -158,7 +173,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   const [student, setStudent] = useState<Student | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [panelOpen, setPanelOpen] = useState(() => loadSetting("panelOpen"));
-  const [focusSearch, setFocusSearch] = useState(0);
+  const [searching, setSearching] = useState(false);
   const [snippets, setSnippets] = useState<LibraryItem[]>([]);
   const [snippetDialog, setSnippetDialog] = useState<{ item: LibraryItem; isNew: boolean } | null>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -442,6 +457,9 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   // ---------- tools ----------
   /** The equation whose parts are being coloured. */
   const [colouring, setColouring] = useState<string | null>(null);
+  const [calculator, setCalculator] = useState(false);
+  /** The equation that a number is being put in. */
+  const [substituting, setSubstituting] = useState<string | null>(null);
   const openEquationEditor = useCallback((initial?: Partial<EquationValue>) => {
     setEditor({ key: Date.now(), kind: "math", initial });
   }, []);
@@ -546,7 +564,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     const data = getSimData(apiRef.current?.getSceneElements().find((e) => e.id === el.id));
     if (!data?.state) return;
     restoreKept(fieldsOf(data.sim, data.state));
-    setTool({ id: "sims", key: Date.now(), replace: el.id });
+    setTool({ id: OWN_TOOL[data.sim] ?? "sims", key: Date.now(), replace: el.id });
   };
 
   const editGraph = (id: string) => {
@@ -579,6 +597,30 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     }
   };
 
+  /** What was chosen in the search window. */
+  const openHit = (hit: Hit) => {
+    if (hit.kind === "tool") openTool(hit.id);
+    else if (hit.kind === "sim") boardActions.simulation(hit.id);
+    else if (hit.kind === "card") insertItem(hit.item);
+    else if (hit.kind === "exercise") insertItem(questionItem(hit.exercise));
+    else if (hit.kind === "sheet") insertItem(sheetItem(hit.sheet));
+    else if (hit.kind === "lesson") {
+      if (hit.board.id !== boardId) window.open(`${window.location.pathname}#/board/${hit.board.id}${hit.page ? `/${hit.page}` : ""}`, "_blank");
+      else if (hit.page) void switchToPage(hit.page - 1);
+    }
+  };
+
+  // something that was found on the home screen comes with the new lesson
+  const openHitRef = useRef(openHit);
+  openHitRef.current = openHit;
+  useEffect(() => {
+    const hit = api && take(boardId);
+    if (!hit) return;
+    // the canvas throws away what is added before it has loaded the page
+    const wait = () => (apiRef.current && !apiRef.current.getAppState().isLoading ? openHitRef.current(hit) : void window.setTimeout(wait, 50));
+    window.setTimeout(wait, 100);
+  }, [api, boardId]);
+
   const editItem = (item: LibraryItem) =>
     item.kind === "formula" ? openEquationEditor({ latex: item.body }) : openParagraphEditor({ source: item.body });
 
@@ -607,6 +649,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   };
 
   const openTool = (id: ToolId) => {
+    if (id === "calculator") return setCalculator((open) => !open);
     rememberTool(id);
     if (id === "prob") setProbDialog({});
     else if (id === "graph") addGraph("graphing");
@@ -638,12 +681,14 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     graph: (seed, app = "graphing", link) => insertSafely((api) => void (link ? linkGraph(api, seed, app, link) : insertGraph(api, app, seed))),
     picture: (picture) => insertSafely((api) => upsertSvg(api, picture, { kind: "picture", baseWidth: picture.width }, undefined, "right")),
     simulation: (sim, state) => insertSafely((api) => insertSim(api, sim, state)),
+    axes: (config) => insertSafely((api) => insertAxes(api, config)),
   };
   /** For a tool that was opened from an item: it changes that item instead of adding another one. */
   const replace = tool?.replace;
   const toolActions: BoardActions = replace
     ? {
         ...boardActions,
+        axes: (config) => insertSafely((api) => insertAxes(api, config, replace)),
         diagram: (skeletons, source) => insertSafely((api) => insertDiagram(api, skeletons, source, replace)),
         graph: (seed, app = "graphing", link) =>
           insertSafely((api) => {
@@ -702,11 +747,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
 
   useWordClipboard(api);
   useShortcuts(api, {
-    search: () => {
-      if (shownTool) setTool(null);
-      (presenting ? setPresentPanel : setPanelOpen)(true);
-      setFocusSearch(Date.now());
-    },
+    search: () => setSearching(true),
     present: () => void togglePresenting(false),
     help: () => setShortcutsOpen(true),
     turnPage: presenting
@@ -910,7 +951,8 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
             </MainMenu>
           </Excalidraw>
           {api && colouring && !editor && <PartsColoring key={colouring} api={api} id={colouring} onClose={() => setColouring(null)} />}
-          {api && (!colouring || editor) && (
+          {api && substituting && !editor && !colouring && <SubstituteBar key={substituting} api={api} id={substituting} onAdd={(latex) => insertSafely((a) => upsertEquation(a, { ...EQUATION_DEFAULTS, ...styleOf(a, substituting), latex }))} onClose={() => setSubstituting(null)} />}
+          {api && ((!colouring && !substituting) || editor) && (
             <ContextBar
               api={api}
               actionsFor={(el) =>
@@ -925,10 +967,13 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
                   editGraph,
                   editSim,
                   colour: (item) => setColouring(item.id),
+                  substitute: (item) => setSubstituting(item.id),
                 })
               }
             />
           )}
+          {calculator && <Calculator onInsert={(latex) => boardActions.equation(latex)} onClose={() => { setCalculator(false); document.querySelector<HTMLElement>(".excalidraw-container")?.focus(); }} />}
+          {api && !colouring && <AxesBars api={api} onEdit={(id, config) => { restoreKept({ "axes.edited": config }); setTool({ id: "axes", key: Date.now(), replace: id }); }} />}
           <PenBar
             api={api}
             onSelect={() => api?.setActiveTool({ type: "selection" })}
@@ -993,7 +1038,6 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
             profileId={profileId}
             student={student}
             snippets={snippets}
-            focusSearch={focusSearch}
             onClose={() => showPanel(false)}
             onPin={(id) => void togglePin(id)}
             onInsert={insertItem}
@@ -1033,6 +1077,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
         />
       )}
       {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
+      {searching && <Suspense fallback={null}><SearchWindow profile={profileId} studentId={meta?.studentId} boardId={boardId} onPick={openHit} onClose={() => setSearching(false)} /></Suspense>}
       {focusSim && <SimFocus id={focusSim} title={simTitle(api, focusSim)} onClose={() => setFocusSim(null)} />}
       {focusGraph && <GraphFocus {...focusGraph} onClose={() => setFocusGraph(null)} />}
       {pdfOpen && (

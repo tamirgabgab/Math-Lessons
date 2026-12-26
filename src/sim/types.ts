@@ -18,7 +18,7 @@ export type SimId =
   | "charges" | "circuit" | "rc" | "cyclotron" | "resonance"
   | "series-area" | "stairs" | "complex-product" | "complex-power" | "slope-graph" | "parameters"
   | "body" | "section" | "lines" | "uvw" | "locus" | "transform" | "fourier" | "roots" | "area-rules"
-  | "tracer" | "rates" | "triple" | "ellipse" | "power-steps";
+  | "tracer" | "rates" | "triple" | "ellipse" | "power-steps" | "numberline" | "compare";
 
 export type SimState = Record<string, string | number | boolean>;
 
@@ -40,6 +40,8 @@ export interface Handle {
   x: number;
   y: number;
   color: string;
+  /** An empty circle: the point itself is left out. */
+  hollow?: boolean;
 }
 
 export interface SimView {
@@ -72,6 +74,8 @@ export interface Sim<S extends SimState> {
   draw: (s: S, shown: (fact: string) => boolean) => SimView;
   controls: (s: S) => Control<S>[];
   drag: (s: S, handle: string, x: number, y: number) => S;
+  /** A click on a point, without dragging it. */
+  tap?: (s: S, handle: string) => S;
   /** A press anywhere on the picture. null: nothing special, so points are dragged as usual. */
   press?: (s: S, x: number, y: number) => S | null;
   /** Dragging an empty place turns what is drawn, by so much to the right and down. */

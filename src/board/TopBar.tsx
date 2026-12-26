@@ -92,7 +92,7 @@ export function TopBar({
       </div>
 
       <div className="topbar-group end">
-        <button className={`tool-btn ${knowledgeOpen ? "on" : ""}`} aria-pressed={knowledgeOpen} onClick={onKnowledge} title="נוסחאות, משפטים ושיטות (Ctrl+K)">
+        <button className={`tool-btn ${knowledgeOpen ? "on" : ""}`} aria-pressed={knowledgeOpen} onClick={onKnowledge} title="נוסחאות, משפטים ושיטות">
           <Icon name="book" /> <span className="tool-label">ידע</span>
         </button>
         <ThemeSwitch />
