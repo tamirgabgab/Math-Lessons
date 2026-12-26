@@ -1,21 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { evaluate } from "../investigate/expr";
+import { evaluate, substitute, variable } from "../investigate/expr";
 import { latexToSvg } from "../math/latexToSvg";
 import { mathFragments, parseParagraph } from "../para/parse";
 import { readSide, type Region } from "../stats/region";
 import type { Step } from "../linalg/answers";
+import { changeVariables, type Given } from "./change";
 import { partial, readConstraint, readSurface } from "./common";
 import { asPolar, doubleIntegral, polarIntegral, swapSteps, type PolarRegion } from "./double";
 import { criticalPoints, lagrange, partialSteps, pointSteps } from "./surface";
+import { approximate } from "./taylor";
 
 const r = String.raw;
 /** Every formula of a solution can be drawn, and no Hebrew is left inside LaTeX without \text. */
-function drawn(steps: Step[], name: string) {
+function drawn(steps: Step[], name: string, long = /\d\.\d{6,}/) {
   expect(steps.length, name).toBeGreaterThan(0);
   for (const s of steps) {
     const latex = [s.latex, ...[s.text, s.why].flatMap((t) => (t ? mathFragments(parseParagraph(t)) : []))].filter((x): x is string => !!x);
     for (const l of latex) {
-      expect(l, name).not.toMatch(/NaN|undefined|Infinity|\d\.\d{6,}/);
+      expect(l, name).not.toMatch(/NaN|undefined|Infinity/);
+      expect(l, name).not.toMatch(long);
       expect(() => latexToSvg(l, { fontSize: 20, color: "#000" }), `${name}: ${l}`).not.toThrow();
     }
   }
@@ -158,5 +161,67 @@ describe("polar", () => {
     expect(D).not.toBeNull();
     expect(D!.b - D!.a).toBeCloseTo(2 * Math.PI);
     expect(asPolar(region("x", 0, 1, "x^2", "x"))).toBeNull();
+  });
+});
+
+describe("any change of variables", () => {
+  const side = (latex: string, given: Given) => (given === "uv" ? readSurface(latex) : substitute(substitute(readSurface(latex, ["u", "v"]), "u", variable("x")), "v", variable("y")));
+  const change = (f: string, given: Given, a: string, b: string, D: string) => changeVariables(readSurface(f), given, side(a, given), side(b, given), D);
+  it("gives the known values", () => {
+    const pi = Math.PI;
+    const cases: [string, Given, string, string, string, number][] = [
+      ["(x+y)^2", "uv", "x+y", "x-y", "0≤x+y≤2, 0≤x-y≤1", 4 / 3],
+      [r`e^{\frac{y-x}{y+x}}`, "uv", "y-x", "y+x", "x≥0, y≥0, x+y≤2", Math.E - 1 / Math.E],
+      ["x^2y^2", "uv", "xy", r`\frac{y}{x}`, "1≤xy≤2, 1≤y/x≤4, x>0", (7 * Math.log(2)) / 3],
+      ["x^2+y^2", "uv", "x^2-y^2", "xy", "1≤x²-y²≤4, 1≤xy≤2, x>0", 1.5],
+      ["x^2", "xy", "2u", "3v", "x²/4+y²/9≤1", 6 * pi],
+      ["x", "xy", "u-v", "u+v", "0≤u≤1, 0≤v≤2", -2],
+      ["1", "uv", r`\frac{y}{x^2}`, r`\frac{x}{y^2}`, "1≤y/x^2≤2, 1≤x/y^2≤3", 1 / 9],
+    ];
+    for (const [f, given, a, b, D, value] of cases) {
+      const s = change(f, given, a, b, D);
+      expect(s.verified, f).toBe(true);
+      expect(near(s.value, value), `${f}: ${s.value} ${value}`).toBe(true);
+      expect(s.picture.length, f).toBeGreaterThan(0);
+      drawn(s.steps, f);
+    }
+  });
+  it("writes the region again, and says which condition adds nothing", () => {
+    const text = JSON.stringify(change("x^2+y^2", "uv", "x^2-y^2", "xy", "1≤x²-y²≤4, 1≤xy≤2, x>0").steps);
+    expect(text).toContain("לא מוסיף גבול חדש");
+    expect(text).toContain("מצטמצמים");
+  });
+  it("refuses what isn't a change of variables", () => {
+    expect(() => change("1", "uv", "x+y", "2x+2y", "0≤x≤1, 0≤y≤1")).toThrow("היעקוביאן הוא אפס");
+    expect(() => change("1", "uv", "x^2", "y", "-1≤x≤1, 0≤y≤1")).toThrow("מחליף סימן");
+    expect(() => change("x^2y^2", "uv", "xy", r`\frac{y}{x}`, "1≤xy≤2, 1≤y/x≤4")).toThrow("לא חד־חד־ערכית");
+  });
+});
+
+describe("approximation and Taylor", () => {
+  // the digits after the fourth are the point here
+  const MANY = /\d\.\d{10,}/;
+  const two = (f: string, at: number[], target: number[] | null, order: 1 | 2) => { const s = approximate(readSurface(f), ["x", "y"], at, target, order); drawn(s.steps, f, MANY); expect(s.verified, f).toBe(true); return s; };
+  it("replaces the function by its tangent plane, with a bound that holds", () => {
+    const s = two(r`\sqrt{x^2+y^2}`, [3, 4], [3.02, 3.99], 1);
+    expect(s.value).toBeCloseTo(5.004, 10);
+    expect(s.bound).toBeGreaterThan(Math.abs(s.real! - s.value!));
+    expect(s.bound).toBeLessThan(1e-4);
+    const p = two("x^y", [1, 2], [1.04, 2.02], 1);
+    expect(p.value).toBeCloseTo(1.08, 10);
+    expect(p.bound).toBeGreaterThan(Math.abs(p.real! - p.value!));
+  });
+  it("adds the part of order 2", () => {
+    expect(two(r`e^x\cos y`, [0, 0], [0.1, 0.2], 2).value).toBeCloseTo(1.085, 10);
+    expect(two(r`\frac{x}{y}`, [2, 1], [2.1, 0.9], 2).value).toBeCloseTo(2.33, 10);
+    const s = two(r`\ln(1+x+2y)`, [0, 0], null, 2);
+    expect(evaluate(s.polynomial, { x: 0.3, y: 0.1 })).toBeCloseTo(0.5 - 0.125, 10);
+    expect(s.value).toBeNull();
+  });
+  it("works with three variables, and refuses a corner", () => {
+    const s = approximate(readSurface("xyz", ["x", "y", "z"]), ["x", "y", "z"], [1, 2, 3], [1.1, 2.1, 2.9], 1);
+    drawn(s.steps, "xyz", MANY);
+    expect(s.value).toBeCloseTo(6.7, 10);
+    expect(() => two(r`\sqrt{x^2+y^2}`, [0, 0], null, 1)).toThrow("אין קירוב לינארי");
   });
 });

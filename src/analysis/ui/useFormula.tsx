@@ -21,7 +21,7 @@ export function useFormula(key: string, example: string, selected: string | unde
     setLatex(next);
     setKept(next);
   };
-  const field = (label: string, examples: readonly (readonly [string, string])[] = []) => (
+  const field = (label: string, examples: readonly (readonly [string, string])[] = [], picked?: (name: string) => void) => (
     <>
       <div className="field">
         <span>{label}</span>
@@ -30,7 +30,7 @@ export function useFormula(key: string, example: string, selected: string | unde
       {examples.length > 0 && (
         <div className="tool-row">
           <span className="muted small">דוגמאות:</span>
-          {examples.map(([name, value]) => <button key={name} type="button" className="chip-btn" onClick={() => set(value)}><bdi dir={/[א-ת]/.test(name) ? "rtl" : "ltr"}>{name}</bdi></button>)}
+          {examples.map(([name, value]) => <button key={name} type="button" className="chip-btn" onClick={() => { set(value); picked?.(name); }}><bdi dir={/[א-ת]/.test(name) ? "rtl" : "ltr"}>{name}</bdi></button>)}
         </div>
       )}
     </>
