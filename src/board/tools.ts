@@ -13,6 +13,7 @@ export const TOOLS: Partial<Record<ToolId, ToolInfo>> = {
   parameter: { title: "חקירת פרמטר", description: "משוואה או אי־שוויון עם m: מתי יש פתרון, כמה, ומה סימן השורשים", icon: "list" },
   tangent: { title: "משיקים ושטחים", description: "משיק בנקודה, בשיפוע נתון ומנקודה חיצונית, ושטח בין גרפים, עם ציור", icon: "graph" },
   properties: { title: "תכונות של פונקציה", description: "תמונה, חד־חד־ערכיות ופונקציה הפוכה, הרכבה, זוגיות ומחזוריות, בצעדים ועם גרף", icon: "graph" },
+  region: { title: "תחום במישור", description: "אי־שוויונות ב-x וב-y: שרטוט, פינות, מקסימום ומינימום של ax+by, וגבולות לאינטגרל כפול", icon: "graph" },
   piecewise: { title: "פונקציה מפוצלת", description: "רציפות וגזירות בנקודת התפר, מציאת a ו-b, וחקירה מלאה עם סקיצה", icon: "graph" },
   fprime: { title: "גרף הנגזרת והקשר ל-f", description: "מהגרף של f′ לתכונות של f, שטחים וערכים, והזזה ומתיחה של גרף", icon: "graph" },
   revolve: { title: "גופי סיבוב", description: "נפח הגוף שנוצר בסיבוב סביב ציר x, של גרף אחד או בין שניים, עם ציור", icon: "cube" },
@@ -107,7 +108,7 @@ export const TOOL_KEYS = new Map<string, ToolId>(
 /** All the tools by subject. The graph has its own button. */
 export const TOOL_GROUPS: { title: string; tools: ToolId[] }[] = [
   { title: "המחשה", tools: ["sims", "compare", "dynamic", "graphs", "axes", "calculator"] },
-  { title: "פונקציות וסדרות", tools: ["steps", "numberline", "parameter", "study", "piecewise", "properties", "fprime", "tangent", "revolve", "related", "optimum", "words", "progression", "sequence", "induction", "growth"] },
+  { title: "פונקציות וסדרות", tools: ["steps", "numberline", "parameter", "region", "study", "piecewise", "properties", "fprime", "tangent", "revolve", "related", "optimum", "words", "progression", "sequence", "induction", "growth"] },
   { title: "חדו״א 1", tools: ["implicit", "curves", "series", "epsilon", "taylor", "integral", "riemann", "numeric"] },
   { title: "חדו״א 2", tools: ["surface", "double", "triple", "fields", "fourier"] },
   { title: "משוואות דיפרנציאליות", tools: ["ode", "laplace", "systems"] },

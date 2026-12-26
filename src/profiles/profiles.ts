@@ -17,7 +17,7 @@ export type ToolId =
   | "curves" | "implicit"
   | "ode" | "laplace" | "systems" | "fourier" | "numeric"
   | "study" | "parameter" | "tangent" | "chance" | "plane"
-  | "proofs" | "fprime" | "revolve" | "piecewise" | "properties"
+  | "proofs" | "fprime" | "revolve" | "piecewise" | "properties" | "region"
   | "mechanics" | "electric" | "circuits"
   | "numberline" | "axes" | "calculator" | "compare";
 
@@ -54,7 +54,7 @@ export const PROFILES: Record<ProfileId, Profile> = {
       { id: "second", title: "שני", hint: "שאלון 582, או 572 בתוכנית השנייה" },
     ],
     tabs: [
-      { id: "algebra", title: "אלגברה", filters: ["first"], topics: ["alg.basics", "alg.equations", "alg.inequalities"], tools: ["steps", "numberline", "parameter"] },
+      { id: "algebra", title: "אלגברה", filters: ["first"], topics: ["alg.basics", "alg.equations", "alg.inequalities"], tools: ["steps", "numberline", "parameter", "region"] },
       { id: "words", title: "בעיות מילוליות", filters: ["first"], topics: ["word.motion", "word.work"], tools: ["words"] },
       { id: "sequences", title: "סדרות ואינדוקציה", filters: ["first"], topics: ["seq.arithmetic", "seq.geometric", "seq.general", "seq.induction"], tools: ["progression", "sequence", "compare", "induction"] },
       { id: "probability", title: "הסתברות", filters: ["first"], topics: ["prob.basics", "prob.conditional", "prob.binomial", "prob.normal"], tools: ["chance", "sims", "compare", "prob"] },
@@ -142,7 +142,7 @@ export const PROFILES: Record<ProfileId, Profile> = {
       { id: "functions", title: "שני משתנים", topics: ["mv.functions", "mv.partial"], tools: ["surface", "implicit", "sims", "compare", "graph"] },
       { id: "gradient", title: "גרדיאנט", topics: ["mv.gradient"], tools: ["surface", "sims"] },
       { id: "extrema", title: "קיצון ולגרנז'", topics: ["mv.extrema", "mv.lagrange"], tools: ["surface", "sims"] },
-      { id: "double", title: "אינטגרל כפול", topics: ["mi.double", "mi.polar"], tools: ["double", "curves", "sims", "integral"] },
+      { id: "double", title: "אינטגרל כפול", topics: ["mi.double", "mi.polar"], tools: ["double", "region", "curves", "sims", "integral"] },
       { id: "triple", title: "משולש והחלפת משתנים", topics: ["mi.triple", "mi.jacobian"], tools: ["triple", "double", "sims", "solids", "matrix"] },
       { id: "line-integrals", title: "אינטגרל קווי וגרין", topics: ["vf.line", "vf.conservative", "vf.green"], tools: ["fields", "curves", "sims", "double"] },
       { id: "surface-integrals", title: "משטחים, גאוס וסטוקס", topics: ["vf.surface", "vf.gauss", "vf.stokes"], tools: ["fields", "triple", "sims", "double", "solids"] },

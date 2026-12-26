@@ -8,11 +8,15 @@ export interface Figure {
   curves: { curve: Curve; color?: string; dashed?: boolean; name?: string }[];
   points: { p: Pt; name: string; color?: string }[];
   /** Curves that are given as points. The arrow stands in the middle and shows the direction. */
-  traces?: { ps: Pt[]; color?: string; dashed?: boolean; arrow?: boolean }[];
+  traces?: { ps: Pt[]; color?: string; dashed?: boolean; arrow?: boolean; name?: string }[];
   segments?: { a: Pt; b: Pt; color?: string; dashed?: boolean }[];
+  /** Filled shapes, under everything. */
+  areas?: { ps: Pt[]; color?: string }[];
+  /** The window, when it isn't found from the points. */
+  box?: Box;
 }
 const SIZE = 460;
-interface Box { left: number; right: number; bottom: number; top: number }
+export interface Box { left: number; right: number; bottom: number; top: number }
 
 /** A box that holds the points and the closed curves, and the part of the others that is near them. */
 function boxOf(f: Figure): Box {
@@ -83,11 +87,12 @@ function sample(c: Curve, b: Box): Pt[][] {
 const PALETTE = [COLORS.sets[0], COLORS.sets[1], COLORS.sets[2], "#e8590c", "#9c36b5"];
 
 export function drawFigure(f: Figure): Skeleton[] {
-  const b = boxOf(f);
+  const b = f.box ?? boxOf(f);
   const k = SIZE / Math.max(b.right - b.left, b.top - b.bottom);
   const at = (p: Pt): P => [(p.x - b.left) * k, (b.top - p.y) * k];
   const out: Skeleton[] = [];
   const [w, h] = [(b.right - b.left) * k, (b.top - b.bottom) * k];
+  for (const { ps, color = "#a5d8ff" } of f.areas ?? []) out.push({ ...polyline([...ps, ps[0]].map(at), { color: "transparent", width: 1 }), backgroundColor: color, fillStyle: "solid", opacity: 60 } as Skeleton);
   // an axis that is out of the picture is drawn at its edge
   const [ox, oy] = [Math.min(w, Math.max(0, -b.left * k)), Math.min(h, Math.max(0, b.top * k))];
   out.push(arrow([0, oy], [w + 16, oy], { color: COLORS.muted, width: 1 }), arrow([ox, h], [ox, -16], { color: COLORS.muted, width: 1 }));
@@ -109,8 +114,9 @@ export function drawFigure(f: Figure): Skeleton[] {
     if (free(ox - 16, y)) out.push(text(ox - 8, y, label(i * step), { size: 14, color: COLORS.muted, anchor: "right" }));
   }
   for (const s of f.segments ?? []) out.push(line(...at(s.a), ...at(s.b), { color: s.color ?? COLORS.ink, width: 2, dashed: s.dashed }));
-  for (const { ps, color = COLORS.sets[0], dashed, arrow: pointed } of f.traces ?? []) {
+  for (const { ps, color = COLORS.sets[0], dashed, arrow: pointed, name } of f.traces ?? []) {
     out.push(polyline(ps.map(at), { color, width: 2, dashed }));
+    if (name) { const [x, y] = at(ps[ps.length - 1]); out.push(text(Math.min(w - 20, Math.max(20, x)), y < h / 2 ? Math.max(-12, y - 12) : Math.min(h + 14, y + 14), name, { size: 15, color })); }
     if (!pointed) continue;
     const [p, q] = ps.length > 2 ? [ps[Math.floor(ps.length * 0.3)], ps[Math.floor(ps.length * 0.3) + 1]].map(at) : [at(ps[0]), at({ x: (ps[0].x + ps[1].x) / 2, y: (ps[0].y + ps[1].y) / 2 })];
     const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;

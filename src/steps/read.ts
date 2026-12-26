@@ -1,3 +1,4 @@
+import { fromBoard } from "../region/read";
 import { readSum } from "../progression/sigma";
 import { looksPiecewise, readPiecewise } from "../piecewise/read";
 import { definitionParts, integralParts, latexToGgb, LatexConvertError } from "../solve/latexToGgb";
@@ -243,6 +244,7 @@ export function solverFor(latex: string): ToolId | null {
       return null;
     }
   }
+  if (fromBoard(latex)) return "region";
   if (looksLikeSystem(latex)) return "systems";
   // y(t), and not y(x)
   if (looksLikeOde(latex)) return /(?<![a-zA-Z\\])t(?![a-zA-Z])/.test(latex) && !/(?<![a-zA-Z\\])x(?![a-zA-Z])/.test(latex) ? "laplace" : "ode";

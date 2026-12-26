@@ -6,6 +6,7 @@ import { cltSim } from "./cltSim";
 import { complexPower, complexProduct } from "./complexSims";
 import { cobweb } from "./cobweb";
 import { composeSim } from "./compose";
+import { objective } from "./objective";
 import { coverage } from "./coverage";
 import { ftc } from "./ftc";
 import { inscribed } from "./inscribed";
@@ -65,7 +66,7 @@ import { flowSim, workSim } from "./vectorField";
 export const SIMS = {
   geo, inscribed, "unit-wave": unitWave,
   secant, limit: limitSim, "mean-value": meanValue, optimum: optimumSim, taylor: taylorSim, riemann: riemannSim, solid,
-  ivt, uniform, inverse, compose: composeSim, ftc,
+  ivt, uniform, inverse, compose: composeSim, objective, ftc,
   sequence, cobweb, "integral-test": integralTest,
   trials, bayes: bayesSim, normal: normalSim, clt: cltSim,
   bounds, poisson: poissonLimit, sum: sumSim,
@@ -87,7 +88,7 @@ export const SIM_LIST = Object.values(SIMS);
 
 /** How the panel is divided. Dynamic geometry has a tool of its own. */
 export const SIM_GROUPS: { title: string; sims: SimId[] }[] = [
-  { title: "פונקציות וגרפים", sims: ["transform", "compose", "tracer"] },
+  { title: "פונקציות וגרפים", sims: ["transform", "compose", "tracer", "objective"] },
   { title: "גבולות, רציפות ונגזרות", sims: ["limit", "ivt", "uniform", "inverse", "secant", "slope-graph", "mean-value", "taylor", "roots", "optimum", "rates", "parameters"] },
   { title: "אינטגרלים", sims: ["riemann", "area-rules", "ftc", "solid"] },
   { title: "סדרות וטורים", sims: ["stairs", "series-area", "sequence", "cobweb", "integral-test", "fourier"] },
