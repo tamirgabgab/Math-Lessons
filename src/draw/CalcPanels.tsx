@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import type { ToolProps } from "../board/boardActions";
 import { AnswerList } from "../ui/AnswerList";
+import { StepList } from "../linalg/ui/parts";
 import { ToolPanel } from "../ui/ToolPanel";
 import type { Answer } from "./answers";
 import { binomial, buildBinomialChart, conditional, inRange, probability, round4 } from "./binomial";
@@ -10,7 +11,7 @@ import { solveGrowth, UNITS, type UnitId } from "./growth";
 import { decimal, equals, need, nice, readNumber } from "./nice";
 import { sequenceFormulas, sequenceRows, terms, type SequenceInput, type SequenceKind } from "./sequence";
 import { buildTriangle, solveTriangle, triangleFacts, type Part, type Triangle } from "./triangle";
-import { lineAndPlane, planeAnswers, planeLatex as planeText, twoLines, twoVectors, vec, type V3 } from "./vectors";
+import { triangleSteps } from "./triangleSteps";
 import { attempt, Check, Choice, Field, Pick, Preview, Problem, useKept } from "./ui";
 
 // ---------------- triangle ----------------
@@ -42,6 +43,7 @@ export function TrianglePanel({ board, onClose }: ToolProps) {
       { id: "r", title: "רדיוס המעגל החסום", question: "חשב את רדיוס המעגל החסום.", answer: `$r = \\frac{2S}{a+b+c}$\n$${equals("r", f.r)}$` },
     ];
   }, [t]);
+  const steps = useMemo(() => (solutions ? triangleSteps(Object.fromEntries(PARTS.filter((p) => raw[p].trim()).map((p) => [p, need(raw[p], p)])) as Partial<Triangle>) : []), [solutions]);
   const known = useMemo(() => (t ? buildTriangle(t, ["A", "B", "C"], (p) => Boolean(raw[p].trim())) : []), [t]);
   const full = useMemo(() => (t ? buildTriangle(t, ["A", "B", "C"], () => true) : []), [t]);
   const field = (p: Part) => <Field key={p} label={isAngle(p) ? `זווית ${p}` : `צלע ${p}`} value={raw[p]} onChange={(v) => setRaw({ ...raw, [p]: v })} width={106} />;
@@ -69,7 +71,8 @@ export function TrianglePanel({ board, onClose }: ToolProps) {
             <button className="btn small" onClick={() => board.diagram(known)}>הוסף סרטוט עם הנתונים</button>
             <button className="btn small" onClick={() => board.diagram(full)}>הוסף סרטוט עם כל הערכים</button>
           </div>
-          <AnswerList title="תשובות" answers={answers} board={board} resetKey={t} />
+          <StepList title={solutions!.length === 2 ? "הפתרון, לשני המשולשים" : "הפתרון"} steps={steps} board={board} explained />
+          <AnswerList title="תשובות בלבד" answers={answers} board={board} resetKey={t} />
         </>
       )}
     </ToolPanel>
@@ -327,61 +330,6 @@ export function GrowthPanel({ board, onClose }: ToolProps) {
       </section>
       {error && <Problem text={error} />}
       {value && <AnswerList title="תשובות" answers={value} board={board} resetKey={value} />}
-    </ToolPanel>
-  );
-}
-
-// ---------------- vectors ----------------
-
-type VectorMode = "two" | "plane" | "line-plane" | "lines";
-
-function readVector(raw: string, name: string): V3 {
-  const parts = raw.replace(/[()]/g, "").split(/[,;]|\s+(?=[-\d√])/).map((s) => s.trim()).filter(Boolean);
-  if (parts.length !== 3) throw new Error(`בשדה ${name} צריך שלושה מספרים, למשל 1, 2, -3`);
-  return parts.map((x) => need(x, name)) as unknown as V3;
-}
-
-export function VectorsPanel({ board, onClose }: ToolProps) {
-  const [mode, setMode] = useKept<VectorMode>("vec.mode", "two");
-  const [raw, setRaw] = useKept<Record<string, string>>("vec.raw", { u: "1, 2, 2", v: "2, 0, 1", A: "1, 0, 0", B: "0, 2, 0", C: "0, 0, 3", P: "", p: "1, 0, 2", d: "1, 1, 0", n: "1, 2, 2", k: "-6", p2: "0, 1, 0", d2: "0, 1, 1" });
-  const { value, error } = useMemo(() => attempt((): { given: string; answers: Answer[] } => {
-    const get = (key: string, name: string) => readVector(raw[key], name);
-    if (mode === "two") {
-      const [u, v] = [get("u", "u"), get("v", "v")];
-      return { given: `נתונים הווקטורים $\\underline{u} = ${vec(u)}$ ו-$\\underline{v} = ${vec(v)}$.`, answers: twoVectors(u, v) };
-    }
-    if (mode === "plane") {
-      const [a, b, c] = [get("A", "A"), get("B", "B"), get("C", "C")];
-      const p = raw.P.trim() ? get("P", "P") : null;
-      return { given: `נתונות הנקודות $A${vec(a)}$, $B${vec(b)}$, $C${vec(c)}$${p ? ` ו-$P${vec(p)}$` : ""}.`, answers: planeAnswers(a, b, c, p) };
-    }
-    const [p, d] = [get("p", "נקודה על הישר"), get("d", "כיוון הישר")];
-    if (mode === "line-plane") {
-      const n = get("n", "הנורמל");
-      const k = need(raw.k, "d");
-      return { given: `נתון הישר $\\underline{x} = ${vec(p)} + t${vec(d)}$ והמישור $${planeText(n, k)}$.`, answers: lineAndPlane(p, d, { n, d: k }) };
-    }
-    const [p2, d2] = [get("p2", "נקודה על הישר השני"), get("d2", "כיוון הישר השני")];
-    return { given: `נתונים הישרים $\\underline{x} = ${vec(p)} + t${vec(d)}$ ו-$\\underline{x} = ${vec(p2)} + s${vec(d2)}$.`, answers: twoLines(p, d, p2, d2) };
-  }), [mode, raw]);
-  const f = (key: string, label: string) => <Field key={key} label={label} value={raw[key]} onChange={(v) => setRaw({ ...raw, [key]: v })} hint="1, 2, -3" width={170} />;
-  return (
-    <ToolPanel title="מחשבון וקטורים" onClose={onClose}>
-      <Choice label="מה לחשב" value={mode} onChange={setMode} options={[["two", "שני וקטורים"], ["plane", "מישור דרך 3 נקודות"], ["line-plane", "ישר ומישור"], ["lines", "שני ישרים"]]} />
-      <div className="tool-row">
-        {mode === "two" && [f("u", "הווקטור u"), f("v", "הווקטור v")]}
-        {mode === "plane" && [f("A", "הנקודה A"), f("B", "הנקודה B"), f("C", "הנקודה C"), f("P", "נקודה P (לא חובה)")]}
-        {(mode === "line-plane" || mode === "lines") && [f("p", "נקודה על הישר"), f("d", "כיוון הישר")]}
-        {mode === "line-plane" && [f("n", "הנורמל (a, b, c)"), <Field key="k" label="d במשוואה ax+by+cz+d=0" value={raw.k} onChange={(v) => setRaw({ ...raw, k: v })} width={170} />]}
-        {mode === "lines" && [f("p2", "נקודה על הישר השני"), f("d2", "כיוון הישר השני")]}
-      </div>
-      {error && <Problem text={error} />}
-      {value && (
-        <>
-          <button className="btn small self-start" onClick={() => board.paragraph(value.given)}>הוסף את הנתונים ללוח</button>
-          <AnswerList title="תשובות" answers={value.answers} board={board} resetKey={value} />
-        </>
-      )}
     </ToolPanel>
   );
 }

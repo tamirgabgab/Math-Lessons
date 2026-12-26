@@ -60,21 +60,40 @@ export function solveSystem(pairs: readonly Pair[]): Solved {
     const { a, b } = w.line!;
     const other = w.v === y ? x : y;
     const one = !hasVariable(a) ? evaluate(a, {}) : null;
-    const value = one !== null ? flat(scaled(-1 / one, b)) : divided(b, a);
+    // (x + 1)(y − 1) = 0
+    const [c, d] = one === null ? [0.7318, 2.4142].map((t) => -evaluate(b, { [other]: t }) / evaluate(a, { [other]: t })) : [0, 1];
+    const factored = Math.abs(c - d) < 1e-9;
+    const value = one !== null ? flat(scaled(-1 / one, b)) : factored ? constant(c) : divided(b, a);
     const mark = notes.steps.length;
-    notes.say(`מבודדים את $${w.v}$ מהמשוואה ה${w.i ? "שנייה" : "ראשונה"}`, `${w.v}=${tex(value)}`);
+    // dividing by a loses the points where a = 0 and b = 0
+    const special = hasVariable(a) ? vanishing(a, b, other) : [];
+    if (factored) {
+      notes.say(`מוציאים גורם משותף במשוואה ה${w.i ? "שנייה" : "ראשונה"}`, product(w.v, c, value, flat(a)));
+      notes.say("מכפלה שווה לאפס כשאחד הגורמים שווה לאפס, ולכן יש שני מקרים", `${w.v}=${tex(value)}\\ \\lor\\ ${tex(flat(a))}=0`);
+      notes.tell(`**מקרה ראשון:** $${w.v}=${tex(value)}$`);
+    } else notes.say(`מבודדים את $${w.v}$ מהמשוואה ה${w.i ? "שנייה" : "ראשונה"}`, `${w.v}=${tex(value)}`);
+    if (special.length && !factored) notes.tell(`חילקנו ב-$${tex(flat(a))}$, ולכן את המקרה שבו הוא 0 בודקים בנפרד בסוף.`);
     const rest = pairs[1 - w.i];
     const put = rest.map((e) => substitute(e, w.v, value)) as Pair;
     notes.say("מציבים במשוואה האחרת", eq(put));
     try {
       const found = solveIt(put[0], put[1], other, notes);
       if (found === ALL) return finish([], `${w.v}=${tex(value)}`, "שתי המשוואות אומרות אותו דבר, ולכן יש אינסוף פתרונות");
-      const answers = found.map((r) => {
+      const answers = found.filter((r) => factored || !special.some((s) => close2(s.value, r.value))).map((r) => {
         const second = evaluate(value, { [other]: r.value });
         const s = back(second);
         notes.say(`מוצאים את $${w.v}$`, `${other}=${tex(r.expr)}:\\quad ${w.v}=${tex(substitute(value, other, r.expr))}${tex(substitute(value, other, r.expr)) === tex(s) ? "" : `=${tex(s)}`}`);
         return w.v === y ? ([r, { expr: s, value: second }] as const) : ([{ expr: s, value: second }, r] as const);
       });
+      for (const r of special) {
+        notes.tell(`**${factored ? "מקרה שני" : "המקרה הנפרד"}:** $${other}=${tex(r.expr)}$`);
+        const line = rest.map((e) => substitute(e, other, r.expr)) as Pair;
+        notes.say("מציבים במשוואה האחרת", eq(line));
+        const more = solveIt(line[0], line[1], w.v, notes);
+        if (more === ALL) throw new NoWay(`כש-${other} קבוע, כל ${w.v} מתאים, ולכן יש אינסוף פתרונות`);
+        if (!more.length) notes.tell("אין כאן פתרון ממשי.");
+        answers.push(...more.map((m) => (w.v === y ? ([r, m] as const) : ([m, r] as const))));
+      }
       return finish(answers);
     } catch (e) {
       if (!(e instanceof NoWay)) throw e;
@@ -193,6 +212,22 @@ export function solveSystem(pairs: readonly Pair[]): Solved {
       return finish(answers);
     }
     return null;
+  }
+}
+/** (v − c)·a = 0 */
+function product(v: string, c: number, value: Expr, a: Expr): string {
+  const wrap = (e: Expr) => (e.t === "var" ? e.name : `\\left(${tex(e)}\\right)`);
+  const own: Expr = c ? flat(bin("-", { t: "var", name: v }, value)) : { t: "var", name: v };
+  return `${(a.t === "var" ? [a, own] : [own, a]).map(wrap).join("")}=0`;
+}
+/** Where both a and b are 0. */
+function vanishing(a: Expr, b: Expr, v: string): Root[] {
+  try {
+    const roots = solveIt(a, constant(0), v, new Notes());
+    return roots === ALL ? [] : roots.filter((r) => Math.abs(evaluate(b, { [v]: r.value })) < 1e-9);
+  } catch (e) {
+    if (e instanceof NoWay) return [];
+    throw e;
   }
 }
 const close2 = (a: number, b: number) => Math.abs(a - b) < 1e-6 * (1 + Math.abs(a) + Math.abs(b));

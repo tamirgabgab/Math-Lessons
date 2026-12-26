@@ -599,7 +599,7 @@ function fromOutside(c: Exclude<Curve, { kind: "graph" } | { kind: "line" }>, p:
 const DIST = (a: Pt) => tex(sum([[1, sq(shift(X, a.x))], [1, sq(shift(Y, a.y))]]));
 const start = (notes: Notes) => notes.tell("**מסמנים** את הנקודה המבוקשת ב-$P(x,y)$.");
 /** The name of the shape, and its canonical equation. */
-function shape(q: Quad, notes: Notes): Curve {
+export function shape(q: Quad, notes: Notes): Curve {
   const w = whole(q);
   notes.say("פותחים סוגריים, מעבירים אגפים ומכנסים איברים דומים", general(w));
   const c = curveOf(w);
@@ -609,7 +609,7 @@ function shape(q: Quad, notes: Notes): Curve {
   return c;
 }
 /** Some points of the curve, for the check. */
-function samples(c: Curve): Pt[] {
+export function samples(c: Curve): Pt[] {
   return [0.4, 1.3, 2.9, 4.4].map((t) => {
     if (c.kind === "line") return vertical(c.q) ? pt(-c.q[4] / c.q[2], t) : pt(t, (-c.q[4] - c.q[2] * t) / c.q[3]);
     if (c.kind === "graph") return pt(t, c.f(t));

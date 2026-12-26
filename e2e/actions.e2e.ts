@@ -254,3 +254,25 @@ test("a motion problem and an induction: the table and the proof go to the board
   await panel.getByRole("button", { name: "הוסף הכול" }).click();
   await expect.poll(async () => (await kinds(page)).length).toBeGreaterThan(5);
 });
+
+test("vectors, complex numbers and triangles in steps", async ({ page }) => {
+  await newLesson(page);
+  await pick(page, "כלים", "וקטורים בצעדים");
+  const panel = page.locator(".tool-panel");
+  await panel.getByLabel("הנושא").selectOption("solid");
+  await panel.getByRole("button", { name: "פירמידה משולשת: חיתוך תיכונים" }).click();
+  await panel.getByRole("button", { name: "הוסף את הציור" }).click();
+  await expect.poll(async () => (await kinds(page)).length).toBeGreaterThan(8);
+
+  await pick(page, "כלים", "מרוכבים בצעדים");
+  await panel.getByRole("button", { name: "הצג כאן" }).click();
+  await expect(panel).toContainText("בצמוד של המכנה");
+  await panel.getByRole("button", { name: "מקום גאומטרי" }).click();
+  await panel.getByRole("button", { name: "אפולוניוס" }).click();
+  await panel.getByRole("button", { name: "הצג כאן" }).click();
+  await expect(panel).toContainText("מעגל");
+
+  await pick(page, "כלים", "פותר משולשים");
+  await panel.getByRole("button", { name: "הצג כאן" }).click();
+  await expect(panel).toContainText("המשולש השני");
+});

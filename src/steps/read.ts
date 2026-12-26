@@ -1,19 +1,21 @@
 import { definitionParts, integralParts, latexToGgb, LatexConvertError } from "../solve/latexToGgb";
 import { hasVariable } from "../analysis/poly";
-import { parseExpr, type Expr } from "../investigate/expr";
+import { bin, parseExpr, type Expr } from "../investigate/expr";
 import { holdsMatrix } from "../linalg/input";
 import { looksLikeOde } from "../ode/read";
 import type { ToolId } from "../profiles/profiles";
-import { NoWay, type Solved } from "./common";
+import { fraction, NoWay, parts, type Solved } from "./common";
+import { complexKind } from "../complex/read";
 import { solveDerivative } from "./derivative";
 import { solveEquation } from "./equation";
 import { solveInequality, type Relation } from "./inequality";
 import { solveLimit, type LimitInput } from "./limit";
 import { solveSystem, type Pair } from "./system";
+import { isTrig, readWithin, solveTrig, type Within } from "./trig";
 
 /** What an exercise asks for, as read from its LaTeX. */
 export type Exercise =
-  | { kind: "equation"; L: Expr; R: Expr; v: string }
+  | { kind: "equation"; L: Expr; R: Expr; v: string; within?: Within }
   | { kind: "inequality"; L: Expr; rel: Relation; R: Expr; v: string }
   | { kind: "system"; pairs: Pair[] }
   | ({ kind: "limit" } & LimitInput)
@@ -52,10 +54,39 @@ function unknown(...list: Expr[]): string {
   return all[0];
 }
 
+/** 60° is π/3: the answers are always in radians. */
+const inRadians = (latex: string) =>
+  latex.replace(/(\d+(?:\.\d+)?)\s*(?:\^\s*\{?\s*\\circ\s*\}?|°|\\degree)/g, (_, d: string) => {
+    const f = fraction(Number(d) / 180);
+    if (!f || !f[0]) return f ? "0" : `\\frac{${d}\\pi}{180}`;
+    const top = f[0] === 1 ? "\\pi" : `${f[0]}\\pi`;
+    return f[1] === 1 ? `{${top}}` : `\\frac{${top}}{${f[1]}}`;
+  });
+
+/** "sin x = 1/2, 0 ≤ x ≤ 2π": the equation, and the part of the line. */
+function withRange(latex: string): { rest: string; range: string } | null {
+  const m = /^([\s\S]*?=[\s\S]*?)(?:,|;|\\quad|\\qquad)(?:\s|\\quad|\\qquad|\\,|\\;|\\ )*([^,=]*(?:\\leq?|<|≤|\\leqslant|\\lt)[^=]*|[a-zA-Z]\s*\\in[\s\S]*)$/.exec(latex);
+  return m && { rest: m[1].replace(/(?:\\quad|\\qquad|\\,|\\;|\\ |\s)+$/, ""), range: m[2].trim() };
+}
+function rangeOf(range: string): Within {
+  const set = /^([a-zA-Z])\s*\\in\s*(?:\\left)?\s*([[(])([\s\S]*?),([\s\S]*?)(?:\\right)?\s*([\])])$/.exec(range);
+  if (set) return readWithin({ a: parseExpr(latexToGgb(set[3]).ggb), b: parseExpr(latexToGgb(set[4]).ggb) }, set[2] === "[", set[5] === "]", set[1]);
+  const m = /^([\s\S]*?)(\\leqslant|\\leq|\\le|\\lt|<|≤)\s*([a-zA-Z])\s*(\\leqslant|\\leq|\\le|\\lt|<|≤)([\s\S]*)$/.exec(range);
+  if (!m) throw new NoWay("את התחום כותבים אחרי פסיק, כמו 0≤x≤2π");
+  const closed = (s: string) => /le|≤/.test(s);
+  return readWithin({ a: parseExpr(latexToGgb(m[1]).ggb), b: parseExpr(latexToGgb(m[5]).ggb) }, closed(m[2]), closed(m[4]), m[3]);
+}
+
 /** Reads the exercise. Throws a message in Hebrew when it isn't one of those that this tool solves. */
 export function readExercise(source: string): Exercise {
-  const latex = source.trim().replace(/[.,;]\s*$/, "");
+  const latex = inRadians(source.trim().replace(/[.,;]\s*$/, ""));
   if (!latex) throw new LatexConvertError("מקלידים כאן תרגיל");
+  const ranged = withRange(latex);
+  if (ranged) {
+    const e = readExercise(ranged.rest);
+    if (e.kind !== "equation" || !parts(bin("-", e.L, e.R), isTrig).length) throw new NoWay("תחום אחרי פסיק כותבים רק במשוואה טריגונומטרית");
+    return { ...e, within: rangeOf(ranged.range) };
+  }
   if (integralParts(latex) || /^\\(int|iint|oint)/.test(latex)) throw new NoWay("לאינטגרל יש כלי משלו: \"אינטגרלים\"");
   if (/\\sum/.test(latex)) throw new NoWay("לטור יש כלי משלו: \"מעבדת סדרות וטורים\"");
   if (/\\begin\{[pbvV]?matrix\}/.test(latex)) throw new NoWay("למטריצה יש כלי משלו: \"דירוג מטריצות ומערכות\"");
@@ -120,7 +151,7 @@ export const TITLES: Record<Exercise["kind"], string> = { equation: "משווא�
 
 export function solveExercise(e: Exercise, hopital = false): Solved & { usedRule?: boolean } {
   switch (e.kind) {
-    case "equation": return solveEquation(e.L, e.R, e.v);
+    case "equation": return e.within ? solveTrig(e.L, e.R, e.v, e.within) : solveEquation(e.L, e.R, e.v);
     case "inequality": return solveInequality(e.L, e.rel, e.R, e.v);
     case "system": return solveSystem(e.pairs);
     case "limit": return solveLimit(e, hopital);
@@ -133,6 +164,7 @@ export function solverFor(latex: string): ToolId | null {
   if (looksLikeOde(latex)) return "ode";
   if (integralParts(latex)) return "integral";
   if (/^\s*\\sum/.test(latex)) return "series";
+  if (/[zi]/.test(latex) && complexKind(latex)) return "complex";
   try {
     if (!/\\begin\{[pbvV]?matrix\}/.test(latex)) {
       const e = readExercise(latex);

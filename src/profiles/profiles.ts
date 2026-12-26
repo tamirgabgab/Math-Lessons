@@ -4,7 +4,7 @@ export type ProfileId = "u5" | "al" | "calc1" | "calc2" | "ode" | "prob";
 
 export type ToolId =
   | "prob" | "investigate" | "related" | "geometry" | "proof" | "solids" | "unit-circle" | "triangle"
-  | "gauss" | "sequence" | "binomial" | "table" | "growth" | "graph" | "vectors"
+  | "gauss" | "complex" | "sequence" | "binomial" | "table" | "growth" | "graph" | "vectors"
   | "steps" | "series" | "epsilon" | "taylor" | "riemann" | "integral"
   | "distribution" | "counting" | "transform" | "joint" | "clt"
   | "interval" | "hypothesis" | "data"
@@ -55,7 +55,7 @@ export const PROFILES: Record<ProfileId, Profile> = {
       { id: "analytic", title: "אנליטית", filters: ["second"], topics: ["ana.line", "ana.circle", "ana.parabola", "ana.ellipse", "ana.locus"], tools: ["analytic", "graphs", "graph"] },
       { id: "space", title: "טריגו במרחב", filters: ["second"], topics: ["space.angles", "space.solids", "space.round"], tools: ["solids", "triangle"] },
       { id: "vectors", title: "וקטורים", filters: ["second"], topics: ["vec.basics", "vec.lines", "vec.planes"], tools: ["sims", "vectors", "solids"] },
-      { id: "complex", title: "מרוכבים", filters: ["second"], topics: ["cx.algebra", "cx.polar", "cx.locus"], tools: ["gauss"] },
+      { id: "complex", title: "מרוכבים", filters: ["second"], topics: ["cx.algebra", "cx.polar", "cx.locus"], tools: ["complex", "gauss"] },
     ],
   },
   al: {
@@ -72,7 +72,7 @@ export const PROFILES: Record<ProfileId, Profile> = {
       { id: "inner", title: "מכפלה פנימית", topics: ["linalg.inner"], tools: ["gramschmidt", "eigen", "sims"] },
       { id: "jordan", title: "ז׳ורדן ותבניות", topics: ["linalg.jordan", "linalg.bilinear"], tools: ["eigen"] },
       { id: "geometry3", title: "וקטורים במרחב", topics: ["vec.basics", "vec.lines", "vec.planes"], tools: ["sims", "vectors", "solids"] },
-      { id: "complex", title: "מרוכבים ושדות", topics: ["linalg.complex", "linalg.fields", "cx.algebra", "cx.polar"], tools: ["gauss"] },
+      { id: "complex", title: "מרוכבים ושדות", topics: ["linalg.complex", "linalg.fields", "cx.algebra", "cx.polar"], tools: ["complex", "gauss"] },
     ],
   },
   calc1: {

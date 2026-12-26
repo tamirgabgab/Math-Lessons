@@ -7,9 +7,11 @@ import { solveGrowth, UNITS } from "./growth";
 import { decimal, nice, readNumber } from "./nice";
 import { sequenceFormulas, terms } from "./sequence";
 import { buildSolid, SOLIDS } from "./solids";
+import { latexToSvg } from "../math/latexToSvg";
+import { mathFragments, parseParagraph } from "../para/parse";
+import { triangleSteps } from "./triangleSteps";
 import { buildTriangle, solveTriangle, triangleFacts } from "./triangle";
 import { buildUnitCircle, generalSolution, partner } from "./unitCircle";
-import { cross, lineAndPlane, planeLatex, planeThrough, pointPlane, twoLines } from "./vectors";
 
 const finite = (xs: unknown) => expect(JSON.stringify(xs)).not.toMatch(/null|NaN/);
 
@@ -38,6 +40,24 @@ describe("triangle", () => {
     expect(solveTriangle({ a: 3, b: 4, c: 5 })[0].C).toBeCloseTo(90);
     expect(solveTriangle({ a: 5, b: 8, C: 60 })[0].c).toBeCloseTo(7);
     expect(solveTriangle({ A: 30, B: 60, c: 10 })[0].a).toBeCloseTo(5);
+  });
+  it("writes the way by what is given", () => {
+    const text = (g: Parameters<typeof triangleSteps>[0]) => {
+      const steps = triangleSteps(g);
+      for (const { latex, why, text: t } of steps) {
+        expect(`${latex}${why}${t}`).not.toMatch(/NaN|Infinity/);
+        for (const m of [latex ?? "", ...mathFragments(parseParagraph(`${why ?? ""} ${t ?? ""}`))]) if (m) expect(() => latexToSvg(m, { fontSize: 20, color: "#000" }), m).not.toThrow();
+      }
+      return steps.map((s) => s.latex ?? s.text).join("\n");
+    };
+    expect(text({ a: 5, b: 8, C: 60 })).toContain(String.raw`\cos 60^{\circ}=49`);
+    expect(text({ a: 3, b: 4, c: 5 })).toContain(String.raw`\gamma=90^{\circ}`);
+    expect(text({ A: 30, B: 60, c: 10 })).toContain(String.raw`\gamma=180^{\circ}-30^{\circ}-60^{\circ}=90^{\circ}`);
+    const two = text({ a: 6, b: 8, A: 40 });
+    expect(two).toContain("שני משולשים");
+    expect(two).toContain(String.raw`\beta_2=180^{\circ}-58.99^{\circ}\approx 121.01^{\circ}`);
+    expect(text({ a: 10, b: 8, A: 40 })).toContain(String.raw`\ge 180^{\circ}\ \times`);
+    expect(text({ a: 5, b: 10, A: 30 })).toContain(String.raw`\beta=90^{\circ}`);
   });
   it("two sides and an angle opposite: two, one or no triangles", () => {
     const two = solveTriangle({ a: 6, b: 8, A: 40 });
@@ -147,29 +167,6 @@ describe("growth", () => {
     expect(find("t", { m0: 100, q: 2, t: null, mt: 800, unit: UNITS.year })).toContain("= 3");
     expect(() => solveGrowth({ m0: 1, q: 2, t: 3, mt: 9, unit: UNITS.year })).toThrow();
     expect(() => solveGrowth({ m0: null, q: null, t: 3, mt: 9, unit: UNITS.year })).toThrow();
-  });
-});
-
-describe("vectors", () => {
-  it("cross product and plane", () => {
-    expect(cross([1, 0, 0], [0, 1, 0])).toEqual([0, 0, 1]);
-    const p = planeThrough([1, 0, 0], [0, 1, 0], [0, 0, 1]);
-    expect(planeLatex(p.n, p.d)).toBe("x +y +z -1 = 0");
-    expect(pointPlane([0, 0, 0], p)).toBeCloseTo(1 / Math.sqrt(3));
-    expect(() => planeThrough([0, 0, 0], [1, 1, 1], [2, 2, 2])).toThrow();
-  });
-  it("line and plane", () => {
-    const plane = { n: [0, 0, 1] as const, d: -2 };
-    expect(lineAndPlane([1, 1, 0], [0, 0, 1], plane)[0].answer).toContain("1, 1, 2");
-    expect(lineAndPlane([1, 1, 0], [1, 0, 0], plane)[0].answer).toContain("מקביל");
-    expect(lineAndPlane([1, 1, 2], [1, 0, 0], plane)[0].answer).toContain("מוכל");
-  });
-  it("two lines", () => {
-    const pos = (...a: Parameters<typeof twoLines>) => twoLines(...a).find((x) => x.id === "position")!.answer;
-    expect(pos([0, 0, 0], [1, 0, 0], [0, 0, 1], [0, 1, 0])).toContain("מצטלבים");
-    expect(pos([0, 0, 0], [1, 0, 0], [2, 3, 0], [0, 1, 0])).toContain("2, 0, 0");
-    expect(pos([0, 0, 0], [1, 0, 0], [0, 1, 0], [2, 0, 0])).toContain("מקבילים");
-    expect(pos([0, 0, 0], [1, 0, 0], [5, 0, 0], [2, 0, 0])).toContain("מתלכדים");
   });
 });
 

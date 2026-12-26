@@ -31,12 +31,12 @@ export const TOOLS: Partial<Record<ToolId, { title: string; description: string;
   graphs: { title: "פונקציות וגרפים מוכנים", description: "כמה פונקציות יחד ב-Desmos, עם מחוונים", icon: "graph" },
   geometry: { title: "סרטוטי גאומטריה", description: "משולשים, מרובעים ומעגלים מוכנים", icon: "shapes" },
   proof: { title: "טבלת הוכחה", description: "טענה ונימוק, עם השלמה מהמשפטים", icon: "list" },
-  triangle: { title: "פותר משולשים", description: "משפט הסינוסים והקוסינוסים", icon: "shapes" },
+  triangle: { title: "פותר משולשים", description: "סינוסים וקוסינוסים בצעדים, גם כשיש שני משולשים", icon: "shapes" },
   "unit-circle": { title: "מעגל היחידה", description: "זווית, ערכים ופתרון משוואות", icon: "circle" },
   solids: { title: "גופים במרחב", description: "תיבה, מנסרה, פירמידה ועוד", icon: "cube" },
   sequence: { title: "טבלת סדרה", description: "חשבונית, הנדסית, נוסחה או נסיגה", icon: "table" },
   growth: { title: "גדילה ודעיכה", description: "מוצא כמות, קצב, זמן ומחצית חיים", icon: "function" },
-  vectors: { title: "מחשבון וקטורים", description: "מכפלות, מישורים, ישרים ומרחקים", icon: "matrix" },
+  vectors: { title: "וקטורים בצעדים", description: "מכפלות, מישורים, ישרים ומרחקים בקואורדינטות, ובתוך גוף לפי u, v, w", icon: "matrix" },
   rowreduce: { title: "דירוג מטריצות ומערכות", description: "פעולות שורה צעד-צעד, פתרון מערכת וחקירת פרמטר", icon: "matrix" },
   matrix: { title: "דטרמיננטה, הופכית וכפל", description: "החישוב המלא בצעדים, עד 5×5", icon: "matrix" },
   space: { title: "תלות, בסיס וחיתוך", description: "וקטורים, פולינומים ומטריצות: פרישה, שייכות, חיתוך וסכום", icon: "list" },
@@ -46,7 +46,8 @@ export const TOOLS: Partial<Record<ToolId, { title: string; description: string;
   surface: { title: "קיצון ולגרנז'", description: "נגזרות חלקיות, מישור משיק, נקודות קריטיות וכופלי לגרנז', בצעדים", icon: "cube" },
   double: { title: "אינטגרל כפול", description: "ציור התחום, גבולות, החלפת סדר וקואורדינטות קוטביות", icon: "function" },
   ode: { title: "מד״ר בצעדים", description: "משוואות דיפרנציאליות מסדר ראשון ושני: הפתרון בצעדים, הגרף ושדה הכיוונים", icon: "function" },
-  gauss: { title: "מישור גאוס", description: "מרוכבים, שורשים ומקום גאומטרי", icon: "graph" },
+  complex: { title: "מרוכבים בצעדים", description: "חישוב והצגה קוטבית, משוואות ושורשים, ומקום גאומטרי עם ציור", icon: "function" },
+  gauss: { title: "מישור גאוס", description: "ציור של מספרים מרוכבים, שורשים ומעגל", icon: "graph" },
   graph: { title: "גרף", description: "מערכת צירים אינטראקטיבית", icon: "graph", shortcut: "Alt+G" },
 };
 
@@ -61,7 +62,7 @@ export const TOOL_GROUPS: { title: string; tools: ToolId[] }[] = [
   { title: "סטטיסטיקה", tools: ["data", "interval", "hypothesis"] },
   { title: "גאומטריה וטריגונומטריה", tools: ["geometry", "proof", "analytic", "triangle", "unit-circle"] },
   { title: "אלגברה לינארית", tools: ["rowreduce", "matrix", "space", "linmap", "eigen", "gramschmidt"] },
-  { title: "מרחב, וקטורים ומרוכבים", tools: ["solids", "vectors", "gauss"] },
+  { title: "מרחב, וקטורים ומרוכבים", tools: ["solids", "vectors", "complex", "gauss"] },
 ];
 
 /** The tools menu: first what this lesson's profile uses, in the order of its tabs, and then the rest by subject. */
