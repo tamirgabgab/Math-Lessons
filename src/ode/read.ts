@@ -46,7 +46,7 @@ export const looksLikeOde = (latex: string) => latex.includes("=") && (matches(l
 const matches = (s: string, r: RegExp) => s.search(r) >= 0;
 
 /** The parts between commas and line ends that aren't inside brackets. */
-function pieces(latex: string): string[] {
+export function pieces(latex: string): string[] {
   const s = latex.replace(/\\(begin|end)\{(cases|aligned|array|gathered)\}(\{[^}]*\})?/g, "").replace(/\\q?quad|\\[,;:! ](?=\s)|&/g, " ").replace(/\\\\(\[[^\]]*\])?|\\newline/g, "\n");
   const out = [""];
   let depth = 0;

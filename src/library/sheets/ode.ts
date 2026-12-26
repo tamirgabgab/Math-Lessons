@@ -79,4 +79,50 @@ export default [
     ]),
     group("שיטת אוילר", [r`x_{n+1}=x_n+h`, r`y_{n+1}=y_n+h\,f(x_n,y_n)`]),
   ]),
+  sheet("laplace", "התמרת לפלס", ["ode"], "טבלת התמרות, הזזה, קונבולוציה, תנאי התחלה, מדר", [
+    group("הטבלה", [
+      ["קבוע וחזקה", r`\mathcal{L}\{1\}=\frac1s,\quad\mathcal{L}\{t^n\}=\frac{n!}{s^{n+1}}`],
+      ["אקספוננט", r`\mathcal{L}\{e^{at}\}=\frac1{s-a}`],
+      ["קוסינוס", r`\mathcal{L}\{\cos bt\}=\frac s{s^2+b^2}`],
+      ["סינוס", r`\mathcal{L}\{\sin bt\}=\frac b{s^2+b^2}`],
+    ]),
+    group("כללים", [
+      ["הזזה", r`\mathcal{L}\{e^{at}f(t)\}=F(s-a)`],
+      ["כפל ב-t", r`\mathcal{L}\{t^nf(t)\}=(-1)^nF^{(n)}(s)`],
+      ["נגזרת", r`\mathcal{L}\{y'\}=sY-y(0)`],
+      ["נגזרת שנייה", r`\mathcal{L}\{y''\}=s^2Y-sy(0)-y'(0)`],
+      ["אינטגרל", r`\mathcal{L}\left\{\int_0^tf(\tau)\,d\tau\right\}=\frac{F(s)}s`],
+      ["קונבולוציה", r`\mathcal{L}\{f*g\}=F(s)\,G(s)`],
+    ]),
+    group("התמרה הפוכה", [
+      r`\frac1{(s-a)^n}\ \to\ \frac{t^{n-1}}{(n-1)!}e^{at}`,
+      r`\frac{s-a}{(s-a)^2+b^2}\ \to\ e^{at}\cos bt`,
+      r`\frac1{(s-a)^2+b^2}\ \to\ \tfrac1be^{at}\sin bt`,
+      r`\frac s{(s^2+b^2)^2}\ \to\ \tfrac1{2b}t\sin bt`,
+      r`\frac1{(s^2+b^2)^2}\ \to\ \tfrac1{2b^3}(\sin bt-bt\cos bt)`,
+    ]),
+  ]),
+  sheet("ode-systems", "מערכות ומישור הפאזות", ["ode"], "ערכים עצמיים, אוכף, צומת, מוקד, מרכז, יעקובי, לינאריזציה, מדר", [
+    group("מערכת לינארית", [
+      ["המשוואה האופיינית", r`\lambda^2-(\operatorname{tr}A)\lambda+\det A=0`],
+      ["ממשיים שונים", r`\underline{x}=C_1e^{\lambda_1t}\underline{v}_1+C_2e^{\lambda_2t}\underline{v}_2`],
+      ["מרוכבים, פתרון ראשון", r`e^{\alpha t}(\underline{p}\cos\beta t-\underline{q}\sin\beta t)`],
+      ["מרוכבים, פתרון שני", r`e^{\alpha t}(\underline{p}\sin\beta t+\underline{q}\cos\beta t)`],
+      ["ערך כפול, פתרון שני", r`e^{\lambda t}(t\underline{v}+\underline{w}),\ (A-\lambda I)\underline{w}=\underline{v}`],
+      ["פתרון פרטי", r`\underline{x}_p=\Phi\int\Phi^{-1}\underline{F}\,dt`],
+      ["אקספוננט", r`\underline{x}(t)=e^{At}\underline{x}(0)`],
+    ]),
+    group("סיווג לפי T העקבה ו-D הדטרמיננטה", [
+      ["אוכף", r`D<0`],
+      ["צומת", r`D>0,\ T^2>4D`],
+      ["מוקד", r`T^2<4D,\ T\ne0`],
+      ["מרכז", r`D>0,\ T=0`],
+      ["יציב אסימפטוטית", r`D>0,\ T<0`],
+    ]),
+    group("מערכת לא לינארית", [
+      ["שיווי משקל", r`f(x,y)=0,\ g(x,y)=0`],
+      ["לינאריזציה", r`J=\begin{pmatrix}f_x&f_y\\g_x&g_y\end{pmatrix}`],
+      ["גודל שנשמר", r`E_y=f,\ E_x=-g\quad(f_x+g_y=0)`],
+    ]),
+  ]),
 ];

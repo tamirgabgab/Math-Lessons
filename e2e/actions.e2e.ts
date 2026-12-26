@@ -222,6 +222,34 @@ test("calculus 2: a line integral and Gauss in steps, the path and the field", a
   await expect(panel).toContainText("מחסרים");
 });
 
+test("Laplace and systems: steps, the two ways and the phase plane", async ({ page }) => {
+  await newLesson(page);
+  await pick(page, "כלים", "התמרת לפלס");
+  const panel = page.locator(".tool-panel");
+  await panel.getByRole("button", { name: "השלמה לריבוע" }).click();
+  await panel.getByRole("button", { name: "הצג כאן" }).click();
+  await expect(panel).toContainText("מתמירים כל נגזרת");
+  await panel.getByRole("button", { name: "הוסף את הצעד הבא" }).click();
+  await expect.poll(async () => (await kinds(page)).length).toBeGreaterThan(0);
+  await panel.locator("select").first().selectOption("integral");
+  await panel.getByRole("button", { name: "הצג כאן" }).click();
+  await expect(panel).toContainText("קונבולוציה");
+
+  await pick(page, "כלים", "מערכות מד״ר");
+  await panel.getByRole("button", { name: "ערך כפול" }).click();
+  await panel.getByRole("button", { name: "הצג כאן" }).click();
+  await expect(panel).toContainText("וקטור מוכלל");
+  await panel.getByRole("button", { name: "חילוץ והצבה" }).click();
+  await panel.getByRole("button", { name: "הצג כאן" }).click();
+  await expect(panel).toContainText("משוואה מסדר שני");
+  await panel.getByRole("button", { name: "לא לינארית" }).click();
+  await panel.getByRole("button", { name: "טורף ונטרף" }).click();
+  await panel.getByRole("button", { name: "הצג כאן" }).click();
+  await expect(panel).toContainText("מטריצת יעקובי");
+  await panel.getByRole("button", { name: "הדמיה: מישור הפאזות" }).click();
+  await expect(page.locator(".sim-body").first()).toBeVisible();
+});
+
 test("differential equations: steps, another way, the family of curves and the direction field", async ({ page }) => {
   await newLesson(page);
   await pick(page, "כלים", "מד״ר בצעדים");

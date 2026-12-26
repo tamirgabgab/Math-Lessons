@@ -12,7 +12,7 @@ export type SimId =
   | "coverage" | "power"
   | "linear-map" | "det" | "eigen" | "projection"
   | "level" | "lagrange" | "sweep" | "work" | "flow"
-  | "slope" | "spring" | "optimum";
+  | "slope" | "spring" | "phase" | "optimum";
 
 export type SimState = Record<string, string | number | boolean>;
 

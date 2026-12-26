@@ -231,14 +231,16 @@ export function solvePoints(p: Expr, q: Expr, notes: Notes): Pairs & { verified:
     return { ...found, verified: complete, approx: found.points.some((s) => s.x.approx || s.y.approx) };
   } catch (e) {
     if (!(e instanceof NoWay)) throw e;
-    if (!seen.length || seen.length > 12) throw new NoWay(`${e.message}. הכלי פותר מערכות שאפשר לפרק לגורמים או לבודד בהן נעלם, בלי משוואות טריגונומטריות`);
+    // Newton's method also finds points outside the range that is promised
+    const inside = seen.filter((p) => p.every((v) => Math.abs(v) <= 6));
+    if (!inside.length || inside.length > 12) throw new NoWay(`${e.message}. הכלי פותר מערכות שאפשר לפרק לגורמים או לבודד בהן נעלם, בלי משוואות טריגונומטריות`);
     notes.steps.length = mark;
     notes.tell("לא מצאתי פתרון אלגברי למערכת. הנקודות האלה נמצאו מספרית, ורק בתחום $|x|,|y|\\le 6$.");
     const near = (v: number) => {
       const c = constant(v);
       return /\d\.\d{5}/.test(tex(c)) ? root(v, true) : { expr: c, value: v };
     };
-    const points = seen.sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(([x, y]) => ({ x: near(x), y: near(y) }));
+    const points = inside.sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(([x, y]) => ({ x: near(x), y: near(y) }));
     return { points, curves: [], verified: false, approx: true };
   }
 }

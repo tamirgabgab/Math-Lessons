@@ -21,7 +21,9 @@ import { SeriesPanel } from "../analysis/ui/SeriesPanel";
 import { TaylorPanel } from "../analysis/ui/TaylorPanel";
 import { DoublePanel } from "../multi/ui/DoublePanel";
 import { FieldsPanel } from "../fields/ui/FieldsPanel";
+import { LaplacePanel } from "../laplace/ui/LaplacePanel";
 import { OdePanel } from "../ode/ui/OdePanel";
+import { SystemsPanel } from "../systems/ui/SystemsPanel";
 import { SurfacePanel } from "../multi/ui/SurfacePanel";
 import { StepsPanel } from "../steps/ui/StepsPanel";
 import { CltPanel } from "../stats/ui/CltPanel";
@@ -94,6 +96,8 @@ const PANELS: Partial<Record<ToolId, ComponentType<ToolProps>>> = {
   gramschmidt: GramSchmidtPanel,
   surface: SurfacePanel,
   ode: OdePanel,
+  laplace: LaplacePanel,
+  systems: SystemsPanel,
   double: DoublePanel,
   fields: FieldsPanel,
 };

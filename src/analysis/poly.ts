@@ -90,7 +90,7 @@ export function constant(c: number): Expr {
   if (form) return parseExpr(form);
   // 3/200, and 1 + √2 from the roots of a quadratic
   for (let q = 1; q <= 1000; q++) if (Math.abs(c * q - Math.round(c * q)) < 1e-10 && Math.round(c * q) > 0) return bin("/", num(Math.round(c * q)), num(q));
-  for (const n of [2, 3, 5, 6, 7, 10, 11, 13, 14, 15, 17]) {
+  for (const n of [2, 3, 5, 6, 7, 10, 11, 13, 14, 15, 17, 19, 21, 22, 23, 26, 29, 30, 31, 33, 34, 35, 37, 38, 39, 41]) {
     for (const k of [1, 0.5, 2, 1 / 3, 3, 0.25, 4]) {
       for (const s of [1, -1]) {
         const p = c - s * k * Math.sqrt(n);

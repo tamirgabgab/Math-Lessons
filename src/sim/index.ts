@@ -20,6 +20,7 @@ import { powerSim } from "./powerSim";
 import { riemannSim } from "./riemann";
 import { secant } from "./secant";
 import { sequence } from "./sequence";
+import { phase } from "./phase";
 import { slope } from "./slope";
 import { solid } from "./solid";
 import { spring } from "./spring";
@@ -45,7 +46,7 @@ export const SIMS = {
   coverage, power: powerSim,
   projection, det: detSim, "linear-map": linearMap, eigen: eigenSim,
   level: levelSim, lagrange: lagrangeSim, sweep, work: workSim, flow: flowSim,
-  slope, spring,
+  slope, spring, phase,
 } as unknown as Record<SimId, Sim<SimState>>;
 export const SIM_LIST = Object.values(SIMS);
 
@@ -56,7 +57,7 @@ export const SIM_GROUPS: { title: string; sims: SimId[] }[] = [
   { title: "סדרות וטורים", sims: ["sequence", "cobweb", "integral-test"] },
   { title: "שני משתנים", sims: ["level", "lagrange", "sweep"] },
   { title: "שדות וקטוריים", sims: ["work", "flow"] },
-  { title: "משוואות דיפרנציאליות", sims: ["slope", "spring"] },
+  { title: "משוואות דיפרנציאליות", sims: ["slope", "spring", "phase"] },
   { title: "הסתברות", sims: ["trials", "bayes", "poisson", "normal", "sum", "bounds", "clt"] },
   { title: "סטטיסטיקה", sims: ["coverage", "power"] },
   { title: "וקטורים ולינארית", sims: ["projection", "det", "linear-map", "eigen"] },
@@ -213,6 +214,18 @@ export const CARD_SIMS: Record<string, { sim: SimId; state?: SimState }> = {
   "de.oscillations/damping": { sim: "spring", state: { b: 2 } },
   "de.oscillations/resonance": { sim: "spring", state: { b: 0, F: 0.3, w: 1, y0: 0 } },
   "de.guess/resonance": { sim: "spring", state: { b: 0, F: 0.3, w: 1, y0: 0 } },
+  "de.systems/definition": { sim: "phase" },
+  "de.systems/real": { sim: "phase", state: { f: "-2x+y", g: "x-2y", x: 2.4, y: -1.2 } },
+  "de.systems/complex": { sim: "phase", state: { f: "-\\frac{x}{4}-2y", g: "2x-\\frac{y}{4}", x: 2.7, y: 0 } },
+  "de.systems/double": { sim: "phase", state: { f: "-x+y", g: "-y", x: -2.4, y: 2.4 } },
+  "de.phase/plane": { sim: "phase", state: { f: "-\\frac{x}{4}-2y", g: "2x-\\frac{y}{4}", x: 2.7, y: 0 } },
+  "de.phase/types": { sim: "phase", state: { show: "many" } },
+  "de.phase/draw": { sim: "phase", state: { show: "many" } },
+  "de.phase/stability": { sim: "phase", state: { f: "2y", g: "-x", x: 2.1, y: 0 } },
+  "de.nonlinear/steps": { sim: "phase", state: { f: "x(3-x-2y)", g: "y(2-x-y)", left: -0.5, right: 4.5, low: -0.5, high: 4.5, x: 0.3, y: 0.4 } },
+  "de.nonlinear/integral": { sim: "phase", state: { f: "y", g: "-\\sin x", left: -6, right: 6, low: -4, high: 4, x: 1.4, y: 0 } },
+  "de.nonlinear/predator": { sim: "phase", state: { f: "x(2-y)", g: "y(x-1)", left: -0.5, right: 5.5, low: -0.5, high: 5.5, x: 1, y: 1 } },
+  "de.nonlinear/nullclines": { sim: "phase", state: { f: "x(3-x-2y)", g: "y(2-x-y)", left: -0.5, right: 4.5, low: -0.5, high: 4.5, x: 0.3, y: 0.4, show: "null" } },
   "prob.limits/wlln": { sim: "trials", state: { mode: "share" } },
 };
 

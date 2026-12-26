@@ -13,7 +13,7 @@ export type ToolId =
   | "trig" | "progression" | "spatial"
   | "rowreduce" | "matrix" | "space" | "linmap" | "eigen" | "gramschmidt"
   | "surface" | "double" | "fields"
-  | "ode";
+  | "ode" | "laplace" | "systems";
 
 export interface TabDef {
   id: string;
@@ -126,6 +126,8 @@ export const PROFILES: Record<ProfileId, Profile> = {
       { id: "second", title: "סדר שני", topics: ["de.second", "de.constant"], tools: ["ode", "matrix"] },
       { id: "particular", title: "פתרון פרטי", topics: ["de.guess", "de.variation"], tools: ["ode", "integral"] },
       { id: "euler", title: "אוילר ותנודות", topics: ["de.euler", "de.oscillations"], tools: ["ode", "sims"] },
+      { id: "laplace", title: "התמרת לפלס", topics: ["de.laplace", "de.laplace-inverse", "de.laplace-ode", "de.convolution"], tools: ["laplace", "ode"] },
+      { id: "systems", title: "מערכות", topics: ["de.systems", "de.systems-forced", "de.phase", "de.nonlinear"], tools: ["systems", "sims", "eigen"] },
       { id: "base", title: "בסיס", topics: ["inf.integration", "exp.logs", "mv.partial", "cx.polar"], tools: ["steps", "integral"] },
     ],
   },

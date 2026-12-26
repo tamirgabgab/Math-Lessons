@@ -51,6 +51,8 @@ export const TOOLS: Partial<Record<ToolId, { title: string; description: string;
   double: { title: "אינטגרל כפול", description: "ציור התחום, גבולות, החלפת סדר וקואורדינטות קוטביות", icon: "function" },
   fields: { title: "אינטגרלים קוויים ומשטחיים", description: "עבודה, שדה משמר ופוטנציאל, גרין, שטף, גאוס וסטוקס, בצעדים", icon: "function" },
   ode: { title: "מד״ר בצעדים", description: "משוואות דיפרנציאליות מסדר ראשון ושני: הפתרון בצעדים, הגרף ושדה הכיוונים", icon: "function" },
+  laplace: { title: "התמרת לפלס", description: "התמרה והתמרה הפוכה, פתרון מד״ר עם תנאי התחלה, קונבולוציה ומשוואה אינטגרלית, הכול בצעדים", icon: "function" },
+  systems: { title: "מערכות מד״ר", description: "שתי משוואות ב-x(t) וב-y(t): ערכים עצמיים או חילוץ, נקודות שיווי משקל ולינאריזציה, ומישור הפאזות", icon: "function" },
   gauss: { title: "מישור גאוס", description: "ציור של מספרים מרוכבים, שורשים ומעגל", icon: "graph" },
   graph: { title: "גרף", description: "מערכת צירים אינטראקטיבית", icon: "graph", shortcut: "Alt+G" },
 };
@@ -61,7 +63,7 @@ export const TOOL_GROUPS: { title: string; tools: ToolId[] }[] = [
   { title: "פונקציות וסדרות", tools: ["steps", "investigate", "related", "optimum", "words", "progression", "sequence", "induction", "growth"] },
   { title: "חדו״א 1", tools: ["series", "epsilon", "taylor", "integral", "riemann"] },
   { title: "חדו״א 2", tools: ["surface", "double", "fields"] },
-  { title: "משוואות דיפרנציאליות", tools: ["ode"] },
+  { title: "משוואות דיפרנציאליות", tools: ["ode", "laplace", "systems"] },
   { title: "הסתברות", tools: ["prob", "table", "binomial", "distribution", "counting", "transform", "joint", "clt"] },
   { title: "סטטיסטיקה", tools: ["data", "interval", "hypothesis"] },
   { title: "גאומטריה וטריגונומטריה", tools: ["geometry", "proof", "analytic", "triangle", "trig", "unit-circle"] },
