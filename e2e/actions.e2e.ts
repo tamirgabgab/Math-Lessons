@@ -627,3 +627,53 @@ test("a body in space turns with the mouse", async ({ page }) => {
   await page.mouse.up();
   await expect.poll(() => svg.innerHTML()).not.toBe(before);
 });
+
+test("curves, implicit derivatives and triple integrals: the solution and the simulation", async ({ page }) => {
+  await newLesson(page);
+  const panel = page.locator(".tool-panel");
+  const solve = async (name: string) => {
+    await pick(page, "כלים", name);
+    await panel.getByRole("button", { name: "הצג כאן" }).click();
+    await expect(panel).toContainText("הפתרון");
+    await expect(panel).not.toContainText("לא אומת");
+  };
+  await solve("עקומות פרמטריות וקוטביות");
+  await solve("גזירה סתומה וקצבים קשורים");
+  await solve("אינטגרל משולש");
+  await panel.getByRole("button", { name: "הוסף את הציור" }).click();
+  await panel.getByRole("button", { name: "הוסף הדמיה של הגוף" }).click();
+  await expect.poll(async () => (await kinds(page)).filter((k) => k === "sim").length).toBe(1);
+});
+
+test("eigenvalue questions, quadratic forms and the SVD", async ({ page }) => {
+  await newLesson(page);
+  const panel = page.locator(".tool-panel");
+  const answers = async () => {
+    await panel.getByRole("button", { name: "הצג כאן" }).click();
+    await expect(panel.locator(".lin-steps li").first()).toBeVisible();
+    await expect(panel.locator(".tool-error, [role=alert]")).toHaveCount(0);
+  };
+  await pick(page, "כלים", "שאלות על ערכים עצמיים");
+  for (const mode of ["related", "vector", "value", "onvector", "cayley", "minimal", "similar", "build", "trace", "power"]) {
+    await panel.getByLabel("השאלה").selectOption(mode);
+    await answers();
+  }
+  await panel.getByRole("button", { name: "הוסף הדמיה: כפל חוזר ב-A" }).click();
+  await expect.poll(() => kinds(page)).toEqual(["sim"]);
+
+  await pick(page, "כלים", "תבניות ריבועיות");
+  await answers();
+  await panel.getByRole("button", { name: "השלמה לריבועים" }).click();
+  await answers();
+  await panel.getByRole("button", { name: "צירים ראשיים" }).click();
+  await answers();
+  await panel.getByRole("button", { name: "הוסף הדמיה: קווי הגובה" }).click();
+
+  await pick(page, "כלים", "ריבועים פחותים ו-SVD");
+  for (const mode of ["low", "pseudo", "least", "fit", "svd"]) {
+    await panel.getByLabel("השאלה").selectOption(mode);
+    await answers();
+  }
+  await panel.getByRole("button", { name: "הוסף הדמיה: מעיגול לאליפסה" }).click();
+  await expect.poll(async () => (await kinds(page)).filter((k) => k === "sim").length).toBe(3);
+});

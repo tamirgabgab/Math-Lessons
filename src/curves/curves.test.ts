@@ -49,3 +49,7 @@ describe("polar curves", () => {
     }
   });
 });
+
+it("a polar curve can be written with t", () => {
+  for (const [t, theta] of [[r`r=1+\cos t`, r`r=1+\cos\theta`], [r`r=\sqrt{t}+2t`, r`r=\sqrt{\theta}+2\theta`]]) expect(readPolar(t)).toEqual(readPolar(theta));
+});

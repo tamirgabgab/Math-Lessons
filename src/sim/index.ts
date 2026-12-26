@@ -13,6 +13,7 @@ import { inverse } from "./inverse";
 import { ivt } from "./ivt";
 import { limitSim } from "./limit";
 import { detSim, eigenSim, linearMap, projection } from "./linear";
+import { ellipseSim, repeatSim } from "./linearMore";
 import { locusSim } from "./locus";
 import { markovSim } from "./markov";
 import { meanValue } from "./meanValue";
@@ -67,7 +68,7 @@ export const SIMS = {
   bounds, poisson: poissonLimit, sum: sumSim,
   markov: markovSim, walk: walkSim,
   coverage, power: powerSim,
-  projection, det: detSim, "linear-map": linearMap, eigen: eigenSim,
+  projection, det: detSim, "linear-map": linearMap, eigen: eigenSim, ellipse: ellipseSim, "power-steps": repeatSim,
   level: levelSim, lagrange: lagrangeSim, sweep, work: workSim, flow: flowSim,
   slope, spring, phase,
   motion, projectile: projectileSim, pendulum, collision: collisionSim,
@@ -93,7 +94,7 @@ export const SIM_GROUPS: { title: string; sims: SimId[] }[] = [
   { title: "חשמל ומגנטיות", sims: ["charges", "circuit", "rc", "cyclotron", "resonance"] },
   { title: "הסתברות", sims: ["trials", "bayes", "poisson", "normal", "sum", "bounds", "clt", "markov", "walk"] },
   { title: "סטטיסטיקה", sims: ["coverage", "power"] },
-  { title: "וקטורים ולינארית", sims: ["projection", "det", "linear-map", "eigen"] },
+  { title: "וקטורים ולינארית", sims: ["projection", "det", "linear-map", "eigen", "power-steps", "ellipse"] },
   { title: "גאומטריה במרחב", sims: ["body", "section", "lines", "uvw"] },
   { title: "גאומטריה וטריגונומטריה", sims: ["inscribed", "unit-wave", "locus"] },
 ];
@@ -238,6 +239,17 @@ export const CARD_SIMS: Record<string, { sim: SimId; state?: SimState }> = {
   "vec.basics/perpendicular": { sim: "projection", state: { ux: -1, uy: 3, vx: 3, vy: 1 } },
   "vec.basics/angle": { sim: "projection" },
   "linalg.inner/projection": { sim: "projection" },
+  "linalg.eigen/eigenspace": { sim: "eigen", state: { deg: 45 } },
+  "linalg.eigen/powers": { sim: "power-steps", state: { a: 1, b: 1, c: 1, d: 0, x: 1, y: 0, unit: false } },
+  "linalg.bilinear/quadratic": { sim: "level", state: { f: "5x^2+4xy+2y^2", size: 3, x: 1, y: 0.5 } },
+  "linalg.bilinear/quadratic2": { sim: "level", state: { f: "x^2+4xy+y^2", size: 3, x: 1, y: 0.5 } },
+  "inf.derivative/parametric": { sim: "tracer" },
+  "inf.derivative/implicit": { sim: "rates" },
+  "mi.triple/triple": { sim: "triple", state: { kind: "tetra", sys: "cart" } },
+  "mi.triple/triple-bounds": { sim: "triple", state: { kind: "tetra", sys: "cart" } },
+  "mi.triple/cylindrical": { sim: "triple", state: { kind: "cone", sys: "cyl" } },
+  "mi.triple/spherical": { sim: "triple", state: { kind: "icecream", sys: "sph" } },
+  "mi.polar/polar-area": { sim: "tracer", state: { kind: "polar", latex: "1+\\cos\\theta", from: "0", to: "2π", t: 2, tangent: false, area: true, wheel: "none" } },
   "linalg.det/2x2": { sim: "det" },
   "linalg.maps/def": { sim: "linear-map" },
   "linalg.maps/repmatrix": { sim: "linear-map" },

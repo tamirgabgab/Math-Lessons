@@ -4,15 +4,15 @@ import { circle, dot, formula, INK, line, poly, text, type P } from "./svg";
 import type { Control, Sim } from "./types";
 
 /** Four simulations about the plane as a vector space. They share one grid: 40 units of the picture are 1. */
-const UNIT = 40;
+export const UNIT = 40;
 const EDGE = { x: 7.4, y: 4.325 };
-const O: P = [320, 187];
-const grid: Plane = { box: { x: O[0] - UNIT * EDGE.x, y: O[1] - UNIT * EDGE.y, w: 2 * UNIT * EDGE.x, h: 2 * UNIT * EDGE.y }, left: -EDGE.x, right: EDGE.x, bottom: -EDGE.y, top: EDGE.y, X: (x) => O[0] + UNIT * x, Y: (y) => O[1] - UNIT * y, toX: (px) => (px - O[0]) / UNIT, step: 1 };
-const at = (v: P): P => [grid.X(v[0]), grid.Y(v[1])];
+export const O: P = [320, 187];
+export const grid: Plane = { box: { x: O[0] - UNIT * EDGE.x, y: O[1] - UNIT * EDGE.y, w: 2 * UNIT * EDGE.x, h: 2 * UNIT * EDGE.y }, left: -EDGE.x, right: EDGE.x, bottom: -EDGE.y, top: EDGE.y, X: (x) => O[0] + UNIT * x, Y: (y) => O[1] - UNIT * y, toX: (px) => (px - O[0]) / UNIT, step: 1 };
+export const at = (v: P): P => [grid.X(v[0]), grid.Y(v[1])];
 const held = (v: number, most: number) => Math.min(most, Math.max(-most, Math.round(v * 4) / 4));
 /** Dragging stops at quarters, and stays inside the picture. */
-const read = (x: number, y: number): P => [held(grid.toX(x), 7), held((O[1] - y) / UNIT, 4)];
-const exact = (v: number) => { const n = nice(v); return n.exact ? n.text : rounded(v); };
+export const read = (x: number, y: number): P => [held(grid.toX(x), 7), held((O[1] - y) / UNIT, 4)];
+export const exact = (v: number) => { const n = nice(v); return n.exact ? n.text : rounded(v); };
 const tex = (v: number) => { const n = nice(v); return n.exact ? n.latex : String(Number(v.toFixed(2))); };
 
 export function arrow(from: P, to: P, color: string, width = 3): string {
@@ -24,19 +24,19 @@ export function arrow(from: P, to: P, color: string, width = 3): string {
   const base: P = [to[0] - u * head, to[1] - v * head];
   return line(from, base, { color, width }) + poly([to, [base[0] - v * head * 0.42, base[1] + u * head * 0.42], [base[0] + v * head * 0.42, base[1] - u * head * 0.42]], { color, fill: color, width: 1 }, true);
 }
-const tag = (v: P, name: string, color: string) => {
+export const tag = (v: P, name: string, color: string) => {
   const away = name.length > 2 ? 0.75 : 0.5;
   const size = Math.hypot(...v) || 1;
   const q = at([v[0] + (v[0] / size) * away, v[1] + (v[1] / size) * away]);
   return text(Math.min(622, Math.max(18, q[0])), Math.min(364, Math.max(14, q[1])), name, { size: 19, bold: true, color });
 };
-const span = (v: P, color: string, dashed = false) => { const k = 20 / (Math.hypot(...v) || 1); return line(at([-k * v[0], -k * v[1]]), at([k * v[0], k * v[1]]), { color, width: 1.8, dashed }); };
+export const span = (v: P, color: string, dashed = false) => { const k = 20 / (Math.hypot(...v) || 1); return line(at([-k * v[0], -k * v[1]]), at([k * v[0], k * v[1]]), { color, width: 1.8, dashed }); };
 
 /** The matrix (a b; c d). Its columns are the images of (1,0) and (0,1). */
-type M = { a: number; b: number; c: number; d: number };
-const times = (m: M, [x, y]: P): P => [m.a * x + m.b * y, m.c * x + m.d * y];
+export type M = { a: number; b: number; c: number; d: number };
+export const times = (m: M, [x, y]: P): P => [m.a * x + m.b * y, m.c * x + m.d * y];
 const det = (m: M) => m.a * m.d - m.b * m.c;
-const matrix = (m: M) => `A=\\begin{pmatrix}${tex(m.a)} & ${tex(m.b)}\\\\ ${tex(m.c)} & ${tex(m.d)}\\end{pmatrix}`;
+export const matrix = (m: M) => `A=\\begin{pmatrix}${tex(m.a)} & ${tex(m.b)}\\\\ ${tex(m.c)} & ${tex(m.d)}\\end{pmatrix}`;
 
 const h = Math.SQRT1_2;
 const PRESETS: Record<string, { title: string; m: M }> = {
@@ -134,7 +134,7 @@ const dragPair = <S extends Pair>(s: S, handle: string, x: number, y: number): S
   if (p === 0 && q === 0) return s;
   return handle === "u" ? { ...s, ux: p, uy: q } : { ...s, vx: p, vy: q };
 };
-const component = (v: P) => `(${exact(v[0])}, ${exact(v[1])})`;
+export const component = (v: P) => `(${exact(v[0])}, ${exact(v[1])})`;
 
 export const detSim: Sim<Pair & { dir: number }> = {
   id: "det",

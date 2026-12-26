@@ -1,4 +1,4 @@
-import { constant, hasVariable, scaled } from "../analysis/poly";
+import { constant, scaled } from "../analysis/poly";
 import { need } from "../draw/nice";
 import { neat, put, sum, tex } from "../fields/common";
 import { level, type Level } from "../fields/nested";
@@ -238,7 +238,6 @@ export const BODIES: Kind[] = [
 ];
 const numOrTex = (e: Expr) => rounded(tex(e).trim());
 export const kindOf = (id: string) => BODIES.find((b) => b.id === id) ?? BODIES[0];
-export const hasLetters = hasVariable;
 
 /** x, y and z in each system. */
 export const PLACES: Record<Sys, readonly Expr[]> = {

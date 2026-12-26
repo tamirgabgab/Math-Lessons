@@ -50,7 +50,7 @@ export function characteristic(F: F_, A: Matrix<El>): Poly<El> {
   const L = fractions(F, LAMBDA);
   return determinant(L, minusLambda(F, L, A)).n;
 }
-const polynomialTex = (F: F_, p: Poly<El>, factored = false) => fractions(F, LAMBDA).tex({ n: p, d: [F.one] }, factored);
+export const polynomialTex = (F: F_, p: Poly<El>, factored = false) => fractions(F, LAMBDA).tex({ n: p, d: [F.one] }, factored);
 
 /** A number to sort by, when the field has one. */
 function size(x: El): number {
@@ -62,7 +62,7 @@ function size(x: El): number {
 const surdSize = (d: bigint) => (x: Surd) => (d > 0n ? toNumber(x.a) + toNumber(x.b) * Math.sqrt(Number(d)) : toNumber(x.a) + toNumber(x.b) / 1e6);
 
 /** x² + bx + c in the rational numbers: its discriminant is k²·d. */
-function discriminant([c, b]: Poly<Rat>): { d: bigint; k: Rat } {
+export function discriminant([c, b]: Poly<Rat>): { d: bigint; k: Rat } {
   const D = sub(Q, Q.mul(b, b), Q.mul(rat(4n), c));
   let d = D.n * D.d;
   let k = 1n;

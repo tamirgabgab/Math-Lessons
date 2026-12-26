@@ -1,6 +1,6 @@
 import { equalsTo } from "../analysis/exact";
-import { constant, scaled } from "../analysis/poly";
-import { before, isNothing, neat, put, sum, tex, type Answer } from "../fields/common";
+import { constant } from "../analysis/poly";
+import { before, isNothing, neat, sum, tex, type Answer } from "../fields/common";
 import { letter, nested, nestedTex, type Level, type Value } from "../fields/nested";
 import { bin, evaluate, num, variable, type Expr } from "../investigate/expr";
 import { writes } from "../multi/double";
@@ -124,4 +124,3 @@ export function solveTriple(task: Task, id: string, values: readonly string[], d
   return done(`הגוף הוא ${S.text}, ${what}. מצאו את מרכז המסה שלו.`, verified, note);
 }
 const ratio = (a: Value, b: Value) => (a.form && b.form ? writes(a.value / b.value, bin("/", a.form, b.form)) : equalsTo(a.value / b.value));
-export { put, scaled };

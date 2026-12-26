@@ -1,14 +1,14 @@
 import { limitOf } from "../analysis/asymptotic";
 import { factorsOf } from "../analysis/factors";
-import { constant, hasVariable, scaled, termsOf, toPoly, total } from "../analysis/poly";
+import { constant, hasVariable, scaled, termsOf, toPoly } from "../analysis/poly";
 import { quad } from "../analysis/quadrature";
 import { inverses } from "../analysis/simplify";
 import { bin, call, evaluate, num, substitute, variable, type Expr } from "../investigate/expr";
-import { factor, readPath, vector } from "../fields/common";
+import { factor, readPath } from "../fields/common";
 import { level, nested } from "../fields/nested";
 import { writes } from "../multi/double";
 import { isZero, Notes, NoWay } from "../steps/common";
-import { before, checkRange, close, curvePicture, d, f, inBrackets, powerBase, lengthSteps, lineTex, throughTex, neat, numTex, pointTex, r, square, T, tex, times, valueAt, zeros, type Answer, type Range } from "./common";
+import { checkRange, close, curvePicture, d, f, inBrackets, powerBase, lengthSteps, lineTex, throughTex, neat, numTex, pointTex, r, square, tex, times, valueAt, zeros, type Answer, type Range } from "./common";
 
 export type ParamTask = "tangent" | "flat" | "length" | "area" | "cartesian" | "curvature";
 export const PARAM_TASKS: [ParamTask, string][] = [["tangent", "משיק וקמירות בנקודה"], ["flat", "משיקים אופקיים ואנכיים"], ["length", "אורך העקומה"], ["area", "שטח"], ["cartesian", "משוואה בלי t"], ["curvature", "עקמומיות בנקודה"]];
@@ -290,4 +290,3 @@ export function curvature(p: Param, t0: number): Answer {
 }
 export const speedOf = (p: Param) => { const v = p.at.map((e) => d(e, "t")); return (t: number) => Math.hypot(...v.map((e) => evaluate(e, { t }))); };
 export const lengthNumber = (p: Param) => quad(speedOf(p), p.range.from, p.range.to);
-export { T, before, total, vector };

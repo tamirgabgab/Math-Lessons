@@ -2,7 +2,7 @@ import { factorsOf, tidy as tidyOne } from "../analysis/factors";
 import { hasVariable, scaled, termsOf, total } from "../analysis/poly";
 import { drawFigure } from "../analytic/figure";
 import { inBrackets, lineTex, numTex, pointTex, throughTex, valueAt, type Value } from "../curves/common";
-import { bin, call, evaluate, neg, num, variable, type Expr } from "../investigate/expr";
+import { bin, call, evaluate, neg, num, type Expr } from "../investigate/expr";
 import { isNothing, partial, tex as written, tidy } from "../multi/common";
 import { solvePoints } from "../multi/pair";
 import type { Skeleton } from "../probability/shapes";
@@ -304,4 +304,3 @@ export function logarithmic(latex: string): Answer {
   return { question: `גזרו את הפונקציה $y=${t}$ בעזרת גזירה לוגריתמית.`, steps: n.steps, verified: points.length > 1 && points.every(([a, b]) => Math.abs(a - b) < 1e-4 * (1 + Math.abs(b))) };
 }
 export { side as differentiated };
-export const X = variable("x");
