@@ -14,7 +14,7 @@ export const POLAR_TASKS: [PolarTask, string][] = [["area", "שטח"], ["between
 
 /** r = 1 + cos θ. The left side may be left out, and t is read as θ. */
 export function readPolar(latex: string): Expr {
-  const sides = latex.replace(/(?<![a-zA-Z\\])t(?![a-zA-Z])/g, "θ").split("=");
+  const sides = latex.replace(/(?<![a-zA-Z\\])t(?![a-zA-Z])/g, "\\theta ").split("=");
   if (sides.length > 2) throw new NoWay("כותבים את העקומה כ-r לפי θ, למשל r=1+cos θ");
   if (sides.length === 2 && !/^\s*r\s*(\(\s*(\\theta|θ)\s*\)|\\left\(\s*(\\theta|θ)\s*\\right\))?\s*$/.test(sides[0])) throw new NoWay("כותבים את העקומה כ-r לפי θ, למשל r=1+cos θ");
   return neat(readIn(sides[sides.length - 1], ["θ"], "none").e);
