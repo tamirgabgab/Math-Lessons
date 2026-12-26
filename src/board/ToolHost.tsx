@@ -33,6 +33,7 @@ import { SeriesPanel } from "../analysis/ui/SeriesPanel";
 import { TaylorPanel } from "../analysis/ui/TaylorPanel";
 import { DoublePanel } from "../multi/ui/DoublePanel";
 import { FieldsPanel } from "../fields/ui/FieldsPanel";
+import { PowersPanel } from "../powers/ui/PowersPanel";
 import { FourierPanel } from "../fourier/ui/FourierPanel";
 import { NumericPanel } from "../numeric/ui/NumericPanel";
 import { LaplacePanel } from "../laplace/ui/LaplacePanel";
@@ -141,6 +142,7 @@ const PANELS: Partial<Record<ToolId, ComponentType<ToolProps>>> = {
   triple: TriplePanel,
   surface: SurfacePanel,
   ode: OdePanel,
+  powers: PowersPanel,
   fourier: FourierPanel,
   numeric: NumericPanel,
   laplace: LaplacePanel,

@@ -8,6 +8,7 @@ import { holdsMatrix } from "../linalg/input";
 import { getMathData, type EquationValue } from "../math/insertEquation";
 import { colorable } from "../math/colorable";
 import { withoutColors } from "../math/parts";
+import { canOperate } from "../both/operate";
 import { canSubstitute } from "../substitute/substitute";
 import { readAll } from "../numberline/ranges";
 import { selectedFigure } from "../probability/materialize";
@@ -37,6 +38,10 @@ interface Handlers {
   colour: (el: ExcalidrawElement) => void;
   /** Puts a number in a letter of the equation. */
   substitute: (el: ExcalidrawElement) => void;
+  /** The same operation on both sides. */
+  operate: (el: ExcalidrawElement) => void;
+  /** Gives the equation the next number, or takes it away. */
+  number: (el: ExcalidrawImageElement) => void;
 }
 
 const canGraph = (latex: string) => {
@@ -70,6 +75,7 @@ export function contextActions(api: ExcalidrawImperativeAPI, el: ExcalidrawEleme
       // a matrix has its own button
       if (solver && solver !== "rowreduce") actions.push({ id: "solve", label: "פתור בצעדים", icon: "list", title: "פותח את הכלי שפותר את התרגיל שלב אחרי שלב", onSelect: () => on.tool(solver) });
       if (canSubstitute(latex)) actions.push({ id: "substitute", label: "הצב", icon: "solve", title: "מציב מספר במקום אות, והחישוב נכתב בשורה מתחת", onSelect: () => on.substitute(el) });
+      if (canOperate(latex)) actions.push({ id: "operate", label: "פעולה על האגפים", icon: "both", title: "כותבים ‎+3 או ‎:2, והשורה הבאה מחושבת ונכתבת מתחת", onSelect: () => on.operate(el) });
       if (/[<>]|\\(?:le|ge|ne)/.test(latex) && onLine(latex)) actions.push({ id: "line", label: "על ציר", icon: "bars", title: "מצייר את התחום על ציר מספרים", onSelect: () => on.tool("numberline") });
       if (holdsMatrix(latex)) actions.push({ id: "reduce", label: "פתח בדירוג", icon: "matrix", title: "דירוג, פתרון המערכת וחקירת פרמטר, צעד אחר צעד", onSelect: () => on.tool("rowreduce") });
       actions.push({
@@ -80,10 +86,12 @@ export function contextActions(api: ExcalidrawImperativeAPI, el: ExcalidrawEleme
         onSelect: () => on.nextLine({ latex, fontSize, color }),
       });
     }
+    if (math)
+      actions.push({ id: "number", label: math.number ? `הסר (${math.number})` : "מספר", icon: "hash", title: math.number ? "מוריד את המספר מהמשוואה" : "נותן למשוואה מספר, וכשכותבים אותו בפסקה, למשל (1), הוא קישור אליה", onSelect: () => on.number(el) });
     if (!el.angle && colorable(el))
       actions.push({ id: "colour", label: "צבע חלקים", icon: "marker", title: "לחיצה על איבר צובעת אותו, ואפשר להוסיף חץ עם הסבר", onSelect: () => on.colour(el) });
-    actions.push({ id: "word", label: "Word", icon: "download", title: "מוריד קובץ Word עם משוואות שאפשר לערוך. להעתקה רגילה: Ctrl+C כאן ו-Ctrl+V ב-Word", onSelect: () => downloadDocx(textsOf([el]), "משוואות") });
-    actions.push({ id: "save", label: "שמור לספרייה", icon: "star", title: "שומר לשימוש בשיעורים אחרים", onSelect: () => on.save(el) });
+    actions.push({ id: "word", label: "Word", icon: "download", small: math !== null, title: "מוריד קובץ Word עם משוואות שאפשר לערוך. להעתקה רגילה: Ctrl+C כאן ו-Ctrl+V ב-Word", onSelect: () => downloadDocx(textsOf([el]), "משוואות") });
+    actions.push({ id: "save", label: "שמור לספרייה", icon: "star", small: math !== null, title: "שומר לשימוש בשיעורים אחרים", onSelect: () => on.save(el) });
     return actions;
   }
   const figure = selectedFigure(api);

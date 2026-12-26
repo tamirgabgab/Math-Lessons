@@ -1,7 +1,11 @@
 import { installFonts, textFont } from "../fonts/fonts";
 import { latexToSvg, type RenderedMath } from "../math/latexToSvg";
 import { evenLines, startOf } from "../writer/even";
+import { mentions } from "../board/numbers";
 import type { Block, Inline } from "./parse";
+
+/** The number of an equation that the text mentions, and where it is in the picture. */
+export interface Mention { n: number; x: number; y: number; width: number; height: number }
 
 export interface ParaRenderOptions {
   /** The paragraph wraps at this width; shorter text gives a narrower picture. */
@@ -83,7 +87,7 @@ export function paragraphHtml(blocks: readonly (Block & { dir?: "ltr" })[], { fo
 }
 
 /** Hebrew text with formulas → a standalone SVG picture (the browser lays the text out). */
-export function renderParagraph(blocks: readonly (Block & { dir?: "ltr" })[], opts: ParaRenderOptions): { svg: string; width: number; height: number } {
+export function renderParagraph(blocks: readonly (Block & { dir?: "ltr" })[], opts: ParaRenderOptions): { svg: string; width: number; height: number; refs: Mention[] } {
   installFonts();
   const html = paragraphHtml(blocks, opts);
   const box = document.createElement("div");
@@ -100,6 +104,18 @@ export function renderParagraph(blocks: readonly (Block & { dir?: "ltr" })[], op
   root.append(style, box);
   document.body.append(host);
   const rect = box.getBoundingClientRect();
+  const refs: Mention[] = [];
+  const texts = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+  for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+    if (node.parentElement?.closest("svg")) continue;
+    for (const { n, from, to } of mentions(node.nodeValue ?? "")) {
+      const range = document.createRange();
+      range.setStart(node, from);
+      range.setEnd(node, to);
+      const r = range.getBoundingClientRect();
+      refs.push({ n, x: r.left - rect.left, y: r.top - rect.top, width: r.width, height: r.height });
+    }
+  }
   host.remove();
 
   const width = Math.ceil(rect.width) + 1;
@@ -109,5 +125,5 @@ export function renderParagraph(blocks: readonly (Block & { dir?: "ltr" })[], op
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width * scale}" height="${height * scale}" viewBox="0 0 ${width} ${height}">` +
     `<foreignObject width="${width}" height="${height}"><style xmlns="http://www.w3.org/1999/xhtml">${CSS.replace(/>/g, "&gt;")}</style>${body}</foreignObject></svg>`;
-  return { svg, width, height };
+  return { svg, width, height, refs };
 }

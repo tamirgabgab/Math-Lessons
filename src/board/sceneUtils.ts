@@ -40,10 +40,10 @@ export function placeNewItem(
   api: ExcalidrawImperativeAPI,
   width: number,
   height: number,
-  opts?: { align?: "left" | "right"; gap?: number },
+  opts?: { align?: "left" | "right"; gap?: number; x?: number; above?: ExcalidrawElement },
 ) {
-  const prev = selectedLine(api);
-  const others = api.getSceneElements().filter((el) => !prev.includes(el));
+  const prev = opts?.above ? [opts.above] : selectedLine(api);
+  const others = api.getSceneElements().filter((el) => !prev.some((p) => p.id === el.id));
   const next = prev.length && !prev.some((el) => el.type === "embeddable") ? lineBelow(boxOf(prev), contentBoxes(others), width, height, opts) : null;
   if (next) return next;
   const center = placementCenter(api, width, height);

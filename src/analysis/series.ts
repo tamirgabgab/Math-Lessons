@@ -37,7 +37,7 @@ const at = (e: Expr, n: number) => evaluate(e, { n });
 const next = (e: Expr) => substitute(e, "n", bin("+", variable("n"), num(1)));
 
 /** ln|a(n)|, for terms that are too large or too small for a number: factorials and powers. */
-function lnAbs(e: Expr, n: number): number {
+export function lnAbs(e: Expr, n: number): number {
   if (e.t === "neg") return lnAbs(e.a, n);
   if (e.t === "bin" && e.op === "*") return lnAbs(e.a, n) + lnAbs(e.b, n);
   if (e.t === "bin" && e.op === "/") return lnAbs(e.a, n) - lnAbs(e.b, n);
@@ -249,7 +249,7 @@ function absolute(e: Expr, g: Growth, b: string, A: string, push: Push, signed: 
     const rule = `$\\sum ${oneOver(p)}$ ${verdict ? "מתכנס" : "מתבדר"} כי $p=${P(p)}${verdict ? ">1" : "\\le 1"}$`;
     if (osc) push("compare", "מבחן ההשוואה", verdict ? `${bound}החסם מתנהג כמו $${oneOver(p)}$, ו${rule.replace("$\\sum", "-$\\sum")}. לכן הטור מתכנס בהחלט.` : `${bound}החסם מתנהג כמו $${oneOver(p)}$, ו${rule.replace("$\\sum", "-$\\sum")}. חסם עליון מתבדר לא נותן מסקנה.`);
     else if (exactPower) push("p", "טור p", `${intro}$${b}=${A}$. ${rule}.`);
-    else push("limit-compare", "מבחן ההשוואה הגבולי", `${intro}החזקות הגבוהות קובעות: משווים ל-$${oneOver(p)}$.\n$$\\lim_{n\\to\\infty}${near(p, 0) ? "" : near(p, 1) ? "n \\cdot " : `n^{${P(p)}} \\cdot `}${/[+-]/.test(A.replace(/\{[^{}]*(\{[^{}]*\}[^{}]*)*\}/g, "")) ? `\\left(${A}\\right)` : A}=${exact(c).latex}$$\nהגבול חיובי וסופי, ולכן שני הטורים מתנהגים אותו דבר. ${rule}.`);
+    else push("limit-compare", "מבחן ההשוואה הגבולי", `${intro}החזקות הגבוהות קובעות: משווים ל-$${oneOver(p)}$.\n$$\\lim_{n\\to\\infty}${near(p, 0) ? "" : near(p, 1) ? "n \\cdot " : `n^{${P(p)}} \\cdot `}${/[+-]/.test(A.replace(/\{[^{}]*(\{[^{}]*\}[^{}]*)*\}/g, "")) ? `\\left(${A}\\right)` : A}${equalsTo(c)}$$\nהגבול חיובי וסופי, ולכן שני הטורים מתנהגים אותו דבר. ${rule}.`);
     return verdict ? "converges" : no;
   }
 

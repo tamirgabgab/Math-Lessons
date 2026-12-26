@@ -11,6 +11,8 @@ export interface ContextAction {
   label: string;
   title?: string;
   icon?: IconName;
+  /** Only the icon is shown, with the label as its hint. */
+  small?: boolean;
   onSelect: () => void;
 }
 
@@ -23,7 +25,7 @@ export function placeBar(s: AppState, [x1, y1, x2, y2]: readonly number[], width
   const top = (y1 + s.scrollY) * zoom;
   const bottom = (y2 + s.scrollY) * zoom;
   if (bottom < 0 || top > s.height) return null;
-  const half = width / 2 + 8;
+  const half = Math.min(width / 2 + 8, s.width / 2);
   const under = bottom + 14 < s.height - BOTTOM ? bottom + 14 : null;
   const over = top - 58 > 70 ? top - 58 : null;
   return {
@@ -72,9 +74,9 @@ export function ContextBar({
   return (
     <div ref={ref} className="context-bar" role="toolbar" aria-label="פעולות על הפריט המסומן" style={{ left: target.x, top: target.y }}>
       {actions.map((a) => (
-        <button key={a.id} title={a.title ?? a.label} onClick={a.onSelect}>
+        <button key={a.id} className={a.small ? "small" : undefined} aria-label={a.small ? a.label : undefined} title={a.title ?? a.label} onClick={a.onSelect}>
           {a.icon && <Icon name={a.icon} size={16} />}
-          {a.label}
+          {!a.small && a.label}
         </button>
       ))}
     </div>

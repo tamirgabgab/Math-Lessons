@@ -25,6 +25,7 @@ interface Props {
   onWriter: () => void;
   onKnowledge: () => void;
   onPdf: () => void;
+  onTidy: () => void;
   onWord: () => void;
   onImport: () => void;
   onTeacher: () => void;
@@ -37,7 +38,7 @@ interface Props {
 /** The bar above the board. It is hidden while presenting. */
 export function TopBar({
   meta, student, profileId, saveState, exporting, knowledgeOpen, graphItems, toolSections,
-  onExit, onRename, onProfile, onEquation, onParagraph, onWriter, onKnowledge, onPdf, onWord, onImport, onTeacher, onTemplate, onSettings, onShortcuts, onPresent,
+  onExit, onRename, onProfile, onEquation, onParagraph, onWriter, onKnowledge, onPdf, onTidy, onWord, onImport, onTeacher, onTemplate, onSettings, onShortcuts, onPresent,
 }: Props) {
   return (
     <header className="topbar">
@@ -104,6 +105,7 @@ export function TopBar({
           sections={[
             {
               items: [
+                { id: "tidy", icon: "tidy", label: "סדר את העמוד", description: "טקסט לימין, רווחים שווים וסימני = זה מתחת לזה. ציורים ביד לא זזים", shortcut: "Alt+O", onSelect: onTidy },
                 { id: "word", icon: "file", label: "הורד כקובץ Word", description: "הטקסט והמשוואות של כל העמודים, בלי ציורים", onSelect: onWord },
                 { id: "import", icon: "upload", label: "ייבא שאלה מ-PDF", description: "סימון שאלה מתוך קובץ במחשב", onSelect: onImport },
                 ...(loadSetting("teacherWindow") ? [{ id: "teacher", icon: "window" as const, label: "פתח חלון מורה", description: "פאנל, תשובות והערות. ב-Zoom משתפים רק את חלון הלוח", onSelect: onTeacher }] : []),

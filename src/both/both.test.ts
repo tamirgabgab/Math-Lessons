@@ -1,0 +1,129 @@
+import { describe, expect, it } from "vitest";
+import { latexToSvg } from "../math/latexToSvg";
+import { evaluate } from "../investigate/expr";
+import { namesOf } from "../steps/formula";
+import { canOperate, operate } from "./operate";
+import { readRelation } from "./read";
+import { envs } from "./tidy";
+
+const r = String.raw;
+const EQUATIONS = new Map([[1, "2x+3y=7"], [2, "x-y=1"], [3, "a_1q^{4}=48"], [4, "a_1q^{2}=12"], [5, "x+y>3"], [6, "x-y>1"]]);
+const plain = (s: string) => s.replace(/\\left|\\right|\\ /g, "").replace(/ (?![a-zA-Z])|(?<!\\[a-zA-Z]+) /g, "");
+const run = (latex: string, typed: string, own?: number) => { const o = operate(latex, typed, EQUATIONS, own); return { ...o, next: plain(o.next), all: o.notes.join(" ") }; };
+
+/** The equation, what is typed, the line under it, and what each side becomes in numbers. */
+const LINES: [string, string, string, ((side: number, x: Record<string, number>) => number)?][] = [
+  ["2x-3=7", "+3", "2x=10", (s) => s + 3],
+  ["2x=10", ":2", "x=5", (s) => s / 2],
+  ["5x-3=2x+9", "-2x", "3x-3=9", (s, { x }) => s - 2 * x],
+  ["7-2x=3", "-7", "-2x=-4", (s) => s - 7],
+  ["(x+1)^2-4=0", "+4", "(x+1)^{2}=4", (s) => s + 4],
+  ["2x+1=5", "-x+1", "x+2=6-x", (s, { x }) => s - x + 1],
+  ["-2x<6", ":-2", "x>-3", (s) => s / -2],
+  ["-2x<6", ":(-2)", "x>-3", (s) => s / -2],
+  ["x+5\\ge 2x", "-x", "5\\ge x", (s, { x }) => s - x],
+  ["1<2x+3<7", "-3", "-2<2x<4", (s) => s - 3],
+  ["-4<-2x<6", ":-2", "-3<x<2"],
+  [r`\frac{x}{3}+\frac{1}{2}=4`, "*6", "2x+3=24", (s) => s * 6],
+  [r`\frac{2}{3}x=8`, "*3/2", "x=12", (s) => s * 1.5],
+  ["3(x+1)(x-2)=0", ":3", "(x+1)(x-2)=0", (s) => s / 3],
+  [r`x\sqrt{2}=4`, ":√2", r`x=2\sqrt{2}`, (s) => s / Math.SQRT2],
+  ["ax>b", ":a, a>0", r`x>\frac{b}{a},a>0`],
+  ["ax>b", ":a, a<0", r`x<\frac{b}{a},a<0`],
+  ["x^2=3x", ":x", r`x=3,x\ne 0`, (s, { x }) => s / x],
+  ["ax=b", ":a", r`x=\frac{b}{a},a\ne 0`, (s, { a }) => s / a],
+  [r`\frac{x+1}{x-2}=3`, "·(x-2)", r`x+1=3x-6,x\ne 2`, (s, { x }) => s * (x - 2)],
+  [r`\frac{3}{x}=\frac{6}{x+1}`, "*x(x+1)", r`3x+3=6x,x\ne -1,x\ne 0`, (s, { x }) => s * x * (x + 1)],
+  [r`\frac{1}{x}+\frac{1}{y}=1`, "*xy", r`x+y=xy,x\ne 0,y\ne 0`, (s, { x, y }) => s * x * y],
+  ["PV=nRT", ":V", r`P=\frac{nRT}{V},V\ne 0`, (s, { V }) => s / V],
+  ["x^2=9", "√", r`x=\pm 3`],
+  ["x^2<9", "sqrt", "|x|<3"],
+  ["(x-1)^2=5", "√", r`x-1=\pm\sqrt{5}`],
+  ["x^2-6x+9=16", "√", r`x-3=\pm 4`],
+  ["x^3=8", "∛", "x=2", (s) => Math.cbrt(s)],
+  [r`x-1=\pm\sqrt{5}`, "+1", r`x=1\pm\sqrt{5}`],
+  [r`2x=1\pm 3`, ":2", r`x=\frac{1\pm 3}{2}`],
+  [r`\sqrt{x+1}=x-1`, "^2", "x+1=x^{2}-2x+1", (s) => s * s],
+  ["e^{2x}=5", "ln", r`2x=\ln 5`, (s) => Math.log(s)],
+  ["2^x=8", "ln", r`x\ln 2=\ln 8`, (s) => Math.log(s)],
+  ["2^{x}=8", "log2", "x=3", (s) => Math.log2(s)],
+  ["10^{x}=5", "lg", r`x=\log 5`, (s) => Math.log10(s)],
+  [r`\ln x=3`, "e^", "x=e^{3}", (s) => Math.exp(s)],
+  [r`2\ln x+1=4`, "e^", "ex^{2}=e^{4},x>0", (s) => Math.exp(s)],
+  [r`\ln x=\ln(2x-1)`, "e^", r`x=2x-1,x>0,x>\frac{1}{2}`, (s) => Math.exp(s)],
+  [r`\log_{2}(x+1)=3`, "2^", "x+1=8", (s) => 2 ** s],
+  ["y=x^2", "'", "y'=2x"],
+  ["f(x)=x^3-2x", "d/dx", "f'(x)=3x^{2}-2"],
+  ["x^2+y^2=25", "'", "2x+2yy'=0"],
+  ["x^2+y^2=25", "d/dt", "2xx'+2yy'=0"],
+  [r`y=x\sin(x)`, "'", r`y'=\sin x+x\cos x`],
+  ["y'=2x+1", "∫", "y=x^{2}+x+C"],
+  [r`\frac{dy}{dx}=\cos x`, "∫", r`y=\sin x+C`],
+  [r`\frac{dy}{y}=2x\,dx`, "∫", r`\ln|y|=x^{2}+C`],
+  ["v'=g", "∫dt", "v=gt+C"],
+  [r`\alpha+\beta=180`, "-β", r`\alpha=180-\beta`, (s, { β }) => s - β],
+];
+
+describe("an operation on both sides", () => {
+  it.each(LINES)("%s   |%s", (latex, typed, next, becomes) => {
+    const out = run(latex, typed);
+    expect(out.next).toBe(plain(next));
+    for (const x of [out.next, out.mark]) expect(() => latexToSvg(x, { fontSize: 20, color: "#000" })).not.toThrow();
+    // the next line can go on
+    expect(canOperate(out.next)).toBe(true);
+    if (!becomes) return;
+    const [before, after] = [readRelation(latex), readRelation(out.next)];
+    before.sides.forEach((side, i) => {
+      let seen = 0;
+      for (const env of envs([...new Set([...namesOf(side.e), ...namesOf(after.sides[i].e), "x", "y", "a", "V", "β"])])) {
+        const [want, got] = [becomes(evaluate(side.e, env), env), evaluate(after.sides[i].e, env)];
+        if (!Number.isFinite(want) || !Number.isFinite(got)) continue;
+        expect(Math.abs(want - got)).toBeLessThan(1e-7 * (1 + Math.abs(want)));
+        seen++;
+      }
+      expect(seen).toBeGreaterThan(0);
+    });
+  });
+  it("says what is lost in a division", () => {
+    expect(run("x^2=3x", ":x").all).toContain("x=0");
+    expect(run("x^2=3x", ":x").all).toContain("הולך לאיבוד");
+    expect(run("x(x+1)=5x", ":(x+1)").all).not.toContain("הולך לאיבוד"); // x = −1 isn't a solution
+    expect(run("2x=6", ":2").notes).toEqual([]);
+  });
+  it("writes the operation as it's written beside an equation", () => {
+    expect(run("2x=1", "-x+1").mark).toBe("-x+1");
+    expect(plain(run("2x=1", ":-2").mark)).toBe(":(-2)");
+    expect(plain(run("2x=1", "*(x+1)").mark)).toBe(r`\cdot(x+1)`);
+    expect(run("x^2=1", "sqrt").mark).toContain("\\sqrt");
+  });
+  it("tells about squaring, and about a derivative of an equation that is solved", () => {
+    expect(run(r`\sqrt{x+1}=x-1`, "^2").all).toContain("בודקים");
+    expect(run("x^2=3x", "'").all).toContain("לא גוזרים");
+  });
+  it("puts numbered equations together", () => {
+    expect(run("x=1", "(1)-2(2)")).toMatchObject({ next: "5y=5", from: r`(1)-2\cdot (2)`, mark: "" });
+    expect(run("x=1", "(1)+3*(2)").next).toBe("5x=10");
+    expect(run("x=1", "(3):(4)")).toMatchObject({ next: "q^{2}=4", from: "(3):(4)" });
+    expect(run("x=1", "(5)+(6)").next).toBe("2x>4");
+    expect(run("2x+3y=7", "-2(2)")).toMatchObject({ next: "5y=5", mark: r`-2\cdot (2)` });
+    expect(run("2x+3y=7", "-2(2)", 1)).toMatchObject({ next: "5y=5", mark: "", from: r`(1)-2\cdot (2)` });
+    expect(() => run("x=1", "(5)-(6)")).toThrow("באותו כיוון");
+    expect(() => run("x=1", "(1)-(9)")).toThrow("(9)");
+  });
+  it.each([
+    ["2x=6", ":0", "באפס"],
+    ["2x=6", "*0", "באפס"],
+    ["ax>b", ":a", "a>0"],
+    ["x^2=-4", "√", "אין פתרון"],
+    ["x<-3", "^2", "לא שליליים"],
+    ["e^x=-2", "ln", "חיובי"],
+    ["x<3", "'", "אי־שוויון"],
+    ["2x=6", "שלום", "כותבים"],
+    ["2x=6", "+x=3", "שוויון"],
+    ["2x=6", "", "כותבים"],
+  ])("%s with %s is refused", (latex, typed, message) => expect(() => run(latex, typed)).toThrow(message));
+  it("knows where it can be used", () => {
+    for (const x of ["2x=6", "x<3", r`\frac{x}{2}\ge 1`, "a_n=3n", "f(x)=2x"]) expect(canOperate(x), x).toBe(true);
+    for (const x of ["2x+6", r`\int x\,dx`, r`\begin{cases}x=1\\y=2\end{cases}`, "A=(1,2)", "x_1=2,\\ x_2=3", "", "="]) expect(canOperate(x), x).toBe(false);
+  });
+});

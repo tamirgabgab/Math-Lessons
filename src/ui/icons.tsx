@@ -38,6 +38,8 @@ const PATHS = {
   eye: "M2.500 12S6 6 12 6s9.500 6 9.500 6-3.500 6-9.500 6-9.500-6-9.500-6zM12 9.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5",
   pin: "M9 4h6l-1 6 3 3H7l3-3zM12 13v7",
   solve: "M5 9h14M5 15h14",
+  both: "M4 12h4M6 10v4M16 12h4M18 10v4M11 9h2M11 15h2",
+  hash: "M9 4c-3 4-3 12 0 16M15 4c3 4 3 12 0 16M10.500 10l2-1.500V16",
   matrix: "M7 4H4v16h3M17 4h3v16h-3M9 9h.01M15 9h.01M9 15h.01M15 15h.01",
   window: "M3 5h12v9H3zM15 9h6v10H9v-5",
   function: "M4 18c4 0 3-12 8-12M6 11h7M14 11l6 7M20 11l-6 7",
@@ -55,6 +57,10 @@ const PATHS = {
   unlock: "M6 11h12v9H6zM8 11V8a4 4 0 0 1 7.500-2",
   axes: "M12 3v18M3 12h18M9 6l3-3 3 3M18 9l3 3-3 3",
   versus: "M3 5h7v14H3zM14 5h7v14h-7z",
+  ruler: "M3 9h18v7H3zM6 9v3M9 9v4M12 9v3M15 9v4M18 9v3",
+  compass: "M12 3v3M12 6L6 20M12 6l6 14M8.500 14h7",
+  protractor: "M3 17a9 9 0 0 1 18 0zM12 17l4-6M12 8v2",
+  tidy: "M20 5H8M20 10H4M20 15H10M20 20H6",
   calculator: "M6 3h12v18H6zM9 7h6M9 11h.01M12 11h.01M15 11h.01M9 14h.01M12 14h.01M15 14h.01M9 17h.01M12 17h.01M15 17h.01",
 } as const;
 

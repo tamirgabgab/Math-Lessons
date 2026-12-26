@@ -43,9 +43,9 @@ import { toolGroups, toolInfo } from "./tools";
 import { DeletedPages } from "./DeletedPages";
 import { PagesPanel } from "./PagesPanel";
 import { PartsColoring } from "./PartsColoring";
-import { elementAtClientPoint, selectedOf, singleSelected } from "./sceneUtils";
+import { elementAtClientPoint, ensureVisible, selectedOf, singleSelected } from "./sceneUtils";
 import { EquationEditor, type SubmitMode } from "../math/EquationEditor";
-import { EQUATION_DEFAULTS, getMathData, plainLatex, upsertEquation, type EquationValue } from "../math/insertEquation";
+import { addLine, EQUATION_DEFAULTS, getMathData, plainLatex, upsertEquation, type EquationValue } from "../math/insertEquation";
 import { getParaData, PARA_DEFAULTS, upsertParagraph, type ParagraphValue } from "../para/insertParagraph";
 import { ParagraphEditor } from "../para/ParagraphEditor";
 import { WriterPanel } from "../writer/WriterPanel";
@@ -99,7 +99,13 @@ import { questionItem } from "../exercises/find";
 import { sheetItem } from "../library/sheets/types";
 import type { Hit } from "../search/find";
 import { take } from "../search/handoff";
+import type { Outcome } from "../both/operate";
+import { nextNumber, numberedIn } from "./numbers";
+import { OperateBar } from "./OperateBar";
+import { RefLinks } from "./RefLinks";
 import { SubstituteBar } from "./SubstituteBar";
+import { Instruments } from "../instruments/Instruments";
+import { tidyPage } from "./tidyPage";
 import { TopBar, type SaveState } from "./TopBar";
 import { usePresenting } from "./usePresenting";
 import { useBoardLock, type BoardLock } from "./useBoardLock";
@@ -458,8 +464,12 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   /** The equation whose parts are being coloured. */
   const [colouring, setColouring] = useState<string | null>(null);
   const [calculator, setCalculator] = useState(false);
+  const [instruments, setInstruments] = useState(false);
   /** The equation that a number is being put in. */
   const [substituting, setSubstituting] = useState<string | null>(null);
+  /** The equation that an operation is being done on both of its sides. */
+  const [operating, setOperating] = useState<string | null>(null);
+  const typing = substituting ?? operating;
   const openEquationEditor = useCallback((initial?: Partial<EquationValue>) => {
     setEditor({ key: Date.now(), kind: "math", initial });
   }, []);
@@ -487,6 +497,54 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     if (mode === "done") closeEditor();
     else if (editor?.existing) setEditor({ ...editor, existing: undefined });
   };
+
+  // ---------- numbered equations ----------
+  /** All the numbered equations of the lesson, with the page as it is now. */
+  const numbers = useCallback(() => {
+    const pages = contentRef.current?.pages ?? [];
+    const current = pageIndexRef.current;
+    const live = apiRef.current?.getSceneElements();
+    return numberedIn(pages.map((p, i) => (i === current && live ? { elements: live } : p)), current);
+  }, []);
+  const toggleNumber = (el: ExcalidrawImageElement) =>
+    insertSafely((api) => {
+      const math = getMathData(el);
+      if (math) upsertEquation(api, { ...math, number: math.number ? undefined : nextNumber(numbers().keys()) }, el);
+    });
+  /** The operation beside the equation and the new line under it. The bar goes on to the new line. */
+  const addOperation = (out: Outcome, el: ExcalidrawImageElement) =>
+    insertSafely((api) => {
+      setOperating(addLine(api, el, out));
+    });
+  const tidyUp = () => {
+    if (!api) return;
+    const { moved, stayed } = tidyPage(api);
+    const left = stayed ? stayed === 1 ? " פריט אחד נשאר במקום, כי יש עליו ציור ביד." : ` ${stayed} פריטים נשארו במקום, כי יש עליהם ציור ביד.` : "";
+    toast(moved ? `העמוד סודר.${left} Ctrl+Z מחזיר.` : `אין מה לסדר בעמוד.${left}`);
+  };
+  const jumpRef = useRef<string | null>(null);
+  const showItem = (api: ExcalidrawImperativeAPI, id: string) => {
+    const el = api.getSceneElements().find((x) => x.id === id);
+    if (!el) return;
+    api.updateScene({ appState: { selectedElementIds: { [id]: true }, selectedGroupIds: {} } });
+    ensureVisible(api, [el]);
+  };
+  const jumpTo = async (n: number) => {
+    const target = numbers().get(n);
+    if (!target || !apiRef.current) return;
+    const from = pageIndexRef.current;
+    if (target.page === from) return showItem(apiRef.current, target.id);
+    jumpRef.current = target.id;
+    await switchToPage(target.page);
+    toast(`משוואה (${n}) בעמוד ${target.page + 1}.`, "info", { label: "חזור", run: () => void switchToPage(from) });
+  };
+  useEffect(() => {
+    const id = jumpRef.current;
+    if (!api || !id) return;
+    jumpRef.current = null;
+    const wait = () => (apiRef.current !== api ? undefined : api.getAppState().isLoading ? void window.setTimeout(wait, 50) : showItem(api, id));
+    window.setTimeout(wait, 60);
+  }, [api]);
 
   const activateHighlighter = () => {
     if (!api) return;
@@ -650,6 +708,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
 
   const openTool = (id: ToolId) => {
     if (id === "calculator") return setCalculator((open) => !open);
+    if (id === "instruments") return setInstruments((open) => !open);
     rememberTool(id);
     if (id === "prob") setProbDialog({});
     else if (id === "graph") addGraph("graphing");
@@ -763,6 +822,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     tool: (id) => openTool(id),
     graph: addGraph,
     marker: activateHighlighter,
+    tidy: tidyUp,
     edit: openEditorFor,
   });
 
@@ -900,6 +960,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           onParagraph={() => openParagraphEditor()}
           onWriter={openWriter}
           onKnowledge={toggleKnowledge}
+          onTidy={tidyUp}
           onWord={() => void exportWord()}
           onPdf={() => void exportPdf()}
           onImport={() => setPdfOpen(true)}
@@ -952,7 +1013,9 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           </Excalidraw>
           {api && colouring && !editor && <PartsColoring key={colouring} api={api} id={colouring} onClose={() => setColouring(null)} />}
           {api && substituting && !editor && !colouring && <SubstituteBar key={substituting} api={api} id={substituting} onAdd={(latex) => insertSafely((a) => upsertEquation(a, { ...EQUATION_DEFAULTS, ...styleOf(a, substituting), latex }))} onClose={() => setSubstituting(null)} />}
-          {api && ((!colouring && !substituting) || editor) && (
+          {api && operating && !editor && !colouring && <OperateBar key={operating} api={api} id={operating} numbers={numbers()} onAdd={addOperation} onClear={(el) => insertSafely((a) => { upsertEquation(a, { ...getMathData(el)!, mark: undefined }, el); })} onClose={() => setOperating((now) => (now === operating ? null : now)) /* the bar may already be at the next line */} />}
+          {api && <RefLinks api={api} known={numbers} onJump={(n) => void jumpTo(n)} />}
+          {api && ((!colouring && !typing) || editor) && (
             <ContextBar
               api={api}
               actionsFor={(el) =>
@@ -968,13 +1031,18 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
                   editSim,
                   colour: (item) => setColouring(item.id),
                   substitute: (item) => setSubstituting(item.id),
+                  operate: (item) => setOperating(item.id),
+                  number: toggleNumber,
                 })
               }
             />
           )}
           {calculator && <Calculator onInsert={(latex) => boardActions.equation(latex)} onClose={() => { setCalculator(false); document.querySelector<HTMLElement>(".excalidraw-container")?.focus(); }} />}
           {api && !colouring && <AxesBars api={api} onEdit={(id, config) => { restoreKept({ "axes.edited": config }); setTool({ id: "axes", key: Date.now(), replace: id }); }} />}
+          {api && instruments && !colouring && <Instruments key={`instruments-${page.id}`} api={api} onClose={() => { setInstruments(false); document.querySelector<HTMLElement>(".excalidraw-container")?.focus(); }} />}
           <PenBar
+            instruments={instruments}
+            onInstruments={() => setInstruments((open) => !open)}
             api={api}
             onSelect={() => api?.setActiveTool({ type: "selection" })}
             onPen={activatePen}
