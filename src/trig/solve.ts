@@ -12,12 +12,12 @@ import { Basis, mapWaves, wavesOf, why } from "./prove";
 /** x = at + every·k, for every whole k. */
 export interface Family { at: number; every: number }
 const ALL = "all";
-type Found = Family[] | typeof ALL;
+export type Found = Family[] | typeof ALL;
 const r = String.raw;
 
 export interface TrigSolved extends Solved { families: Family[] | typeof ALL; question: string }
 
-class Solver {
+export class Solver {
   notes = new Notes();
   /** Parts that can't be zero: denominators, and cos x under tan x. */
   forbidden: Expr[] = [];
@@ -483,7 +483,7 @@ const positive = (p: Ring): Ring => {
 const PYTHAGORAS = r`משתמשים בזהות $\sin^2\alpha+\cos^2\alpha=1$`;
 
 /** The parts that can't be zero, from the denominators and from tan and cot. */
-function conditions(e: Expr, A: Angles, out: Expr[] = []): Expr[] {
+export function conditions(e: Expr, A: Angles, out: Expr[] = []): Expr[] {
   const push = (x: Expr) => { if (hasWave(x) && !out.some((y) => JSON.stringify(y) === JSON.stringify(x))) out.push(x); };
   if (isWave(e)) {
     const w = e as Wave;

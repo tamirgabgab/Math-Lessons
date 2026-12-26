@@ -302,6 +302,32 @@ test("trigonometry, sequences, complex numbers and space: a solution on the scre
   }
 });
 
+test("the tools of functions, parameters, probability and plane trigonometry: a solution and a drawing", async ({ page }) => {
+  await newLesson(page);
+  const panel = page.locator(".tool-panel");
+  for (const [tool, answer, drawing] of [
+    ["חקירת פונקציה בצעדים", "תחום ההגדרה", "הוסף את הסקיצה"],
+    ["חקירת פרמטר", "סיכום", ""],
+    ["משיקים ושטחים", "משוואת המשיק", "הוסף ציור"],
+    ["הסתברות בצעדים", "ההסתברות השלמה", "הוסף את העץ"],
+    ["מרובעים ומשולשים צמודים", "משפט הקוסינוסים", "הוסף את הציור"],
+  ] as const) {
+    await pick(page, "כלים", tool);
+    await panel.getByRole("button", { name: "הצג כאן" }).first().click();
+    await expect(panel).toContainText(answer);
+    await expect(panel).not.toContainText("לא אומת");
+    if (!drawing) continue;
+    const before = (await kinds(page)).length;
+    await panel.getByRole("button", { name: drawing }).click();
+    await expect.poll(async () => (await kinds(page)).length).toBeGreaterThan(before + 5);
+  }
+  // another shape brings its own givens
+  await panel.locator("select").first().selectOption("cyclic");
+  await expect(panel).toContainText("חסום במעגל");
+  await panel.getByRole("button", { name: "לפי הרדיוס" }).click();
+  await expect(panel).toContainText("הפתרון");
+});
+
 test("an equation on the board opens in the tool for its subject", async ({ page }) => {
   await newLesson(page);
   const panel = page.locator(".tool-panel");

@@ -102,10 +102,13 @@ export function insertDiagram(api: ExcalidrawImperativeAPI, skeletons: Skeleton[
 export async function previewSvg(skeletons: Skeleton[]): Promise<SVGSVGElement | null> {
   const elements = materialize(skeletons);
   if (elements.length === 0) return null;
-  return exportToSvg({
+  const svg = await exportToSvg({
     elements,
     files: null,
     appState: { exportBackground: false, viewBackgroundColor: "#ffffff" },
     exportPadding: 12,
   });
+  // Excalidraw anchors a Hebrew text that is aligned to the right by its "end", and in RTL that is its left side
+  for (const t of svg.querySelectorAll('text[direction="rtl"][text-anchor="end"]')) if (Number(t.getAttribute("x")) > 0) t.setAttribute("text-anchor", "start");
+  return svg;
 }
