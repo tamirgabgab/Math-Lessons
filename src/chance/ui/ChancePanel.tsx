@@ -5,7 +5,11 @@ import { useFourUnits } from "../../profiles/scope";
 import { Examples, Solution } from "../../steps/ui/Solution";
 import { Covered } from "../../study/ui/Covered";
 import { ToolPanel } from "../../ui/ToolPanel";
+import { binomialWays, drawsWays, stagesWays, tableWays } from "../../ways/chance";
+import type { Way } from "../../ways/common";
+import { OtherWay } from "../../ways/ui/OtherWay";
 import { solveBinomial, type BinomialGoal } from "../binomial";
+import type { Chance } from "../common";
 import { solveTable } from "../table";
 import { solveDraws, solveStages, type DrawGoal, type Group, type StageGoal } from "../tree";
 import { QuickBinomial, QuickTable } from "./Quick";
@@ -66,10 +70,11 @@ export function ChancePanel({ board, onClose }: ToolProps) {
   const { value, error } = useMemo(
     () => attempt(() => {
       if (quick) return null;
-      if (mode === "stages") return solveStages({ groups, event, goal: stage, which });
-      if (mode === "draws") return solveDraws({ colours: bag, draws: Number(draws), back, goal, k: Number(some.trim() || NaN) });
-      if (mode === "table") return solveTable({ data, ask, independent });
-      return solveBinomial(b);
+      const both = <T,>(ask: T, solve: (ask: T) => Chance, other: (ask: T, main: Chance) => Way[]) => { const answer = solve(ask); return { answer, ways: other(ask, answer) }; };
+      if (mode === "stages") return both({ groups, event, goal: stage, which }, solveStages, stagesWays);
+      if (mode === "draws") return both({ colours: bag, draws: Number(draws), back, goal, k: Number(some.trim() || NaN) }, solveDraws, drawsWays);
+      if (mode === "table") return both({ data, ask, independent }, solveTable, tableWays);
+      return both(b, solveBinomial, binomialWays);
     }),
     [quick, mode, groups, event, stage, which, bag, draws, back, goal, some, data, ask, independent, b],
   );
@@ -80,7 +85,7 @@ export function ChancePanel({ board, onClose }: ToolProps) {
     <ToolPanel
       title="הסתברות בצעדים"
       onClose={onClose}
-      footer={quick ? undefined : <button className="btn primary" disabled={!value?.sketch.length} onClick={() => value && board.diagram(value.sketch)}>{`הוסף את ${drawing}`}</button>}
+      footer={quick ? undefined : <button className="btn primary" disabled={!value?.answer.sketch.length} onClick={() => value && board.diagram(value.answer.sketch)}>{`הוסף את ${drawing}`}</button>}
     >
       <Choice label="סוג השאלה" value={mode} onChange={setMode} options={four ? MODES.filter(([id]) => id !== "binomial") : MODES} />
       {(mode === "table" || mode === "binomial") && <Choice label="איך" value={how} onChange={setHow} options={HOW[mode]} />}
@@ -150,8 +155,9 @@ export function ChancePanel({ board, onClose }: ToolProps) {
       {error && <Problem text={error} />}
       {value && (
         <>
-          <Solution answer={value} board={board} />
-          {value.sketch.length > 0 && <Covered title={drawing} skeletons={value.sketch} />}
+          <Solution answer={value.answer} board={board} />
+          <OtherWay ways={value.ways} board={board} />
+          {value.answer.sketch.length > 0 && <Covered title={drawing} skeletons={value.answer.sketch} />}
         </>
       )}
     </ToolPanel>

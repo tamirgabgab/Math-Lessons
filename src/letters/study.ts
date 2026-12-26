@@ -48,6 +48,27 @@ export function studyLetters(latex: string, assumptions: string, second = true):
   return { letters, given, cases, ...(note ? { note } : {}) };
 }
 
+/** What the simulation of the parameters needs: the function at given values of the letters, and to which case they belong. */
+export interface Behaviour {
+  letters: string[];
+  v: string;
+  head: string;
+  formula: string;
+  /** null: there is no such function, or it is constant. */
+  signature: (env: Env) => string | null;
+  value: (env: Env) => (x: number) => number;
+  defined: (env: Env) => (x: number) => boolean;
+  points: (env: Env) => { cuts: number[]; zeros: number[]; extremes: { x: number; y: number; max: boolean }[] };
+}
+export function behaviour(latex: string): Behaviour {
+  const { expr, v, name, parameters, trig } = readFunction(latex);
+  if (!parameters.length) throw new NoWay("צריך לכתוב פונקציה עם אות נוספת, למשל $a$");
+  if (trig) throw new NoWay("ההדמיה הזאת לא עובדת עם פונקציה טריגונומטרית");
+  const letters = [...parameters].sort();
+  const model = new Model(expr, v, name, letters, () => true, false);
+  return { letters, v, head: model.head, formula: tex(expr), ...model.numeric() };
+}
+
 class Model {
   W: World;
   F: Frac;
@@ -96,6 +117,8 @@ class Model {
 
   private value = (env: Env) => (x: number) => evaluate(this.f, { ...env, [this.v]: x });
   private defined = (env: Env) => (x: number) => this.conds.every((c) => satisfied(c, evaluate(c.e, { ...env, [this.v]: x }))) && Number.isFinite(this.value(env)(x));
+  /** In the domain, also where the value is too large for the computer: e^{3000}. */
+  private allowed = (env: Env) => (x: number) => this.conds.every((c) => satisfied(c, evaluate(c.e, { ...env, [this.v]: x })));
   private there = (list: readonly Zero[], env: Env, e: Expr | null): { z: Zero; i: number; x: number }[] => {
     const defined = this.defined(env);
     return list.map((z, i) => ({ z, i, x: exists(this.W, z, env) ? this.W.at(z.value, env) : NaN })).filter(({ x }) => {
@@ -135,7 +158,7 @@ class Model {
     const crit = this.there(this.crit, env, this.slope).map(({ i, x }) => ({ i: `k${i}`, x }));
     const parts = [line([...cuts, ...crit], this.slope)];
     for (const c of cuts) for (const s of [-1, 1] as const) if (defined(c.x + s * 1e-5 * (1 + Math.abs(c.x)))) parts.push(`${c.i}${this.toward(env, c.x, s)}`);
-    for (const s of [-1, 1] as const) if ([30, 300, 3000].every((x) => defined(s * x))) parts.push(`${s}${this.toward(env, s * Infinity, s)}`);
+    for (const s of [-1, 1] as const) if ([30, 300, 3000].every((x) => this.allowed(env)(s * x))) parts.push(`${s}${this.toward(env, s * Infinity, s)}`);
     parts.push(defined(0) ? "y" : "");
     if (this.zeros) {
       // two zeros at one place are a case of their own
@@ -144,6 +167,28 @@ class Model {
     }
     if (this.bends) parts.push(line([...cuts, ...this.there(this.bends, env, this.bend).map(({ i, x }) => ({ i: `b${i}`, x }))], this.bend));
     return parts.join("|");
+  }
+
+  /** The same functions, for a drawing and not for a solution. */
+  numeric(): Pick<Behaviour, "signature" | "value" | "defined" | "points"> {
+    const flat = (env: Env) => { const f = this.value(env); const ys = [-2.3, 0.7, 1.9, 4.1].map(f).filter(Number.isFinite); return ys.length > 1 && ys.every((y) => close(y, ys[0])); };
+    return {
+      signature: (env) => (flat(env) ? null : this.safe(env)),
+      value: this.value,
+      defined: this.defined,
+      points: (env) => {
+        const f = this.value(env);
+        const e = 1e-4;
+        const cuts = this.there(this.cuts, env, null).map((p) => p.x);
+        const crit = this.there(this.crit, env, this.slope).map((p) => p.x);
+        const rises = (x: number) => Math.sign(evaluate(this.slope, { ...env, [this.v]: x }));
+        return {
+          cuts,
+          zeros: this.zeros ? this.there(this.zeros, env, this.f).map((p) => p.x) : [],
+          extremes: crit.flatMap((x) => { const [l, r] = [rises(x - e), rises(x + e)]; return l * r < 0 && !cuts.some((c) => Math.abs(c - x) < e) ? [{ x, y: f(x), max: l > 0 }] : []; }),
+        };
+      },
+    };
   }
 
   /** The expressions in the letters whose sign can matter. */
@@ -365,13 +410,16 @@ class Model {
         }
       }
       if (!polynomial) {
-        const far = ([1, -1] as const).filter((s) => [30, 300, 3000].every((x) => defined(s * x)));
+        const far = ([1, -1] as const).filter((s) => [30, 300, 3000].every((x) => this.allowed(env)(s * x)));
         for (const s of far) {
           const l = this.far(s, env);
           const far = value(s * 1e6);
           // the number at x = 10⁶ agrees with the limit that was found from the letters
           const near = l?.value && Math.abs(W.at(l.value, env) - far) < 1e-2 * (1 + Math.abs(far));
-          const n = near ? W.at(l!.value!, env) : guessLimit(value, s * Infinity, s);
+          // e^{2x} − 2e^x is ∞ − ∞ for the computer when x is large, so the growth is checked where there are still numbers
+          const seen = [5, 10, 20, 40, 80, 160, 320].map((x) => value(s * x)).filter(Number.isFinite).slice(-3);
+          const grows = !!l && !l.value && !!l.sign && seen.length === 3 && seen.every((y, i) => y * l.sign > (i ? 2 * seen[i - 1] * l.sign : 0)) && Math.abs(seen[2]) > 1e6;
+          const n = near ? W.at(l!.value!, env) : grows ? l!.sign * Infinity : guessLimit(value, s * Infinity, s);
           const to = `\\lim_{${v}\\to ${s > 0 ? "" : "-"}\\infty}${head}=`;
           if (n === null) { ok = false; notes.tell("הגבול באינסוף לא הוכרע, צריך לבדוק ידנית."); continue; }
           if (!Number.isFinite(n)) { notes.aside(`כאשר $${v}\\to ${s > 0 ? "" : "-"}\\infty$`, `${to}${n > 0 ? "\\infty " : "-\\infty "}`); continue; }

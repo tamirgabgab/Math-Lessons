@@ -10,6 +10,8 @@ import { solveGrowth, UNITS, type UnitId } from "./growth";
 import { equals, need, nice } from "./nice";
 import { sequenceFormulas, sequenceRows, terms, type SequenceInput, type SequenceKind } from "./sequence";
 import { buildTriangle, solveTriangle, triangleFacts, type Part, type Triangle } from "./triangle";
+import { triangleWays } from "../ways/geometry";
+import { OtherWay } from "../ways/ui/OtherWay";
 import { triangleSteps } from "./triangleSteps";
 import { attempt, Check, Choice, Field, Pick, Preview, Problem, useKept } from "./ui";
 
@@ -48,7 +50,9 @@ export function TrianglePanel({ board, onClose }: ToolProps) {
       { id: "r", title: "רדיוס המעגל החסום", question: "חשב את רדיוס המעגל החסום.", answer: `$r = \\frac{2S}{a+b+c}$\n$${equals("r", f.r)}$` },
     ];
   }, [t]);
-  const steps = useMemo(() => (solutions ? triangleSteps(Object.fromEntries(PARTS.filter((p) => raw[p].trim()).map((p) => [p, need(raw[p], p)])) as Partial<Triangle>) : []), [solutions]);
+  const typed = useMemo(() => (solutions ? Object.fromEntries(PARTS.filter((p) => raw[p].trim()).map((p) => [p, need(raw[p], p)])) as Partial<Triangle> : null), [solutions]);
+  const steps = useMemo(() => (typed ? triangleSteps(typed) : []), [typed]);
+  const ways = useMemo(() => (typed && !four ? triangleWays(typed, steps, index === "1") : []), [typed, index, four]);
   const known = useMemo(() => (t ? buildTriangle(t, ["A", "B", "C"], (p) => Boolean(raw[p].trim())) : []), [t]);
   const full = useMemo(() => (t ? buildTriangle(t, ["A", "B", "C"], () => true) : []), [t]);
   const field = (p: Part) => <Field key={p} label={isAngle(p) ? `זווית ${p}` : `צלע ${p}`} value={raw[p]} onChange={(v) => setRaw({ ...raw, [p]: v })} width={106} />;
@@ -77,6 +81,7 @@ export function TrianglePanel({ board, onClose }: ToolProps) {
             <button className="btn small" onClick={() => board.diagram(full)}>הוסף סרטוט עם כל הערכים</button>
           </div>
           <StepList title={solutions!.length === 2 ? "הפתרון, לשני המשולשים" : "הפתרון"} steps={steps} board={board} explained />
+          <OtherWay ways={ways} board={board} />
           <AnswerList title="תשובות בלבד" answers={answers} board={board} resetKey={t} />
         </>
       )}

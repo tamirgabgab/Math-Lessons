@@ -87,11 +87,13 @@ export interface DrawAsk {
   goal: DrawGoal;
   /** How many of the first colour. */
   k: number;
+  /** The other way: through the complement when adding is shorter, and the other way around. */
+  other?: boolean;
   direction?: TreeDirection;
 }
 const choose = (n: number, k: number) => { let c = 1; for (let i = 0; i < k; i++) c = (c * (n - i)) / (i + 1); return Math.round(c); };
 
-export function solveDraws({ colours, draws: n, back, goal, k, direction = "rtl" }: DrawAsk): Chance {
+export function solveDraws({ colours, draws: n, back, goal, k, other = false, direction = "rtl" }: DrawAsk): Chance {
   const notes = new Notes();
   const list = colours.map((c, i) => ({ name: c.name.trim() || `כדורים מצבע ${i + 1}`, count: Number(c.count) }));
   if (list.length < 2) throw new NoWay("צריך לפחות שני צבעים");
@@ -145,8 +147,8 @@ export function solveDraws({ colours, draws: n, back, goal, k, direction = "rtl"
   const least = (j: number): Fraction => {
     if (j === 0) return one;
     const [up, down] = [n - j + 1, j];
-    if (down < up) {
-      notes.tell("קצר יותר לחשב את המשלים.");
+    if (down < up !== other) {
+      notes.tell(other ? "מחשבים דרך המשלים." : "קצר יותר לחשב את המשלים.");
       const parts = Array.from({ length: j }, (_, i) => exactly(i));
       const out = parts.reduce(minus, one);
       notes.aside("משלימים ל-1", `P(${T(`לפחות ${j}`)})=1-${parts.map((x) => write(x, "fraction")).join("-")}${equal(out, "fraction")}`);
@@ -165,12 +167,7 @@ export function solveDraws({ colours, draws: n, back, goal, k, direction = "rtl"
     return out;
   };
 
-  let result: Fraction;
-  if (goal === "exactly") result = exactly(k);
-  else if (goal === "allFirst") result = all(0);
-  else if (goal === "least") result = least(k);
-  else if (goal === "same") result = sameColour();
-  else if (goal === "different") {
+  const differentColours = (): Fraction => {
     if (n > list.length) throw new NoWay(`מוציאים ${n} כדורים ויש רק ${list.length} צבעים, ולכן אי אפשר שכולם שונים`);
     const orders = Array.from({ length: n }, (_, i) => i + 1).reduce((s, x) => s * x, 1);
     const sets: number[][] = [];
@@ -183,9 +180,27 @@ export function solveDraws({ colours, draws: n, back, goal, k, direction = "rtl"
       notes.aside(s.map((i) => list[i].name).join(", "), `${orders}\\cdot ${shown(f)}${equal(out, "fraction")}`);
       return out;
     });
-    result = sum(parts);
-    if (parts.length > 1) notes.aside("מחברים", `P(${T("צבעים שונים")})=${parts.map((x) => write(x, "fraction")).join("+")}${equal(result, "fraction")}`);
-  } else {
+    const out = sum(parts);
+    if (parts.length > 1) notes.aside("מחברים", `P(${T("צבעים שונים")})=${parts.map((x) => write(x, "fraction")).join("+")}${equal(out, "fraction")}`);
+    return out;
+  };
+  /** With two draws the colours are the same or different. */
+  const complement = (find: () => Fraction, name: string, opposite: string): Fraction => {
+    if (n !== 2) throw new NoWay("המשלים קצר רק בשתי הוצאות");
+    notes.tell(`בשתי הוצאות המשלים של "${name}" הוא "${opposite}".`);
+    const p = find();
+    const out = minus(one, p);
+    notes.aside("משלימים ל-1", `P(${T(name)})=1-${write(p, "fraction")}${equal(out, "fraction")}`);
+    return out;
+  };
+
+  let result: Fraction;
+  if (goal === "exactly") result = exactly(k);
+  else if (goal === "allFirst") result = all(0);
+  else if (goal === "least") result = least(k);
+  else if (goal === "same") result = other ? complement(differentColours, "אותו צבע", "צבעים שונים") : sameColour();
+  else if (goal === "different") result = other ? complement(sameColour, "צבעים שונים", "אותו צבע") : differentColours();
+  else {
     const given = goal === "sameFirst" ? sameColour() : least(k);
     const both = all(0, goal !== "sameFirst" && !notes.steps.some((s) => s.why === `כל ה-${n} ${first.name}`));
     result = over(both, given);

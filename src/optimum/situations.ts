@@ -73,6 +73,9 @@ function cylinder(top: P, bottom: P, r: number) {
 }
 const param = (name: string, initial: number, min: number, max: number, step = 1): Param => ({ label: name, initial, min, max, step });
 
+/** Solids of revolution are not in the program of 4 units. */
+export const BEYOND_FOUR: readonly SituationId[] = ["cone", "sphere", "can"];
+
 export const SITUATIONS: Situation[] = [
   {
     id: "parabola", title: "מלבן מתחת לפרבולה", goal: "max", what: "השטח", params: [param("גובה הפרבולה", 12, 1, 27)],

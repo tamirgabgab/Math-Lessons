@@ -12,9 +12,10 @@ import { drawScene } from "../scene";
 import { isAngle, solveSolid, THIRDS, type SolidKind, type Third } from "../solid";
 import type { SpaceAnswer } from "../space";
 import * as vectors from "../vectors";
+import { LettersSpace } from "./LettersSpace";
 
-type Group = "vectors" | "lines" | "planes" | "position" | "basis" | "solid";
-type CoordGroup = Exclude<Group, "basis" | "solid">;
+type Group = "vectors" | "lines" | "planes" | "position" | "basis" | "solid" | "letters";
+type CoordGroup = Exclude<Group, "basis" | "solid" | "letters">;
 type Task = "two" | "normal" | "projection" | "division" | "through" | "pointLine" | "triangle" | "volume" | "plane3" | "planeSpan" | "planeLine" | "planePlane" | "pointPlane" | "twoLines" | "linePlane" | "twoPlanes";
 type Data = Record<"u" | "v" | "A" | "B" | "C" | "S" | "P" | "ratio" | "l" | "m" | "p" | "q" | "span", string>;
 const START: Data = { u: "1, 2, 2", v: "2, 0, 1", A: "1, 0, 0", B: "0, 2, 0", C: "0, 0, 3", S: "4, 4, 4", P: "3, 1, 5", ratio: "1:3", l: "(1,0,2)+t(2,1,-1)", m: "(3,1,1)+s(1,-1,2)", p: "2x-y+2z=6", q: "x+y+z=6", span: "(1,0,2)+t(1,1,0)+s(0,1,1)" };
@@ -45,7 +46,7 @@ const GROUPS: Record<CoordGroup, readonly Task[]> = { vectors: ["two", "normal",
 
 /** 4 units: no equations of lines and planes, no vector product, and no angles in a solid by measures. */
 const FOUR: Partial<Record<CoordGroup, readonly Task[]>> = { vectors: ["two", "division"], lines: ["triangle"] };
-const TITLES: [Group, string][] = [["vectors", "וקטורים: אורך, זווית, היטל"], ["lines", "נקודות וישרים"], ["planes", "מישורים"], ["position", "מצב הדדי וזוויות"], ["basis", "וקטורים u, v, w בתוך גוף"], ["solid", "גוף עם מידות (טריגו במרחב)"]];
+const TITLES: [Group, string][] = [["vectors", "וקטורים: אורך, זווית, היטל"], ["lines", "נקודות וישרים"], ["planes", "מישורים"], ["position", "מצב הדדי וזוויות"], ["basis", "וקטורים u, v, w בתוך גוף"], ["solid", "גוף עם מידות (טריגו במרחב)"], ["letters", "עם פרמטרים"]];
 const FOUR_TITLES: [Group, string][] = [["vectors", "וקטורים: אורך, זווית וחלוקת קטע"], ["lines", "משולש לפי קדקודים"], ["basis", "וקטורים u, v, w בתוך גוף"]];
 
 /** The questions in a solid by u, v, w. */
@@ -107,10 +108,11 @@ export function SpatialPanel({ board, onClose }: ToolProps) {
   const setData = (next: Partial<Data>) => setTyped({ ...typed, ...next });
   const solid = solids[kind] ?? SOLIDS[kind].start;
   const setSolid = (next: Partial<SolidData>) => setSolids({ ...solids, [kind]: { ...solid, ...next } });
-  const task = group === "solid" || group === "basis" ? null : (tasksOf(group).find((t) => t === chosen[group]) ?? tasksOf(group)[0]);
+  const task = group === "solid" || group === "basis" || group === "letters" ? null : (tasksOf(group).find((t) => t === chosen[group]) ?? tasksOf(group)[0]);
   const [one, two] = ask === "express" ? pair : (others[ask] ?? ASKS[ask].start);
   const setCouple = (next: Couple, to = ask) => (to === "express" ? setPair(next) : setOthers({ ...others, [to]: next }));
   const { value, error } = useMemo(() => attempt(() => {
+    if (group === "letters") return null;
     if (task) { const a = TASKS[task].run(data, way); return { ...a, drawing: drawScene(a.scene) }; }
     if (group === "solid") return solveSolid({ kind, base: solid.base.map((x, i) => need(x, SOLIDS[kind].base[i])), third: solid.third, value: need(solid.value, "הנתון השלישי"), unit: inA ? "a" : "", ...show });
     const n = numbers ? sizes.map((x, i) => need(x, i < 3 ? "האורך" : "הזווית")) : null;
@@ -124,7 +126,8 @@ export function SpatialPanel({ board, onClose }: ToolProps) {
   return (
     <ToolPanel title={four ? "וקטורים בצעדים" : "וקטורים ומרחב בצעדים"} onClose={onClose} footer={value && <button className="btn primary" onClick={() => board.diagram(value.drawing)}>הוסף את הציור</button>}>
       <Pick label="הנושא" value={group} onChange={setGroup} options={titles} />
-      {task && info && group !== "solid" && group !== "basis" && (
+      {group === "letters" && <LettersSpace board={board} />}
+      {task && info && group !== "solid" && group !== "basis" && group !== "letters" && (
         <>
           <Pick label="השאלה" value={task} onChange={(t) => setChosen({ ...chosen, [group]: t })} options={tasksOf(group).map((t) => [t, TASKS[t].title] as const)} />
           <div className="tool-row">

@@ -3,6 +3,7 @@ import { buildDynamic } from "../geo/templates";
 import { bayesSim } from "./bayes";
 import { bounds } from "./bounds";
 import { cltSim } from "./cltSim";
+import { complexPower, complexProduct } from "./complexSims";
 import { cobweb } from "./cobweb";
 import { coverage } from "./coverage";
 import { ftc } from "./ftc";
@@ -21,10 +22,14 @@ import { powerSim } from "./powerSim";
 import { riemannSim } from "./riemann";
 import { secant } from "./secant";
 import { sequence } from "./sequence";
+import { parametersSim } from "./parameters";
 import { phase } from "./phase";
+import { seriesArea } from "./seriesArea";
 import { slope } from "./slope";
+import { slopeGraph } from "./slopeGraph";
 import { solid } from "./solid";
 import { spring } from "./spring";
+import { stairs } from "./stairs";
 import { sumSim } from "./sum";
 import { ltr, text } from "./svg";
 import { lagrangeSim, levelSim } from "./surfaces";
@@ -54,14 +59,16 @@ export const SIMS = {
   slope, spring, phase,
   motion, projectile: projectileSim, pendulum, collision: collisionSim,
   charges: chargesSim, circuit: circuitSim, rc: rcSim, cyclotron: beamSim, resonance: resonanceSim,
+  stairs, "series-area": seriesArea, "complex-product": complexProduct, "complex-power": complexPower, "slope-graph": slopeGraph, parameters: parametersSim,
 } as unknown as Record<SimId, Sim<SimState>>;
 export const SIM_LIST = Object.values(SIMS);
 
 /** How the panel is divided. Dynamic geometry has a tool of its own. */
 export const SIM_GROUPS: { title: string; sims: SimId[] }[] = [
-  { title: "גבולות, רציפות ונגזרות", sims: ["limit", "ivt", "uniform", "inverse", "secant", "mean-value", "taylor", "optimum"] },
+  { title: "גבולות, רציפות ונגזרות", sims: ["limit", "ivt", "uniform", "inverse", "secant", "slope-graph", "mean-value", "taylor", "optimum", "parameters"] },
   { title: "אינטגרלים", sims: ["riemann", "ftc", "solid"] },
-  { title: "סדרות וטורים", sims: ["sequence", "cobweb", "integral-test"] },
+  { title: "סדרות וטורים", sims: ["stairs", "series-area", "sequence", "cobweb", "integral-test"] },
+  { title: "מספרים מרוכבים", sims: ["complex-product", "complex-power"] },
   { title: "שני משתנים", sims: ["level", "lagrange", "sweep"] },
   { title: "שדות וקטוריים", sims: ["work", "flow"] },
   { title: "משוואות דיפרנציאליות", sims: ["slope", "spring", "phase"] },
@@ -106,6 +113,15 @@ export const CARD_SIMS: Record<string, { sim: SimId; state?: SimState }> = {
   "calc.optimization/geometry": { sim: "optimum", state: { kind: "circle", p1: 5, p2: 0, x: 3, from: 3, to: 3 } },
   "calc.optimization/distance": { sim: "optimum", state: { kind: "distance", p1: 4, p2: 0, x: 1, from: 1, to: 1 } },
   "calc.optimization/graph-segment": { sim: "optimum", state: { kind: "segment", p1: 2, p2: 3, x: 0, from: 0, to: 0 } },
+  "seq.arithmetic/sum-ends": { sim: "stairs" },
+  "seq.arithmetic/sum": { sim: "stairs" },
+  "seq.arithmetic/naturals": { sim: "stairs", state: { a: 1, d: 1, n: 6 } },
+  "seq.geometric/infinite": { sim: "series-area" },
+  "cx.polar/product": { sim: "complex-product" },
+  "cx.locus/rotation": { sim: "complex-product", state: { zx: 0, zy: 1, wx: 3, wy: 1 } },
+  "cx.polar/de-moivre": { sim: "complex-power" },
+  "cx.polar/roots": { sim: "complex-power", state: { mode: "roots", r: 8, deg: 0, n: 3 } },
+  "cx.polar/sum-roots": { sim: "complex-power", state: { mode: "roots", r: 1, deg: 0, n: 6 } },
   "calc.derivative/definition": { sim: "secant" },
   "calc.derivative/tangent": { sim: "secant", state: { tangent: true } },
   "inf.derivative/differentiable": { sim: "secant" },

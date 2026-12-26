@@ -4,6 +4,8 @@ import { attempt, Choice, Field, Pick, Preview, Problem, useKept } from "../../d
 import { Examples, Solution } from "../../steps/ui/Solution";
 import { useFourUnits } from "../../profiles/scope";
 import { ToolPanel } from "../../ui/ToolPanel";
+import { planeWays } from "../../ways/geometry";
+import { OtherWay } from "../../ways/ui/OtherWay";
 import { SHAPES, type Shape } from "../shape";
 import { solvePlane } from "../solve";
 
@@ -33,6 +35,8 @@ export function PlanePanel({ board, onClose }: ToolProps) {
   const [target, setTarget] = useKept("plane.target", examples.line[0][2]);
   const [obtuse, setObtuse] = useKept("plane.obtuse", false);
   const { value, error } = useMemo(() => attempt(() => solvePlane({ shape, data, target, obtuse, sinesOnly: four })), [shape, data, target, obtuse, four]);
+  // the other ways need the law of cosines or the distance between points, and 4 units have only the law of sines here
+  const ways = useMemo(() => (value && !four ? planeWays({ shape, data, target, obtuse }, value) : []), [value, four]);
   const use = (d: string, t: string) => { setData(d); setTarget(t); };
   return (
     <ToolPanel
@@ -50,6 +54,7 @@ export function PlanePanel({ board, onClose }: ToolProps) {
       {error && <Problem text={error} />}
       {value && value.sketch.length > 0 && <Preview skeletons={value.sketch} />}
       {value && <Solution answer={value} board={board} />}
+      <OtherWay ways={ways} board={board} />
     </ToolPanel>
   );
 }

@@ -197,9 +197,11 @@ test("an equation of the board is solved in steps, with the explanations", async
   await panel.getByRole("button", { name: "גבול", exact: true }).click();
   await panel.getByRole("button", { name: "הצג כאן" }).click();
   await expect(panel).toContainText("צמוד");
-  await panel.getByRole("button", { name: "פתור בלופיטל" }).click();
-  await panel.getByRole("button", { name: "הצג כאן" }).click();
-  await expect(panel).toContainText("כלל לופיטל");
+  await panel.getByRole("button", { name: "דרך אחרת" }).click();
+  const other = panel.getByRole("region", { name: "דרך אחרת", exact: true });
+  await expect(other).toContainText("כאן לופיטל קצר יותר");
+  await other.getByRole("button", { name: "הצג כאן" }).click();
+  await expect(other).toContainText("גוזרים את המונה");
 });
 
 test("a matrix of the board is diagonalized, and Gram–Schmidt works on polynomials", async ({ page }) => {
@@ -461,6 +463,52 @@ test("proofs, the graph of the derivative, bodies of revolution and growth", asy
     await expect(panel).not.toContainText("לא אומת");
     await adds("הוסף את הסקיצה");
   }
+});
+
+test("letters in areas, sequences, extremum problems and space", async ({ page }) => {
+  await newLesson(page);
+  const panel = page.locator(".tool-panel");
+  const solved = async (answer: string) => {
+    await panel.getByRole("button", { name: "הצג כאן" }).first().click();
+    await expect(panel).toContainText(answer);
+    await expect(panel).not.toContainText("לא אומת");
+  };
+  await pick(page, "כלים", "משיקים ושטחים");
+  await panel.locator("select").first().selectOption("areaSplit");
+  await solved("מחצית מהשטח");
+  const before = (await kinds(page)).length;
+  await panel.getByRole("button", { name: "הוסף ציור" }).click();
+  await expect.poll(async () => (await kinds(page)).length).toBeGreaterThan(before + 5);
+
+  await pick(page, "כלים", "סדרות בצעדים");
+  await panel.locator("select").first().selectOption("letters");
+  await solved("האיבר הכללי");
+
+  await pick(page, "כלים", "בעיות קיצון");
+  await panel.getByRole("button", { name: "עם פרמטרים", exact: true }).click();
+  await solved("הנגזרת");
+
+  await pick(page, "כלים", "וקטורים ומרחב בצעדים");
+  await panel.locator("select").first().selectOption("letters");
+  await panel.getByRole("button", { name: "ישרים נחתכים" }).click();
+  await solved("בנקודת החיתוך");
+});
+
+test("another way appears beside the solution, covered, and only where there is one", async ({ page }) => {
+  await newLesson(page);
+  const panel = page.locator(".tool-panel");
+  const other = panel.getByRole("region", { name: "דרך אחרת", exact: true });
+  for (const [tool, text] of [["סדרות בצעדים", "לפי האיבר האמצעי"], ["הסתברות בצעדים", "בעזרת טבלה"], ["מרובעים ומשולשים צמודים", "עם מערכת צירים"], ["פותר משולשים", "משפט הקוסינוסים"]] as const) {
+    await pick(page, "כלים", tool);
+    await panel.getByRole("button", { name: "דרך אחרת" }).click();
+    await expect(other).toContainText(text);
+    await expect(other.locator(".lin-steps li")).toHaveCount(0);
+    await other.getByRole("button", { name: "הצג כאן" }).click();
+    await expect(other.locator(".lin-steps li").first()).toBeVisible();
+  }
+  await pick(page, "כלים", "סדרות בצעדים");
+  await panel.getByRole("button", { name: "הנדסית אינסופית" }).click();
+  await expect(panel.getByRole("button", { name: "דרך אחרת" })).toHaveCount(0);
 });
 
 test("letters in a function and in analytic geometry", async ({ page }) => {
