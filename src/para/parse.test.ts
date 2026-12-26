@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mathFragments, parseInlines, parseParagraph } from "./parse";
+import { formulaSpans, mathFragments, parseInlines, parseParagraph } from "./parse";
 
 describe("parseInlines", () => {
   it("text, math and bold", () => {
@@ -36,4 +36,12 @@ describe("parseParagraph", () => {
   it("collects the formulas", () => {
     expect(mathFragments(parseParagraph("א $a$\n- ב $b$\n$$c$$"))).toEqual(["a", "b", "c"]);
   });
+});
+
+it("the place of every formula in the source", () => {
+  const source = "# כותרת $a$\nטקסט $x^2$ ו-\\$ רגיל\n\n$$\ny=1\n$$\n- פריט $z$ $$w$$";
+  const spans = formulaSpans(source).map((x) => source.slice(x.from, x.to).trim());
+  expect(spans).toEqual(["a", "x^2", "y=1", "z", "w"]);
+  expect(spans).toEqual(mathFragments(parseParagraph(source)));
+  expect(formulaSpans("סכום $x\nועוד $y$", true)).toEqual([{ from: 14, to: 15 }]);
 });

@@ -452,6 +452,21 @@ kbd { font: 12px Rubik, "Segoe UI", sans-serif; color: var(--muted); border: 1px
   background: transparent; cursor: pointer; white-space: nowrap;
 }
 .context-bar button:hover { background: var(--raised); }
+.context-bar button:disabled { opacity: .45; cursor: default; background: transparent; }
+
+/* ---------- colouring parts of an equation ---------- */
+.parts-area { position: absolute; z-index: 5; direction: ltr; touch-action: manipulation; }
+.parts-copy { position: absolute; left: 0; top: 0; transform-origin: 0 0; opacity: 0; pointer-events: none; }
+.part-over, .part-marked { position: absolute; border-radius: 5px; pointer-events: none; }
+.part-over { background: color-mix(in srgb, var(--primary) 18%, transparent); }
+.part-marked { border: 1.5px dashed var(--primary); }
+.parts-bar { align-items: center; padding: 4px 8px; }
+.parts-bar .swatches { margin-inline-end: 6px; }
+.parts-bar .swatch { height: 22px; padding: 0; border-radius: 50%; }
+.parts-bar button.on { background: var(--primary-soft); }
+.parts-bar form { display: flex; gap: 4px; }
+.parts-bar input { width: 260px; padding: 4px 10px; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 7px; }
+.parts-hint { position: absolute; z-index: 5; margin: 0; transform: translateX(-50%); padding: 4px 12px; font-size: 13px; white-space: nowrap; color: var(--muted); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; pointer-events: none; }
 
 /* ---------- Excalidraw ---------- */
 /* our own items have their own actions: Excalidraw's colour panel and its (English) crop hint don't apply */
@@ -864,6 +879,10 @@ button.sheet-row:hover { background: var(--primary-soft); }
 .writer-page.align-center .ln.only { text-align: center; }
 .writer-page.align-left .ln.only { text-align: left; }
 .writer-page.align-right .ln.only { text-align: right; }
+.writer-page { --align: center; }
+.writer-page.align-left { --align: left; }
+.writer-page.align-right { --align: right; }
+.writer-page .ln.even { direction: ltr; text-align: left !important; }
 .writer-page .pf { display: inline-block; max-width: 100%; vertical-align: middle; white-space: normal; }
 .writer-page math-field { display: inline-block; min-width: 1.4em; max-width: 100%; padding: 1px 2px; font-size: 1em; color: inherit; background: transparent !important; filter: none; border: 1px solid transparent; border-radius: 6px; outline: none; }
 .writer-page math-field:hover { border-color: #d6d9e0; }

@@ -3,7 +3,7 @@ import type { ExcalidrawElement, ExcalidrawImageElement } from "@excalidraw/exca
 import { PIXEL_SCALE, upsertSvg } from "../board/svgElement";
 import { parsePage, type PageLook } from "../writer/source";
 import { parseParagraph } from "./parse";
-import { renderParagraph } from "./renderParagraph";
+import { renderParagraph, type ParaRenderOptions } from "./renderParagraph";
 
 export interface ParagraphValue {
   source: string;
@@ -32,8 +32,8 @@ export function isParaElement(el: ExcalidrawElement | null | undefined): el is E
 }
 
 /** The picture of a paragraph, and what its element remembers. */
-export function renderPara({ source, fontSize, color, width, page }: ParagraphValue) {
-  const rendered = renderParagraph(page ? parsePage(source) : parseParagraph(source), { fontSize, color, width, pixelScale: PIXEL_SCALE, align: page?.align });
+export function renderPara({ source, fontSize, color, width, page }: ParagraphValue, mark?: ParaRenderOptions["mark"]) {
+  const rendered = renderParagraph(page ? parsePage(source) : parseParagraph(source), { mark, fontSize, color, width, pixelScale: PIXEL_SCALE, align: page?.align, even: page !== undefined && page.even !== false });
   const data: ParaData = { kind: "para", source, fontSize, color, width, ...(page ? { page } : {}), baseWidth: rendered.width };
   return { rendered, data };
 }

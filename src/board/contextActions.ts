@@ -6,6 +6,8 @@ import { graphExpressions } from "../graph/fromLatex";
 import { engineOf, getFrozenGraph, getGraphData, thawGraph } from "../graph/graphs";
 import { holdsMatrix } from "../linalg/input";
 import { getMathData, type EquationValue } from "../math/insertEquation";
+import { colorable } from "../math/colorable";
+import { withoutColors } from "../math/parts";
 import { selectedFigure } from "../probability/materialize";
 import type { ToolId } from "../profiles/profiles";
 import { getSimData } from "../sim/simElement";
@@ -28,6 +30,7 @@ interface Handlers {
   editFigure: (groupId: string, source: FigureSource) => void;
   editGraph: (id: string) => void;
   editSim: (el: ExcalidrawElement) => void;
+  colour: (el: ExcalidrawElement) => void;
 }
 
 const canGraph = (latex: string) => {
@@ -46,7 +49,8 @@ export function contextActions(api: ExcalidrawImperativeAPI, el: ExcalidrawEleme
     ];
     const math = getMathData(el);
     if (math) {
-      const { latex, fontSize, color } = math;
+      const { fontSize, color } = math;
+      const latex = withoutColors(math.latex);
       if (canGraph(latex)) actions.push({ id: "graph", label: "הצג בגרף", icon: "graph", title: "מוסיף לגרף שעל המסך, או פותח גרף חדש", onSelect: () => on.graph(latex) });
       const solver = solverFor(latex);
       // a matrix has its own button
@@ -60,6 +64,8 @@ export function contextActions(api: ExcalidrawImperativeAPI, el: ExcalidrawEleme
         onSelect: () => on.nextLine({ latex, fontSize, color }),
       });
     }
+    if (!el.angle && colorable(el))
+      actions.push({ id: "colour", label: "צבע חלקים", icon: "marker", title: "לחיצה על איבר צובעת אותו, ואפשר להוסיף חץ עם הסבר", onSelect: () => on.colour(el) });
     actions.push({ id: "save", label: "שמור לספרייה", icon: "star", title: "שומר לשימוש בשיעורים אחרים", onSelect: () => on.save(el) });
     return actions;
   }

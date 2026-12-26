@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { MathfieldElement } from "mathlive";
 import { assetUrl } from "../assetUrl";
 import { latexToSvg } from "./latexToSvg";
+import { withoutColors } from "./parts";
 import type { EquationValue } from "./insertEquation";
 import { EXTRA_SHORTCUTS, PALETTE } from "./palette";
 import { useSlashMenu } from "../para/SlashMenu";
@@ -242,7 +243,7 @@ export function EquationEditor({
       </div>
       {error && <div className="eq-error" role="alert">{error}</div>}
       <QuickSolvePanel
-        latex={latexText}
+        latex={withoutColors(latexText)}
         getLatex={currentLatex}
         onInsert={(latex) => onSubmit({ latex, fontSize, color }, "next")}
         onUseInEditor={(latex) => {

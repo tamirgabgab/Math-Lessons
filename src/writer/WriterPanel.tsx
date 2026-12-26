@@ -17,7 +17,7 @@ const ALIGNS: { id: Align; label: string }[] = [
 const LIMIT = 40;
 
 // the last choice is kept for the next page
-let last = { fontSize: PARA_DEFAULTS.fontSize, color: PARA_DEFAULTS.color, align: "center" as Align, tab: SYMBOL_GROUPS[0].id };
+let last = { fontSize: PARA_DEFAULTS.fontSize, color: PARA_DEFAULTS.color, align: "center" as Align, even: true, tab: SYMBOL_GROUPS[0].id };
 
 interface Menu { by: "/" | "\\"; query: string; index: number; left: number; top: number; bottom: number }
 
@@ -39,7 +39,7 @@ export function WriterPanel({ initial, editingId, onSubmit, onClose }: {
   const [restored, setRestored] = useState(draft !== null);
   const start = initial?.source ?? "";
   const source = useRef(draft ?? start);
-  const [style, setStyle] = useState({ fontSize: initial?.fontSize ?? last.fontSize, color: initial?.color ?? last.color, align: initial?.page?.align ?? last.align });
+  const [style, setStyle] = useState({ fontSize: initial?.fontSize ?? last.fontSize, color: initial?.color ?? last.color, align: initial?.page?.align ?? last.align, even: initial?.page ? initial.page.even !== false : last.even });
   const [tab, setTab] = useState(last.tab);
   const [legend, setLegend] = useState(() => loadSetting("pageLegend"));
   const [own, setOwn] = useState(() => loadSetting("symbolCodes"));
@@ -50,7 +50,7 @@ export function WriterPanel({ initial, editingId, onSubmit, onClose }: {
   const submit = () => {
     source.current = field.current?.source() ?? source.current;
     if (!source.current.trim()) return setError("הדף עדיין ריק");
-    const value: ParagraphValue = { source: source.current.replace(/\s+$/, ""), fontSize: style.fontSize, color: style.color, width: initial?.width ?? PARA_DEFAULTS.width, page: { align: style.align } };
+    const value: ParagraphValue = { source: source.current.replace(/\s+$/, ""), fontSize: style.fontSize, color: style.color, width: initial?.width ?? PARA_DEFAULTS.width, page: { align: style.align, ...(style.even ? {} : { even: false }) } };
     try {
       renderPara(value); // validate before adding
     } catch (e) {
@@ -136,6 +136,8 @@ export function WriterPanel({ initial, editingId, onSubmit, onClose }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => field.current?.setEven(style.even), [style]);
+
   const noBlur = (e: React.MouseEvent) => e.preventDefault();
   const height = pageRef.current?.closest(".writer-panel")?.getBoundingClientRect().height ?? 800;
   const below = menu && height - menu.top > 260;
@@ -161,6 +163,7 @@ export function WriterPanel({ initial, editingId, onSubmit, onClose }: {
             <button key={a.id} className={a.id === style.align ? "on" : ""} aria-pressed={a.id === style.align} onMouseDown={noBlur} onClick={() => setStyle((s) => ({ ...s, align: a.id }))}>{a.label}</button>
           ))}
         </div>
+        <button className={`chip-btn ${style.even ? "on" : ""}`} aria-pressed={style.even} title="משוואות בשורות רצופות עומדות עם סימן השווה אחד מתחת לשני" onMouseDown={noBlur} onClick={() => setStyle((s) => ({ ...s, even: !s.even }))}>יישור לפי =</button>
         <button className="icon-btn" onClick={() => void close()} title="סגור (Esc)" aria-label="סגור את הדף"><Icon name="close" /></button>
       </header>
 

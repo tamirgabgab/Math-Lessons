@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import { Icon, type IconName } from "../ui/icons";
 import { getCommonBounds } from "@excalidraw/excalidraw";
@@ -16,6 +16,21 @@ export interface ContextAction {
 
 /** Room kept free at the bottom of the canvas for the pen bar and the zoom buttons. */
 const BOTTOM = 120;
+
+/** Where a bar of buttons stands next to an item, given in scene coordinates: under it when there is room, or above it. */
+export function placeBar(s: AppState, [x1, y1, x2, y2]: readonly number[], width: number, above = false): { x: number; y: number } | null {
+  const zoom = s.zoom.value;
+  const top = (y1 + s.scrollY) * zoom;
+  const bottom = (y2 + s.scrollY) * zoom;
+  if (bottom < 0 || top > s.height) return null;
+  const half = width / 2 + 8;
+  const under = bottom + 14 < s.height - BOTTOM ? bottom + 14 : null;
+  const over = top - 58 > 70 ? top - 58 : null;
+  return {
+    x: Math.min(s.width - half, Math.max(half, ((x1 + x2) / 2 + s.scrollX) * zoom)),
+    y: (above ? (over ?? under) : (under ?? over)) ?? s.height - BOTTOM,
+  };
+}
 
 /** Actions for the selected item, floating next to it (so nothing in the top bar moves). */
 export function ContextBar({
@@ -41,14 +56,10 @@ export function ContextBar({
         setTarget((t) => (t === null ? t : null));
         return;
       }
-      const zoom = s.zoom.value;
-      const [x1, y1, x2, y2] = figure ? getCommonBounds(figure.elements) : [el.x, el.y, el.x + el.width, el.y + el.height];
-      const top = (y1 + s.scrollY) * zoom;
-      const bottom = (y2 + s.scrollY) * zoom;
-      const half = (ref.current?.offsetWidth ?? 320) / 2 + 8;
-      const x = Math.min(s.width - half, Math.max(half, ((x1 + x2) / 2 + s.scrollX) * zoom));
-      const y = bottom + 14 < s.height - BOTTOM ? bottom + 14 : top - 58 > 70 ? top - 58 : s.height - BOTTOM;
-      if (bottom < 0 || top > s.height) return setTarget(null);
+      const around = figure?.elements ?? api.getSceneElements().filter((e) => s.selectedElementIds[e.id]);
+      const place = placeBar(s, around.length > 1 ? getCommonBounds(around) : [el.x, el.y, el.x + el.width, el.y + el.height], ref.current?.offsetWidth ?? 320);
+      if (!place) return setTarget(null);
+      const { x, y } = place;
       setTarget((t) => (t && t.el === el && t.x === x && t.y === y ? t : { el, x, y }));
     };
     read();

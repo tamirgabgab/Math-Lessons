@@ -4,7 +4,11 @@ import { parseParagraph, type Block } from "../para/parse";
 export type Run = { t: "text"; v: string } | { t: "math"; latex: string };
 export type Align = "center" | "left" | "right";
 /** What a paragraph that was written on the writing page remembers. */
-export interface PageLook { align: Align }
+export interface PageLook {
+  align: Align;
+  /** false: equations in lines one after the other don't meet at their relation sign. */
+  even?: boolean;
+}
 
 export function runsOf(line: string): Run[] {
   const only = /^\s*\$\$(.+)\$\$\s*$/.exec(line);

@@ -89,6 +89,27 @@ function parseText(text: string, blocks: Block[]) {
   flush();
 }
 
+/** Where every formula is in the source: what is between its dollar signs. In a page of lines a formula doesn't go on to the next line. */
+export function formulaSpans(source: string, lines = false): { from: number; to: number }[] {
+  const out: { from: number; to: number }[] = [];
+  for (let i = 0; i < source.length; i++) {
+    if (source[i] === "\\") i++;
+    else if (source[i] === "$") {
+      const mark = source[i + 1] === "$" ? 2 : 1;
+      let end = mark === 1 ? closingDollar(source, i + 1) : source.indexOf("$$", i + 2);
+      const line = source.indexOf("\n", i);
+      if (lines && line >= 0 && end > line) end = -1;
+      if (end < 0) {
+        i += mark - 1;
+        continue;
+      }
+      if (source.slice(i + mark, end).trim()) out.push({ from: i + mark, to: end });
+      i = end + mark - 1;
+    }
+  }
+  return out;
+}
+
 /** Every formula in the paragraph (used to validate it before rendering). */
 export function mathFragments(blocks: readonly Block[]): string[] {
   const of = (inlines: Inline[]) => inlines.flatMap((x) => (x.t === "math" ? [x.latex] : []));
