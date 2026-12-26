@@ -6,6 +6,7 @@ import { ComplexPanel } from "../complex/ui/ComplexPanel";
 import { ProgressionPanel } from "../progression/ui/ProgressionPanel";
 import { SpatialPanel } from "../spatial/ui/SpatialPanel";
 import { ParameterPanel } from "../parameter/ui/ParameterPanel";
+import { TangentPanel } from "../tangent/ui/TangentPanel";
 import { StudyPanel } from "../study/ui/StudyPanel";
 import { TrigPanel } from "../trig/ui/TrigPanel";
 import { InductionPanel } from "../induction/ui/InductionPanel";
@@ -53,6 +54,7 @@ const PANELS: Partial<Record<ToolId, ComponentType<ToolProps>>> = {
   steps: StepsPanel,
   study: StudyPanel,
   parameter: ParameterPanel,
+  tangent: TangentPanel,
   related: RelatedPanel,
   optimum: OptimumPanel,
   words: WordsPanel,

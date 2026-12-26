@@ -10,6 +10,7 @@ import { written } from "../steps/radical";
 import { sortRoots, type Root } from "../steps/sets";
 import { Angles, hasWave } from "../trig/angles";
 import { Solver } from "../trig/solve";
+import { exactly } from "./exactly";
 
 /** A function with its domain, for every solver of this folder. */
 export interface Fun {
@@ -29,12 +30,16 @@ export interface Fun {
 export const number = (raw: string, name: string): Root => {
   let expr: Expr;
   try {
-    expr = parseExpr(latexToGgb(raw.trim().replace(/π/g, "\\pi ").replace(/(?<![\\a-z])pi\b/g, "\\pi ")).ggb);
+    // typed by hand: ln(2), sqrt(3), 2pi
+    const s = raw.trim().replace(/π/g, "\\pi ").replace(/√\s*(\d+)/g, "\\sqrt{$1}").replace(/(?<![\\a-z])sqrt\s*\(([^()]*)\)/g, "\\sqrt{$1}").replace(/(?<![\\a-z])(pi|ln)(?![a-z])/g, "\\$1 ");
+    expr = parseExpr(latexToGgb(s).ggb);
   } catch {
     throw new NoWay(`לא הצלחתי לקרוא את ${name}`);
   }
   if (hasVariable(expr) || !Number.isFinite(evaluate(expr, {}))) throw new NoWay(`${name}: צריך להיות מספר`);
-  return { expr: written(evaluate(expr, {})).expr, value: evaluate(expr, {}) };
+  const value = evaluate(expr, {});
+  const w = written(value);
+  return { expr: w.exact ? w.expr : exactly(value, [expr]) ?? w.expr, value };
 };
 
 /** Reads f(x) = …; the ends of the range are typed apart. */
@@ -107,6 +112,8 @@ export function valueAt(f: Expr, v: string, x: Root): Root {
   const short = written(Math.abs(y) < 1e-11 ? 0 : y);
   if (short.exact) return { expr: short.expr, value: y };
   if (!x.approx) {
+    const known = exactly(y, [substitute(f, v, x.expr)]);
+    if (known) return { expr: known, value: y };
     try {
       const e = simplify(substitute(f, v, x.expr), {});
       const t = tex(e);
