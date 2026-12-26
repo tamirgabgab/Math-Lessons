@@ -78,6 +78,9 @@ import { getSimData, insertSim, installSims, SimFocus, updateSim } from "../sim/
 import { flushSims } from "../sim/store";
 import type { Skeleton } from "../probability/shapes";
 import { makeThumbnail } from "../export/snapshots";
+import { downloadDocx } from "../word/clipboard";
+import { textsOf } from "../word/fromBoard";
+import { useWordClipboard } from "../word/useWordClipboard";
 import { exportBoardPdf } from "../export/exportPdf";
 import { toggleTheme, useTheme } from "../theme/theme";
 import { askConfirm, askText, toast } from "../ui/dialogs";
@@ -697,6 +700,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     openEditorFor(el);
   };
 
+  useWordClipboard(api);
   useShortcuts(api, {
     search: () => {
       if (shownTool) setTool(null);
@@ -759,6 +763,15 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     } finally {
       setExporting(false);
     }
+  };
+
+  /** The text and the equations of all the pages. */
+  const exportWord = async () => {
+    if (!meta || !contentRef.current) return;
+    await saveNow();
+    const texts = contentRef.current.pages.flatMap((page) => textsOf(page.elements));
+    if (!texts.length) return toast("אין בשיעור טקסט או משוואות להעביר ל-Word", "error");
+    downloadDocx(texts, meta.title);
   };
 
   const saveTemplate = async () => {
@@ -846,6 +859,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           onParagraph={() => openParagraphEditor()}
           onWriter={openWriter}
           onKnowledge={toggleKnowledge}
+          onWord={() => void exportWord()}
           onPdf={() => void exportPdf()}
           onImport={() => setPdfOpen(true)}
           onTeacher={showTeacherWindow}

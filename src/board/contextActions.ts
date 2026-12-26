@@ -12,6 +12,8 @@ import { selectedFigure } from "../probability/materialize";
 import type { ToolId } from "../profiles/profiles";
 import { getSimData } from "../sim/simElement";
 import { solverFor } from "../steps/read";
+import { downloadDocx } from "../word/clipboard";
+import { textsOf } from "../word/fromBoard";
 import type { BoardActions, FigureSource } from "./boardActions";
 import { isEditable } from "./boardItems";
 import type { ContextAction } from "./ContextBar";
@@ -66,6 +68,7 @@ export function contextActions(api: ExcalidrawImperativeAPI, el: ExcalidrawEleme
     }
     if (!el.angle && colorable(el))
       actions.push({ id: "colour", label: "צבע חלקים", icon: "marker", title: "לחיצה על איבר צובעת אותו, ואפשר להוסיף חץ עם הסבר", onSelect: () => on.colour(el) });
+    actions.push({ id: "word", label: "Word", icon: "download", title: "מוריד קובץ Word עם משוואות שאפשר לערוך. להעתקה רגילה: Ctrl+C כאן ו-Ctrl+V ב-Word", onSelect: () => downloadDocx(textsOf([el]), "משוואות") });
     actions.push({ id: "save", label: "שמור לספרייה", icon: "star", title: "שומר לשימוש בשיעורים אחרים", onSelect: () => on.save(el) });
     return actions;
   }

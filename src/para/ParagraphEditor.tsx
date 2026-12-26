@@ -1,3 +1,4 @@
+import { pageFromHtml } from "../word/readHtml";
 import { useEffect, useRef, useState } from "react";
 import { svgToDataURL } from "../math/latexToSvg";
 import type { SubmitMode } from "../math/EquationEditor";
@@ -115,6 +116,12 @@ export function ParagraphEditor({
             onChange={(e) => {
               setSource(e.target.value);
               slash.refresh();
+            }}
+            onPaste={(e) => {
+              const word = pageFromHtml(e.clipboardData.getData("text/html"));
+              if (!word) return;
+              e.preventDefault();
+              document.execCommand("insertText", false, word);
             }}
             onKeyDown={(e) => {
               if (slash.onKeyDown(e)) return;

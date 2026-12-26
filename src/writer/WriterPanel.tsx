@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { PARA_DEFAULTS, renderPara, type ParagraphValue } from "../para/insertParagraph";
 import { loadSetting, saveSetting } from "../settings";
-import { askConfirm } from "../ui/dialogs";
+import { askConfirm, toast } from "../ui/dialogs";
 import { SizeAndColor } from "../ui/EditorDock";
 import { Icon } from "../ui/icons";
+import { copyForWord, downloadDocx } from "../word/clipboard";
+import type { WordText } from "../word/document";
 import { Legend } from "./Legend";
 import { PageField } from "./PageField";
 import type { Align } from "./source";
@@ -59,6 +61,12 @@ export function WriterPanel({ initial, editingId, onSubmit, onClose }: {
     last = { ...last, ...style };
     saveSetting("pageDraft", {});
     onSubmit(value);
+  };
+
+  const toWord = (run: (texts: WordText[]) => void) => {
+    const text = (field.current?.source() ?? source.current).replace(/\s+$/, "");
+    if (!text.trim()) return setError("הדף עדיין ריק");
+    run([{ source: text, color: style.color, page: { align: style.align, even: style.even } }]);
   };
 
   const close = async () => {
@@ -225,6 +233,13 @@ export function WriterPanel({ initial, editingId, onSubmit, onClose }: {
           saveSetting("pageLegend", !legend);
         }}>מקרא קיצורים</button>
         <button className="chip-btn" onMouseDown={noBlur} onClick={() => field.current?.toggle()} title="מעבר בין טקסט למשוואה">טקסט / משוואה <kbd dir="ltr">Alt+=</kbd></button>
+        <span className="seg" role="group" aria-label="Word">
+          <button onMouseDown={noBlur} title="כל הדף נכנס ללוח ההעתקה. ב-Word מדביקים עם Ctrl+V, והמשוואות נשארות משוואות" onClick={() => toWord((t) => {
+            if (copyForWord(t)) toast("הועתק. ב-Word: Ctrl+V");
+            else toast("הדפדפן לא אפשר להעתיק. אפשר להוריד את הדף כקובץ Word.", "error");
+          })}><Icon name="copy" size={15} /> העתק ל-Word</button>
+          <button onMouseDown={noBlur} title="מוריד את הדף כקובץ Word" onClick={() => toWord((t) => downloadDocx(t, "דף משוואות"))}><Icon name="download" size={15} /> קובץ Word</button>
+        </span>
         {error && <span className="eq-error" role="alert">{error}</span>}
         <span className="spacer" />
         <button className="btn primary" onClick={submit}>{editingId ? "עדכן בלוח" : "הוסף ללוח"} <kbd dir="ltr">Ctrl+Enter</kbd></button>

@@ -4,6 +4,9 @@ import { TeX } from "mathjax-full/js/input/tex.js";
 import { SVG } from "mathjax-full/js/output/svg.js";
 import { liteAdaptor } from "mathjax-full/js/adaptors/liteAdaptor.js";
 import { RegisterHTMLHandler } from "mathjax-full/js/handlers/html.js";
+import { SerializedMmlVisitor } from "mathjax-full/js/core/MmlTree/SerializedMmlVisitor.js";
+import { STATE } from "mathjax-full/js/core/MathItem.js";
+import type { MmlNode } from "mathjax-full/js/core/MmlTree/MmlNode.js";
 import { AllPackages } from "mathjax-full/js/input/tex/AllPackages.js";
 
 const adaptor = liteAdaptor();
@@ -76,6 +79,10 @@ export function latexToSvg(
 
   return { svg, width, height, verticalAlign };
 }
+
+const mathml = new SerializedMmlVisitor();
+/** The equation as MathML, for Word. */
+export const latexToMathML = (latex: string): string => mathml.visitTree(doc.convert(latex, { display: true, end: STATE.CONVERT }) as unknown as MmlNode);
 
 export function svgToDataURL(svg: string): string {
   const bytes = new TextEncoder().encode(withFonts(svg));

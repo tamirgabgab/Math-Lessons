@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { MathfieldElement } from "mathlive";
 import { assetUrl } from "../assetUrl";
 import { latexToSvg } from "./latexToSvg";
+import { onlyMath, pageFromHtml } from "../word/readHtml";
 import { withoutColors } from "./parts";
 import type { EquationValue } from "./insertEquation";
 import { EXTRA_SHORTCUTS, PALETTE } from "./palette";
@@ -206,7 +207,14 @@ export function EquationEditor({
           </span>
         )}
       </div>
-      <div className={`editor-row ${codeOpen ? "with-code" : ""}`}>
+      <div onPasteCapture={(e) => {
+        // an equation from Word. The other lines of what was copied belong in a page
+        const latex = pageFromHtml(e.clipboardData.getData("text/html"))?.split("\n").map(onlyMath).find(Boolean);
+        if (!latex) return;
+        e.preventDefault();
+        e.stopPropagation();
+        insert(latex);
+      }} className={`editor-row ${codeOpen ? "with-code" : ""}`}>
         <div dir="ltr" className="eq-field-wrap">
           <math-field ref={mfRef} math-virtual-keyboard-policy="manual" style={{ fontSize: 26, color }} />
         </div>

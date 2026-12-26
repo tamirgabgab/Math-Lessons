@@ -1,5 +1,7 @@
 import { MathfieldElement } from "mathlive";
 import { assetUrl } from "../assetUrl";
+import { fillClipboard } from "../word/clipboard";
+import { pageFromHtml } from "../word/readHtml";
 import { evenLines, startOf } from "./even";
 import { directionOf, lineOf, runsOf, type Run } from "./source";
 import { latinOf, slashIsFraction, TYPED } from "./symbols";
@@ -65,15 +67,26 @@ export class PageField {
       const line = this.lineAt(e.target as Node);
       if (!this.fieldAt(e.target) && line?.classList.contains("only") && getSelection()?.isCollapsed) this.enterLine(line);
     });
-    listen("copy", (e) => this.copy(e));
+    listen("copy", (e) => this.copy(e) || this.copyInside(e), true);
     listen("cut", (e) => {
       if (this.copy(e)) document.execCommand("delete");
-    });
+      else if (this.copyInside(e)) this.fieldAt(e.target)?.firstChild.executeCommand("deleteBackward");
+    }, true);
     listen("paste", (e) => {
-      if (this.fieldAt(e.target)) return;
+      const word = pageFromHtml(e.clipboardData?.getData("text/html") ?? "");
+      const field = this.fieldAt(e.target);
+      if (field) {
+        // MathLive reads the text by itself, but not Word's equations
+        const latex = word && runsOf(word.split("\n")[0]).find((x) => x.t === "math");
+        if (!latex) return;
+        e.preventDefault();
+        e.stopPropagation();
+        field.firstChild.insert((latex as { latex: string }).latex, { format: "latex" });
+        return this.changed();
+      }
       e.preventDefault();
-      this.paste(e.clipboardData?.getData("text/plain") ?? "");
-    });
+      this.paste(word ?? e.clipboardData?.getData("text/plain") ?? "");
+    }, true);
     listen("drop", (e) => e.preventDefault());
     const remember = () => {
       const r = this.caret();
@@ -614,7 +627,18 @@ export class PageField {
       })),
     ).join("\n");
     e.preventDefault();
-    e.clipboardData?.setData("text/plain", text);
+    fillClipboard(e.clipboardData, [{ source: text, page: { align: "center", even: this.even } }]);
+    return true;
+  }
+
+  /** What is selected inside an equation. */
+  private copyInside(e: ClipboardEvent): boolean {
+    const mf = this.fieldAt(e.target)?.firstChild;
+    const latex = mf && !mf.selectionIsCollapsed ? mf.getValue(mf.selection, "latex-expanded").trim() : "";
+    if (!latex) return false;
+    e.preventDefault();
+    e.stopPropagation();
+    fillClipboard(e.clipboardData, [{ source: `$$${latex}$$`, page: { align: "center" } }], `$${latex}$`);
     return true;
   }
 
