@@ -7,6 +7,8 @@ import { ProgressionPanel } from "../progression/ui/ProgressionPanel";
 import { SpatialPanel } from "../spatial/ui/SpatialPanel";
 import { ParameterPanel } from "../parameter/ui/ParameterPanel";
 import { TangentPanel } from "../tangent/ui/TangentPanel";
+import { PrimePanel } from "../fprime/ui/PrimePanel";
+import { RevolvePanel } from "../revolve/ui/RevolvePanel";
 import { ChancePanel } from "../chance/ui/ChancePanel";
 import { PlanePanel } from "../plane/ui/PlanePanel";
 import { ProofsPanel } from "../proofs/ui/ProofsPanel";
@@ -62,6 +64,8 @@ const PANELS: Partial<Record<ToolId, ComponentType<ToolProps>>> = {
   study: StudyPanel,
   parameter: ParameterPanel,
   tangent: TangentPanel,
+  fprime: PrimePanel,
+  revolve: RevolvePanel,
   chance: ChancePanel,
   plane: PlanePanel,
   related: RelatedPanel,

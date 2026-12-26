@@ -8,6 +8,8 @@ export const TOOLS: Partial<Record<ToolId, { title: string; description: string;
   study: { title: "חקירת פונקציה בצעדים", description: "תחום, אסימפטוטות, קיצון, פיתול, סקיצה ומספר הפתרונות, כמו במחברת", icon: "function" },
   parameter: { title: "חקירת פרמטר", description: "משוואה או אי־שוויון עם m: מתי יש פתרון, כמה, ומה סימן השורשים", icon: "list" },
   tangent: { title: "משיקים ושטחים", description: "משיק בנקודה, בשיפוע נתון ומנקודה חיצונית, ושטח בין גרפים, עם ציור", icon: "graph" },
+  fprime: { title: "גרף הנגזרת והקשר ל-f", description: "מהגרף של f′ לתכונות של f, שטחים וערכים, והזזה ומתיחה של גרף", icon: "graph" },
+  revolve: { title: "גופי סיבוב", description: "נפח הגוף שנוצר בסיבוב סביב ציר x, של גרף אחד או בין שניים, עם ציור", icon: "cube" },
   chance: { title: "הסתברות בצעדים", description: "עץ ובייס, הוצאות חוזרות, טבלה והתפלגות בינומית, עם כל הדרך", icon: "tree" },
   plane: { title: "מרובעים ומשולשים צמודים", description: "אלכסון, חוצה זווית, תיכון וגובה: משפט הסינוסים והקוסינוסים בצעדים", icon: "shapes" },
   related: { title: "פונקציות קשורות", description: "הנגזרת, ‎1/f, ערך מוחלט ועוד, עם כללי המעבר", icon: "graph" },
@@ -67,7 +69,7 @@ export const TOOLS: Partial<Record<ToolId, { title: string; description: string;
 /** All the tools by subject. The graph has its own button. */
 export const TOOL_GROUPS: { title: string; tools: ToolId[] }[] = [
   { title: "המחשה", tools: ["sims", "dynamic", "graphs"] },
-  { title: "פונקציות וסדרות", tools: ["steps", "parameter", "study", "tangent", "investigate", "related", "optimum", "words", "progression", "sequence", "induction", "growth"] },
+  { title: "פונקציות וסדרות", tools: ["steps", "parameter", "study", "fprime", "tangent", "revolve", "investigate", "related", "optimum", "words", "progression", "sequence", "induction", "growth"] },
   { title: "חדו״א 1", tools: ["series", "epsilon", "taylor", "integral", "riemann"] },
   { title: "חדו״א 2", tools: ["surface", "double", "fields"] },
   { title: "משוואות דיפרנציאליות", tools: ["ode", "laplace", "systems"] },
