@@ -1,8 +1,12 @@
 import { angleMark, centroid, polygon, rightAngle, seg, sideLabel, vertexLabel, type P } from "../draw/figures";
 import { nice, readNumber } from "../draw/nice";
 import { circle, COLORS, text, type Skeleton } from "../probability/shapes";
-import { Notes, NoWay, type Solved } from "../steps/common";
+import { hasVariable } from "../analysis/poly";
+import { evaluate } from "../investigate/expr";
+import { Notes, NoWay, tex, type Solved } from "../steps/common";
 import type { Step } from "../linalg/answers";
+import { linksOf } from "./links";
+import { findLetter, letterIs, readLetter, type Numbers } from "./letter";
 import { angle, inner, nameOf, points, quadrilateral, radius, readData, readKey, side, triangles, type Given, type Key, type Shape } from "./shape";
 
 export interface PlaneAsk {
@@ -25,6 +29,8 @@ export interface Plane extends Solved {
   /** The points that were measured (y goes down), and everything that was calculated on the way. */
   at: Record<string, P> | null;
   used: Key[];
+  /** The data had an unknown, and these are the numbers in its place. */
+  numbers?: string;
 }
 interface Fact { v: number; steps: Step[]; from: Key[] }
 interface Found extends Fact { key: Key; /** The other angle with the same sine. */ other?: number }
@@ -39,20 +45,77 @@ const settle = (v: number) => (Math.abs(v - Math.round(v * 100) / 100) < 1e-9 ? 
 
 export function solvePlane(ask: PlaneAsk): Plane {
   const { shape } = ask;
-  const { givens, unit } = readData(ask.data, shape, readNumber);
-  const targets = ask.target.split(/[,;]/).map((s) => s.trim()).filter(Boolean).map((s) => readKey(s, shape));
+  let error: unknown;
+  try {
+    const { givens, unit } = readData(ask.data, shape, readNumber);
+    return solveNumbers(ask, givens, unit, targetsOf(ask, givens));
+  } catch (e) {
+    if (!(e instanceof NoWay)) throw e;
+    error = e;
+  }
+  // x, x + 2, AB + BC = 17
+  const data = readLetter(ask.data, shape);
+  if (!data) throw error;
+  const names = ask.target.split(/[,;]/).map((s) => s.trim()).filter(Boolean);
+  const wanted = names.filter((s) => s !== data.v);
+  const fixed: Given[] = [...data.known].flatMap(([key, e]) => (hasVariable(e) ? [] : [{ key, value: evaluate(e, {}) }]));
+  const targets = wanted.length ? targetsOf({ ...ask, target: wanted.join(",") }, fixed) : [];
+  if (!names.length) throw new NoWay(`צריך לכתוב מה מחפשים, למשל ${data.v} או S`);
+  const attemptWith = (givens: Given[]) => { try { return solveNumbers(ask, givens, "", targets.filter((t) => !givens.some((g) => g.key === t))); } catch (e) { if (e instanceof NoWay) return null; throw e; } };
+  const possible = (givens: Given[]) => { const p = attemptWith(givens); return !!p && (p.verified || !p.at); };
+  const found = findLetter(data, shape, explored(ask, fixed), !!ask.sinesOnly, possible);
+  if (!found.options.length) throw new NoWay(`אין צורה כזאת עם ${data.v}=${data.value}`);
+  const [first, ...others] = found.options;
+  const given = Number.isNaN(first.value) ? new Map<Key, string>() : new Map([...data.known].map(([k, e]) => [k, tex(e)]));
+  const main = solveNumbers(ask, first.givens, "", targets.filter((t) => !data.known.has(t)), given);
+  const L = (k: Key, v: number) => `${nameOf(k)}${nice(v).exact || k[0] === "a" ? "=" : "\\approx "}${k[0] === "a" ? `${Number(v.toFixed(2))}^{\\circ}` : nice(v).latex}`;
+  const notes = new Notes();
+  notes.steps.push(...found.steps);
+  if (others.length) notes.tell(`יש **${found.options.length === 2 ? "שתי" : found.options.length}** צורות שמתאימות: ${found.options.map((o) => `$${letterIs(data.v, o.latex)}$`).join(", ")}. כאן ממשיכים עם הראשונה. כדי לפתור את השנייה מוסיפים לנתונים ${data.v}=${Number(others[0].value.toFixed(4))}.`);
+  const lengths = first.givens.filter((g) => hasVariable(data.known.get(g.key)!)).map((g) => L(g.key, g.value));
+  if (lengths.length && !Number.isNaN(first.value)) notes.aside("מציבים את הנעלם", lengths.join(",\\quad "));
+  const known = targets.filter((t) => data.known.has(t)).map((t) => L(t, first.givens.find((g) => g.key === t)!.value));
+  const x = names.includes(data.v) ? found.options.map((o) => letterIs(data.v, o.latex)) : [];
+  const answer = [...x, ...known, ...(main.answer ? [main.answer] : [])].join(",\\quad ");
+  const what = [...(names.includes(data.v) ? [`$${data.v}$`] : []), ...targets.map(whatIs)].join(" ואת ");
+  return {
+    ...main, question: `${INTRO[shape]}.\nנתון: ${data.shown.map((s) => `$${s}$`).join(", ")}.\nמצא את ${what}.`,
+    steps: [...notes.steps, ...main.steps.filter((s) => s.why !== "התשובה"), { why: "התשובה", latex: answer }], answer,
+    numbers: first.givens.map((g) => `${g.key.slice(2)}=${g.value}`).join(", "),
+  };
+}
+
+function targetsOf(ask: PlaneAsk, givens: readonly Given[]): Key[] {
+  const targets = ask.target.split(/[,;]/).map((s) => s.trim()).filter(Boolean).map((s) => readKey(s, ask.shape));
   if (!targets.length) throw new NoWay("צריך לכתוב מה מחפשים, למשל AD או ACB");
   const fresh = targets.filter((t) => !givens.some((g) => g.key === t));
   if (!fresh.length) throw new NoWay("מה שמחפשים כבר נתון");
+  return fresh;
+}
+/** Everything that the numbers alone give. */
+function explored(ask: PlaneAsk, givens: Given[]): Numbers {
+  const e = new Engine(ask.shape, givens, "", ask.obtuse, ask.sinesOnly);
+  e.explore();
+  return e.known;
+}
+const whatIs = (t: Key) => (t[0] === "S" ? `השטח $${nameOf(t)}$` : t[0] === "R" ? "רדיוס המעגל החוסם $R$" : `$${nameOf(t)}$`);
+const INTRO: Record<Shape, string> = {
+  triangle: "במשולש $ABC$", line: "במשולש $ABC$ הנקודה $D$ נמצאת על הצלע $BC$", bisector: "במשולש $ABC$ הקטע $AD$ חוצה את הזווית $A$ ($D$ על $BC$)", median: "במשולש $ABC$ הקטע $AD$ הוא תיכון לצלע $BC$", altitude: "במשולש $ABC$ הקטע $AD$ הוא גובה לצלע $BC$",
+  quad: "נתון המרובע $ABCD$", cyclic: "המרובע $ABCD$ חסום במעגל", parallelogram: "נתונה המקבילית $ABCD$", trapezoid: "נתון הטרפז $ABCD$ ($AB\\parallel CD$)", isosceles: "נתון טרפז שווה שוקיים $ABCD$ ($AB\\parallel CD$, $AD=BC$)",
+};
+
+function solveNumbers(ask: PlaneAsk, givens: Given[], unit: string, fresh: Key[], labels: ReadonlyMap<Key, string> = new Map()): Plane {
+  const { shape } = ask;
   const attempt = (obtuse: boolean) => {
     try {
       const e = new Engine(shape, givens, unit, obtuse, ask.sinesOnly, ask.without);
       e.run(fresh);
-      const at = e.place();
-      return { e, at, ok: at !== null && e.fits(at, givens), error: null };
+      const own = e.place();
+      const at = own ?? anyShape(ask, givens, unit, obtuse, fresh, e);
+      return { e, at, ok: at !== null && e.fits(at, givens), error: null, loose: !own && !!at };
     } catch (error) {
       if (!(error instanceof NoWay)) throw error;
-      return { e: null, at: null, ok: false, error };
+      return { e: null, at: null, ok: false, error, loose: false };
     }
   };
   const tries = [attempt(ask.obtuse), attempt(!ask.obtuse)];
@@ -64,25 +127,33 @@ export function solvePlane(ask: PlaneAsk): Plane {
   const two = ambiguous && tries[0].ok && tries[1].ok && fresh.some((t) => !near(tries[0].e!.known.get(t)!.v, tries[1].e!.known.get(t)!.v));
 
   const L = (k: Key, v: number) => (k[0] === "a" ? e.D(v) : e.N(v));
-  const what = fresh.map((t) => (t[0] === "S" ? `השטח $${nameOf(t)}$` : t[0] === "R" ? "רדיוס המעגל החוסם $R$" : `$${nameOf(t)}$`)).join(" ואת ");
-  const intro: Record<Shape, string> = {
-    triangle: "במשולש $ABC$", line: "במשולש $ABC$ הנקודה $D$ נמצאת על הצלע $BC$", bisector: "במשולש $ABC$ הקטע $AD$ חוצה את הזווית $A$ ($D$ על $BC$)", median: "במשולש $ABC$ הקטע $AD$ הוא תיכון לצלע $BC$", altitude: "במשולש $ABC$ הקטע $AD$ הוא גובה לצלע $BC$",
-    quad: "במרובע $ABCD$ העבירו את האלכסון $AC$", cyclic: "המרובע $ABCD$ חסום במעגל", parallelogram: "במקבילית $ABCD$ העבירו את האלכסון $AC$", trapezoid: "בטרפז $ABCD$ ($AB\\parallel CD$) העבירו את האלכסון $AC$", isosceles: "בטרפז שווה שוקיים $ABCD$ ($AB\\parallel CD$, $AD=BC$) העבירו את האלכסון $AC$",
-  };
-  const question = `${intro[shape]}.\nנתון: ${givens.map((g) => `$${nameOf(g.key)}=${L(g.key, g.value)}$`).join(", ")}.\nמצא את ${what}.`;
+  const what = fresh.map(whatIs).join(" ואת ");
+  const question = `${INTRO[shape]}.\nנתון: ${givens.map((g) => `$${nameOf(g.key)}${g.key[0] === "S" ? e.eqOf(g.key, g.value).replace(/\\approx.*$/, "") : `=${L(g.key, g.value)}`}$`).join(", ")}.\nמצא את ${what}.`;
   const notes = new Notes();
   if (two) notes.tell(`לנתונים האלה מתאימות **שתי** צורות: עם זווית חדה ועם זווית קהה. כאן פותרים את המקרה ה${ask.obtuse ? "קהה" : "חד"}, ואת השני אפשר לבחור בכלי.`);
   const way = e.way(fresh);
   notes.steps.push(...way.steps);
   const answer = fresh.map((t) => `${nameOf(t)}${e.eq(t)}`).join(",\\quad ");
-  notes.aside("התשובה", answer);
+  if (fresh.length) notes.aside("התשובה", answer);
   const measured = at ? fresh.every((t) => near(e.measure(at, t), e.known.get(t)!.v, 1e-5)) : false;
   return {
     question, steps: notes.steps, answer, two, at, used: way.used,
     verified: best.ok && measured,
-    note: fresh.some((t) => !e.exact(t)) ? "המספרים מעוגלים בתצוגה בלבד. החישוב נמשך עם הערך המלא." : undefined,
-    sketch: at ? draw(shape, at, givens, fresh, e) : [],
+    note: best.loose ? "הנתונים מספיקים לתשובה, אבל לא קובעים את כל הצורה. הציור הוא דוגמה אחת שמתאימה." : fresh.some((t) => !e.exact(t)) ? "המספרים מעוגלים בתצוגה בלבד. החישוב נמשך עם הערך המלא." : undefined,
+    sketch: at ? draw(shape, at, givens, fresh, e, labels) : [],
   };
+}
+
+/** The answer is known and the shape isn't: BC from an area and a height. One of the shapes that fit, to draw and to measure on. */
+function anyShape(ask: PlaneAsk, givens: Given[], unit: string, obtuse: boolean, fresh: Key[], known: Engine) {
+  for (const key of ["a:ABC", "a:BAC", "a:ACD", "a:CAD", "a:BAD", "s:AB"] as Key[]) for (const value of key[0] === "s" ? [10] : [60, 45, 75, 32, 105]) {
+    if (known.known.has(key)) continue;
+    const e = new Engine(ask.shape, [...givens, { key, value }], unit, obtuse);
+    try { e.run(fresh); } catch (error) { if (error instanceof NoWay) continue; throw error; }
+    const at = e.place();
+    if (at && e.fits(at, [...givens, { key, value }])) return at;
+  }
+  return null;
 }
 
 /** The law on one line and the result under it: together they are too wide for the panel. */
@@ -92,7 +163,7 @@ function twoLines(step: Step): Step {
 }
 
 class Engine {
-  known = new Map<Key, Fact>();
+  readonly known = new Map<Key, Fact>();
   /** An angle was chosen from two. */
   doubt = false;
   constructor(private shape: Shape, givens: Given[], private unit: string, private obtuse: boolean, private sinesOnly = false, private without?: PlaneAsk["without"]) {
@@ -116,19 +187,20 @@ class Engine {
     const size = n.exact && /sqrt/.test(n.latex) ? `\\approx ${Number(v.toFixed(3))}${this.unit}${k[0] === "S" && this.unit ? "^2" : ""}` : "";
     return `${n.exact ? "=" : "\\approx "}${s}${size}`;
   }
+  areaOf = (v: number) => `${nice(v).latex}${this.unit ? `${this.unit}^2` : ""}`;
   eq = (k: Key) => this.eqOf(k, this.known.get(k)!.v);
   private v = (k: Key) => this.known.get(k)?.v;
 
   // ---------- finding ----------
 
-  run(targets: readonly Key[]) {
+  run(targets: readonly Key[], all_ = false) {
     for (let round = 0; round < 24; round++) {
-      const done = targets.every((t) => this.known.has(t)) && this.place() !== null;
+      const done = !all_ && targets.every((t) => this.known.has(t)) && this.place() !== null;
       if (done) return;
       const all = this.candidates().filter((c) => !this.without?.(c.key, c.steps.map((s) => s.why ?? "").join()) && (!this.sinesOnly || !c.steps.some((s) => /קוסינוס/.test(`${s.why ?? ""}${s.text ?? ""}`))));
       const sure = all.filter((c) => c.other === undefined);
       const doubtful = all.filter((c) => c.other !== undefined);
-      const next = sure.length ? sure : doubtful.slice(0, 1);
+      const next = sure.length || all_ ? sure : doubtful.slice(0, 1);
       if (!next.length) break;
       if (!sure.length) this.doubt = true;
       for (const c of next) {
@@ -138,6 +210,11 @@ class Engine {
       }
     }
     if (!targets.every((t) => this.known.has(t))) throw new NoWay(this.sinesOnly ? "הנתונים לא מספיקים, או שצריך כאן את משפט הקוסינוסים, שלא נמצא בתוכנית של 4 יחידות" : "הנתונים לא מספיקים, או שצריך כאן דרך שהכלי לא מכיר. אפשר להוסיף נתון");
+  }
+
+  /** Finds all that it can, and doesn't mind when the shape isn't determined. */
+  explore() {
+    try { this.run([], true); } catch (error) { if (!(error instanceof NoWay)) throw error; }
   }
 
   private candidates(): Found[] {
@@ -161,13 +238,27 @@ class Engine {
     };
 
     // ---------- the shape ----------
+    const links = linksOf(shape);
+    links.equal.forEach(([a, b, why]) => equal(a, b, why));
+    for (const [half, whole, why] of links.halves) {
+      if (V(whole) !== undefined) add(half, V(whole)! / 2, [whole], [{ why, latex: `${nameOf(half)}=\\frac{${W(whole)}}{2}${this.eqOf(half, V(whole)! / 2)}` }]);
+      if (V(half) !== undefined) add(whole, V(half)! * 2, [half], [{ why, latex: `${nameOf(whole)}=2\\cdot ${W(half)}${this.eqOf(whole, V(half)! * 2)}` }]);
+    }
     if (inner(shape)) {
-      sum(A("A", "D", "B"), A("A", "D", "C"), 180, "זוויות צמודות");
+      // the same height from A, so the areas are like the bases
+      const [bd, dc, whole] = [side("B", "D"), side("C", "D"), side("B", "C")];
+      const why = "לשני המשולשים אותו גובה מ-$A$, ולכן יחס השטחים הוא יחס הבסיסים";
+      const [s1, s2, x1, x2, x] = [V("S:ABD"), V("S:ACD"), V(bd), V(dc), V(whole)];
+      if (s1 !== undefined && s2 !== undefined) {
+        const ratio = (v: number, end: string) => [{ why, latex: `\\frac{BD}{DC}=\\frac{S_{ABD}}{S_{ACD}}=\\frac{${this.areaOf(s1)}}{${this.areaOf(s2)}}\\ \\Rightarrow\\ ${end}${this.eqOf(bd, v)}` }];
+        if (x !== undefined) add(bd, (x * s1) / (s1 + s2), ["S:ABD", "S:ACD", whole], ratio((x * s1) / (s1 + s2), `BD=${W(whole)}\\cdot\\frac{${this.areaOf(s1)}}{${this.areaOf(s1)}+${this.areaOf(s2)}}`));
+        if (x1 !== undefined) add(dc, (x1 * s2) / s1, ["S:ABD", "S:ACD", bd], ratio((x1 * s2) / s1, `DC=\\frac{${W(bd)}\\cdot ${this.areaOf(s2)}}{${this.areaOf(s1)}}`));
+        if (x2 !== undefined) add(bd, (x2 * s1) / s2, ["S:ABD", "S:ACD", dc], ratio((x2 * s1) / s2, `BD=\\frac{${W(dc)}\\cdot ${this.areaOf(s1)}}{${this.areaOf(s2)}}`));
+      }
+      if (x1 !== undefined && x2 !== undefined) for (const [p, q, y1, y2, known] of [["S:ABD", "S:ACD", x1, x2, s1], ["S:ACD", "S:ABD", x2, x1, s2]] as [Key, Key, number, number, number | undefined][]) {
+        if (known !== undefined) add(q, (known * y2) / y1, [p, bd, dc], [{ why, latex: `\\frac{${nameOf(q)}}{${nameOf(p)}}=\\frac{${this.N(y2)}}{${this.N(y1)}}\\ \\Rightarrow\\ ${nameOf(q)}=${this.areaOf(known)}\\cdot\\frac{${this.N(y2)}}{${this.N(y1)}}${this.eqOf(q, (known * y2) / y1)}` }]);
+      }
       if (shape === "bisector") {
-        equal(A("B", "A", "D"), A("C", "A", "D"), "חוצה זווית מחלק אותה לשתי זוויות שוות");
-        const [whole, half] = [A("B", "A", "C"), A("B", "A", "D")];
-        if (V(whole) !== undefined) add(half, V(whole)! / 2, [whole], [{ why: "חוצה זווית", latex: `${nameOf(half)}=\\frac{${W(whole)}}{2}${this.eqOf(half, V(whole)! / 2)}` }]);
-        if (V(half) !== undefined) add(whole, V(half)! * 2, [half], [{ why: "חוצה זווית", latex: `${nameOf(whole)}=2\\cdot ${W(half)}${this.eqOf(whole, V(half)! * 2)}` }]);
         const [ab, ac, bd, dc, bc] = [side("A", "B"), side("A", "C"), side("B", "D"), side("C", "D"), side("B", "C")];
         // BD : DC = AB : AC
         const theorem = "משפט חוצה הזווית: $\\frac{BD}{DC}=\\frac{AB}{AC}$";
@@ -179,10 +270,7 @@ class Engine {
         }
       }
       if (shape === "median") {
-        const [bd, dc, bc, ab, ac, ad] = [side("B", "D"), side("C", "D"), side("B", "C"), side("A", "B"), side("A", "C"), side("A", "D")];
-        equal(bd, dc, "$D$ היא אמצע $BC$");
-        if (V(bc) !== undefined) add(bd, V(bc)! / 2, [bc], [{ why: "$D$ היא אמצע $BC$", latex: `BD=DC=\\frac{${W(bc)}}{2}${this.eqOf(bd, V(bc)! / 2)}` }]);
-        if (V(bd) !== undefined) add(bc, V(bd)! * 2, [bd], [{ why: "$D$ היא אמצע $BC$", latex: `BC=2\\cdot ${W(bd)}${this.eqOf(bc, V(bd)! * 2)}` }]);
+        const [bd, bc, ab, ac, ad] = [side("B", "D"), side("B", "C"), side("A", "B"), side("A", "C"), side("A", "D")];
         // the law of cosines in both triangles, and cos(180° − α) = −cos α
         const [b, c, d, x] = [V(ab), V(ac), V(ad), V(bd)];
         const lines = (last: string): Step[] => [
@@ -203,17 +291,18 @@ class Engine {
         }
       }
       if (shape === "altitude") for (const q of ["B", "C"]) add(A("A", "D", q), 90, [], [{ why: "$AD$ גובה", latex: `${nameOf(A("A", "D", q))}=90^{\\circ}` }]);
-      sum(A("B", "A", "D"), A("C", "A", "D"), A("B", "A", "C"), "הזווית כולה היא סכום החלקים");
-      sum(side("B", "D"), side("C", "D"), side("B", "C"), "הצלע כולה היא סכום החלקים");
+      if (shape === "altitude") {
+        const [S, x, y] = ["S:ABC", side("B", "C"), side("A", "D")];
+        const why = "שטח המשולש: חצי מכפלת הצלע בגובה";
+        const [s0, x0, y0] = [S, x, y].map(V);
+        if (x0 !== undefined && y0 !== undefined) add(S, (x0 * y0) / 2, [x, y], [{ why, latex: `S_{ABC}=\\frac{${W(x)}\\cdot ${W(y)}}{2}${this.eqOf(S, (x0 * y0) / 2)}` }]);
+        for (const [p, q, q0] of [[x, y, y0], [y, x, x0]] as [Key, Key, number | undefined][]) if (s0 !== undefined && q0 !== undefined) add(p, (2 * s0) / q0, [S, q], [{ why, latex: `${nameOf(p)}=\\frac{2S}{${nameOf(q)}}=\\frac{2\\cdot ${this.areaOf(s0)}}{${W(q)}}${this.eqOf(p, (2 * s0) / q0)}` }]);
+      }
     }
     if (quadrilateral(shape)) {
       const [ab, bc, cd, ad, ac] = [side("A", "B"), side("B", "C"), side("C", "D"), side("A", "D"), side("A", "C")];
-      const [B, Dd, wholeA, wholeC] = [A("A", "B", "C"), A("A", "D", "C"), A("B", "A", "D"), A("B", "C", "D")];
-      const [bac, cad, acb, acd] = [A("B", "A", "C"), A("C", "A", "D"), A("A", "C", "B"), A("A", "C", "D")];
+      const [B, Dd, wholeA] = [A("A", "B", "C"), A("A", "D", "C"), A("B", "A", "D")];
       if (shape === "cyclic" || shape === "isosceles") {
-        const why = shape === "cyclic" ? "במרובע חסום סכום זוויות נגדיות הוא $180^{\\circ}$" : "בטרפז שווה שוקיים סכום זוויות נגדיות הוא $180^{\\circ}$";
-        sum(B, Dd, 180, why);
-        sum(wholeA, wholeC, 180, why);
         // the four sides: one equation for the diagonal, from the two triangles
         const [p, q, r, s] = [ab, bc, cd, ad].map(V);
         if (p && q && r && s && V(ac) === undefined && V(B) === undefined && V(Dd) === undefined) {
@@ -228,25 +317,69 @@ class Engine {
         }
       }
       if (shape === "parallelogram") {
-        equal(ab, cd, "במקבילית הצלעות הנגדיות שוות");
-        equal(bc, ad, "במקבילית הצלעות הנגדיות שוות");
-        equal(B, Dd, "במקבילית הזוויות הנגדיות שוות");
-        equal(bac, acd, "זוויות מתחלפות בין מקבילים");
-        equal(acb, cad, "זוויות מתחלפות בין מקבילים");
-        sum(B, wholeA, 180, "זוויות סמוכות במקבילית משלימות ל-$180^{\\circ}$");
+        // the law of cosines in ABC and in ABD, where the cosines cancel
+        const [d1, d2] = [side("A", "C"), side("B", "D")];
+        const free = [d1, d2, ab, bc].filter((k) => V(k) === undefined);
+        if (free.length === 1 && [B, wholeA].every((k) => V(k) === undefined)) {
+          const x = free[0];
+          const q = (k: Key) => V(k)! ** 2;
+          const v2 = x === d1 ? 2 * q(ab) + 2 * q(bc) - q(d2) : x === d2 ? 2 * q(ab) + 2 * q(bc) - q(d1) : (q(d1) + q(d2)) / 2 - q(x === ab ? bc : ab);
+          if (v2 <= 0) throw new NoWay("אין מקבילית עם האורכים האלה");
+          const w = (k: Key) => (k === x ? `${nameOf(k)}^2` : this.sq(V(k)!));
+          add(x, Math.sqrt(v2), [d1, d2, ab, bc].filter((k) => k !== x), [
+            { why: "משפט הקוסינוסים במשולשים $ABC$ ו-$ABD$. הזוויות $A$ ו-$B$ משלימות ל-$180^{\\circ}$, ולכן בחיבור הקוסינוס מצטמצם", latex: "AC^2+BD^2=2AB^2+2BC^2" },
+            { why: "מציבים", latex: `${w(d1)}+${w(d2)}=2\\cdot ${w(ab)}+2\\cdot ${w(bc)}\\ \\Rightarrow\\ ${nameOf(x)}${this.eqOf(x, Math.sqrt(v2))}` },
+          ]);
+        }
       }
       if (shape === "trapezoid" || shape === "isosceles") {
-        equal(bac, acd, "זוויות מתחלפות בין המקבילים $AB$ ו-$CD$");
-        sum(wholeA, Dd, 180, "זוויות חד־צדדיות בין המקבילים משלימות ל-$180^{\\circ}$");
-        sum(B, wholeC, 180, "זוויות חד־צדדיות בין המקבילים משלימות ל-$180^{\\circ}$");
+        const [p, r] = [V(ab), V(cd)];
+        const gap = p !== undefined && r !== undefined ? Math.abs(p - r) : 0;
+        const [long, short] = p !== undefined && r !== undefined && p > r ? [ab, cd] : [cd, ab];
+        // the legs and the difference of the bases are the sides of a triangle
+        if (gap > 1e-9 && V(ad) !== undefined && V(bc) !== undefined && [B, Dd, wholeA].every((k) => V(k) === undefined)) {
+          const [x, y] = [V(ad)!, V(bc)!];
+          const [corner, line] = long === ab ? [wholeA, ["C", "DA", "AB", "BC"]] : [Dd, ["B", "AD", "CD", "BC"]];
+          const q = (gap * gap + x * x - y * y) / (2 * gap * x);
+          if (Math.abs(q) >= 1) throw new NoWay("אין טרפז עם הצלעות האלה");
+          const g = deg(Math.acos(q));
+          add(corner, g, [ab, bc, cd, ad], [
+            { text: `אין משולש אחד עם שלושה נתונים. לכן מעבירים מ-$${line[0]}$ ישר מקביל ל-$${line[1]}$, שפוגש את $${line[2]}$ בנקודה $E$. נוצרת מקבילית, ולכן במשולש $${line[0]}E${long === ab ? "B" : "C"}$ הצלעות הן שתי השוקיים וההפרש בין הבסיסים.` },
+            { why: "ההפרש בין הבסיסים", latex: `${nameOf(long)}-${nameOf(short)}=${W(long)}-${W(short)}=${this.N(gap)}` },
+            { why: `משפט הקוסינוסים במשולש הזה. הזווית ליד $E$ שווה ל-$${nameOf(corner)}$ (זוויות מתאימות)`, latex: `\\cos ${nameOf(corner)}=\\frac{${this.sq(gap)}+${this.sq(x)}-${this.sq(y)}}{2\\cdot ${this.N(gap)}\\cdot ${this.N(x)}}${number(q)}\\ \\Rightarrow\\ ${nameOf(corner)}${this.eqOf(corner, g)}` },
+          ]);
+        }
+        const [S, h] = ["S:ABCD", V("S:ABCD")];
+        if (p !== undefined && r !== undefined) for (const [leg, g, t] of [[ad, wholeA, "A"], [bc, B, "B"]] as [Key, Key, string][]) if (V(leg) !== undefined && V(g) !== undefined) {
+          const high = V(leg)! * sin(V(g)!);
+          const v = ((p + r) * high) / 2;
+          add(S, v, [ab, cd, leg, g], [
+            ...(near(V(g)!, 90) ? [] : [{ why: `הגובה, במשולש ישר הזווית שליד $${t}$`, latex: `h=${nameOf(leg)}\\cdot\\sin ${nameOf(g)}=${W(leg)}\\cdot\\sin ${W(g)}${this.eqOf(ab, high)}` }]),
+            { why: "שטח טרפז", latex: `S_{ABCD}=\\frac{\\left(AB+CD\\right)\\cdot h}{2}=\\frac{\\left(${W(ab)}+${W(cd)}\\right)\\cdot ${this.N(high)}}{2}${this.eqOf(S, v)}` },
+          ]);
+        }
+        if (h !== undefined && p !== undefined && r !== undefined) {
+          const high = (2 * h) / (p + r);
+          const how: Step = { why: "שטח טרפז: מהשטח ומהבסיסים מוצאים את הגובה $h$", latex: `h=\\frac{2S}{AB+CD}=\\frac{2\\cdot ${this.areaOf(h)}}{${W(ab)}+${W(cd)}}${this.eqOf(ab, high)}` };
+          for (const [leg, g, t] of [[ad, wholeA, "A"], [bc, B, "B"]] as [Key, Key, string][]) {
+            const angleBy = `h=${nameOf(leg)}\\cdot\\sin ${nameOf(g)}`;
+            if (V(leg) === undefined && V(g) !== undefined) add(leg, high / sin(V(g)!), [S, ab, cd, g], [how, { why: `במשולש ישר הזווית שליד $${t}$`, latex: `${angleBy}\\ \\Rightarrow\\ ${nameOf(leg)}=\\frac{${this.N(high)}}{\\sin ${W(g)}}${this.eqOf(leg, high / sin(V(g)!))}` }]);
+          }
+        }
+        // both legs have the same shadow on the long base
+        if (shape === "isosceles" && gap > 1e-9 && V(ad) !== undefined && V(wholeA) === undefined) {
+          const q = (p! - r!) / 2 / V(ad)!;
+          if (Math.abs(q) >= 1) throw new NoWay("אין טרפז עם הצלעות האלה");
+          const g = deg(Math.acos(q));
+          add(wholeA, g, [ab, cd, ad], [{ why: "מורידים גבהים מ-$C$ ומ-$D$. ההיטל של כל שוק הוא חצי מההפרש בין הבסיסים", latex: `\\cos ${nameOf(wholeA)}=\\frac{${W(ab)}-${W(cd)}}{2\\cdot ${W(ad)}}${number(q)}\\ \\Rightarrow\\ ${nameOf(wholeA)}${this.eqOf(wholeA, g)}` }]);
+        }
+        if (shape === "isosceles" && gap > 1e-9 && V(ad) === undefined && V(wholeA) !== undefined && Math.abs(cos(V(wholeA)!)) > 1e-9) {
+          const l = (p! - r!) / 2 / cos(V(wholeA)!);
+          add(ad, l, [ab, cd, wholeA], [{ why: "מורידים גבהים מ-$C$ ומ-$D$. ההיטל של כל שוק הוא חצי מההפרש בין הבסיסים", latex: `AD=\\frac{${W(ab)}-${W(cd)}}{2\\cos ${W(wholeA)}}${this.eqOf(ad, l)}` }]);
+        }
       }
-      if (shape === "isosceles") {
-        equal(bc, ad, "השוקיים שוות");
-        equal(wholeA, B, "זוויות הבסיס שוות");
-      }
-      sum(bac, cad, wholeA, "הזווית כולה היא סכום החלקים");
-      sum(acb, acd, wholeC, "הזווית כולה היא סכום החלקים");
     }
+    links.sums.forEach(([a, b, whole, why]) => sum(a, b, whole, why));
 
     // ---------- every triangle ----------
     for (const t of triangles(shape)) {
@@ -278,8 +411,29 @@ class Engine {
             add(a, v, [b, c, ang(i)], [{ why: right ? `משפט פיתגורס במשולש $${t}$` : `משפט הקוסינוסים במשולש $${t}$`, latex: `${nameOf(a)}^2=${this.sq(y)}+${this.sq(z)}${right ? "" : `-2\\cdot ${this.N(y)}\\cdot ${this.N(z)}\\cdot\\cos ${this.D(g)}`}\\ \\Rightarrow\\ ${nameOf(a)}${this.eqOf(a, v)}` }]);
           }
           const S = `S:${t}`;
-          const area = (y * z * sin(g)) / 2;
-          add(S, area, [b, c, ang(i)], [{ why: `שטח המשולש $${t}$: חצי מכפלת שתי צלעות בסינוס הזווית שביניהן`, latex: `${nameOf(S)}=\\frac{${this.N(y)}\\cdot ${this.N(z)}\\cdot\\sin ${this.D(g)}}{2}${this.eqOf(S, area)}` }]);
+          const size = (y * z * sin(g)) / 2;
+          add(S, size, [b, c, ang(i)], [{ why: `שטח המשולש $${t}$: חצי מכפלת שתי צלעות בסינוס הזווית שביניהן`, latex: `${nameOf(S)}=\\frac{${this.N(y)}\\cdot ${this.N(z)}\\cdot\\sin ${this.D(g)}}{2}${this.eqOf(S, size)}` }]);
+        }
+        const S = `S:${t}`;
+        if (V(S) !== undefined) {
+          const why = `שטח המשולש $${t}$: חצי מכפלת שתי צלעות בסינוס הזווית שביניהן`;
+          // a side from the area
+          for (const [x, y] of [[b, c], [c, b]]) if (V(x) === undefined && V(y) !== undefined && V(ang(i)) !== undefined) {
+            const v = (2 * V(S)!) / (V(y)! * sin(V(ang(i))!));
+            add(x, v, [S, y, ang(i)], [{ why, latex: `${this.areaOf(V(S)!)}=\\frac{${nameOf(x)}\\cdot ${W(y)}\\cdot\\sin ${W(ang(i))}}{2}\\ \\Rightarrow\\ ${nameOf(x)}=\\frac{2\\cdot ${this.areaOf(V(S)!)}}{${W(y)}\\cdot\\sin ${W(ang(i))}}${this.eqOf(x, v)}` }]);
+          }
+          // the angle from the area: there are two
+          if (V(b) !== undefined && V(c) !== undefined && V(ang(i)) === undefined) {
+            const q = (2 * V(S)!) / (V(b)! * V(c)!);
+            if (q > 1 + 1e-9) throw new NoWay("השטח גדול מדי: עם הצלעות האלה אין משולש כזה");
+            const acute = deg(Math.asin(Math.min(1, q)));
+            const line: Step = { why, latex: `${this.areaOf(V(S)!)}=\\frac{${W(b)}\\cdot ${W(c)}\\cdot\\sin ${nameOf(ang(i))}}{2}\\ \\Rightarrow\\ \\sin ${nameOf(ang(i))}=\\frac{2\\cdot ${this.areaOf(V(S)!)}}{${W(b)}\\cdot ${W(c)}}${number(q)}` };
+            if (acute > 90 - 1e-6) add(ang(i), 90, [S, b, c], [line, { why: "סינוס 1 מתאים רק לזווית ישרה", latex: `${nameOf(ang(i))}=90^{\\circ}` }]);
+            else {
+              const v = this.obtuse ? 180 - acute : acute;
+              add(ang(i), v, [S, b, c], [line, { why: `יש שתי זוויות עם הסינוס הזה, ${this.D(acute).replace("^{\\circ}", "°")} ו-${this.D(180 - acute).replace("^{\\circ}", "°")}. לוקחים את ה${this.obtuse ? "קהה" : "חדה"}`, latex: `${nameOf(ang(i))}${this.eqOf(ang(i), v)}` }], 180 - v);
+            }
+          }
         }
         // three sides
         if (sides.length === 3 && V(ang(i)) === undefined) {
@@ -330,8 +484,6 @@ class Engine {
         }
       }
     }
-    const [s1, s2] = ["S:ABC", "S:ACD"].map(V);
-    if (quadrilateral(shape) && s1 !== undefined && s2 !== undefined) add("S:ABCD", s1 + s2, ["S:ABC", "S:ACD"], [{ why: "שטח המרובע הוא סכום שטחי המשולשים", latex: `S_{ABCD}=S_{ABC}+S_{ACD}${this.eqOf("S:ABCD", s1 + s2)}` }]);
     return out;
 
     function number(q: number) { const n = nice(q, 4); return `${n.exact ? "=" : "\\approx "}${n.latex}`; }
@@ -353,7 +505,13 @@ class Engine {
     const V = this.v;
     const A = (p: string, q: string, r: string) => V(angle(p, q, r, this.shape));
     const [ab, ac, a1] = [V(side("A", "B")), V(side("A", "C")), A("B", "A", "C")];
-    if (ab === undefined || ac === undefined || a1 === undefined) return null;
+    const bySide = (): Record<string, P> | null => {
+      // from the angles at A and at B, without the diagonal AC
+      const [bc, d, g, h] = [V(side("B", "C")), V(side("A", "D")), A("B", "A", "D"), A("A", "B", "C")];
+      if (!quadrilateral(this.shape) || ab === undefined || bc === undefined || d === undefined || g === undefined || h === undefined) return null;
+      return { A: [0, 0], B: [ab, 0], C: [ab - bc * cos(h), -bc * sin(h)], D: [d * cos(g), -d * sin(g)] };
+    };
+    if (ab === undefined || ac === undefined || a1 === undefined) return bySide();
     const up = (l: number, g: number): P => [l * cos(g), -l * sin(g)];
     if (!quadrilateral(this.shape)) {
       const bc = V(side("B", "C"));
@@ -368,7 +526,7 @@ class Engine {
       return out;
     }
     const [ad, a2] = [V(side("A", "D")), A("C", "A", "D")];
-    if (ad === undefined || a2 === undefined || a1 + a2 >= 180) return null;
+    if (ad === undefined || a2 === undefined || a1 + a2 >= 180) return bySide();
     // AB lies at the bottom
     return { A: [0, 0], B: [ab, 0], C: up(ac, a1), D: up(ad, a1 + a2) };
   }
@@ -402,8 +560,10 @@ class Engine {
   }
 }
 
+/** The text of a label: x+2, 3√2. */
+const letter = (latex: string) => latex.replace(/\\sqrt\{([^}]*)\}/g, "√$1").replace(/\\frac\{([^}]*)\}\{([^}]*)\}/g, "$1/$2").replace(/\\left|\\right|\s|[{}]/g, "");
 /** The givens on the picture, and a question mark on what is looked for. */
-function draw(shape: Shape, at: Record<string, P>, givens: readonly Given[], targets: readonly Key[], e: Engine): Skeleton[] {
+function draw(shape: Shape, at: Record<string, P>, givens: readonly Given[], targets: readonly Key[], e: Engine, names: ReadonlyMap<Key, string>): Skeleton[] {
   const all = Object.values(at);
   const size = Math.max(...[0, 1].map((i) => Math.max(...all.map((p) => p[i])) - Math.min(...all.map((p) => p[i]))));
   const k = 320 / size;
@@ -412,7 +572,12 @@ function draw(shape: Shape, at: Record<string, P>, givens: readonly Given[], tar
   const middle = centroid(outline.map((n) => Q[n]));
   const out: Skeleton[] = [polygon(outline.map((n) => Q[n]))];
   if (inner(shape)) out.push(seg(Q.A, Q.D));
-  if (quadrilateral(shape)) out.push(seg(Q.A, Q.C));
+  if (quadrilateral(shape)) {
+    const used = [...givens.map((g) => g.key), ...targets].some((k) => /^(s:BD|[aS]:(ABD|BDA|ADB|CBD|DBC|BDC|BCD|DAB))$/.test(k) && !/^a:(BCD|DAB)$/.test(k)) || e.way(targets).used.includes("s:BD");
+    const other = [...givens.map((g) => g.key), ...targets].some((k) => /^(s:AC|[aS]:(ABC|ACD|BAC|CAD|ACB))$/.test(k) && k !== "a:ABC") || e.way(targets).used.includes("s:AC");
+    if (used) out.push(seg(Q.B, Q.D));
+    if (other || !used) out.push(seg(Q.A, Q.C));
+  }
   // the circle, when the exercise is about it
   if (shape === "cyclic" || [...givens.map((g) => g.key), ...targets].includes("R:ABC")) {
     const R = e.measure(Q, "R:ABC");
@@ -423,12 +588,12 @@ function draw(shape: Shape, at: Record<string, P>, givens: readonly Given[], tar
   }
   for (const n of points(shape)) out.push(vertexLabel(Q[n], n, inner(shape) && n === "D" ? Q.A : middle));
   const plain = (v: number) => { const s = nice(v, 2).text; const u = e.N(1); return u === "1" ? s : s === "1" ? u : `${s}${u}`; };
-  const labels = [...givens.map((g) => [g.key, g.key[0] === "a" ? `${Number(g.value.toFixed(2))}°` : plain(g.value)] as const), ...targets.filter((t) => t[0] === "s" || t[0] === "a").map((t) => [t, "?"] as const)];
+  const labels = [...givens.map((g) => [g.key, names.has(g.key) ? letter(names.get(g.key)!) + (g.key[0] === "a" ? "°" : "") : g.key[0] === "a" ? `${Number(g.value.toFixed(2))}°` : plain(g.value)] as const), ...targets.filter((t) => t[0] === "s" || t[0] === "a").map((t) => [t, "?"] as const)];
   // bigger arcs for the whole angle, so that they don't fall on the parts
   for (const [key, value] of labels) {
     const s = key.slice(2);
     if (key[0] === "s") {
-      const cross = (quadrilateral(shape) && s === "AC") || (inner(shape) && s === "AD");
+      const cross = (quadrilateral(shape) && (s === "AC" || s === "BD")) || (inner(shape) && s === "AD");
       const whole = inner(shape) && s === "BC";
       if (whole) { const y = Math.max(Q.B[1], Q.C[1]) + 46; out.push(seg([Q.B[0], y], [Q.C[0], y], { color: COLORS.muted, width: 1 }), text((Q.B[0] + Q.C[0]) / 2, y + 14, value, { size: 18, color: COLORS.prob })); }
       else out.push(sideLabel(Q[s[0]], Q[s[1]], value, cross ? Q.B : middle, value === "?" ? COLORS.result : COLORS.prob));

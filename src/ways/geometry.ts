@@ -16,7 +16,7 @@ const COSINES = /הקוסינוסים|פיתגורס/;
 const SINES = /הסינוסים/;
 const spelled = (s: string) => s.replace(/\s/g, "");
 
-export const planeWays = (ask: PlaneAsk, main: Plane): Way[] => [...lawWays(ask, main), ...working([() => coordinates(ask, main)])];
+export const planeWays = (ask: PlaneAsk, main: Plane): Way[] => (main.numbers ? [] : [...lawWays(ask, main), ...working([() => coordinates(ask, main)])]);
 
 /** The laws used, by the reasons of the steps. */
 const laws = (steps: readonly Step[]) => { const all = steps.map((s) => s.why ?? "").join(); return { cosines: COSINES.test(all), sines: SINES.test(all) }; };

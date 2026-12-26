@@ -11,7 +11,7 @@ export const TOOLS: Partial<Record<ToolId, ToolInfo>> = {
   fprime: { title: "גרף הנגזרת והקשר ל-f", description: "מהגרף של f′ לתכונות של f, שטחים וערכים, והזזה ומתיחה של גרף", icon: "graph" },
   revolve: { title: "גופי סיבוב", description: "נפח הגוף שנוצר בסיבוב סביב ציר x, של גרף אחד או בין שניים, עם ציור", icon: "cube" },
   chance: { title: "הסתברות בצעדים", description: "עץ ובייס, הוצאה מכד, טבלה שמשלימים והתפלגות בינומית: תשובה מהירה או כל הדרך", icon: "tree", shortcut: "Alt+H" },
-  plane: { title: "מרובעים ומשולשים צמודים", description: "אלכסון, חוצה זווית, תיכון וגובה: משפט הסינוסים והקוסינוסים בצעדים", icon: "shapes" },
+  plane: { title: "מרובעים ומשולשים צמודים", description: "אלכסון, חוצה זווית, תיכון וגובה: סינוסים, קוסינוסים, שטח ונעלם בצעדים", icon: "shapes" },
   related: { title: "פונקציות קשורות", description: "הנגזרת, ‎1/f, ערך מוחלט ועוד, עם כללי המעבר", icon: "graph" },
   optimum: { title: "בעיות קיצון", description: "מלבן, קופסה, גליל ומרחק: ציור שגוררים, גרף ופתרון בנגזרת", icon: "function" },
   words: { title: "בעיות מילוליות", description: "תנועה, הספק, אחוזים, קנייה ומכירה, תערובות וגאומטריה: טבלה, שרטוט, משוואה ופתרון", icon: "table" },
