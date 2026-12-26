@@ -50,13 +50,22 @@ export function eliminate(W: World, equations: readonly Equation[], letters: rea
     }
     throw last!;
   };
+  /** (b − 4)(b + 3), without a number in front of it: the product is compared with zero. */
+  const product = (r: Ring) => factorRing(r).factors.map(({ base, power }) => {
+    const s = W.tex(frac(base));
+    const boxed = base.size > 1 ? `\\left(${s}\\right)` : s;
+    return power > 1 ? `${boxed}^{${power}}` : boxed;
+  }).sort((a, b) => Number(a.startsWith("\\left")) - Number(b.startsWith("\\left"))).join(" ");
   const branch = (live: readonly Equation[], e: Equation, factors: readonly Ring[], found: Found, depth: number) => {
     const rest = live.filter((x) => x !== e);
-    if (factors.length > 1) notes.aside(`${e.name}: מכפלה מתאפסת כאשר אחד הגורמים מתאפס`, `${W.tex(e.value)}=0`);
+    if (factors.length > 1) notes.aside(`מפרקים לגורמים את ${e.name}. מכפלה מתאפסת כאשר אחד הגורמים מתאפס`, `${product(e.value.n)}=0`);
     for (const b of factors) {
       const { slot } = best(b);
       if (factors.length === 1 && b.size > 1) notes.aside(`פותרים את ${e.name}`, `${W.tex(frac(b))}=0`);
+      const before = notes.steps.length;
       const zeros = solveFor(W, b, slot, notes);
+      // "b = 4" and then "when b = 4" says it twice
+      if (factors.length > 1 && zeros.length === 1 && notes.steps.length === before + 1) notes.steps.pop();
       for (const z of zeros) {
         if (zeros.length > 1 || factors.length > 1) notes.tell(`**כאשר $${W.tex(frac(slotRing(slot)))}=${W.tex(z.value)}$:**`);
         const put = (f: Frac) => W.put(f, slot, z.value);
@@ -71,6 +80,7 @@ export function eliminate(W: World, equations: readonly Equation[], letters: rea
           continue;
         }
         next.forEach((x, i) => { if (!W.equal(x.value, rest[i].value)) notes.aside(`מציבים ב${x.name}`, W.isZero(x.value) ? "0=0\\ \\checkmark" : `${W.tex(x.value)}=0`); });
+        for (const [s, f] of found) if (!W.equal(f, more.get(s)!)) notes.aside("ומכאן", `${W.tex(frac(slotRing(s)))}=${W.tex(more.get(s)!)}`);
         go(next, more, depth + 1);
       }
     }

@@ -149,7 +149,7 @@ const eachSlot = (p: Problem, e: Expr, by: (row: number, c: Column) => Expr) =>
 
 /** The table as it's written on a board: the columns go from the right. */
 export function tableTex(p: Problem, t: Table): string {
-  const head = [...COLUMNS].reverse().map((c) => `\\text{${HEADERS[p.subject][c]} }${LETTERS[p.subject][c]}`);
+  const head = [...COLUMNS].reverse().map((c) => `\\text{${HEADERS[p.subject][c].replace("כמות ה", "ה")} }${LETTERS[p.subject][c]}`);
   const rows = t.cells.map((cell, i) => [...[...COLUMNS].reverse().map((c) => { const s = tex(cell[c]); return s.includes("\\frac") ? `\\displaystyle ${s}` : s; }), `\\text{${(p.rows[i].name.trim() || `שורה ${i + 1}`).replace(/[\\{}$%&#_^~]/g, " ")}}`]);
   return `\\begin{array}{|c|c|c|r|} \\hline ${[[...head, ""], ...rows].map((r) => r.join(" & ")).join(" \\\\ \\hline ")} \\\\ \\hline \\end{array}`;
 }

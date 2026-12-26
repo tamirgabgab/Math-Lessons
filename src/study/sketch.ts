@@ -18,6 +18,8 @@ export interface Sketch {
   /** Without numbers on the axes: a graph with letters. */
   bare?: boolean;
   /** What is written beside an asymptote. */
+  /** The name of the horizontal axis, when it isn't x. */
+  variable?: string;
   names?: { x?: number; y?: number; text: string }[];
 }
 const [W, H] = [460, 340];
@@ -64,7 +66,7 @@ export function drawSketch(s: Sketch): Skeleton[] {
 
   const [ox, oy] = [Math.min(W, Math.max(0, X(0))), Math.min(H, Math.max(0, Y(0)))];
   out.push(arrow([-8, oy], [W + 18, oy], { color: COLORS.muted, width: 1 }), arrow([ox, H + 8], [ox, -18], { color: COLORS.muted, width: 1 }));
-  out.push(text(W + 30, oy, "x", { size: 18, color: COLORS.muted }), text(ox, -30, "y", { size: 18, color: COLORS.muted }));
+  out.push(text(W + 30, oy, s.variable ?? "x", { size: 18, color: COLORS.muted }), text(ox, -30, "y", { size: 18, color: COLORS.muted }));
 
   const taken: P[] = s.points.map((p) => [X(p.x), Y(p.y)]);
   const free = (x: number, y: number) => taken.every((p) => Math.abs(p[0] - x) > 26 || Math.abs(p[1] - y) > 26);
