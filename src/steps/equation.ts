@@ -5,7 +5,6 @@ import { bin, call, derive, evaluate, neg, num, substitute, variable, type Expr 
 import { findRoots } from "../investigate/numeric";
 import { at, close, fraction, isolate, isSum, isWhole, isZero, list, Notes, NoWay, parts, polyLcm, polySum, ratio, replacePart, rounded, isLong, samePoly, splitSquare, surd, tex, whole, writePoly, type Solved } from "./common";
 import { sortRoots, writeSet, type Root } from "./sets";
-import { isTrig, solveTrig } from "./trig";
 
 /** Every number solves it. */
 export const ALL = "all";
@@ -170,7 +169,7 @@ function back(g: Expr, ts: readonly Root[], v: string, notes: Notes, letter = le
 
 const isRootNode = (x: Expr) => x.t === "call" && (x.fn === "sqrt" || x.fn === "cbrt" || x.fn === "nroot") && hasVariable(x);
 const isLog = (x: Expr) => x.t === "call" && /^(ln|lg|log)$/.test(x.fn) && hasVariable(x);
-export const isPower = (x: Expr) => (x.t === "bin" && x.op === "^" && !hasVariable(x.a) && hasVariable(x.b)) || (x.t === "call" && x.fn === "exp" && hasVariable(x));
+const isPower = (x: Expr) => (x.t === "bin" && x.op === "^" && !hasVariable(x.a) && hasVariable(x.b)) || (x.t === "call" && x.fn === "exp" && hasVariable(x));
 const isAbs = (x: Expr) => x.t === "call" && x.fn === "abs" && hasVariable(x);
 const isWave = (x: Expr) => x.t === "call" && /^(a?(sin|cos|tan)|cot|sinh|cosh|tanh)$/.test(x.fn) && hasVariable(x);
 const baseOf = (x: Expr): Expr => (isExp(x) ? { t: "const", name: "e" } : (x as Extract<Expr, { t: "bin" }>).a);
@@ -231,7 +230,7 @@ export function solveIt(L: Expr, R: Expr, v: string, notes: Notes): Found {
   if (parts(D, isWave).length) {
     const t = substitution(D, v, notes);
     if (t) return t;
-    throw new NoWay("פונקציה טריגונומטרית בתוך ביטוי אחר לא נפתרת כאן");
+    throw new NoWay("למשוואה טריגונומטרית יש כלי משלה: \"משוואות וזהויות טריגונומטריות\"");
   }
   if (abs.length) return absolute(L, R, abs, v, notes);
   const found =
@@ -716,7 +715,6 @@ export function conditions(e: Expr): Condition[] {
           add(bin("-", logBase(x), num(1)), "\\ne ");
         }
       }
-      if (x.fn === "cot") add(call("sin", x.args[0]), "\\ne ");
       if (x.fn === "tan") add(call("cos", x.args[0]), "\\ne ");
     }
   };
@@ -757,10 +755,9 @@ export function domainStep(e: Expr, v: string, notes: Notes): { holds: (x: numbe
 
 /** Solves an equation in one unknown, in the steps that are written on a board. */
 export function solveEquation(L: Expr, R: Expr, v: string): Solved {
-  const D = bin("-", L, R);
-  if (parts(D, isTrig).length) return solveTrig(L, R, v);
   const notes = new Notes();
   notes.say("המשוואה", `${tex(L)}=${tex(R)}`);
+  const D = bin("-", L, R);
   const { holds: inDomain, set } = domainStep(D, v, notes);
   const conditional = notes.steps.length > 1;
   const found = solveIt(L, R, v, notes);

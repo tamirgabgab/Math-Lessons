@@ -50,6 +50,11 @@ describe("calculation and the polar form", () => {
     [r`2\operatorname{cis}(40^{\circ})\cdot 3\operatorname{cis}(110^{\circ})`, r`2\operatorname{cis}\left(40^{\circ}\right)\cdot 3\operatorname{cis}\left(110^{\circ}\right)=6\operatorname{cis}\left(40^{\circ}+110^{\circ}\right)`],
     [r`3\operatorname{cis}(240^{\circ})`, r`-\frac{3}{2}-\frac{3 \sqrt{3}}{2}i`],
     [r`-3-4i`, "רביע השלישי"],
+    ["i^{2027}", "=-i"],
+    [r`(2+i)(1-3i)-\overline{4+i}`, "1-4i"],
+    [r`(-1+\sqrt{3}i)^{10}`, r`-512+512\sqrt{3}\,i`],
+    [r`\left(\frac{1+i}{1-i}\right)^5`, "i"],
+    [r`\frac{6\operatorname{cis}(100^{\circ})}{2\operatorname{cis}(40^{\circ})}`, r`\frac{3}{2}+\frac{3 \sqrt{3}}{2}i`],
   ])("%s", (latex, part) => expect(text("calc", latex)).toContain(part));
 });
 
@@ -69,6 +74,13 @@ describe("equations", () => {
     // y(2x + 1) = 0 has two cases
     [r`z^2=\overline{z}`, r`z_{1}=-\frac{1}{2}-\frac{\sqrt{3}}{2}i,\quad z_{2}=-\frac{1}{2}+\frac{\sqrt{3}}{2}i,\quad z_{3}=0,\quad z_{4}=1`],
     [r`z\overline{z}=-1+i`, "אין פתרון"],
+    ["z^2+2z+5=0", r`z_{1}=-1+2i,\quad z_{2}=-1-2i`],
+    [r`2z+3\overline{z}=5+4i`, "z=1-4i"],
+    ["z^3-z^2+4z-4=0", "2i"],
+    ["iz^2+2z-2i=0", "1+i"],
+    [r`\left|z\right|^2+z=3+i`, "-2+i"],
+    ["z^6-9z^3+8=0", "z_{6}="],
+    ["z^3=-8", r`1+\sqrt{3}\,i`],
   ])("%s", (latex, part) => expect(text("equation", latex)).toContain(part));
   it("says when it's a locus", () => {
     expect(() => solveAs("equation", r`z+\overline{z}=4`)).toThrow(/מקום גאומטרי/);
@@ -102,5 +114,5 @@ it("an equation on the board opens the right tool", () => {
   expect(complexKind(r`\frac{1+i}{2-i}`)).toBe("calc");
   for (const other of ["x^2=4", "z=x^2+y^2", "x+y+z=1", r`\sum_{i=1}^{n}i`]) expect(complexKind(other), other).toBeNull();
   expect(solverFor("z^2=3+4i")).toBe("complex");
-  expect(solverFor(r`\sin x=1`)).toBe("steps");
+  expect(solverFor(r`\sin x=1`)).toBe("trig");
 });

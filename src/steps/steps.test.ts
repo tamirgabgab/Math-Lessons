@@ -19,55 +19,6 @@ const valid = (s: Solved) => {
   }
 };
 
-const WAVES: [string, string | null][] = [
-  [r`2\sin x=1`, r`x=\frac{\pi}{6}+2\pi k\ \lor\ x=\frac{5\pi}{6}+2\pi k`],
-  [r`\sin x=\frac{1}{2}, 0^{\circ}\le x\le 360^{\circ}`, r`x=\frac{\pi}{6},\ \frac{5\pi}{6}`],
-  [r`\cos\left(2x-\frac{\pi}{3}\right)=\frac{1}{2}`, r`x=\pi k\ \lor\ x=\frac{\pi}{3}+\pi k`],
-  [r`\cos\frac{x}{2}=-\frac{\sqrt2}{2}`, r`x=\pm \frac{3\pi}{2}+4\pi k`],
-  [r`\tan x=-\sqrt{3}`, r`x=-\frac{\pi}{3}+\pi k`],
-  [r`\cot x=1`, r`x=\frac{\pi}{4}+\pi k`],
-  [r`\cos x=2`, "אין פתרון"],
-  [r`\sin x=\frac{1}{3}, x\in[0,2\pi]`, r`x\approx 0.34,\ 2.802`],
-  [r`2\sin^2x-3\sin x+1=0,\quad 0\le x<2\pi`, r`x=\frac{\pi}{6},\ \frac{\pi}{2},\ \frac{5\pi}{6}`],
-  [r`2\cos^2x+3\sin x=0`, r`x=-\frac{5\pi}{6}+2\pi k\ \lor\ x=-\frac{\pi}{6}+2\pi k`],
-  [r`4\sin^2x=3`, r`x=\pm \frac{\pi}{3}+\pi k`],
-  [r`\sin 2x=\cos x`, r`x=\frac{\pi}{6}+\frac{2\pi k}{3}\ \lor\ x=\frac{\pi}{2}+2\pi k`],
-  [r`\sin 5x=\sin 3x, 0<x<\pi`, r`x=\frac{\pi}{8},\ \frac{3\pi}{8},\ \frac{5\pi}{8},\ \frac{7\pi}{8}`],
-  [r`\cos 4x+\cos 2x=0`, r`x=\frac{\pi}{6}+\frac{\pi k}{3}`],
-  [r`\cos 2x+3\cos x+2=0`, r`x=\pm \frac{2\pi}{3}+2\pi k\ \lor\ x=\pi+2\pi k`],
-  [r`\cos 2x=\cos x-\sin x`, r`x=2\pi k\ \lor\ x=\frac{\pi}{4}+\pi k\ \lor\ x=\frac{\pi}{2}+2\pi k`],
-  [r`1+\sin 2x=\sin x+\cos x`, r`x=2\pi k\ \lor\ x=\frac{\pi}{2}+2\pi k\ \lor\ x=-\frac{\pi}{4}+\pi k`],
-  [r`\sin x=\sqrt{3}\cos x`, r`x=\frac{\pi}{3}+\pi k`],
-  [r`3\sin^2x+\sin x\cos x=2`, r`x=\frac{\pi}{4}+\pi k\ \lor\ x=-\arctan 2+\pi k`],
-  [r`\sin x\cos x=\frac14`, r`x=\frac{\pi}{12}+\pi k\ \lor\ x=\frac{5\pi}{12}+\pi k`],
-  [r`\sqrt{3}\sin x+\cos x=1`, r`x=2\pi k\ \lor\ x=\frac{2\pi}{3}+2\pi k`],
-  [r`3\sin x+4\cos x=5`, r`x=\frac{\pi}{2}-\arctan\left(\frac{4}{3}\right)+2\pi k`],
-  [r`3\sin x+4\cos x=6`, "אין פתרון"],
-  [r`\sin x+\sin 3x+\sin 2x=0`, r`x=\frac{\pi k}{2}\ \lor\ x=\pm \frac{2\pi}{3}+2\pi k`],
-  [r`2\sin x\cos x-\sin x+2\cos x-1=0`, r`x=\pm \frac{\pi}{3}+2\pi k\ \lor\ x=-\frac{\pi}{2}+2\pi k`],
-  [r`\tan x=2\sin x`, r`x=\pi k\ \lor\ x=\pm \frac{\pi}{3}+2\pi k`],
-  [r`\frac{1}{\cos^2x}=2\tan x`, r`x=\frac{\pi}{4}+\pi k`],
-  [r`\tan 2x=3\tan x`, r`x=\pi k\ \lor\ x=\pm \frac{\pi}{6}+\pi k`],
-  [r`\frac{\cos x}{1-\sin x}=0`, r`x=-\frac{\pi}{2}+2\pi k`],
-  [r`\sin^2x+\cos^2x=1`, r`x\in\mathbb{R}`],
-  [r`x\cos x=\cos x`, r`x=1\ \lor\ x=\frac{\pi}{2}+\pi k`],
-  [r`e^x\sin x+e^x\cos x=0`, r`x=-\frac{\pi}{4}+\pi k`],
-  // with an angle that isn't a known one, only the check with numbers
-  [r`3\sin x+4\cos x=2`, null],
-  [r`-2\sin x-\cos x=1`, null],
-  [r`3\sin x-4\cos x=2`, null],
-];
-describe("trigonometric equations", () => {
-  it.each(WAVES)("%s", (latex, answer) => {
-    const s = solve(latex);
-    valid(s);
-    if (answer) expect(s.answer).toBe(answer);
-  });
-  it("throws away what isn't in the domain", () => {
-    expect(solve(r`\frac{\cos x}{1-\sin x}=0`).steps.some((x) => x.why?.includes("לא בתחום ההגדרה"))).toBe(true);
-  });
-});
-
 // the answers were checked by hand; each one is also checked with numbers by the solver
 const EQUATIONS: [string, string][] = [
   [r`3x+2=x-4`, r`x=-3`],
@@ -171,14 +122,15 @@ const SYSTEMS: [string, string][] = [
   [r`\begin{cases}x^2+y^2=25 \\ x-y=1\end{cases}`, r`(x,y)=\left(-3,\ -4\right),\quad \left(4,\ 3\right)`],
   [r`\begin{cases}x^2+y^2=5 \\ x^2-y^2=3\end{cases}`, r`(x,y)=\left(-2,\ -1\right),\quad \left(-2,\ 1\right),\quad \left(2,\ -1\right),\quad \left(2,\ 1\right)`],
   [r`\begin{cases}xy=12 \\ x^2+y^2=25\end{cases}`, r`(x,y)=\left(-4,\ -3\right),\quad \left(-3,\ -4\right),\quad \left(3,\ 4\right),\quad \left(4,\ 3\right)`],
+  // dividing by x would lose solutions
+  [r`\begin{cases}x^2+y^2=4 \\ xy=x\end{cases}`, r`(x,y)=\left(-\sqrt{3},\ 1\right),\quad \left(0,\ -2\right),\quad \left(0,\ 2\right),\quad \left(\sqrt{3},\ 1\right)`],
+  // dividing by 2x + 1 must not lose x = −1/2
+  [r`\begin{cases}2xy=-y \\ x^2-y^2=x\end{cases}`, r`(x,y)=\left(-\frac{1}{2},\ -\frac{\sqrt{3}}{2}\right),\quad \left(-\frac{1}{2},\ \frac{\sqrt{3}}{2}\right),\quad \left(0,\ 0\right),\quad \left(1,\ 0\right)`],
   [r`\begin{cases}y=x^2 \\ y=x+2\end{cases}`, r`(x,y)=\left(-1,\ 1\right),\quad \left(2,\ 4\right)`],
   [r`\begin{cases}\frac{x}{2}+y=4 \\ x-y=2\end{cases}`, r`(x,y)=\left(4,\ 2\right)`],
   [r`\begin{cases}3x=6 \\ x+2y=8\end{cases}`, r`(x,y)=\left(2,\ 3\right)`],
   [r`\begin{cases}2^x=y \\ y=8\end{cases}`, r`(x,y)=\left(3,\ 8\right)`],
   [r`\begin{cases}x^2+y^2=1 \\ x+y=5\end{cases}`, r`אין פתרון`],
-  // dividing by x or by 2x + 1 would lose solutions
-  [r`\begin{cases}x^2+y^2=4 \\ xy=x\end{cases}`, r`(x,y)=\left(-\sqrt{3},\ 1\right),\quad \left(0,\ -2\right),\quad \left(0,\ 2\right),\quad \left(\sqrt{3},\ 1\right)`],
-  [r`\begin{cases}x^2-y^2=x \\ 2xy+y=0\end{cases}`, r`(x,y)=\left(-\frac{1}{2},\ -\frac{\sqrt{3}}{2}\right),\quad \left(-\frac{1}{2},\ \frac{\sqrt{3}}{2}\right),\quad \left(0,\ 0\right),\quad \left(1,\ 0\right)`],
   [r`\begin{cases}x^2+xy=10 \\ y=x+1\end{cases}`, r`(x,y)=\left(-\frac{5}{2},\ -\frac{3}{2}\right),\quad \left(2,\ 3\right)`],
   [r`\begin{cases}x^2+y=7 \\ x+y^2=11\end{cases}`, r`(x,y)=\left(-3.2832,\ -3.7793\right),\quad \left(-1.8481,\ 3.5844\right),\quad \left(2,\ 3\right),\quad \left(3.1313,\ -2.8051\right)`],
 ];
@@ -414,7 +366,7 @@ describe("reading the exercise", () => {
 
   it.each([
     ["ax^2+bx=0", "כמה אותיות"], [r`\int x\,dx`, "אינטגרלים"], [r`\sum_{n=1}^{\infty}\frac{1}{n}`, "סדרות וטורים"], [r`\begin{pmatrix}1&2\\3&4\end{pmatrix}`, "דירוג מטריצות"], ["1<x<3", "כפול"], ["2+3=5", "אין כאן נעלם"],
-    [r`\sin x=x`, "לא נפתרת כאן בצעדים"], [r`x^2=4, 0\le x\le 3`, "רק במשוואה טריגונומטרית"], [r`\sin x=1, x<2`, "תחום"],
+    [r`\sin x=\frac{1}{2}`, "טריגונומטריות"],
   ])("explains why it doesn't solve %s", (latex, message) => {
     expect(() => solve(latex)).toThrow(message);
   });
@@ -428,6 +380,9 @@ describe("reading the exercise", () => {
     expect(solverFor(r`\begin{cases}x+y+z=5\\x-y=1\\x+z=2\end{cases}`)).toBe("rowreduce");
     expect(solverFor("a^2+b^2=c^2")).toBeNull();
     expect(solverFor("5")).toBeNull();
+    for (const latex of [r`2\sin x=1`, r`\sin^2\alpha+\cos^2\beta=1+\sin^2\alpha-\sin^2\beta`, r`\frac{1-\cos 2x}{\sin 2x}=\tan x`]) expect(solverFor(latex), latex).toBe("trig");
+    for (const latex of ["z^2+2z+5=0", r`2z+3\overline{z}=5+4i`, r`\left|z-2i\right|=3`, "(1+i)^{8}", r`z_1=\frac{3+i}{1-2i}`]) expect(solverFor(latex), latex).toBe("complex");
+    for (const latex of [r`f(x)=\sin x`, r`y=\sin x`]) expect(solverFor(latex), latex).toBe("steps");
     expect(solverFor(r`\vec{a}\cdot\vec{b}`)).toBeNull();
   });
 });

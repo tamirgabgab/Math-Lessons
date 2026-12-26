@@ -10,6 +10,10 @@ export const TOOLS: Partial<Record<ToolId, { title: string; description: string;
   words: { title: "בעיות תנועה והספק", description: "טבלה, שרטוט המסלול, המשוואה והפתרון", icon: "table" },
   induction: { title: "אינדוקציה", description: "סכום, אי־שוויון, התחלקות וכלל נסיגה, שלב אחרי שלב", icon: "list" },
   analytic: { title: "גאומטריה אנליטית", description: "ישר, מעגל, פרבולה ואליפסה: חיתוך, משיק ומקום גאומטרי בצעדים", icon: "graph" },
+  trig: { title: "משוואות וזהויות טריגונומטריות", description: "פתרון כללי ובתחום, והוכחת זהות, שלב אחרי שלב", icon: "circle" },
+  progression: { title: "סדרות בצעדים", description: "חשבונית והנדסית לפי נתונים, סכום אינסופי וכלל נסיגה", icon: "list" },
+  complex: { title: "מרוכבים בצעדים", description: "חישוב והצגה קוטבית, משוואות ושורשים, ומקום גאומטרי עם ציור", icon: "graph" },
+  spatial: { title: "מרחב בצעדים", description: "וקטורים, ישרים ומישורים, תיבה ופירמידה: זוויות, מרחקים ונפח, עם ציור", icon: "cube" },
   prob: { title: "הסתברות", description: "עץ, דיאגרמת ון וטבלה דו-ממדית", icon: "tree", shortcut: "Alt+P" },
   table: { title: "טבלה משלימה", description: "משלימה טבלת הסתברות, גם עם נעלם", icon: "table" },
   binomial: { title: "התפלגות בינומית", description: "ההסתברות ל-k הצלחות, עמודות ותנאי", icon: "bars" },
@@ -46,7 +50,6 @@ export const TOOLS: Partial<Record<ToolId, { title: string; description: string;
   surface: { title: "קיצון ולגרנז'", description: "נגזרות חלקיות, מישור משיק, נקודות קריטיות וכופלי לגרנז', בצעדים", icon: "cube" },
   double: { title: "אינטגרל כפול", description: "ציור התחום, גבולות, החלפת סדר וקואורדינטות קוטביות", icon: "function" },
   ode: { title: "מד״ר בצעדים", description: "משוואות דיפרנציאליות מסדר ראשון ושני: הפתרון בצעדים, הגרף ושדה הכיוונים", icon: "function" },
-  complex: { title: "מרוכבים בצעדים", description: "חישוב והצגה קוטבית, משוואות ושורשים, ומקום גאומטרי עם ציור", icon: "function" },
   gauss: { title: "מישור גאוס", description: "ציור של מספרים מרוכבים, שורשים ומעגל", icon: "graph" },
   graph: { title: "גרף", description: "מערכת צירים אינטראקטיבית", icon: "graph", shortcut: "Alt+G" },
 };
@@ -54,15 +57,15 @@ export const TOOLS: Partial<Record<ToolId, { title: string; description: string;
 /** All the tools by subject. The graph has its own button. */
 export const TOOL_GROUPS: { title: string; tools: ToolId[] }[] = [
   { title: "המחשה", tools: ["sims", "dynamic", "graphs"] },
-  { title: "פונקציות וסדרות", tools: ["steps", "investigate", "related", "optimum", "words", "sequence", "induction", "growth"] },
+  { title: "פונקציות וסדרות", tools: ["steps", "investigate", "related", "optimum", "words", "progression", "sequence", "induction", "growth"] },
   { title: "חדו״א 1", tools: ["series", "epsilon", "taylor", "integral", "riemann"] },
   { title: "חדו״א 2", tools: ["surface", "double"] },
   { title: "משוואות דיפרנציאליות", tools: ["ode"] },
   { title: "הסתברות", tools: ["prob", "table", "binomial", "distribution", "counting", "transform", "joint", "clt"] },
   { title: "סטטיסטיקה", tools: ["data", "interval", "hypothesis"] },
-  { title: "גאומטריה וטריגונומטריה", tools: ["geometry", "proof", "analytic", "triangle", "unit-circle"] },
+  { title: "גאומטריה וטריגונומטריה", tools: ["geometry", "proof", "analytic", "triangle", "trig", "unit-circle"] },
   { title: "אלגברה לינארית", tools: ["rowreduce", "matrix", "space", "linmap", "eigen", "gramschmidt"] },
-  { title: "מרחב, וקטורים ומרוכבים", tools: ["solids", "vectors", "complex", "gauss"] },
+  { title: "מרחב, וקטורים ומרוכבים", tools: ["spatial", "solids", "vectors", "complex", "gauss"] },
 ];
 
 /** The tools menu: first what this lesson's profile uses, in the order of its tabs, and then the rest by subject. */

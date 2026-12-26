@@ -241,6 +241,31 @@ test("analytic geometry and a maximum problem: the drawing, the steps and the si
   await expect(page.locator(".sim-body").first()).toBeVisible();
 });
 
+test("trigonometry, sequences, complex numbers and space: a solution on the screen and a drawing on the board", async ({ page }) => {
+  await newLesson(page);
+  const panel = page.locator(".tool-panel");
+  for (const [tool, answer, drawing] of [["משוואות וזהויות טריגונומטריות", "הפתרון", false], ["סדרות בצעדים", "הפתרון", false], ["מרוכבים בצעדים", "הפתרון", true], ["מרחב בצעדים", "הגובה", true]] as const) {
+    await pick(page, "כלים", tool);
+    await panel.getByRole("button", { name: "הצג כאן" }).click();
+    await expect(panel).toContainText(answer);
+    await expect(panel).not.toContainText("לא אומת");
+    if (!drawing) continue;
+    const before = (await kinds(page)).length;
+    await panel.getByRole("button", { name: "הוסף את הציור" }).click();
+    await expect.poll(async () => (await kinds(page)).length).toBeGreaterThan(before + 5);
+  }
+});
+
+test("an equation on the board opens in the tool for its subject", async ({ page }) => {
+  await newLesson(page);
+  const panel = page.locator(".tool-panel");
+  await addEquation(page, "z^2+2z+5=0");
+  await action(page, "פתור בצעדים").click();
+  await expect(panel).toContainText("מרוכבים בצעדים");
+  await expect(panel.locator("select").first()).toHaveValue("equation");
+  await expect(panel).not.toContainText("לא הצלחתי");
+});
+
 test("a motion problem and an induction: the table and the proof go to the board", async ({ page }) => {
   await newLesson(page);
   await pick(page, "כלים", "בעיות תנועה והספק");
@@ -267,7 +292,7 @@ test("vectors, complex numbers and triangles in steps", async ({ page }) => {
   await pick(page, "כלים", "מרוכבים בצעדים");
   await panel.getByRole("button", { name: "הצג כאן" }).click();
   await expect(panel).toContainText("בצמוד של המכנה");
-  await panel.getByRole("button", { name: "מקום גאומטרי" }).click();
+  await panel.locator("select").first().selectOption("locus");
   await panel.getByRole("button", { name: "אפולוניוס" }).click();
   await panel.getByRole("button", { name: "הצג כאן" }).click();
   await expect(panel).toContainText("מעגל");

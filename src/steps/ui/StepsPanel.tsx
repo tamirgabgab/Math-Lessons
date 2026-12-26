@@ -14,8 +14,6 @@ const EXAMPLES: [string, string][] = [
   ["מעריכית", r`4^x-5\cdot 2^x+4=0`],
   ["לוגריתמית", r`\log_2(x)+\log_2(x-2)=3`],
   ["עם שורש", r`\sqrt{x+3}=x-3`],
-  ["טריגונומטרית", r`2\cos^2x+3\sin x=0`],
-  ["עם תחום", r`\sin 2x=\cos x,\ 0\le x\le 2\pi`],
   ["אי־שוויון", r`\frac{x-1}{x+2}\ge 0`],
   ["מערכת", r`\begin{cases} x+y=5 \\ xy=6 \end{cases}`],
   ["גבול", r`\lim_{x\to 3}\frac{\sqrt{x+1}-2}{x-3}`],
@@ -51,7 +49,6 @@ export function StepsPanel({ board, onClose, selected }: ToolProps) {
   return (
     <ToolPanel title="פתרון בצעדים" onClose={onClose}>
       {field("התרגיל", EXAMPLES)}
-      {/\\(sin|cos|tan|cot)/.test(latex) && latex.includes("=") && <p className="tool-hint">התשובות ברדיאנים. תחום כותבים אחרי פסיק: <bdi dir="ltr">0≤x≤2π</bdi>.</p>}
       {value?.plain || (error && task === "limit") ? (
         <Choice label="מה עושים עם הפונקציה" value={task} onChange={setTask} options={[["derivative", "גוזרים"], ["zeros", "מתי היא אפס"], ["limit", "גבול"]]} />
       ) : null}

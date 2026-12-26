@@ -3,7 +3,7 @@ import type { Expr } from "../investigate/expr";
 import type { Step } from "../linalg/answers";
 import type { Skeleton } from "../probability/shapes";
 import { Notes, NoWay } from "../steps/common";
-import {
+import { unit,
   abs, add, arg, C, cis, cisAngle, conj, cx, degreesTex, div, eq, eqCis, eqDegrees, eqReal, hasZ, isNone, isReal, joined, literal, mul, near, paren, polar, power, show, sq, sqC, value, W, zero, type Complex,
 } from "./number";
 
@@ -147,7 +147,7 @@ function work(e: Expr, notes: Notes): Known {
   if (e.t === "bin") {
     if (e.op === "^") {
       const n = value(e.b);
-      if (!isReal(n) || !Number.isInteger(n.re) || Math.abs(n.re) > 200) throw new NoWay("אפשר להעלות כאן רק בחזקה שלמה");
+      if (!isReal(n) || !Number.isInteger(n.re) || (Math.abs(n.re) > 200 && !unit(e.a))) throw new NoWay("אפשר להעלות כאן רק בחזקה שלמה");
       if (n.re === 0) return { z: cx(1) };
       const a = work(e.a, notes);
       if (n.re > 0) return n.re === 1 ? a : raised(a, n.re, notes, "z");

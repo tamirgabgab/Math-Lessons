@@ -119,6 +119,9 @@ const hasPi = (e: Expr): boolean => e.t === "const" ? e.name === "pi" : e.t === 
 export const cisAngle = (e: Expr) => { const v = value(e).re; return hasPi(e) ? (v * 180) / Math.PI : v; };
 
 /** The value with numbers, for a given z. */
+/** i and −i: their powers go around, so any whole power is short. */
+export const unit = (e: Expr): boolean => (e.t === "neg" ? unit(e.a) : e.t === "var" && e.name === "i");
+
 export function value(e: Expr, z: Complex = cx(NaN)): Complex {
   switch (e.t) {
     case "num": return cx(e.v);
@@ -131,7 +134,7 @@ export function value(e: Expr, z: Complex = cx(NaN)): Complex {
       if (e.op === "-") return minus(a, b);
       if (e.op === "*") return mul(a, b);
       if (e.op === "/") return div(a, b);
-      if (!zero(b.im) || !Number.isInteger(b.re) || Math.abs(b.re) > 200) throw new NoWay("אפשר להעלות כאן רק בחזקה שלמה");
+      if (!zero(b.im) || !Number.isInteger(b.re) || (Math.abs(b.re) > 200 && !unit(e.a))) throw new NoWay("אפשר להעלות כאן רק בחזקה שלמה");
       return power(a, b.re);
     }
     case "call": {

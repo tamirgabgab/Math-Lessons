@@ -10,8 +10,9 @@ export const KeptScope = createContext<Map<string, unknown> | null>(null);
 export const restoreKept = (config: Record<string, unknown>) => Object.entries(config).forEach(([key, value]) => memory.set(key, value));
 
 /** Like useState, but the value is still there when the tool is opened again (until the page is reloaded). */
-export function useKept<T>(key: string, initial: T): [T, (value: T) => void] {
-  const [value, setValue] = useState<T>(() => (memory.has(key) ? (memory.get(key) as T) : initial));
+export function useKept<T>(key: string, initial: T, start?: T | null): [T, (value: T) => void] {
+  // `start` comes before what was kept, for example the kind of exercise that is selected on the board
+  const [value, setValue] = useState<T>(() => start ?? (memory.has(key) ? (memory.get(key) as T) : initial));
   const scope = useContext(KeptScope);
   useEffect(() => void scope?.set(key, value), [scope, key, value]);
   const set = (next: T) => {

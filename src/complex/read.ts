@@ -12,7 +12,7 @@ function sides(latex: string) {
   if (parts.length > 2) throw new NoWay("כותבים כאן שוויון אחד");
   // "z = (3+2i)/(1−i)" is a calculation
   const list = parts.map((p) => p.trim());
-  return (list.length === 2 && /^[zw]$/.test(list[0]) ? [list[1]] : list).map((p) => readComplex(p));
+  return (list.length === 2 && /^[zw](_\{?\w+\}?)?$/.test(list[0]) ? [list[1]] : list).map((p) => readComplex(p));
 }
 export function solveAs(kind: Kind, latex: string): Answer {
   const [L, R] = sides(latex);

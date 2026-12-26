@@ -1,7 +1,7 @@
 import { Fragment, useMemo, useState } from "react";
 import { useFormula } from "../../analysis/ui/useFormula";
 import type { ToolProps } from "../../board/boardActions";
-import { attempt, Choice, Preview, Problem, useKept } from "../../draw/ui";
+import { attempt, Pick, Preview, Problem, useKept } from "../../draw/ui";
 import { StepList } from "../../linalg/ui/parts";
 import { ParaView } from "../../para/ParaView";
 import { ToolPanel } from "../../ui/ToolPanel";
@@ -15,6 +15,7 @@ const EXAMPLES: Record<Kind, [string, string][]> = {
     ["לאלגברית", r`4\operatorname{cis}\left(150^{\circ}\right)`],
     ["דה-מואבר", r`\left(\sqrt{3}+i\right)^{7}`],
     ["כפל קוטבי", r`2\operatorname{cis}\left(40^{\circ}\right)\cdot 3\operatorname{cis}\left(80^{\circ}\right)`],
+    ["חזקה של i", "i^{2027}"],
   ],
   equation: [
     ["ריבועית", "z^2-6z+25=0"],
@@ -23,6 +24,7 @@ const EXAMPLES: Record<Kind, [string, string][]> = {
     ["עם הצמוד", r`3z-\overline{z}=4+8i`],
     ["עם |z|", r`\left|z\right|-z=1+3i`],
     ["הצבה", "z^4-3z^2-4=0"],
+    ["שורשי יחידה", "z^6=1"],
   ],
   locus: [
     ["מעגל", r`\left|z-3+i\right|=2`],
@@ -51,7 +53,7 @@ export function ComplexPanel({ board, onClose, selected }: ToolProps) {
   const { value, error } = useMemo(() => attempt(() => solveAs(kind, latex)), [kind, latex]);
   return (
     <ToolPanel title="מרוכבים בצעדים" onClose={onClose} footer={value?.drawing && <button className="btn primary" onClick={() => board.diagram(value.drawing!)}>הוסף את הציור</button>}>
-      <Choice label="השאלה" value={kind} onChange={(k) => { setKept(k); setChosen(k); }} options={[["calc", "חישוב והצגות"], ["equation", "משוואה"], ["locus", "מקום גאומטרי"]]} />
+      <Pick label="השאלה" value={kind} onChange={(k) => { setKept(k); setChosen(k); }} options={[["calc", "חישוב והצגות"], ["equation", "משוואה"], ["locus", "מקום גאומטרי"]]} />
       <Fragment key={kind}>{field(LABELS[kind], EXAMPLES[kind])}</Fragment>
       <p className="tool-hint">
         {kind === "calc" ? <>הצגה קוטבית כותבים <bdi dir="ltr">2cis(30°)</bdi>. הזוויות במעלות.</> : <>הצמוד הוא <bdi dir="ltr">\bar z</bdi> (או <bdi dir="ltr">\overline</bdi>), והערך המוחלט <bdi dir="ltr">|z|</bdi>. אפשר גם <bdi dir="ltr">Re(z)</bdi> ו-<bdi dir="ltr">Im(z)</bdi>.</>}
