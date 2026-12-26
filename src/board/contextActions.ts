@@ -13,6 +13,7 @@ import { solverFor } from "../steps/read";
 import type { BoardActions, FigureSource } from "./boardActions";
 import { isEditable } from "./boardItems";
 import type { ContextAction } from "./ContextBar";
+import { currentSource } from "./oldTools";
 import { getPhotoData, setPhotoColors } from "./photoActions";
 import { hasPanel } from "./ToolHost";
 
@@ -63,10 +64,11 @@ export function contextActions(api: ExcalidrawImperativeAPI, el: ExcalidrawEleme
     return actions;
   }
   const figure = selectedFigure(api);
-  if (figure && (figure.data.tool === "prob" || hasPanel(figure.data.tool))) {
-    const actions: ContextAction[] = [{ id: "figure", label: "ערוך ציור", icon: "edit", title: "פותח את הכלי עם הנתונים של הציור הזה", onSelect: () => on.editFigure(figure.groupId, figure.data) }];
-    const config = figure.data.config;
-    const template = figure.data.tool === "geometry" ? GEOMETRY.find((g) => g.id === config["geometry.id"]) : undefined;
+  const source = figure && currentSource(figure.data);
+  if (figure && source && (source.tool === "prob" || hasPanel(source.tool))) {
+    const actions: ContextAction[] = [{ id: "figure", label: "ערוך ציור", icon: "edit", title: "פותח את הכלי עם הנתונים של הציור הזה", onSelect: () => on.editFigure(figure.groupId, source) }];
+    const { config } = source;
+    const template = source.tool === "geometry" ? GEOMETRY.find((g) => g.id === config["geometry.id"]) : undefined;
     if (template)
       actions.push({
         id: "dynamic",

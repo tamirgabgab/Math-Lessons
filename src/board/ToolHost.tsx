@@ -1,6 +1,5 @@
 import { useMemo, useState, type ComponentType } from "react";
 import type { ToolId } from "../profiles/profiles";
-import { VectorsPanel } from "../vectors/ui/VectorsPanel";
 import { AnalyticPanel } from "../analytic/ui/AnalyticPanel";
 import { ComplexPanel } from "../complex/ui/ComplexPanel";
 import { ProgressionPanel } from "../progression/ui/ProgressionPanel";
@@ -89,7 +88,6 @@ const PANELS: Partial<Record<ToolId, ComponentType<ToolProps>>> = {
   binomial: BinomialPanel,
   table: TablePanel,
   growth: GrowthPanel,
-  vectors: VectorsPanel,
   series: SeriesPanel,
   epsilon: EpsilonPanel,
   taylor: TaylorPanel,
