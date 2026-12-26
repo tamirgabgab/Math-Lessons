@@ -47,6 +47,7 @@ import { EquationEditor, type SubmitMode } from "../math/EquationEditor";
 import { EQUATION_DEFAULTS, getMathData, upsertEquation, type EquationValue } from "../math/insertEquation";
 import { getParaData, PARA_DEFAULTS, upsertParagraph, type ParagraphValue } from "../para/insertParagraph";
 import { ParagraphEditor } from "../para/ParagraphEditor";
+import { WriterPanel } from "../writer/WriterPanel";
 import {
   insertGraph,
   installGgbBridge,
@@ -109,6 +110,7 @@ const SAVE_DELAY = 1000;
 type EditorState = { key: number; existing?: ExcalidrawImageElement } & (
   | { kind: "math"; initial?: Partial<EquationValue> }
   | { kind: "para"; initial?: Partial<ParagraphValue> }
+  | { kind: "page"; initial?: ParagraphValue }
 );
 
 /** A tool that is open beside the board. `replace` is the item it was opened from: a group of a figure, or a simulation. */
@@ -445,8 +447,9 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     const math = getMathData(el);
     if (math) setEditor({ key: Date.now(), kind: "math", existing: el, initial: math });
     const para = getParaData(el);
-    if (para) setEditor({ key: Date.now(), kind: "para", existing: el, initial: para });
+    if (para) setEditor({ key: Date.now(), kind: para.page ? "page" : "para", existing: el, initial: para });
   }, []);
+  const openWriter = useCallback(() => setEditor((open) => (open?.kind === "page" ? open : { key: Date.now(), kind: "page" })), []);
 
   const closeEditor = () => {
     setEditor(null);
@@ -708,6 +711,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
       : null,
     equation: () => openEquationEditor(),
     paragraph: () => openParagraphEditor(),
+    writer: openWriter,
     tools: () => document.querySelector<HTMLElement>('button[data-menu="tools"]')?.click(),
     tool: (id) => openTool(id),
     graph: addGraph,
@@ -838,6 +842,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           onProfile={(id) => void setLessonProfile(id)}
           onEquation={() => openEquationEditor()}
           onParagraph={() => openParagraphEditor()}
+          onWriter={openWriter}
           onKnowledge={toggleKnowledge}
           onPdf={() => void exportPdf()}
           onImport={() => setPdfOpen(true)}
@@ -880,7 +885,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
               canvasActions: { loadScene: false, saveToActiveFile: false, export: false },
             }}
           >
-            {!editor && <BoardWelcome onEquation={() => openEquationEditor()} onParagraph={() => openParagraphEditor()} onGraph={addGraph} onProbability={() => setProbDialog({})} />}
+            {!editor && <BoardWelcome onEquation={() => openEquationEditor()} onParagraph={() => openParagraphEditor()} onWriter={openWriter} onGraph={addGraph} onProbability={() => setProbDialog({})} />}
             <MainMenu>
               <MainMenu.DefaultItems.SaveAsImage />
               <MainMenu.DefaultItems.ClearCanvas />
@@ -950,13 +955,22 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
         )}
         </div>
         {docked && dockedGraph && <DockedGraph id={docked} data={dockedGraph} onFreeze={() => void drawOnGraph(docked)} />}
+        {editor?.kind === "page" && (
+          <WriterPanel
+            key={editor.key}
+            initial={editor.initial}
+            editingId={editor.existing?.id}
+            onSubmit={(value) => onEditorSubmit((api, existing) => upsertParagraph(api, value, existing), "done")}
+            onClose={closeEditor}
+          />
+        )}
         {tool && (
-          <div style={{ display: shownTool ? "contents" : "none" }}>
+          <div style={{ display: shownTool && editor?.kind !== "page" ? "contents" : "none" }}>
             <ToolHost profile={profileId} linked={tool.linked} key={tool.key} id={tool.id} selected={tool.selected} editing={Boolean(tool.replace)} board={toolActions} onClose={closeTool} />
           </div>
         )}
         {(knowledgeShown || (presenting && panelOpen && !tool)) && (
-          <div style={{ display: knowledgeShown ? "contents" : "none" }}>
+          <div style={{ display: knowledgeShown && editor?.kind !== "page" ? "contents" : "none" }}>
           <KnowledgePanel
             profileId={profileId}
             student={student}

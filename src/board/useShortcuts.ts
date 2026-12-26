@@ -14,6 +14,8 @@ interface Handlers {
   turnPage: ((delta: -1 | 1) => void) | null;
   equation: () => void;
   paragraph: () => void;
+  /** The page of text and equations. */
+  writer: () => void;
   /** Opens the menu of the tools, with its search. */
   tools: () => void;
   tool: (id: ToolId) => void;
@@ -77,6 +79,9 @@ export function useShortcuts(api: ExcalidrawImperativeAPI | null, handlers: Hand
       } else if (e.altKey && (k === "t" || e.code === "KeyT")) {
         handled();
         on.paragraph();
+      } else if (e.altKey && !e.shiftKey && (k === "w" || e.code === "KeyW")) {
+        handled();
+        on.writer();
       } else if (e.altKey && !e.shiftKey && TOOL_KEYS.has(e.code)) {
         handled();
         on.tool(TOOL_KEYS.get(e.code)!);

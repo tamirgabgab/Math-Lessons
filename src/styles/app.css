@@ -837,3 +837,61 @@ button.sheet-row:hover { background: var(--primary-soft); }
 .demo-open .chip { grid-row: span 2; justify-self: start; }
 .demo-open b { font-weight: 500; }
 @media (max-width: 620px) { .demo-open { grid-template-columns: 1fr; } .demo-open .chip { grid-row: auto; } }
+
+/* ---------- the writing page ---------- */
+.writer-panel { position: relative; flex: none; width: min(820px, 58vw); display: flex; flex-direction: column; min-height: 0; background: var(--surface); border-inline-start: 1px solid var(--border); }
+.writer-head, .writer-foot { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 12px; }
+.writer-head h2 { margin: 0; font-size: 16px; font-weight: 500; }
+.writer-foot { border-top: 1px solid var(--border); }
+.writer-head select { width: auto; padding: 4px 6px; font-size: 14px; }
+.writer-bar { flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 0 12px 10px; border-bottom: 1px solid var(--border); }
+.writer-bar .seg { flex-wrap: wrap; }
+.writer-bar .eq-keys { align-self: stretch; }
+.writer-bar .eq-key { position: relative; }
+.eq-key[data-tip]:hover::after, .eq-key[data-tip]:focus-visible::after { content: attr(data-tip); position: absolute; top: calc(100% + 6px); left: 0; z-index: 40; padding: 5px 10px; white-space: pre; direction: rtl; font: 13px Rubik, Arial, sans-serif; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow); pointer-events: none; }
+.eq-keys > .eq-key:nth-last-child(-n + 4)[data-tip]:hover::after { left: auto; right: 0; }
+.writer-main { flex: 1; min-height: 0; display: flex; }
+.writer-paper { flex: 1; min-width: 0; overflow-y: auto; padding: 14px; }
+.writer-note { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; font-size: 14px; color: var(--muted); }
+/* the page is always written in the light colours of the board, and inverted with it */
+.writer-page { position: relative; min-height: 100%; box-sizing: border-box; padding: 22px 26px; background: #fff; border: 1px solid #d6d9e0; border-radius: 8px; filter: var(--ink-filter); outline: none; cursor: text; line-height: 1.7; font-family: var(--text-font, David, serif); white-space: pre-wrap; overflow-wrap: anywhere; }
+.writer-page:focus-within { border-color: #9aa3b5; }
+.writer-page[data-empty]::before { content: attr(data-hint); position: absolute; top: 24px; right: 30px; color: #767c8a; font: 16px Rubik, Arial, sans-serif; line-height: 2; pointer-events: none; }
+.writer-page .ln { min-height: 1.7em; }
+.writer-page .ln[dir="rtl"] { text-align: right; }
+.writer-page .ln[dir="ltr"] { text-align: left; }
+.writer-page .ln.only { padding: 4px 0; }
+.writer-page.align-center .ln.only { text-align: center; }
+.writer-page.align-left .ln.only { text-align: left; }
+.writer-page.align-right .ln.only { text-align: right; }
+.writer-page .pf { display: inline-block; max-width: 100%; vertical-align: middle; white-space: normal; }
+.writer-page math-field { display: inline-block; min-width: 1.4em; max-width: 100%; padding: 1px 2px; font-size: 1em; color: inherit; background: transparent !important; filter: none; border: 1px solid transparent; border-radius: 6px; outline: none; }
+.writer-page math-field:hover { border-color: #d6d9e0; }
+.writer-page math-field:focus-within { background: #eef2ff !important; border-color: #9db2f0; }
+.writer-legend { flex: none; width: 290px; display: flex; flex-direction: column; min-height: 0; border-inline-start: 1px solid var(--border); }
+.writer-legend > input, .legend-edit input, .writer-head select { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 8px; }
+.writer-legend > input { margin: 12px 12px 8px; padding: 7px 10px; font-size: 14px; }
+.legend-list { flex: 1; min-height: 0; overflow-y: auto; padding: 0 8px; }
+.legend-list h3 { position: sticky; top: 0; z-index: 1; margin: 0; padding: 8px 6px 4px; font-size: 13px; font-weight: 500; color: var(--muted); background: var(--surface); }
+.legend-row { display: flex; flex-wrap: wrap; align-items: center; border-radius: 8px; }
+.legend-row:hover { background: var(--primary-soft); }
+.legend-pick { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 5px 6px; border: 0; background: none; font-size: 14px; text-align: start; cursor: pointer; }
+.sym { flex: none; min-width: 44px; text-align: center; font-family: "Cambria Math", "Times New Roman", serif; font-size: 16px; }
+.legend-codes { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+.legend-codes code, .writer-menu code { font-size: 12.5px; color: var(--muted); }
+.legend-codes code { padding: 1px 5px; border: 1px solid var(--border); border-radius: 5px; }
+.legend-codes code.own { color: var(--text); border-color: var(--primary); }
+.legend-change { opacity: 0; }
+.legend-row:hover .legend-change, .legend-change:focus-visible { opacity: 1; }
+.legend-edit { display: flex; align-items: center; gap: 2px; }
+.legend-edit input { width: 90px; padding: 3px 6px; }
+.legend-row .eq-error { flex-basis: 100%; margin: 0 6px 6px; }
+.writer-legend footer { flex: none; display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-top: 1px solid var(--border); }
+.writer-legend footer .btn { margin-inline-start: auto; }
+.writer-menu { position: absolute; z-index: 50; width: 320px; max-height: 250px; overflow-y: auto; padding: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow); }
+.writer-query { position: sticky; top: -4px; padding: 6px 10px; background: var(--surface); border-bottom: 1px solid var(--border); font: 14px ui-monospace, Consolas, monospace; }
+.writer-menu button { width: 100%; display: flex; align-items: center; gap: 8px; padding: 5px 8px; border: 0; border-radius: 7px; background: none; text-align: start; cursor: pointer; }
+.writer-menu button code { margin-right: auto; }
+.writer-menu button.active, .writer-menu button:hover { background: var(--primary-soft); }
+.writer-menu p { margin: 8px 10px; }
+@media (max-width: 1100px) { .writer-panel { width: 64vw; } .writer-legend { width: 230px; } }

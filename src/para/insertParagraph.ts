@@ -1,6 +1,7 @@
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawElement, ExcalidrawImageElement } from "@excalidraw/excalidraw/element/types";
 import { PIXEL_SCALE, upsertSvg } from "../board/svgElement";
+import { parsePage, type PageLook } from "../writer/source";
 import { parseParagraph } from "./parse";
 import { renderParagraph } from "./renderParagraph";
 
@@ -10,6 +11,8 @@ export interface ParagraphValue {
   color: string;
   /** Wrap width in board pixels. */
   width: number;
+  /** It was written on the writing page, and opens there again. */
+  page?: PageLook;
 }
 
 export interface ParaData extends ParagraphValue {
@@ -29,9 +32,9 @@ export function isParaElement(el: ExcalidrawElement | null | undefined): el is E
 }
 
 /** The picture of a paragraph, and what its element remembers. */
-export function renderPara({ source, fontSize, color, width }: ParagraphValue) {
-  const rendered = renderParagraph(parseParagraph(source), { fontSize, color, width, pixelScale: PIXEL_SCALE });
-  const data: ParaData = { kind: "para", source, fontSize, color, width, baseWidth: rendered.width };
+export function renderPara({ source, fontSize, color, width, page }: ParagraphValue) {
+  const rendered = renderParagraph(page ? parsePage(source) : parseParagraph(source), { fontSize, color, width, pixelScale: PIXEL_SCALE, align: page?.align });
+  const data: ParaData = { kind: "para", source, fontSize, color, width, ...(page ? { page } : {}), baseWidth: rendered.width };
   return { rendered, data };
 }
 

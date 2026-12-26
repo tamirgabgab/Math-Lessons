@@ -19,6 +19,12 @@ export interface Settings {
   recentTools: string[];
   /** The tools with a star. */
   favouriteTools: string[];
+  /** The teacher's own shortcuts on the writing page: see writer/symbols.ts. */
+  symbolCodes: Record<string, string>;
+  /** Shows the legend of the shortcuts beside the writing page. */
+  pageLegend: boolean;
+  /** What is on the writing page and not yet on the board. `key` is the element that is being changed, or "new". */
+  pageDraft: { key?: string; source?: string };
 }
 
 const DEFAULTS: Settings = {
@@ -31,6 +37,9 @@ const DEFAULTS: Settings = {
   equationCode: true,
   recentTools: [],
   favouriteTools: [],
+  symbolCodes: {},
+  pageLegend: true,
+  pageDraft: {},
 };
 
 const PREFIX = "math-lessons:";

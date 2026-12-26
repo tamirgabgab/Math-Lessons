@@ -8,6 +8,8 @@ export interface ParaRenderOptions {
   fontSize: number;
   color: string;
   pixelScale?: number;
+  /** Where the formulas that stand alone in a line go. */
+  align?: "center" | "left" | "right";
 }
 
 const CSS = `
@@ -16,12 +18,13 @@ const CSS = `
 .p h1{font-size:1.4em;font-weight:600}.p h2{font-size:1.18em;font-weight:600}
 .p ul,.p ol{padding:0 1.5em 0 0}.p li{margin:0 0 .2em}
 .p b{font-weight:600}.p .d{direction:ltr;text-align:center;margin:.35em 0 .6em}
+.p [dir=ltr]{direction:ltr;text-align:left}.p ul[dir=ltr],.p ol[dir=ltr]{padding:0 0 0 1.5em}
 .p svg{display:inline-block}`;
 
 const escape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 /** Renders the blocks to HTML. Works without a DOM, so it is unit-tested in Node. */
-export function paragraphHtml(blocks: readonly Block[], { fontSize, color }: Pick<ParaRenderOptions, "fontSize" | "color">): string {
+export function paragraphHtml(blocks: readonly (Block & { dir?: "ltr" })[], { fontSize, color, align }: Pick<ParaRenderOptions, "fontSize" | "color" | "align">): string {
   const math = (latex: string, inline: boolean): string => {
     let r: RenderedMath;
     try {
@@ -52,17 +55,18 @@ export function paragraphHtml(blocks: readonly Block[], { fontSize, color }: Pic
   };
   return blocks
     .map((b) => {
-      if (b.t === "display") return `<div class="d">${math(b.latex, false)}</div>`;
-      if (b.t === "heading") return `<h${b.level}>${line(b.inlines)}</h${b.level}>`;
-      if (b.t === "para") return `<div>${line(b.inlines)}</div>`;
+      const dir = b.dir ? ` dir="${b.dir}"` : "";
+      if (b.t === "display") return `<div class="d"${align && align !== "center" ? ` style="text-align:${align}"` : ""}>${math(b.latex, false)}</div>`;
+      if (b.t === "heading") return `<h${b.level}${dir}>${line(b.inlines)}</h${b.level}>`;
+      if (b.t === "para") return `<div${dir}>${line(b.inlines)}</div>`;
       const tag = b.ordered ? "ol" : "ul";
-      return `<${tag}>${b.items.map((i) => `<li>${line(i)}</li>`).join("")}</${tag}>`;
+      return `<${tag}${dir}>${b.items.map((i) => `<li>${line(i)}</li>`).join("")}</${tag}>`;
     })
     .join("");
 }
 
 /** Hebrew text with formulas → a standalone SVG picture (the browser lays the text out). */
-export function renderParagraph(blocks: readonly Block[], opts: ParaRenderOptions): { svg: string; width: number; height: number } {
+export function renderParagraph(blocks: readonly (Block & { dir?: "ltr" })[], opts: ParaRenderOptions): { svg: string; width: number; height: number } {
   installFonts();
   const html = paragraphHtml(blocks, opts);
   const box = document.createElement("div");

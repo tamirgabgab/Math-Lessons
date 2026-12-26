@@ -22,6 +22,7 @@ interface Props {
   onProfile: (id: ProfileId) => void;
   onEquation: () => void;
   onParagraph: () => void;
+  onWriter: () => void;
   onKnowledge: () => void;
   onPdf: () => void;
   onImport: () => void;
@@ -35,7 +36,7 @@ interface Props {
 /** The bar above the board. It is hidden while presenting. */
 export function TopBar({
   meta, student, profileId, saveState, exporting, knowledgeOpen, graphItems, toolSections,
-  onExit, onRename, onProfile, onEquation, onParagraph, onKnowledge, onPdf, onImport, onTeacher, onTemplate, onSettings, onShortcuts, onPresent,
+  onExit, onRename, onProfile, onEquation, onParagraph, onWriter, onKnowledge, onPdf, onImport, onTeacher, onTemplate, onSettings, onShortcuts, onPresent,
 }: Props) {
   return (
     <header className="topbar">
@@ -71,6 +72,9 @@ export function TopBar({
         </button>
         <button className="tool-btn" onClick={onParagraph} title="פסקה עם נוסחאות (Alt+T)">
           <Icon name="text" /> <span className="tool-label">פסקה</span>
+        </button>
+        <button className="tool-btn" onClick={onWriter} title="דף משוואות: שורות של טקסט ומשוואות, כמו ב-Word (Alt+W)">
+          <Icon name="file" /> <span className="tool-label">דף</span>
         </button>
         <Menu
           title="גרף (Alt+G)"

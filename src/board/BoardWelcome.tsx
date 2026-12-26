@@ -3,7 +3,7 @@ import type { GgbApp } from "../graph/graphs";
 import { Icon, SigmaIcon } from "../ui/icons";
 
 /** What an empty page offers. */
-export function BoardWelcome({ onEquation, onParagraph, onGraph, onProbability }: { onEquation: () => void; onParagraph: () => void; onGraph: (app: GgbApp) => void; onProbability: () => void }) {
+export function BoardWelcome({ onEquation, onParagraph, onWriter, onGraph, onProbability }: { onEquation: () => void; onParagraph: () => void; onWriter: () => void; onGraph: (app: GgbApp) => void; onProbability: () => void }) {
   return (
     <WelcomeScreen>
       <WelcomeScreen.Center>
@@ -14,6 +14,9 @@ export function BoardWelcome({ onEquation, onParagraph, onGraph, onProbability }
           </WelcomeScreen.Center.MenuItem>
           <WelcomeScreen.Center.MenuItem onSelect={onParagraph} shortcut="Alt+T" icon={<Icon name="text" />}>
             פסקה עם נוסחאות
+          </WelcomeScreen.Center.MenuItem>
+          <WelcomeScreen.Center.MenuItem onSelect={onWriter} shortcut="Alt+W" icon={<Icon name="file" />}>
+            דף משוואות ריק, כמו ב-Word
           </WelcomeScreen.Center.MenuItem>
           <WelcomeScreen.Center.MenuItem onSelect={() => onGraph("graphing")} shortcut="Alt+G" icon={<Icon name="graph" />}>
             גרף ומערכת צירים

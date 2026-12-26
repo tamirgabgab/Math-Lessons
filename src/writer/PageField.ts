@@ -1,0 +1,634 @@
+import { MathfieldElement } from "mathlive";
+import { assetUrl } from "../assetUrl";
+import { directionOf, lineOf, runsOf, type Run } from "./source";
+import { latinOf, slashIsFraction, TYPED } from "./symbols";
+
+MathfieldElement.fontsDirectory = assetUrl("mathlive/fonts");
+MathfieldElement.soundsDirectory = null;
+
+/** Chrome can't put the caret next to an equation at the edge of a line, unless there is a character there. */
+const EDGE = "\u200b";
+const bare = (s: string) => s.replaceAll(EDGE, "");
+const FUNCTIONS = Object.entries(TYPED).filter(([k]) => /^[a-z]+$/.test(k)).sort((a, b) => b[0].length - a[0].length);
+
+export interface PageEvents {
+  change: (source: string) => void;
+  /** The open menu sees every key first. true: it was used. */
+  key: (e: KeyboardEvent) => boolean;
+  /** "\" or "/" was typed where it opens the menu of the symbols. */
+  menu: (by: "/" | "\\", at: DOMRect) => void;
+  submit: () => void;
+  close: () => void;
+}
+
+type Field = HTMLElement & { firstChild: MathfieldElement };
+const isField = (n: Node | null | undefined): n is Field => n instanceof HTMLElement && n.classList.contains("pf");
+/** Read from the field itself: its `input` event comes some time after the letter. */
+function latexIn(field: Field): string {
+  if (field.firstChild.isConnected) field.dataset.latex = field.firstChild.getValue("latex-expanded").replace(/\\placeholder(\[[^\]]*\])?\{[^}]*\}/g, "{}").trim();
+  return field.dataset.latex ?? "";
+}
+
+/**
+ * A page of lines, with text and equations in each of them, as in Word. The lines are flat: text nodes and
+ * equations (a `.pf` that holds a MathLive field). The browser edits the text; everything that has to do
+ * with an equation or with the end of a line is done here.
+ */
+export class PageField {
+  private history: string[] = [];
+  private at = 0;
+  private lastChange = 0;
+  /** Where the writing goes on after a click outside the page: in an equation, or in the text. */
+  private active: Field | null = null;
+  private range: Range | null = null;
+  private absOpen: Field | null = null;
+  private off: (() => void)[] = [];
+
+  constructor(private root: HTMLElement, source: string, private on: PageEvents) {
+    this.write(source);
+    this.history = [this.source()];
+    const listen = <K extends keyof HTMLElementEventMap>(type: K, f: (e: HTMLElementEventMap[K]) => void, capture = false) => {
+      root.addEventListener(type, f, capture);
+      this.off.push(() => root.removeEventListener(type, f, capture));
+    };
+    listen("keydown", (e) => this.key(e), true);
+    listen("input", (e) => {
+      if ((e as InputEvent).isComposing || this.fieldAt(e.target)) return;
+      this.tidy();
+      this.changed();
+    });
+    listen("focusin", (e) => (this.active = this.fieldAt(e.target)));
+    listen("mouseup", (e) => {
+      const line = this.lineAt(e.target as Node);
+      if (!this.fieldAt(e.target) && line?.classList.contains("only") && getSelection()?.isCollapsed) this.enterLine(line);
+    });
+    listen("copy", (e) => this.copy(e));
+    listen("cut", (e) => {
+      if (this.copy(e)) document.execCommand("delete");
+    });
+    listen("paste", (e) => {
+      if (this.fieldAt(e.target)) return;
+      e.preventDefault();
+      this.paste(e.clipboardData?.getData("text/plain") ?? "");
+    });
+    listen("drop", (e) => e.preventDefault());
+    const remember = () => {
+      const r = this.caret();
+      if (r) this.range = r.cloneRange();
+    };
+    document.addEventListener("selectionchange", remember);
+    this.off.push(() => document.removeEventListener("selectionchange", remember));
+  }
+
+  destroy() {
+    this.off.forEach((f) => f());
+  }
+
+  source() {
+    return this.lines().map((l) => lineOf(this.runs(l))).join("\n");
+  }
+
+  /** Puts another source in the page, and touches only the lines that are different. */
+  write(source: string) {
+    const next = source.split("\n");
+    const old = this.lines();
+    let changed: HTMLElement | null = null;
+    next.forEach((text, i) => {
+      if (old[i] && lineOf(this.runs(old[i])) === text) return;
+      const line = this.newLine(runsOf(text));
+      if (old[i]) old[i].replaceWith(line);
+      else this.root.append(line);
+      changed = line;
+    });
+    old.slice(next.length).forEach((l) => l.remove());
+    this.tidy();
+    return changed as HTMLElement | null;
+  }
+
+  focus() {
+    const lines = this.lines();
+    this.enterLine(lines[lines.length - 1]);
+  }
+
+  /** Back to where the writing stopped. */
+  resume() {
+    if (this.active?.isConnected) return focusNow(this.active.firstChild);
+    // the browser reports a new place of the caret late, so what was remembered may be old
+    if (document.activeElement === this.root && this.caret()) return;
+    this.root.focus();
+    if (this.range && this.root.contains(this.range.startContainer)) {
+      getSelection()?.removeAllRanges();
+      getSelection()?.addRange(this.range);
+    } else this.focus();
+  }
+
+  /** From the toolbar, the legend and the menu. In the middle of text it opens an equation. */
+  insert(latex: string) {
+    this.resume();
+    const field = this.active ?? this.openField();
+    field.firstChild.insert(latex, { selectionMode: "placeholder", format: "latex", focus: true });
+    this.fieldChanged();
+  }
+
+  /** What was typed when the menu was closed without a choice. */
+  type(text: string) {
+    this.resume();
+    if (this.active) this.active.firstChild.executeCommand(["typedText", text]);
+    else document.execCommand("insertText", false, text);
+  }
+
+  /** Alt+=: from the text into an equation, and back. */
+  toggle() {
+    this.resume();
+    if (this.active) this.leave(this.active, "after");
+    else this.openField();
+  }
+
+  undo() {
+    this.travel(-1);
+  }
+  redo() {
+    this.travel(1);
+  }
+
+  // ---------- lines ----------
+
+  private lines = () => [...this.root.children].filter((x): x is HTMLElement => x.classList.contains("ln"));
+
+  private runs(line: HTMLElement): Run[] {
+    return [...line.childNodes].map((n): Run => (isField(n) ? { t: "math", latex: latexIn(n) } : { t: "text", v: bare(n.textContent ?? "") }));
+  }
+
+  private newLine(runs: readonly Run[] = []) {
+    const line = document.createElement("div");
+    line.className = "ln";
+    line.append(...runs.map((x) => (x.t === "math" ? this.newField(x.latex) : document.createTextNode(x.v))));
+    return line;
+  }
+
+  private newField(latex = ""): Field {
+    const field = document.createElement("span") as unknown as Field;
+    field.className = "pf";
+    field.contentEditable = "false";
+    field.dir = "ltr";
+    field.dataset.latex = latex;
+    const mf = new MathfieldElement();
+    mf.setAttribute("math-virtual-keyboard-policy", "manual");
+    mf.setAttribute("aria-label", "משוואה");
+    // the settings are forgotten when the element moves to another line
+    mf.addEventListener("mount", () => settle(mf));
+    mf.addEventListener("input", (e) => {
+      e.stopPropagation();
+      this.fieldChanged();
+    });
+    mf.addEventListener("move-out", (e) => {
+      const way = e.detail.direction;
+      e.preventDefault();
+      const line = this.lineAt(field)!;
+      if (way === "upward" || way === "downward") this.enterLine((way === "upward" ? line.previousElementSibling : line.nextElementSibling) as HTMLElement | null);
+      else this.leave(field, (way === "forward") === (line.dir === "ltr") ? "after" : "before");
+    });
+    mf.addEventListener("blur", () => {
+      if (this.absOpen === field) this.absOpen = null;
+    });
+    mf.value = latex.replace(/\{\}/g, "\\placeholder{}"); // the empty places can be filled later
+    field.append(mf);
+    return field;
+  }
+
+  private fieldAt = (n: EventTarget | null) => (n instanceof Element ? (n.closest(".pf") as Field | null) : null);
+  private lineAt(n: Node | null): HTMLElement | null {
+    const el = n instanceof Element ? n : n?.parentElement;
+    const line = el?.closest<HTMLElement>(".ln");
+    return line && this.root.contains(line) ? line : null;
+  }
+
+  /** Brings the page back to flat lines after the browser changed it. */
+  private tidy() {
+    const loose = [...this.root.childNodes].filter((n) => !(n instanceof HTMLElement && n.classList.contains("ln")));
+    for (const n of loose) {
+      const line = this.newLine();
+      n.replaceWith(line);
+      line.append(n);
+    }
+    if (!this.root.firstChild) this.root.append(this.newLine());
+    for (const line of this.lines()) {
+      for (const n of [...line.childNodes]) {
+        if (n instanceof HTMLElement && !isField(n)) {
+          if (n.tagName === "BR") {
+            if (line.childNodes.length > 1) n.remove();
+          } else n.replaceWith(...n.childNodes);
+        }
+      }
+      for (const f of [...line.childNodes].filter(isField)) {
+        if (!(f.previousSibling instanceof Text)) f.before(EDGE);
+        if (!(f.nextSibling instanceof Text)) f.after(EDGE);
+      }
+      if (!line.firstChild) line.append(document.createElement("br"));
+      const runs = this.runs(line);
+      line.dir = directionOf(runs);
+      line.classList.toggle("only", runs.filter((x) => x.t === "math").length === 1 && runs.every((x) => x.t === "math" || !x.v.trim()));
+    }
+    const [first] = this.lines();
+    this.root.toggleAttribute("data-empty", this.lines().length === 1 && this.runs(first).every((x) => x.t === "text" && !x.v));
+  }
+
+  // ---------- history ----------
+
+  private changed() {
+    const source = this.source();
+    if (source !== this.history[this.at]) {
+      const now = Date.now();
+      // letters that are typed one after the other are one step
+      const same = this.at > 0 && this.at === this.history.length - 1 && now - this.lastChange < 700 && source.split("\n").length === this.history[this.at].split("\n").length;
+      this.history = [...this.history.slice(0, same ? this.at : this.at + 1), source].slice(-300);
+      this.at = this.history.length - 1;
+      this.lastChange = now;
+    }
+    this.on.change(source);
+  }
+
+  private travel(step: -1 | 1) {
+    const source = this.history[this.at + step];
+    if (source === undefined) return;
+    this.at += step;
+    this.lastChange = 0;
+    const line = this.write(source);
+    if (line) this.enterLine(line);
+    else this.focus();
+    this.on.change(source);
+  }
+
+  private fieldChanged() {
+    this.root.removeAttribute("data-empty");
+    this.changed();
+  }
+
+  // ---------- the caret ----------
+
+  /** The selection, when it's in the text of the page and not in an equation. */
+  private caret(): Range | null {
+    const s = getSelection();
+    if (!s?.rangeCount) return null;
+    const r = s.getRangeAt(0);
+    return this.root.contains(r.startContainer) && !this.fieldAt(r.startContainer instanceof Element ? r.startContainer : r.startContainer.parentElement) ? r : null;
+  }
+
+  private place(node: Node, offset: number) {
+    this.active = null;
+    this.root.focus();
+    const r = document.createRange();
+    r.setStart(node, offset);
+    r.collapse(true);
+    getSelection()?.removeAllRanges();
+    getSelection()?.addRange(r);
+    this.range = r.cloneRange();
+  }
+
+  private enterField(field: Field, where: "start" | "end") {
+    this.active = field;
+    const mf = field.firstChild;
+    focusNow(mf);
+    mf.position = where === "start" ? 0 : mf.lastOffset;
+    mf.scrollIntoView({ block: "nearest" });
+  }
+
+  private leave(field: Field, side: "before" | "after") {
+    if (!latexIn(field)) {
+      this.removeField(field);
+      return;
+    }
+    const text = (side === "after" ? field.nextSibling : field.previousSibling) as Text;
+    this.place(text, side === "after" ? (text.data.startsWith(EDGE) ? 1 : 0) : text.data.length);
+  }
+
+  private enterLine(line: HTMLElement | null) {
+    if (!line) return;
+    const only = line.classList.contains("only") && [...line.childNodes].find(isField);
+    if (only) return this.enterField(only, "end");
+    const last = line.lastChild!;
+    if (last instanceof Text) this.place(last, last.data.length);
+    else this.place(line, 0);
+    line.scrollIntoView({ block: "nearest" });
+  }
+
+  private openField(): Field {
+    let r = this.caret();
+    if (!r) {
+      this.focus();
+      r = this.caret()!;
+    }
+    r.collapse(false);
+    const field = this.newField();
+    const line = this.lineAt(r.startContainer) ?? this.lines()[0];
+    if (r.startContainer === line || !line.contains(r.startContainer)) line.insertBefore(field, line.childNodes[r.startOffset] ?? null);
+    else r.insertNode(field);
+    this.tidy();
+    this.enterField(field, "end");
+    return field;
+  }
+
+  private removeField(field: Field) {
+    const line = this.lineAt(field)!;
+    const [before, after] = [field.previousSibling as Text, field.nextSibling as Text];
+    const at = bare(before.data).length;
+    before.data = bare(before.data) + bare(after.data);
+    after.remove();
+    field.remove();
+    if (!before.data) before.remove();
+    this.tidy();
+    if (before.isConnected) this.place(before, at);
+    else this.place(line, 0);
+    this.changed();
+  }
+
+  /** What stands next to the caret in the text, on one side of it. */
+  private beside(r: Range, side: -1 | 1): { kind: "text" | "edge" } | { kind: "field"; field: Field } {
+    const { startContainer: node, startOffset: at } = r;
+    let next: Node | null;
+    if (node instanceof Text) {
+      if (bare(side < 0 ? node.data.slice(0, at) : node.data.slice(at))) return { kind: "text" };
+      next = side < 0 ? node.previousSibling : node.nextSibling;
+    } else next = node.childNodes[side < 0 ? at - 1 : at] ?? null;
+    while (next && !isField(next) && !bare(next.textContent ?? "")) next = side < 0 ? next.previousSibling : next.nextSibling;
+    if (isField(next)) return { kind: "field", field: next };
+    return { kind: next ? "text" : "edge" };
+  }
+
+  // ---------- keys ----------
+
+  private key(e: KeyboardEvent) {
+    const used = this.on.key(e) || this.common(e) || (this.fieldAt(e.target) ? this.inField(e, this.fieldAt(e.target)!) : this.inText(e));
+    if (!used) return;
+    e.preventDefault();
+    e.stopPropagation();
+  }
+
+  private common(e: KeyboardEvent): boolean {
+    const ctrl = (e.ctrlKey || e.metaKey) && !e.altKey;
+    if (ctrl && e.code === "KeyZ") e.shiftKey ? this.redo() : this.undo();
+    else if (ctrl && e.code === "KeyY") this.redo();
+    else if (ctrl && e.key === "Enter") this.on.submit();
+    else if (e.key === "Escape") this.on.close(); // in a field it would open MathLive's own LaTeX mode
+    else if (e.altKey && !e.ctrlKey && (e.key === "=" || e.code === "Equal")) this.toggle();
+    else return false;
+    return true;
+  }
+
+  private inField(e: KeyboardEvent, field: Field): boolean {
+    const mf = field.firstChild;
+    if (e.ctrlKey || e.metaKey || e.altKey) return false;
+    const before = () => (mf.selectionIsCollapsed ? mf.getValue(Math.max(0, mf.position - 1), mf.position, "latex") : "");
+    if (e.key === "\\") {
+      this.on.menu("\\", caretBox(mf));
+      return true;
+    }
+    if (e.key === "/") {
+      const placeholder = !mf.selectionIsCollapsed && !/^\\placeholder\{\}$/.test(mf.getValue(mf.selection, "latex"));
+      if (placeholder || slashIsFraction(before())) return false;
+      this.on.menu("/", caretBox(mf));
+      return true;
+    }
+    if (e.key === "|") {
+      if (this.absOpen === field) {
+        this.absOpen = null;
+        mf.executeCommand("moveAfterParent");
+        return true;
+      }
+      // P(A|B) and {x|x>0}, but 2|x|
+      if (/^\\left(\(|\\\{|\\lbrace)/.test(around(mf)) && slashIsFraction(before())) mf.insert("\\mid ");
+      else {
+        mf.insert("\\left|#0\\right|", { selectionMode: "placeholder", format: "latex" });
+        this.absOpen = field;
+      }
+      this.fieldChanged();
+      return true;
+    }
+    if (e.key === "Enter") {
+      this.newLineAfter(field);
+      return true;
+    }
+    if (e.key === "Backspace" && !latexIn(field) && !mf.getValue()) {
+      this.removeField(field);
+      return true;
+    }
+    // with a Hebrew keyboard the key X writes "ס", and there are no Hebrew letters in an equation
+    if (/^[א-ת]$/.test(e.key) && mf.mode !== "text") {
+      mf.executeCommand(["typedText", latinOf(e.key)]);
+      for (const [name, latex] of FUNCTIONS) {
+        const from = mf.position - name.length;
+        if (from < 0 || mf.getValue(from, mf.position, "latex") !== name) continue;
+        mf.selection = { ranges: [[from, mf.position]] };
+        mf.insert(latex);
+        break;
+      }
+      this.fieldChanged();
+      return true;
+    }
+    return false;
+  }
+
+  /** Enter in an equation: a row in a matrix or a system, and otherwise the next line of the page. */
+  private newLineAfter(field: Field) {
+    const mf = field.firstChild;
+    const line = this.lineAt(field)!;
+    if (/\\begin\{/.test(mf.value) && (mf.getElementInfo(mf.position)?.depth ?? 0) > 0) {
+      const was = mf.value;
+      mf.executeCommand("addRowAfter");
+      if (mf.value !== was) return this.fieldChanged();
+    }
+    if (!line.classList.contains("only")) {
+      this.leave(field, "after");
+      return this.split();
+    }
+    if (!latexIn(field)) {
+      // Enter in an empty equation goes back to text
+      return this.removeField(field);
+    }
+    const next = this.newLine();
+    const fresh = this.newField();
+    next.append(fresh);
+    line.after(next);
+    this.tidy();
+    this.enterField(fresh, "end");
+    this.changed();
+  }
+
+  private inText(e: KeyboardEvent): boolean {
+    if (e.ctrlKey || e.metaKey || e.altKey) return false;
+    const r = this.caret();
+    if (!r) return false;
+    if (e.key === "Enter") {
+      this.split();
+      return true;
+    }
+    if (!r.collapsed) return false;
+    const box = () => {
+      const b = r.getBoundingClientRect();
+      return b.height ? b : this.lineAt(r.startContainer)!.getBoundingClientRect();
+    };
+    if (e.key === "\\") {
+      this.on.menu("\\", box());
+      return true;
+    }
+    if (e.key === "/") {
+      const before = r.startContainer instanceof Text ? bare(r.startContainer.data.slice(0, r.startOffset)) : "";
+      if (before && !/\s$/.test(before)) return false;
+      this.on.menu("/", box());
+      return true;
+    }
+    const line = this.lineAt(r.startContainer);
+    if (!line) return false;
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      if (e.shiftKey) return false;
+      const forward = (e.key === "ArrowRight") === (line.dir === "ltr");
+      const next = this.beside(r, forward ? 1 : -1);
+      if (next.kind !== "field") return false;
+      this.enterField(next.field, e.key === "ArrowRight" ? "start" : "end");
+      return true;
+    }
+    if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+      const next = (e.key === "ArrowUp" ? line.previousElementSibling : line.nextElementSibling) as HTMLElement | null;
+      // an equation alone in its line has no text for the caret to land in
+      if (e.shiftKey || !next?.classList.contains("only") || line.getBoundingClientRect().height > 60) return false;
+      this.enterLine(next);
+      return true;
+    }
+    if (e.key === "Backspace" || e.key === "Delete") {
+      const back = e.key === "Backspace";
+      const next = this.beside(r, back ? -1 : 1);
+      if (next.kind === "text") return false;
+      if (next.kind === "field") {
+        if (latexIn(next.field)) this.enterField(next.field, back ? "end" : "start");
+        else this.removeField(next.field);
+        return true;
+      }
+      const [first, second] = back ? [line.previousElementSibling as HTMLElement | null, line] : [line, line.nextElementSibling as HTMLElement | null];
+      if (first && second) this.join(first, second);
+      return true;
+    }
+    return false;
+  }
+
+  /** Enter in the text: what is after the caret goes to a new line. */
+  private split() {
+    const r = this.caret();
+    if (!r) return;
+    if (!r.collapsed) {
+      document.execCommand("delete");
+      this.tidy();
+    }
+    const at = this.caret()!;
+    const line = this.lineAt(at.startContainer) ?? this.lines()[0];
+    const rest = document.createRange();
+    rest.setStart(at.startContainer, at.startOffset);
+    rest.setEnd(line, line.childNodes.length);
+    const next = this.newLine();
+    next.append(rest.extractContents());
+    line.after(next);
+    this.dropEmpty(line);
+    this.dropEmpty(next);
+    this.tidy();
+    const first = next.firstChild!;
+    this.place(first instanceof Text ? first : next, 0);
+    next.scrollIntoView({ block: "nearest" });
+    this.changed();
+  }
+
+  private join(first: HTMLElement, second: HTMLElement) {
+    const only = [...first.childNodes].find(isField);
+    if (first.classList.contains("only") && only && this.runs(second).every((x) => x.t === "text" && !x.v)) {
+      second.remove();
+      this.enterField(only, "end");
+      return this.changed();
+    }
+    this.dropEmpty(first);
+    this.dropEmpty(second);
+    const last = first.lastChild;
+    const at = last instanceof Text ? last.data.length : 0;
+    first.append(...second.childNodes);
+    second.remove();
+    this.tidy();
+    if (last instanceof Text) this.place(last, at);
+    else if (isField(last)) this.leave(last, "after");
+    else {
+      const start = first.firstChild!;
+      this.place(start instanceof Text ? start : first, 0);
+    }
+    this.changed();
+  }
+
+  private dropEmpty(line: HTMLElement) {
+    for (const n of [...line.childNodes]) if (!isField(n) && !bare(n.textContent ?? "")) n.remove();
+  }
+
+  // ---------- the clipboard ----------
+
+  private copy(e: ClipboardEvent): boolean {
+    const r = this.caret();
+    if (!r || r.collapsed || this.fieldAt(e.target)) return false;
+    const text = this.lines().filter((l) => r.intersectsNode(l)).map((line) =>
+      lineOf([...line.childNodes].filter((n) => r.intersectsNode(n)).map((n): Run => {
+        if (isField(n)) return { t: "math", latex: latexIn(n) };
+        const s = n.textContent ?? "";
+        return { t: "text", v: bare(s.slice(n === r.startContainer ? r.startOffset : 0, n === r.endContainer ? r.endOffset : s.length)) };
+      })),
+    ).join("\n");
+    e.preventDefault();
+    e.clipboardData?.setData("text/plain", text);
+    return true;
+  }
+
+  private paste(text: string) {
+    const lines = text.replace(/\r\n?/g, "\n").split("\n");
+    if (!this.caret()) this.resume();
+    lines.forEach((line, i) => {
+      if (i) this.split();
+      for (const x of runsOf(line)) {
+        if (x.t === "text") document.execCommand("insertText", false, x.v);
+        else {
+          const r = this.caret()!;
+          r.collapse(false);
+          const field = this.newField(x.latex);
+          const at = this.lineAt(r.startContainer)!;
+          if (r.startContainer === at) at.insertBefore(field, at.childNodes[r.startOffset] ?? null);
+          else r.insertNode(field);
+          this.tidy();
+          this.leave(field, "after");
+        }
+      }
+    });
+    this.changed();
+  }
+}
+
+/** Possible only once the element is in the document. */
+function settle(mf: MathfieldElement) {
+  if (!mf.isConnected) return;
+  mf.smartFence = true;
+  mf.inlineShortcuts = TYPED;
+}
+
+/** `mf.focus()` moves the keyboard to the field only 60 ms later, and the first letters would be written outside it. */
+function focusNow(mf: MathfieldElement) {
+  settle(mf);
+  const sink = mf.shadowRoot?.querySelector<HTMLElement>(".ML__keyboard-sink");
+  if (sink) sink.focus({ preventScroll: true });
+  else mf.focus();
+}
+
+/** The LaTeX of the smallest structure that the caret is in. */
+function around(mf: MathfieldElement): string {
+  const depth = mf.getElementInfo(mf.position)?.depth ?? 0;
+  for (let i = mf.position + 1; depth > 0 && i <= mf.lastOffset; i++) {
+    const next = mf.getElementInfo(i);
+    if ((next?.depth ?? 0) < depth) return next?.latex ?? "";
+  }
+  return "";
+}
+
+function caretBox(mf: MathfieldElement): DOMRect {
+  const caret = mf.shadowRoot?.querySelector(".ML__caret, .ML__text-caret, .ML__latex-caret, .ML__selection");
+  const box = caret?.getBoundingClientRect();
+  return box?.height ? box : mf.getBoundingClientRect();
+}

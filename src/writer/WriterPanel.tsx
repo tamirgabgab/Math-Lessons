@@ -1,0 +1,245 @@
+import { useEffect, useRef, useState } from "react";
+import { PARA_DEFAULTS, renderPara, type ParagraphValue } from "../para/insertParagraph";
+import { loadSetting, saveSetting } from "../settings";
+import { askConfirm } from "../ui/dialogs";
+import { SizeAndColor } from "../ui/EditorDock";
+import { Icon } from "../ui/icons";
+import { Legend } from "./Legend";
+import { PageField } from "./PageField";
+import type { Align } from "./source";
+import { codeOf, exactSymbol, findSymbols, shortcutOf, SYMBOL_GROUPS, type MathSymbol } from "./symbols";
+
+const ALIGNS: { id: Align; label: string }[] = [
+  { id: "right", label: "ימין" },
+  { id: "center", label: "מרכז" },
+  { id: "left", label: "שמאל" },
+];
+const LIMIT = 40;
+
+// the last choice is kept for the next page
+let last = { fontSize: PARA_DEFAULTS.fontSize, color: PARA_DEFAULTS.color, align: "center" as Align, tab: SYMBOL_GROUPS[0].id };
+
+interface Menu { by: "/" | "\\"; query: string; index: number; left: number; top: number; bottom: number }
+
+/** "דף משוואות": an empty page beside the board, for writing lines of text and equations as in Word. */
+export function WriterPanel({ initial, editingId, onSubmit, onClose }: {
+  initial?: ParagraphValue;
+  /** The element that is being changed. */
+  editingId?: string;
+  onSubmit: (value: ParagraphValue) => void;
+  onClose: () => void;
+}) {
+  const key = editingId ?? "new";
+  const pageRef = useRef<HTMLDivElement>(null);
+  const field = useRef<PageField | null>(null);
+  const [draft] = useState(() => {
+    const d = loadSetting("pageDraft");
+    return d.key === key && d.source?.trim() && d.source !== initial?.source ? d.source : null;
+  });
+  const [restored, setRestored] = useState(draft !== null);
+  const start = initial?.source ?? "";
+  const source = useRef(draft ?? start);
+  const [style, setStyle] = useState({ fontSize: initial?.fontSize ?? last.fontSize, color: initial?.color ?? last.color, align: initial?.page?.align ?? last.align });
+  const [tab, setTab] = useState(last.tab);
+  const [legend, setLegend] = useState(() => loadSetting("pageLegend"));
+  const [own, setOwn] = useState(() => loadSetting("symbolCodes"));
+  const [menu, setMenu] = useState<Menu | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const items = menu ? findSymbols(menu.query, own).slice(0, LIMIT) : [];
+
+  const submit = () => {
+    source.current = field.current?.source() ?? source.current;
+    if (!source.current.trim()) return setError("הדף עדיין ריק");
+    const value: ParagraphValue = { source: source.current.replace(/\s+$/, ""), fontSize: style.fontSize, color: style.color, width: initial?.width ?? PARA_DEFAULTS.width, page: { align: style.align } };
+    try {
+      renderPara(value); // validate before adding
+    } catch (e) {
+      return setError((e as Error).message);
+    }
+    last = { ...last, ...style };
+    saveSetting("pageDraft", {});
+    onSubmit(value);
+  };
+
+  const close = async () => {
+    if (source.current.trim() && source.current !== start) {
+      const sure = await askConfirm({ title: "לסגור בלי להוסיף ללוח?", message: "מה שכתבת בדף הזה יימחק.", action: "סגור ומחק", danger: true });
+      if (!sure) return field.current?.resume();
+    }
+    saveSetting("pageDraft", {});
+    onClose();
+  };
+
+  const pick = (symbol: MathSymbol) => {
+    setMenu(null);
+    field.current?.insert(symbol.latex);
+  };
+
+  /** While the menu is open the letters go to its search, and nothing is written on the page. */
+  const menuKey = (e: KeyboardEvent): boolean => {
+    if (!menu) return false;
+    if (["Shift", "Control", "Alt", "Meta", "CapsLock"].includes(e.key)) return false;
+    const search = (query: string) => setMenu({ ...menu, query, index: 0 });
+    const cancel = (text: string) => {
+      setMenu(null);
+      if (text) field.current?.type(text);
+    };
+    if (e.key === "Escape") cancel("");
+    else if (e.key === "ArrowDown" || e.key === "ArrowUp") setMenu({ ...menu, index: (menu.index + (e.key === "ArrowDown" ? 1 : -1) + items.length) % Math.max(1, items.length) });
+    else if (e.key === "Enter" || e.key === "Tab") items[menu.index] ? pick(items[menu.index]) : cancel("");
+    else if (e.key === "Backspace") menu.query ? search(menu.query.slice(0, -1)) : cancel("");
+    else if (e.key === " ") {
+      const exact = menu.index === 0 ? exactSymbol(menu.query, own) : null;
+      const longer = items.some((s) => s.name.includes(`${menu.query} `));
+      if (!menu.query) cancel(menu.by === "/" ? "/ " : "");
+      else if (longer && menu.by === "/") search(`${menu.query} `);
+      else if (exact) pick(exact);
+      else if (longer) search(`${menu.query} `);
+      else if (items[menu.index]) pick(items[menu.index]);
+    } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      const exact = /[\p{L}\d]/u.test(e.key) ? null : exactSymbol(menu.query, own);
+      if (exact) {
+        // as in Word, "\alpha+" is α and then +
+        pick(exact);
+        return false;
+      } else if (menu.by === "\\" && e.key === "\\" && !menu.query) return true;
+      else search(menu.query + e.key);
+    } else return false;
+    return true;
+  };
+
+  const now = useRef({ submit, close, menuKey });
+  now.current = { submit, close, menuKey };
+
+  useEffect(() => {
+    const page = new PageField(pageRef.current!, source.current, {
+      change: (text) => {
+        source.current = text;
+        setError(null);
+        saveSetting("pageDraft", { key, source: text });
+      },
+      key: (e) => now.current.menuKey(e),
+      menu: (by, at) => {
+        const box = pageRef.current!.closest(".writer-panel")!.getBoundingClientRect();
+        setMenu({ by, query: "", index: 0, left: Math.max(8, Math.min(at.left - box.left - 20, box.width - 330)), top: at.bottom - box.top + 6, bottom: box.bottom - at.top + 6 });
+      },
+      submit: () => now.current.submit(),
+      close: () => void now.current.close(),
+    });
+    field.current = page;
+    const t = setTimeout(() => page.focus(), 30);
+    return () => {
+      clearTimeout(t);
+      page.destroy();
+      field.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const noBlur = (e: React.MouseEvent) => e.preventDefault();
+  const height = pageRef.current?.closest(".writer-panel")?.getBoundingClientRect().height ?? 800;
+  const below = menu && height - menu.top > 260;
+
+  return (
+    <aside
+      className="writer-panel"
+      aria-label="דף משוואות"
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && !e.defaultPrevented) {
+          e.preventDefault();
+          void close();
+        }
+        e.stopPropagation();
+      }}
+    >
+      <header className="writer-head">
+        <h2>{editingId ? "עריכת דף משוואות" : "דף משוואות"}</h2>
+        <span className="spacer" />
+        <SizeAndColor fontSize={style.fontSize} color={style.color} onSize={(fontSize) => setStyle((s) => ({ ...s, fontSize }))} onColor={(color) => setStyle((s) => ({ ...s, color }))} />
+        <div className="seg" role="group" aria-label="מיקום המשוואות שלבד בשורה" title="איפה עומדת משוואה שלבד בשורה">
+          {ALIGNS.map((a) => (
+            <button key={a.id} className={a.id === style.align ? "on" : ""} aria-pressed={a.id === style.align} onMouseDown={noBlur} onClick={() => setStyle((s) => ({ ...s, align: a.id }))}>{a.label}</button>
+          ))}
+        </div>
+        <button className="icon-btn" onClick={() => void close()} title="סגור (Esc)" aria-label="סגור את הדף"><Icon name="close" /></button>
+      </header>
+
+      <div className="writer-bar">
+        <div className="seg" role="tablist" aria-label="סמלים">
+          {SYMBOL_GROUPS.map((g) => (
+            <button key={g.id} role="tab" aria-selected={g.id === tab} className={g.id === tab ? "on" : ""} onMouseDown={noBlur} onClick={() => setTab((last.tab = g.id))}>{g.title}</button>
+          ))}
+        </div>
+        <div className="eq-keys" dir="ltr">
+          {SYMBOL_GROUPS.find((g) => g.id === tab)!.symbols.map((s) => (
+            <button key={s.code} className="eq-key" data-tip={`${s.name}   \u2066${shortcutOf(s, own)}\u2069`} aria-label={`${s.name}, \\${codeOf(s, own)}`} onMouseDown={noBlur} onClick={() => pick(s)}>{s.label}</button>
+          ))}
+        </div>
+      </div>
+
+      <div className="writer-main">
+        <div className="writer-paper">
+          {restored && (
+            <p className="writer-note">
+              הדף נשמר מהפעם הקודמת ועדיין לא נוסף ללוח.
+              <button className="btn small" onClick={() => {
+                setRestored(false);
+                field.current?.write(start);
+                source.current = start;
+                saveSetting("pageDraft", {});
+                field.current?.focus();
+              }}>{editingId ? "חזור למה שבלוח" : "התחל דף ריק"}</button>
+            </p>
+          )}
+          <div
+            ref={pageRef}
+            className={`writer-page align-${style.align}`}
+            style={{ fontSize: style.fontSize, color: style.color }}
+            contentEditable
+            suppressContentEditableWarning
+            role="textbox"
+            aria-multiline
+            aria-label="הדף"
+            spellCheck={false}
+            data-hint={"כאן כותבים. \u2066Alt+=\u2069 פותח משוואה, ו-\u2066\\\u2069 את תפריט הסמלים"}
+          />
+        </div>
+        {legend && (
+          <Legend
+            own={own}
+            onPick={pick}
+            onOwn={(codes) => {
+              setOwn(codes);
+              saveSetting("symbolCodes", codes);
+            }}
+          />
+        )}
+      </div>
+
+      <footer className="writer-foot">
+        <button className={`chip-btn ${legend ? "on" : ""}`} aria-pressed={legend} onMouseDown={noBlur} onClick={() => {
+          setLegend(!legend);
+          saveSetting("pageLegend", !legend);
+        }}>מקרא קיצורים</button>
+        <button className="chip-btn" onMouseDown={noBlur} onClick={() => field.current?.toggle()} title="מעבר בין טקסט למשוואה">טקסט / משוואה <kbd dir="ltr">Alt+=</kbd></button>
+        {error && <span className="eq-error" role="alert">{error}</span>}
+        <span className="spacer" />
+        <button className="btn primary" onClick={submit}>{editingId ? "עדכן בלוח" : "הוסף ללוח"} <kbd dir="ltr">Ctrl+Enter</kbd></button>
+      </footer>
+
+      {menu && (
+        <div className="writer-menu" role="listbox" aria-label="סמלים" style={{ left: menu.left, ...(below ? { top: menu.top } : { bottom: menu.bottom }) }}>
+          <div className="writer-query" dir="ltr">{menu.by}{menu.query || <span className="muted" dir="rtl">שם או קיצור, למשל אינטגרל</span>}</div>
+          {items.map((s, i) => (
+            <button key={s.code} role="option" aria-selected={i === menu.index} className={i === menu.index ? "active" : ""} ref={i === menu.index ? (el) => { el?.scrollIntoView({ block: "nearest" }); } : undefined} onMouseDown={noBlur} onClick={() => pick(s)}>
+              <span className="sym" dir="ltr">{s.label}</span>
+              <span>{s.name}</span>
+              <code dir="ltr">\{codeOf(s, own)}</code>
+            </button>
+          ))}
+          {!items.length && <p className="muted small">אין סמל כזה</p>}
+        </div>
+      )}
+    </aside>
+  );
+}
