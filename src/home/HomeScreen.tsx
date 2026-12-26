@@ -13,8 +13,11 @@ import {
 } from "../storage/db";
 import { findInPages, type TextMatch } from "../storage/searchText";
 import { DEFAULT_PROFILE, PROFILES } from "../profiles/profiles";
+import { actionOf, keysOf, withKeys } from "../board/keys";
 import type { Hit } from "../search/find";
+import type { HomeAction } from "../search/homeActions";
 import { leave } from "../search/handoff";
+import { toggleTheme } from "../theme/theme";
 import { ThemeSwitch } from "../theme/ThemeSwitch";
 import { Icon } from "../ui/icons";
 import { BackupBanner } from "./BackupBanner";
@@ -22,7 +25,9 @@ import { UpdateBanner } from "./UpdateBanner";
 import { BoardForm, defaultTitle, type BoardFormValues } from "./BoardForm";
 import { formatDate, LessonGrid } from "./LessonGrid";
 import { DemosDialog } from "./DemosDialog";
-import { SettingsDialog } from "./SettingsDialog";
+import { downloadBackup } from "./backup";
+import type { GroupId } from "./settings/rows";
+import { SettingsView } from "./settings/SettingsView";
 import { StudentForm } from "./StudentForm";
 import { TrashList } from "./TrashList";
 
@@ -31,7 +36,7 @@ const SheetsDialog = lazy(() => import("./SheetsDialog").then((m) => ({ default:
 
 const SearchWindow = lazy(() => import("../search/SearchWindow"));
 
-type Tab = "students" | "lessons" | "templates" | "trash";
+type Tab = "students" | "lessons" | "templates" | "trash" | "settings";
 type Form = null | { mode: "new"; templateId?: string } | { mode: "edit"; board: BoardMeta };
 
 const uniqueSorted = (values: string[]) => [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b, "he"));
@@ -44,7 +49,8 @@ export function HomeScreen({ onOpen, onOpenStudent }: { onOpen: (id: string, pag
   const [subject, setSubject] = useState("");
   const [form, setForm] = useState<Form>(null);
   const [addingStudent, setAddingStudent] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  /** The group to open when something else led to the settings. */
+  const [settingsAt, setSettingsAt] = useState<GroupId | undefined>();
   const [sheetsOpen, setSheetsOpen] = useState(false);
   const [demosOpen, setDemosOpen] = useState(false);
   const [searching, setSearching] = useState(false);
@@ -65,15 +71,30 @@ export function HomeScreen({ onOpen, onOpenStudent }: { onOpen: (id: string, pag
   useEffect(() => void refreshAndIndex(), []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.code !== "KeyK" || document.querySelector(".modal")) return;
+      if (actionOf(e) !== "search" || !/^(?:Ctrl|Alt)/.test(keysOf("search")) || document.querySelector(".modal")) return;
       e.preventDefault();
       setSearching(true);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+  const openSettings = (at?: GroupId) => {
+    setSettingsAt(at);
+    setTab("settings");
+  };
+  const homeActions: Record<HomeAction, () => void> = {
+    newLesson: () => setForm({ mode: "new" }),
+    newStudent: () => setAddingStudent(true),
+    homeSettings: () => openSettings(),
+    homeKeys: () => openSettings("keys"),
+    sheets: () => setSheetsOpen(true),
+    demos: () => setDemosOpen(true),
+    backup: () => void downloadBackup(),
+    homeTheme: toggleTheme,
+  };
   /** A lesson or a student is opened. Anything else goes to a new lesson. */
   const openHit = async (hit: Hit) => {
+    if (hit.kind === "action") return homeActions[hit.id as HomeAction]();
     if (hit.kind === "lesson") return onOpen(hit.board.id, hit.page);
     if (hit.kind === "student") return onOpenStudent(hit.student.id);
     const board = await createBoard({ title: defaultTitle(), student: "", subject: "" });
@@ -133,11 +154,12 @@ export function HomeScreen({ onOpen, onOpenStudent }: { onOpen: (id: string, pag
     onOpen(board.id);
   };
 
-  const tabs: { id: Tab; title: string; count: number }[] = [
+  const tabs: { id: Tab; title: string; count?: number }[] = [
     { id: "students", title: "תלמידים", count: students.length },
     { id: "lessons", title: "שיעורים", count: lessons.length },
     { id: "templates", title: "תבניות", count: templates.length },
     ...(trash.length > 0 ? [{ id: "trash" as const, title: "סל מיחזור", count: trash.length }] : []),
+    { id: "settings", title: "הגדרות" },
   ];
 
   return (
@@ -146,10 +168,9 @@ export function HomeScreen({ onOpen, onOpenStudent }: { onOpen: (id: string, pag
         <h1>לוח שיעורים</h1>
         <div className="home-actions">
           <ThemeSwitch />
-          <button className="btn" onClick={() => setSearching(true)} title="שיעור, תלמיד, נוסחה, כלי, הדמיה או תרגיל (Ctrl+K)"><Icon name="search" /> חיפוש</button>
+          <button className="btn" onClick={() => setSearching(true)} title={withKeys("שיעור, תלמיד, נוסחה, כלי, פעולה, הדמיה או תרגיל", "search")}><Icon name="search" /> חיפוש</button>
           <button className="btn" onClick={() => setSheetsOpen(true)}><Icon name="book" /> דפי נוסחאות</button>
           <button className="btn" onClick={() => setDemosOpen(true)}><Icon name="star" /> שיעורי דוגמה</button>
-          <button className="btn" onClick={() => setSettingsOpen(true)}><Icon name="settings" /> הגדרות</button>
           <button className="btn" onClick={() => setAddingStudent(true)}><Icon name="user" /> תלמיד חדש</button>
           <button className="btn primary" onClick={() => setForm({ mode: "new" })}><Icon name="plus" /> שיעור חדש</button>
         </div>
@@ -160,13 +181,13 @@ export function HomeScreen({ onOpen, onOpenStudent }: { onOpen: (id: string, pag
 
       <div className="tabs" role="tablist">
         {tabs.map((t) => (
-          <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? "active" : ""} onClick={() => setTab(t.id)}>
-            {t.title} <span className="count">{t.count}</span>
+          <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? "active" : ""} onClick={() => { setSettingsAt(undefined); setTab(t.id); }}>
+            {t.title} {t.count !== undefined && <span className="count">{t.count}</span>}
           </button>
         ))}
       </div>
 
-      {tab !== "trash" && <div className="home-filters">
+      {tab !== "trash" && tab !== "settings" && <div className="home-filters">
         <input
           className="search"
           type="search"
@@ -190,7 +211,9 @@ export function HomeScreen({ onOpen, onOpenStudent }: { onOpen: (id: string, pag
         )}
       </div>}
 
-      {boards === null ? (
+      {tab === "settings" ? (
+        <SettingsView key={settingsAt} start={settingsAt} onRestored={() => void refreshAndIndex()} />
+      ) : boards === null ? (
         <p className="muted">טוען…</p>
       ) : tab === "trash" ? (
         <TrashList boards={trash} onChanged={() => void refresh()} />
@@ -281,7 +304,6 @@ export function HomeScreen({ onOpen, onOpenStudent }: { onOpen: (id: string, pag
           }}
         />
       )}
-      {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} onRestored={() => void refreshAndIndex()} />}
     </div>
   );
 }

@@ -1,19 +1,19 @@
 import { FONT_FAMILY } from "@excalidraw/excalidraw";
 import type { AppState } from "@excalidraw/excalidraw/types";
+import { loadSetting, type PageBackground } from "../settings";
+import { canvasLook } from "./background";
 
 /** Clean, "math notebook" defaults instead of Excalidraw's hand-drawn look. */
-export const DEFAULT_APP_STATE: Partial<AppState> = {
-  viewBackgroundColor: "#ffffff",
+export const defaultAppState = (background?: PageBackground): Partial<AppState> => ({
   currentItemRoughness: 0,
   currentItemFontFamily: FONT_FAMILY.Nunito,
-  currentItemStrokeWidth: 2,
+  currentItemStrokeWidth: loadSetting("penWidth") as AppState["currentItemStrokeWidth"],
   currentItemArrowType: "sharp",
   currentItemRoundness: "sharp",
   currentItemTextAlign: "right",
-  gridModeEnabled: true,
-  gridSize: 20,
-  gridStep: 5,
-};
+  objectsSnapModeEnabled: loadSetting("snapItems"),
+  ...canvasLook(background),
+});
 
 /** Tool settings carried over when switching pages. */
 export const CARRIED_KEYS = [
@@ -29,8 +29,7 @@ export const CARRIED_KEYS = [
   "currentItemRoughness",
   "currentItemArrowType",
   "currentItemRoundness",
-  "gridModeEnabled",
   "objectsSnapModeEnabled",
 ] as const satisfies readonly (keyof AppState)[];
 
-export const HIGHLIGHTER = { currentItemStrokeColor: "#fab005", currentItemStrokeWidth: 4, currentItemOpacity: 40 };
+export const marker = () => ({ currentItemStrokeColor: loadSetting("markerColor"), currentItemStrokeWidth: loadSetting("markerWidth"), currentItemOpacity: loadSetting("markerOpacity") });

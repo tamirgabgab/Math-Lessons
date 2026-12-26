@@ -4,12 +4,12 @@ import type { ExcalidrawElement, FileId } from "@excalidraw/excalidraw/element/t
 import { embedElement } from "../board/embed";
 import { makeThumbnail } from "../export/snapshots";
 import { graphEmbed } from "../graph/graphs";
-import { EQUATION_DEFAULTS, renderEquation } from "../math/insertEquation";
+import { renderEquation } from "../math/insertEquation";
 import { svgToDataURL } from "../math/latexToSvg";
-import { PARA_DEFAULTS, renderPara } from "../para/insertParagraph";
+import { renderPara } from "../para/insertParagraph";
 import { materialize } from "../probability/materialize";
 import type { ProfileId } from "../profiles/profiles";
-import { loadSetting } from "../settings";
+import { DEFAULTS, loadSetting } from "../settings";
 import { SIMS } from "../sim";
 import { simEmbed } from "../sim/simElement";
 import { H, W, readState } from "../sim/types";
@@ -18,7 +18,8 @@ import { demoLesson, type Block, type DemoPage } from "./lessons";
 import { DEMOS, demoId } from "./list";
 
 /** The column of text is as wide as a paragraph of the board, and the other one stands to its left. */
-const TEXT = PARA_DEFAULTS.width;
+// a demo is arranged by the sizes that the app comes with, whatever the teacher chose
+const TEXT = DEFAULTS.paragraphWidth;
 const GAP = 60;
 const SIDE = 560;
 const LINE = 22;
@@ -44,8 +45,8 @@ function blockElements(b: Block, width: number, files: BinaryFiles, zoom: number
   if (b.kind === "graph") return [embedElement({ x: 0, y: 0, width: SIDE, height: 400, ...graphEmbed(b.app ?? "graphing", b.seed) })];
   if (b.kind === "sim") return [embedElement({ x: 0, y: 0, width: SIDE, height: simHeight(b, zoom), ...simEmbed(b.sim, b.state) })];
   const { rendered, data } = b.kind === "math"
-    ? renderEquation({ latex: b.latex, ...EQUATION_DEFAULTS })
-    : renderPara({ source: b.source, ...PARA_DEFAULTS, width });
+    ? renderEquation({ latex: b.latex, fontSize: DEFAULTS.equationSize, color: DEFAULTS.equationColor })
+    : renderPara({ source: b.source, fontSize: DEFAULTS.paragraphSize, color: DEFAULTS.paragraphColor, width });
   const id = crypto.randomUUID() as FileId;
   files[id] = { id, dataURL: svgToDataURL(rendered.svg) as BinaryFileData["dataURL"], mimeType: "image/svg+xml", created: Date.now() };
   return convertToExcalidrawElements([

@@ -2,6 +2,7 @@ import Dexie, { type Table } from "dexie";
 import { useSyncExternalStore } from "react";
 import { db, exportBackup, listForBackup } from "../storage/db";
 import { fileDate, markBackup } from "./backup";
+import { loadSetting } from "../settings";
 import { autoBackupName, backupProblem, oldBackups } from "./backupFiles";
 
 /**
@@ -86,7 +87,7 @@ async function write(folder: Folder) {
   try {
     const names: string[] = [];
     for await (const name of folder.keys()) names.push(name);
-    for (const name of oldBackups(names)) await folder.removeEntry(name);
+    for (const name of oldBackups(names, loadSetting("backupKeep"))) await folder.removeEntry(name);
   } catch (e) {
     console.warn(e);
   }

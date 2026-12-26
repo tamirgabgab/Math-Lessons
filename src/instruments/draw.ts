@@ -1,7 +1,7 @@
 import { CaptureUpdateAction, convertToExcalidrawElements, FONT_FAMILY } from "@excalidraw/excalidraw";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
-import { angleTo, arcPoints, at, between, dist, turn, UNIT, written, type Arc, type Point } from "./geometry";
+import { angleTo, arcPoints, at, between, dist, turn, unit, written, type Arc, type Point } from "./geometry";
 
 /** The colour and the width of the pen that is in use. The marker is too wide and too light to construct with. */
 export function penOf(api: ExcalidrawImperativeAPI): { color: string; width: number } {
@@ -33,7 +33,7 @@ export function drawSegment(api: ExcalidrawImperativeAPI, a: Point, b: Point, me
   const angle = angleTo(a, b);
   // over the line, whichever way it was drawn
   const up = Math.abs(turn(angle)) > 90 ? 90 : -90;
-  add(api, [polyline([a, b], pen), ...(measured ? [label(written(dist(a, b) / UNIT), at(between(a, b, 0.5), 20, angle + up), pen.color)] : [])]);
+  add(api, [polyline([a, b], pen), ...(measured ? [label(written(dist(a, b) / unit()), at(between(a, b, 0.5), 20, angle + up), pen.color)] : [])]);
 }
 
 export function drawArc(api: ExcalidrawImperativeAPI, arc: Arc, measured: boolean) {
@@ -44,7 +44,7 @@ export function drawArc(api: ExcalidrawImperativeAPI, arc: Arc, measured: boolea
   const line = round
     ? ({ type: "ellipse", x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r, strokeColor: pen.color, strokeWidth: pen.width, roughness: 0 } as Skeleton)
     : polyline(arcPoints(arc), pen, true);
-  add(api, [line, ...(measured ? [label(`r = ${written(r / UNIT)}`, at(c, r + 34, round ? -50 : arc.from + arc.sweep / 2), pen.color)] : [])]);
+  add(api, [line, ...(measured ? [label(`r = ${written(r / unit())}`, at(c, r + 34, round ? -50 : arc.from + arc.sweep / 2), pen.color)] : [])]);
 }
 
 /** The angle AVB with its size, and the two rays too when they aren't on the board yet. A right angle gets a square. */

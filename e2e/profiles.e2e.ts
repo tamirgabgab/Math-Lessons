@@ -88,12 +88,10 @@ test("the font of the text is chosen in the settings, and is written inside the 
     };
   }));
   await page.goto("./");
-  await page.getByRole("button", { name: "הגדרות" }).or(page.getByRole("button", { name: "עוד פעולות" })).first().click();
-  const direct = page.locator(".settings-dialog");
-  if (!(await direct.isVisible())) await page.locator(".dropdown button", { hasText: "הגדרות" }).click();
+  await page.getByRole("tab", { name: "הגדרות" }).click();
+  const direct = page.locator(".settings");
   await direct.getByRole("radio", { name: /דוד/ }).click();
   await expect(direct.getByRole("radio", { name: /דוד/ })).toHaveAttribute("aria-checked", "true");
-  await page.keyboard.press("Escape");
   await newLesson(page);
   await useProfile(page, "חשמל ומגנטיות");
   await page.locator('button[title*="כלים"]').first().click();

@@ -11,7 +11,7 @@ import { matrixLatex } from "../para/slashCommands";
 import { QuickSolvePanel } from "../solve/QuickSolvePanel";
 import { getCas } from "../solve/cas";
 import { loadSetting, saveSetting } from "../settings";
-import { COLORS, EditorDock, SizeAndColor } from "../ui/EditorDock";
+import { EditorDock, SizeAndColor } from "../ui/EditorDock";
 import { Icon } from "../ui/icons";
 
 MathfieldElement.fontsDirectory = assetUrl("mathlive/fonts");
@@ -50,8 +50,8 @@ export function EquationEditor({
 }) {
   const mfRef = useRef<MathfieldElement>(null);
   const codeRef = useRef<HTMLTextAreaElement>(null);
-  const [fontSize, setFontSize] = useState(initial?.fontSize ?? 28);
-  const [color, setColor] = useState(initial?.color ?? COLORS[0].value);
+  const [fontSize, setFontSize] = useState(initial?.fontSize ?? loadSetting("equationSize"));
+  const [color, setColor] = useState(initial?.color ?? loadSetting("equationColor"));
   const [keyboardOpen, setKeyboardOpen] = useState(memory.keyboard);
   const [codeOpen, setCodeOpen] = useState(() => loadSetting("equationCode"));
   const [tab, setTab] = useState(memory.tab);

@@ -1,3 +1,4 @@
+import { ACTIONS, keysOf, type ActionInfo, type BoardAction } from "../board/keys";
 import { TOOL_GROUPS, toolGroups, toolInfo, type ToolInfo } from "../board/tools";
 import { searchExercises } from "../exercises/find";
 import type { Exercise } from "../exercises/types";
@@ -11,9 +12,12 @@ import { FOUR_SIMS, SIM_GROUPS, SIMS } from "../sim";
 import type { SimId } from "../sim/types";
 import type { BoardMeta, Student } from "../storage/db";
 import { findInPages, readable } from "../storage/searchText";
+import { HOME_ACTIONS } from "./homeActions";
 
 /** One thing that was found. `page` counts from 1. */
 export type Hit =
+  /** Something that the board or the home screen does. `keys`: its shortcut. */
+  | { kind: "action"; id: string; info: ActionInfo; keys: string }
   | { kind: "tool"; id: ToolId; info: ToolInfo }
   | { kind: "sim"; id: SimId }
   | { kind: "card"; item: LibraryItem; from?: string }
@@ -23,10 +27,12 @@ export type Hit =
   | { kind: "student"; student: Student };
 export type HitKind = Hit["kind"];
 
-export const GROUP_TITLE: Record<HitKind, string> = { student: "תלמידים", lesson: "שיעורים", tool: "כלים", card: "כרטיסים", sim: "הדמיות", exercise: "תרגילים", sheet: "דפי נוסחאות" };
+export const GROUP_TITLE: Record<HitKind, string> = { action: "פעולות", student: "תלמידים", lesson: "שיעורים", tool: "כלים", card: "כרטיסים", sim: "הדמיות", exercise: "תרגילים", sheet: "דפי נוסחאות" };
 
 export interface Sources {
   profile: ProfileId;
+  /** What can be done from here. */
+  actions: readonly Extract<Hit, { kind: "action" }>[];
   /** Everything that the app has, and not only what fits the profile. */
   all: boolean;
   items: readonly LibraryItem[];
@@ -38,6 +44,11 @@ export interface Sources {
   /** The student of the open lesson: their lessons come first. */
   studentId?: string;
 }
+
+type ActionHit = Extract<Hit, { kind: "action" }>;
+/** The actions of the open lesson, with the keys that they have now. */
+export const boardActionHits = (): ActionHit[] => (Object.keys(ACTIONS) as BoardAction[]).filter((id) => !ACTIONS[id].quiet).map((id) => ({ kind: "action", id, info: ACTIONS[id], keys: keysOf(id) }));
+export const homeActionHits = (): ActionHit[] => Object.entries(HOME_ACTIONS).map(([id, info]) => ({ kind: "action", id, info, keys: "" }));
 
 /** How well the words fit: the name counts more than what is written about it. 0 when a word is missing. */
 export function fit(query: string, title: string, rest = ""): number {
@@ -58,7 +69,7 @@ export function fit(query: string, title: string, rest = ""): number {
 const best = <T,>(list: readonly T[], score: (x: T) => number): T[] =>
   list.map((x, i) => ({ x, i, s: score(x) })).filter((r) => r.s > 0).sort((a, b) => b.s - a.s || a.i - b.i).map((r) => r.x);
 
-const nameOf = (hit: Hit): string => (hit.kind === "tool" ? hit.info.title : hit.kind === "sim" ? SIMS[hit.id].title : hit.kind === "card" ? hit.item.title : hit.kind === "sheet" ? hit.sheet.title : hit.kind === "lesson" ? hit.board.title : hit.kind === "student" ? hit.student.name : "");
+const nameOf = (hit: Hit): string => (hit.kind === "tool" || hit.kind === "action" ? hit.info.title : hit.kind === "sim" ? SIMS[hit.id].title : hit.kind === "card" ? hit.item.title : hit.kind === "sheet" ? hit.sheet.title : hit.kind === "lesson" ? hit.board.title : hit.kind === "student" ? hit.student.name : "");
 
 /** Everything that has the words, by kinds. The kind whose first result fits best by its name comes first, because Enter opens it. */
 export function findAll(query: string, s: Sources): { kind: HitKind; hits: Hit[] }[] {
@@ -72,6 +83,7 @@ export function findAll(query: string, s: Sources): { kind: HitKind; hits: Hit[]
   const mine = (b: BoardMeta) => (s.studentId && b.studentId === s.studentId ? 100 : 0);
   const found: { kind: HitKind; hits: Hit[] }[] = [
     { kind: "student", hits: best(s.students, (x) => fit(query, x.name)).map((student) => ({ kind: "student", student })) },
+    { kind: "action", hits: best(s.actions, (a) => fit(query, a.info.title, `${a.info.about ?? ""} ${a.info.group}`)) },
     { kind: "tool", hits: best(tools.map((id) => ({ id, info: toolInfo(id, s.profile) })), (t) => fit(query, t.info.title, `${t.info.description} ${subject(t.id)}`)).map((t) => ({ kind: "tool", ...t })) },
     { kind: "card", hits: searchLibrary(s.items, query, s.profile, 60, s.all).map((x) => ({ kind: "card", ...x })) },
     { kind: "sim", hits: best(sims, (x) => fit(query, SIMS[x.id].title, `${SIMS[x.id].about} ${x.group} הדמיה`)).map(({ id }) => ({ kind: "sim", id })) },
@@ -98,6 +110,8 @@ export const keyOf = (h: Hit): string =>
 /** The one line that a result has in the list, and the small text beside it. */
 export function lineOf(h: Hit): { title: string; note: string } {
   switch (h.kind) {
+    case "action":
+      return { title: h.info.title, note: h.keys };
     case "tool":
       return { title: h.info.title, note: h.info.shortcut ?? "" };
     case "sim":

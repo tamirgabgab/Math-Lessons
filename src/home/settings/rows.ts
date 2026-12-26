@@ -1,0 +1,118 @@
+import type { LIMITS, Settings } from "../../settings";
+import type { IconName } from "../../ui/icons";
+
+/** What the settings tab shows, group by group. Pure: the drawing is in SettingsView. */
+
+type KeysOf<T> = { [K in keyof Settings]: Settings[K] extends T ? K : never }[keyof Settings];
+type NumberKey = keyof typeof LIMITS;
+type ChoiceKey = "frameStyle" | "pageBackground" | "graphScale";
+
+interface Base { title: string; hint?: string }
+export type SettingRow = Base & (
+  | { kind: "number"; key: NumberKey; unit?: string; /** What the least value means. */ least?: string }
+  | { kind: "choice"; key: ChoiceKey; options: { value: string | number; label: string }[] }
+  | { kind: "switch"; key: KeysOf<boolean> }
+  | { kind: "color"; key: "equationColor" | "paragraphColor" | "markerColor" }
+  | { kind: "colors"; key: "penColors" | "graphColors"; each: string }
+);
+export interface SettingSection { title: string; rows: SettingRow[] }
+export type GroupId = "view" | "writing" | "board" | "keys" | "output" | "data";
+export interface SettingGroup {
+  id: GroupId;
+  title: string;
+  icon: IconName;
+  about: string;
+  sections: SettingSection[];
+  /** Settings of the group that have a drawing of their own. */
+  also?: (keyof Settings)[];
+}
+
+export const GROUPS: SettingGroup[] = [
+  {
+    id: "view", title: "תצוגה", icon: "eye", about: "איך האתר נראה, ומה התלמיד רואה.", also: ["theme", "textFont"],
+    sections: [{ title: "מה רואים בשיעור", rows: [
+      { kind: "switch", key: "hideAnswers", title: "הסתר תשובות עד לחיצה", hint: "התלמיד רואה את המסך, ולכן תשובה נחשפת רק כשלוחצים עליה" },
+      { kind: "switch", key: "invertImages", title: "התאם צילומי מסך לרקע כהה", hint: "צילום לבן שמודבק ללוח הופך לכהה. ב-PDF הוא נשאר לבן" },
+      { kind: "switch", key: "panelOpen", title: "פתח שיעור עם פאנל הידע", hint: "כשכבוי, פאנל הנוסחאות נפתח רק בלחיצה" },
+      { kind: "switch", key: "teacherWindow", title: "חלון מורה נפרד", hint: "מוסיף לתפריט של הלוח חלון עם פאנל הידע, התשובות וההערות. ב-Zoom משתפים רק את חלון הלוח" },
+    ] }],
+  },
+  {
+    id: "writing", title: "כתיבה ועטים", icon: "pen", about: "ממה מתחילים משוואה, פסקה וקו חדשים. מה שכבר על הלוח לא משתנה.",
+    sections: [
+      { title: "משוואות", rows: [
+        { kind: "number", key: "equationSize", title: "גודל משוואה" },
+        { kind: "color", key: "equationColor", title: "צבע משוואה" },
+        { kind: "choice", key: "frameStyle", title: "מסגרת לתשובה הסופית", hint: "הסגנון של הכפתור \"מסגרת\" שליד משוואה מסומנת", options: [{ value: "box", label: "מלבן דק" }, { value: "color", label: "ירוקה עם רקע" }, { value: "double", label: "קו כפול מתחת" }] },
+        { kind: "switch", key: "equationCode", title: "הצג את קוד ה-LaTeX בעורך", hint: "השורה שמתחת למשוואה בזמן כתיבה" },
+      ] },
+      { title: "פסקאות", rows: [
+        { kind: "number", key: "paragraphSize", title: "גודל הטקסט" },
+        { kind: "color", key: "paragraphColor", title: "צבע הטקסט" },
+        { kind: "number", key: "paragraphWidth", title: "רוחב פסקה", hint: "איפה שורה נשברת" },
+        { kind: "switch", key: "pageLegend", title: "הצג מקרא בדף המשוואות", hint: "רשימת הקיצורים שליד דף המשוואות" },
+      ] },
+      { title: "עטים ומרקר", rows: [
+        { kind: "colors", key: "penColors", title: "צבעי העטים", each: "עט" },
+        { kind: "number", key: "penWidth", title: "עובי העט" },
+        { kind: "color", key: "markerColor", title: "צבע המרקר" },
+        { kind: "number", key: "markerWidth", title: "עובי המרקר" },
+        { kind: "number", key: "markerOpacity", title: "אטימות המרקר", unit: "%", hint: "ככל שהיא נמוכה יותר, רואים טוב יותר את מה שמתחת" },
+      ] },
+    ],
+  },
+  {
+    id: "board", title: "לוח ומכשירים", icon: "grid", about: "הרקע של העמודים, הרווחים בין הפריטים ומכשירי השרטוט.",
+    sections: [
+      { title: "רקע והצמדה", rows: [
+        { kind: "choice", key: "pageBackground", title: "רקע לשיעור חדש", hint: "אפשר לשנות כל עמוד לחוד, בתחתית רשימת העמודים", options: [{ value: "squares", label: "משבצות" }, { value: "lines", label: "שורות" }, { value: "dots", label: "נקודות" }, { value: "plain", label: "חלק" }] },
+        { kind: "number", key: "gridSize", title: "גודל משבצת", hint: "גם המרחק בין הנקודות" },
+        { kind: "number", key: "ruledSize", title: "מרחק בין שורות" },
+        { kind: "switch", key: "snapGrid", title: "הצמד פריטים למשבצות", hint: "בגרירה ובציור, בעמוד עם משבצות" },
+        { kind: "switch", key: "snapItems", title: "הצמד פריטים זה לזה", hint: "קווי עזר כשפריט מתיישר עם פריט אחר" },
+      ] },
+      { title: "רווחים", rows: [
+        { kind: "number", key: "lineGap", title: "רווח לפני שורה חדשה", hint: "כשמוסיפים משוואה או פסקה מתחת לפריט המסומן" },
+        { kind: "number", key: "itemGap", title: "רווח ליד פריט חדש", hint: "כשהפריט מקבל מקום פנוי בלוח" },
+        { kind: "number", key: "tidyLine", title: "בסידור העמוד: בין משוואות" },
+        { kind: "number", key: "tidyPart", title: "בסידור העמוד: בין שאר הפריטים" },
+      ] },
+      { title: "מכשירי שרטוט וכלים", rows: [
+        { kind: "number", key: "rulerUnit", title: "אורך של יחידה אחת", hint: "מה הסרגל והמחוגה קוראים 1. ברירת המחדל היא משבצת גדולה" },
+        { kind: "number", key: "rulerLength", title: "אורך הסרגל", hint: "בפיקסלים על המסך, ברגע שמוציאים אותו" },
+        { kind: "number", key: "protractorSize", title: "גודל מד־הזווית" },
+        { kind: "number", key: "recentCount", title: "כמה כלים אחרונים בתפריט", least: "בלי" },
+      ] },
+    ],
+  },
+  { id: "keys", title: "קיצורי מקלדת", icon: "keyboard", about: "לחיצה על קיצור מחליפה אותו.", sections: [], also: ["shortcuts"] },
+  {
+    id: "output", title: "גרפים ו-PDF", icon: "graph", about: "גרפים חדשים, וקובץ ה-PDF של השיעור.",
+    sections: [
+      { title: "גרפים", rows: [
+        { kind: "choice", key: "graphScale", title: "גודל הכתב בגרף חדש", options: [{ value: 0.8, label: "קטן" }, { value: 1, label: "רגיל" }, { value: 1.25, label: "גדול" }, { value: 1.5, label: "גדול יותר" }, { value: 2, label: "ענק" }] },
+        { kind: "colors", key: "graphColors", title: "צבעי הפונקציות", hint: "לפי הסדר שבו הן נוספות", each: "פונקציה" },
+      ] },
+      { title: "PDF", rows: [
+        { kind: "number", key: "pdfMargin", title: "שוליים", unit: "מ״מ" },
+        { kind: "switch", key: "pdfHeader", title: "כותרת בדף הראשון", hint: "שם השיעור, התלמיד והתאריך" },
+        { kind: "switch", key: "pdfNumbers", title: "מספרי עמודים" },
+        { kind: "switch", key: "pdfBackground", title: "הדפס את הרקע", hint: "המשבצות, השורות או הנקודות של כל עמוד" },
+      ] },
+    ],
+  },
+  {
+    id: "data", title: "שמירה וגיבוי", icon: "download", about: "השיעורים נשמרים בדפדפן הזה. גיבוי שומר אותם גם בקובץ.",
+    sections: [{ title: "שמירה וסל מיחזור", rows: [
+      { kind: "number", key: "saveDelay", title: "שמירה אוטומטית אחרי שינוי", unit: "שנ׳" },
+      { kind: "number", key: "trashDays", title: "כמה זמן נשמר מה שנמחק", unit: "ימים", hint: "אחרי הזמן הזה הוא נמחק לתמיד" },
+      { kind: "number", key: "backupKeep", title: "כמה קבצים נשמרים בגיבוי האוטומטי", hint: "קובץ אחד לכל יום. הישנים נמחקים מהתיקייה" },
+      { kind: "number", key: "backupReminder", title: "תזכורת כשאין גיבוי", unit: "ימים", least: "אף פעם" },
+    ] }],
+  },
+];
+
+export const keysOfGroup = (g: SettingGroup): (keyof Settings)[] => [...(g.also ?? []), ...g.sections.flatMap((s) => s.rows.map((r) => r.key))];
+
+/** Kept by the app itself, and not a choice in the settings. */
+export const HIDDEN: (keyof Settings)[] = ["recentTools", "favouriteTools", "symbolCodes", "pageDraft"];

@@ -56,12 +56,12 @@ export function SizeAndColor({
   return (
     <>
       <select aria-label="גודל" title="גודל" value={fontSize} onChange={(e) => onSize(Number(e.target.value))}>
-        {FONT_SIZES.map((s) => (
+        {(FONT_SIZES.some((s) => s.value === fontSize) ? FONT_SIZES : [...FONT_SIZES, { label: `גודל ${fontSize}`, value: fontSize }].sort((a, b) => a.value - b.value)).map((s) => (
           <option key={s.value} value={s.value}>{s.label}</option>
         ))}
       </select>
       <div className="swatches" role="radiogroup" aria-label="צבע">
-        {COLORS.map((c) => (
+        {(COLORS.some((c) => c.value === color) ? COLORS : [...COLORS, { value: color, name: "הצבע שלך" }]).map((c) => (
           <button
             key={c.value}
             role="radio"

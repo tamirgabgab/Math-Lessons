@@ -22,6 +22,7 @@ import { isEditable } from "./boardItems";
 import type { ContextAction } from "./ContextBar";
 import { currentSource } from "./oldTools";
 import { getPhotoData, setPhotoColors } from "./photoActions";
+import { withKeys } from "./keys";
 import { hasPanel } from "./ToolHost";
 
 /** What the board does when an action is chosen. */
@@ -42,6 +43,12 @@ interface Handlers {
   operate: (el: ExcalidrawElement) => void;
   /** Gives the equation the next number, or takes it away. */
   number: (el: ExcalidrawImageElement) => void;
+  /** A frame around a final answer, or without it. */
+  frame: (el: ExcalidrawImageElement) => void;
+  /** The item fills the screen, and the next click goes back. */
+  zoom: (el: ExcalidrawElement) => void;
+  /** The board is close to an item now. */
+  close: boolean;
 }
 
 const canGraph = (latex: string) => {
@@ -60,8 +67,13 @@ const onLine = (latex: string) => {
   }
 };
 
-/** Floating actions for the selected item. */
+/** Floating actions for the selected item. Every one of them can also be seen from close. */
 export function contextActions(api: ExcalidrawImperativeAPI, el: ExcalidrawElement, on: Handlers): ContextAction[] {
+  const zoom: ContextAction = { id: "zoom", label: on.close ? "חזור לתצוגה הקודמת" : "התקרב", icon: "zoom", small: isEditable(el), title: withKeys(on.close ? "חזור לתצוגה הקודמת" : "הפריט ממלא את המסך, ואפשר להמשיך לכתוב. לחיצה נוספת או Esc מחזירים", "zoom"), onSelect: () => on.zoom(el) };
+  return [...actionsOf(api, el, on), zoom];
+}
+
+function actionsOf(api: ExcalidrawImperativeAPI, el: ExcalidrawElement, on: Handlers): ContextAction[] {
   if (isEditable(el)) {
     const actions: ContextAction[] = [
       { id: "edit", label: "ערוך", icon: "edit", title: "עריכה (Enter או לחיצה כפולה)", onSelect: () => on.edit(el) },
@@ -88,6 +100,7 @@ export function contextActions(api: ExcalidrawImperativeAPI, el: ExcalidrawEleme
     }
     if (math)
       actions.push({ id: "number", label: math.number ? `הסר (${math.number})` : "מספר", icon: "hash", title: math.number ? "מוריד את המספר מהמשוואה" : "נותן למשוואה מספר, וכשכותבים אותו בפסקה, למשל (1), הוא קישור אליה", onSelect: () => on.number(el) });
+    if (math) actions.push({ id: "frame", label: math.frame ? "הסר מסגרת" : "מסגרת", icon: "frame", title: math.frame ? "מוריד את המסגרת" : withKeys("מסגרת לתשובה הסופית. הסגנון נבחר בהגדרות", "frame"), onSelect: () => on.frame(el) });
     if (!el.angle && colorable(el))
       actions.push({ id: "colour", label: "צבע חלקים", icon: "marker", title: "לחיצה על איבר צובעת אותו, ואפשר להוסיף חץ עם הסבר", onSelect: () => on.colour(el) });
     actions.push({ id: "word", label: "Word", icon: "download", small: math !== null, title: "מוריד קובץ Word עם משוואות שאפשר לערוך. להעתקה רגילה: Ctrl+C כאן ו-Ctrl+V ב-Word", onSelect: () => downloadDocx(textsOf([el]), "משוואות") });

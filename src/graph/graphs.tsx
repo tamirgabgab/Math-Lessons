@@ -1,4 +1,5 @@
 import { CaptureUpdateAction, convertToExcalidrawElements, newElementWith } from "@excalidraw/excalidraw";
+import { loadSetting, saveSetting } from "../settings";
 import type { AppState, BinaryFileData, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type {
   ExcalidrawElement,
@@ -72,18 +73,6 @@ export const validateEmbeddable = (link: string) =>
 // ---------- text size inside graphs ----------
 
 export const GRAPH_SCALES = [0.8, 1, 1.25, 1.5, 1.75, 2];
-const SCALE_KEY = "math-lessons:graphScale";
-const DEFAULT_SCALE = 1;
-
-function preferredScale(): number {
-  try {
-    const v = Number(localStorage.getItem(SCALE_KEY));
-    return GRAPH_SCALES.includes(v) ? v : DEFAULT_SCALE;
-  } catch {
-    return DEFAULT_SCALE;
-  }
-}
-
 let apiGetter: (() => ExcalidrawImperativeAPI | null) | null = null;
 /** Set by the board: opens a graph over the whole screen. */
 let focusRequest: ((elementId: string, app: GgbApp) => void) | null = null;
@@ -164,11 +153,7 @@ export const onGraphTool = (fn: typeof toolRequest) => {
 function setGraphScale(elementId: string, scale: number) {
   const api = apiGetter?.();
   if (!api) return;
-  try {
-    localStorage.setItem(SCALE_KEY, String(scale));
-  } catch {
-    // not available — the choice just isn't remembered for new graphs
-  }
+  saveSetting("graphScale", scale); // the next graph starts with it
   api.updateScene({
     elements: api.getSceneElementsIncludingDeleted().map((e) => {
       const data = e.id === elementId ? getGraphData(e) : null;
@@ -250,7 +235,7 @@ export function renderEmbeddable(el: NonDeleted<ExcalidrawEmbeddableElement>, ap
 
 /** What the element of a new graph holds. */
 export function graphEmbed(app: GgbApp, seed?: GraphSeed, extra?: Pick<GraphData, "link" | "source">) {
-  const data: GraphData = { kind: "ggb", engine: "desmos", app, uiScale: preferredScale(), ...(seed ? { seed } : {}), ...extra };
+  const data: GraphData = { kind: "ggb", engine: "desmos", app, uiScale: loadSetting("graphScale"), ...(seed ? { seed } : {}), ...extra };
   return { link: LINKS.desmos, data: data as unknown as Record<string, unknown> };
 }
 

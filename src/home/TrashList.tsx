@@ -1,6 +1,7 @@
 import { deleteBoards, untrashBoard, type BoardMeta } from "../storage/db";
 import { askConfirm, toast } from "../ui/dialogs";
 import { Icon } from "../ui/icons";
+import { loadSetting } from "../settings";
 import { daysLeft } from "./trash";
 
 /** Lessons and templates that were deleted and can still come back. */
@@ -20,7 +21,7 @@ export function TrashList({ boards, onChanged }: { boards: BoardMeta[]; onChange
   return (
     <>
       <div className="trash-head">
-        <span className="muted">מה שנמחק נשמר כאן 30 יום.</span>
+        <span className="muted">מה שנמחק נשמר כאן {loadSetting("trashDays")} יום.</span>
         <button className="btn small" onClick={() => void remove(boards, boards.length === 1 ? "ריקון הסל: פריט אחד" : `ריקון הסל: ${boards.length} פריטים`)}>רוקן את הסל</button>
       </div>
       <ul className="trash-list">

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type PointerEvent as Pointer, type SVGProps } from "react";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+import { loadSetting } from "../settings";
 import { Icon, type IconName } from "../ui/icons";
 import { drawAngle, drawArc, drawSegment, penOf } from "./draw";
-import { along, angleTo, arcPoints, at, between, dist, shapesOf, snap, snapAngle, turn, UNIT, written, type Drawn, type Point, type Shapes } from "./geometry";
+import { along, angleTo, arcPoints, at, between, dist, shapesOf, snap, snapAngle, turn, unit, written, type Drawn, type Point, type Shapes } from "./geometry";
 
 type Kind = "ruler" | "compass" | "protractor";
 /** The places are in the coordinates of the board, so that the instruments stay on the drawing when it moves. */
@@ -19,10 +20,8 @@ interface View { zoom: number; x: number; y: number; width: number; height: numb
 
 const NAMES: Record<Kind, { title: string; icon: IconName }> = { ruler: { title: "סרגל", icon: "ruler" }, compass: { title: "מחוגה", icon: "compass" }, protractor: { title: "מד־זווית", icon: "protractor" } };
 const KINDS = Object.keys(NAMES) as Kind[];
-/** The sizes of the instruments on the screen, in pixels. */
+/** The width of the ruler on the screen, in pixels. */
 const BODY = 52;
-const DISC = 150;
-const ARM = 190;
 
 /** The ruler, the compass and the protractor, over the board. They aren't part of the page: only what is drawn with them is. */
 export function Instruments({ api, onClose }: { api: ExcalidrawImperativeAPI; onClose: () => void }) {
@@ -55,13 +54,13 @@ export function Instruments({ api, onClose }: { api: ExcalidrawImperativeAPI; on
       setLast(KINDS.find((k) => k !== kind && state[k]) ?? null);
       return;
     }
-    const units = Math.max(1, Math.round(300 / (UNIT * zoom))) * UNIT;
+    const units = Math.max(1, Math.round(loadSetting("rulerLength") / (unit() * zoom))) * unit();
     const round = (n: number) => Math.round(n / 20) * 20;
     // a little apart, when more than one is out
     const shift = KINDS.filter((k) => state[k]).length * 70;
     const mid = { x: round(view.width / 2 / zoom - view.x), y: round((view.height / 2 + shift) / zoom - view.y) };
     if (kind === "ruler") set("ruler", { a: { x: mid.x - units / 2, y: mid.y }, b: { x: mid.x + units / 2, y: mid.y } });
-    if (kind === "compass") set("compass", { c: mid, p: { x: mid.x + Math.max(UNIT, units - UNIT), y: mid.y } });
+    if (kind === "compass") set("compass", { c: mid, p: { x: mid.x + Math.max(unit(), units - unit()), y: mid.y } });
     if (kind === "protractor") set("protractor", { v: mid, a: 0, b: -60 });
     setLast(kind);
   };
@@ -75,7 +74,7 @@ export function Instruments({ api, onClose }: { api: ExcalidrawImperativeAPI; on
       e.currentTarget.setPointerCapture(e.pointerId);
       setLast(kind);
       const shapes = shapesOf(api.getSceneElements() as unknown as Drawn[]);
-      const grid = api.getAppState().gridModeEnabled ? 20 : undefined;
+      const grid = api.getAppState().gridModeEnabled ? loadSetting("gridSize") : undefined;
       drag.current = start(pointOf(e), shapes, (p) => snap(p, shapes.points, 11 / zoom, grid));
     },
     onPointerMove: (e) => drag.current?.(pointOf(e), false),
@@ -85,11 +84,11 @@ export function Instruments({ api, onClose }: { api: ExcalidrawImperativeAPI; on
 
   const { ruler, compass, protractor } = state;
   const pen = penOf(api);
-  const reading = last === "ruler" && ruler ? dist(ruler.a, ruler.b) / UNIT : last === "compass" && compass ? dist(compass.c, compass.p) / UNIT : last === "protractor" && protractor ? Math.abs(turn(protractor.b - protractor.a)) : null;
+  const reading = last === "ruler" && ruler ? dist(ruler.a, ruler.b) / unit() : last === "compass" && compass ? dist(compass.c, compass.p) / unit() : last === "protractor" && protractor ? Math.abs(turn(protractor.b - protractor.a)) : null;
   const change = (n: number) => {
     if (!(n > 0)) return;
-    if (last === "ruler" && ruler) set("ruler", { ...ruler, b: at(ruler.a, n * UNIT, angleTo(ruler.a, ruler.b)) });
-    if (last === "compass" && compass) set("compass", { ...compass, p: at(compass.c, n * UNIT, angleTo(compass.c, compass.p)) });
+    if (last === "ruler" && ruler) set("ruler", { ...ruler, b: at(ruler.a, n * unit(), angleTo(ruler.a, ruler.b)) });
+    if (last === "compass" && compass) set("compass", { ...compass, p: at(compass.c, n * unit(), angleTo(compass.c, compass.p)) });
     if (last === "protractor" && protractor && n <= 180) set("protractor", { ...protractor, b: protractor.a + (turn(protractor.b - protractor.a) < 0 ? -n : n) });
   };
 
@@ -99,7 +98,7 @@ export function Instruments({ api, onClose }: { api: ExcalidrawImperativeAPI; on
         {protractor && <ProtractorView value={protractor} place={toScreen} handle={handle} onChange={(p) => set("protractor", p)} />}
         {ruler && (
           <RulerView value={ruler} place={toScreen} zoom={zoom} handle={handle} onChange={(r) => set("ruler", r)}
-            onDraw={(a, b, done) => { setDraft(done ? null : { points: [a, b], text: written(dist(a, b) / UNIT), at: at(b, 30 / zoom, angleTo(ruler.a, ruler.b) - 90) }); if (done) drawSegment(api, a, b, measured); }} />
+            onDraw={(a, b, done) => { setDraft(done ? null : { points: [a, b], text: written(dist(a, b) / unit()), at: at(b, 30 / zoom, angleTo(ruler.a, ruler.b) - 90) }); if (done) drawSegment(api, a, b, measured); }} />
         )}
         {compass && (
           <CompassView value={compass} place={toScreen} handle={handle} onChange={(c) => set("compass", c)}
@@ -128,14 +127,14 @@ export function Instruments({ api, onClose }: { api: ExcalidrawImperativeAPI; on
             {last === "compass" && compass && <button className="btn small" onClick={() => drawArc(api, { c: compass.c, r: dist(compass.c, compass.p), from: 0, sweep: 360 }, measured)}>מעגל שלם</button>}
             {last === "protractor" && protractor && (
               <>
-                <button className="btn small" onClick={() => drawAngle(api, protractor.v, protractor.a, turn(protractor.b - protractor.a), 2 * UNIT, { rays: true, measured: true })} title="שתי קרניים, קשת והגודל">שרטט זווית</button>
+                <button className="btn small" onClick={() => drawAngle(api, protractor.v, protractor.a, turn(protractor.b - protractor.a), 2 * unit(), { rays: true, measured: true })} title="שתי קרניים, קשת והגודל">שרטט זווית</button>
                 <button className="btn small" onClick={() => drawAngle(api, protractor.v, protractor.a, turn(protractor.b - protractor.a), 0, { rays: false, measured: true })} title="קשת והגודל, על קווים שכבר בלוח">סמן זווית</button>
               </>
             )}
             {last !== "protractor" && <button className={`btn small ${measured ? "on" : ""}`} aria-pressed={measured} onClick={() => setMeasured(!measured)} title="המידה נכתבת גם על הלוח, ליד השרטוט">עם המידה</button>}
           </>
         )}
-        {!last && <span className="muted small">משבצת גדולה = 1</span>}
+        {!last && <span className="muted small">{unit() === 5 * loadSetting("gridSize") ? "משבצת גדולה = 1" : `${written(unit() / loadSetting("gridSize"), 1)} משבצות = 1`}</span>}
         <button className="icon-btn" onClick={onClose} title="סגור" aria-label="סגור את מכשירי השרטוט"><Icon name="close" size={16} /></button>
       </div>
     </>
@@ -186,10 +185,10 @@ function RulerView({ value: { a, b }, place, zoom, handle, onChange, onDraw }: {
   const [p, q] = [place(a), place(b)];
   const [length, angle] = [dist(p, q), angleTo(p, q)];
   const flipped = Math.abs(turn(angle)) > 90;
-  const unit = UNIT * zoom;
-  const small = unit >= 50 ? 10 : unit >= 20 ? 2 : 1;
-  const ticks = Array.from({ length: Math.min(1000, Math.floor((length / unit) * small + 1e-6) + 1) }, (_, i) => i);
-  const every = Math.max(1, Math.ceil(26 / unit));
+  const one = unit() * zoom;
+  const small = one >= 50 ? 10 : one >= 20 ? 2 : 1;
+  const ticks = Array.from({ length: Math.min(1000, Math.floor((length / one) * small + 1e-6) + 1) }, (_, i) => i);
+  const every = Math.max(1, Math.ceil(26 / one));
   const end = (which: "a" | "b") =>
     handle("ruler", (_, __, hold) => (to) => {
       const next = hold(to);
@@ -199,15 +198,15 @@ function RulerView({ value: { a, b }, place, zoom, handle, onChange, onDraw }: {
     <g>
       <g transform={`translate(${p.x} ${p.y}) rotate(${angle})`}>
         <rect className="body" x={-16} y={0} width={length + 32} height={BODY} rx={5} {...handle("ruler", (from, _, hold) => (to) => { const d = moved(from, to, [a, b], hold); onChange({ a: add(a, d), b: add(b, d) }); })} />
-        {ticks.map((i) => <line key={i} className="tick" x1={(i * unit) / small} x2={(i * unit) / small} y1={0} y2={i % small === 0 ? 15 : i % (small / 2) === 0 ? 11 : 7} />)}
-        {ticks.filter((i) => i % (small * every) === 0).map((i) => <text key={i} className="scale" transform={`translate(${(i * unit) / small} 27)${flipped ? " rotate(180)" : ""}`} dy="0.35em">{i / small}</text>)}
+        {ticks.map((i) => <line key={i} className="tick" x1={(i * one) / small} x2={(i * one) / small} y1={0} y2={i % small === 0 ? 15 : i % (small / 2) === 0 ? 11 : 7} />)}
+        {ticks.filter((i) => i % (small * every) === 0).map((i) => <text key={i} className="scale" transform={`translate(${(i * one) / small} 27)${flipped ? " rotate(180)" : ""}`} dy="0.35em">{i / small}</text>)}
         <line className="edge" x1={0} x2={length} y1={-3} y2={-3}
           {...handle("ruler", (from, shapes, _) => {
             const spot = (to: Point) => {
               // a point of the drawing on the edge, or a tenth of a unit
               const line = angleTo(a, b);
               const near = shapes.points.find((s) => dist(s, to) < 14 / zoom && Math.abs(dist(a, s) * Math.sin(((angleTo(a, s) - line) * Math.PI) / 180)) < 2);
-              return near ?? at(a, along(a, b, to) * UNIT, angleTo(a, b));
+              return near ?? at(a, along(a, b, to) * unit(), angleTo(a, b));
             };
             const first = spot(from);
             return (to, done) => onDraw(first, spot(to), done);
@@ -215,7 +214,7 @@ function RulerView({ value: { a, b }, place, zoom, handle, onChange, onDraw }: {
       </g>
       <Grip p={p} {...end("a")} />
       <Grip p={q} {...end("b")} />
-      <Reading p={at(between(p, q, 0.5), BODY + 18, angle + 90)} text={written(dist(a, b) / UNIT)} />
+      <Reading p={at(between(p, q, 0.5), BODY + 18, angle + 90)} text={written(dist(a, b) / unit())} />
     </g>
   );
 }
@@ -268,12 +267,14 @@ function CompassView({ value: { c, p }, place, handle, onChange, onDraw }: { val
         <path d="M4 20l1-4L16 5l3 3L8 19z" transform="scale(.62) translate(-11.500 -12.500)" />
         <title>גרירה סביב החוד משרטטת קשת</title>
       </g>
-      <Reading p={at(between(needle, pencil, 0.5), 20, angle - side)} text={`r = ${written(dist(c, p) / UNIT)}`} />
+      <Reading p={at(between(needle, pencil, 0.5), 20, angle - side)} text={`r = ${written(dist(c, p) / unit())}`} />
     </g>
   );
 }
 
 function ProtractorView({ value: { v, a, b }, place, handle, onChange }: { value: NonNullable<State["protractor"]>; place: Place; handle: Handle; onChange: (p: { v: Point; a: number; b: number }) => void }) {
+  const DISC = loadSetting("protractorSize");
+  const ARM = DISC + 40;
   const o = place(v);
   const sweep = turn(b - a);
   const way = sweep < 0 ? -1 : 1;

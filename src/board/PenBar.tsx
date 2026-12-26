@@ -1,13 +1,10 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+import { loadSetting } from "../settings";
 import { Icon } from "../ui/icons";
+import { withKeys } from "./keys";
 
-export const PEN_COLORS = [
-  { value: "#1e1e1e", name: "שחור" },
-  { value: "#1971c2", name: "כחול" },
-  { value: "#e03131", name: "אדום" },
-  { value: "#2f9e44", name: "ירוק" },
-];
+const NAMES: Record<string, string> = { "#1e1e1e": "שחור", "#1971c2": "כחול", "#e03131": "אדום", "#2f9e44": "ירוק" };
 
 /** Pens, marker, eraser, laser and the drawing instruments in one click. Always in the same place, also while presenting. */
 export function PenBar({
@@ -53,17 +50,17 @@ export function PenBar({
 
   return (
     <div className="pen-bar" role="toolbar" aria-label="עטים">
-      {button("selection", "בחירה והזזה (V)", onSelect, <Icon name="cursor" />)}
+      {button("selection", withKeys("בחירה והזזה", "select"), onSelect, <Icon name="cursor" />)}
       <span className="divider" />
-      {PEN_COLORS.map((c) => (
-        <span key={c.value} className="pen-slot">
-          {button(`pen${c.value}`, `עט ${c.name}`, () => onPen(c.value), <span className="pen-dot" style={{ background: c.value }} />)}
+      {loadSetting("penColors").map((color, i) => (
+        <span key={i} className="pen-slot">
+          {button(`pen${color}`, `עט ${NAMES[color] ?? `${i + 1}, בצבע שלך`}`, () => onPen(color), <span className="pen-dot" style={{ background: color }} />)}
         </span>
       ))}
-      {button("marker", "מרקר (U)", onMarker, <Icon name="marker" />)}
-      {button("eraser", "מחק (E)", onEraser, <Icon name="eraser" />)}
-      {button("laser", "מצביע לייזר (K)", onLaser, <Icon name="laser" />)}
-      <button className={`icon-btn ${instruments ? "on" : ""}`} aria-pressed={instruments} title="סרגל, מחוגה ומד־זווית (Alt+R)" aria-label="מכשירי שרטוט" onClick={onInstruments}><Icon name="ruler" /></button>
+      {button("marker", withKeys("מרקר", "marker"), onMarker, <Icon name="marker" />)}
+      {button("eraser", withKeys("מחק", "eraser"), onEraser, <Icon name="eraser" />)}
+      {button("laser", withKeys("מצביע לייזר", "laser"), onLaser, <Icon name="laser" />)}
+      <button className={`icon-btn ${instruments ? "on" : ""}`} aria-pressed={instruments} title={withKeys("סרגל, מחוגה ומד־זווית", "tool:instruments")} aria-label="מכשירי שרטוט" onClick={onInstruments}><Icon name="ruler" /></button>
       {children}
     </div>
   );

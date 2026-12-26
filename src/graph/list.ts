@@ -1,4 +1,4 @@
-import { graphExpressions, mergeExpressions, PALETTE } from "./fromLatex";
+import { graphExpressions, mergeExpressions, palette } from "./fromLatex";
 import type { GraphSeed } from "./seed";
 
 /** A row in the state that Desmos saves. */
@@ -88,7 +88,7 @@ export function toSeed({ rows, sliders, from }: FunctionList): { seed: GraphSeed
     const others = [...expressions.map((e) => e.latex), ...filled.slice(i + 1).filter((r) => r.latex === r.source).map((r) => r.latex)];
     own.forEach((e, k) => {
       const [next] = mergeExpressions(others.filter((l) => l !== e.latex), [e]);
-      if (next) expressions.push({ ...next, id: k ? `${row.id}-${k + 1}` : row.id, color: row.color ?? PALETTE[expressions.length % PALETTE.length] });
+      if (next) expressions.push({ ...next, id: k ? `${row.id}-${k + 1}` : row.id, color: row.color ?? palette()[expressions.length % palette().length] });
     });
   });
   const list = sliders.filter((s) => s.id || needed.includes(s.name) || uses(filled, s.name));

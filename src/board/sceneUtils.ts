@@ -1,6 +1,8 @@
 import { CaptureUpdateAction, getCommonBounds, viewportCoordsToSceneCoords } from "@excalidraw/excalidraw";
 import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
+import { loadSetting } from "../settings";
+import { boxOf } from "./units";
 import { findFreeSpot, lineBelow, type Box } from "./placement";
 
 /** The visible part of the board, in scene coordinates. */
@@ -11,11 +13,6 @@ export function viewBox(api: ExcalidrawImperativeAPI): Box {
   return { x: -s.scrollX, y: -s.scrollY, width: s.width / s.zoom.value, height: height / s.zoom.value };
 }
 
-/** What an element really covers. The x and y of a line are its first point, not its corner. */
-function boxOf(elements: readonly ExcalidrawElement[]): Box {
-  const [x1, y1, x2, y2] = getCommonBounds(elements);
-  return { x: x1, y: y1, width: x2 - x1, height: y2 - y1 };
-}
 const contentBoxes = (elements: readonly ExcalidrawElement[]) => elements.map((el) => boxOf([el]));
 
 /** The selected element, or the figure that is selected as one group. */
@@ -29,7 +26,7 @@ function selectedLine(api: ExcalidrawImperativeAPI): readonly ExcalidrawElement[
 
 /** Centre for a new item of the given size, without covering anything that's already on the page. */
 export function placementCenter(api: ExcalidrawImperativeAPI, width: number, height: number) {
-  return findFreeSpot(viewBox(api), contentBoxes(api.getSceneElements()), width, height);
+  return findFreeSpot(viewBox(api), contentBoxes(api.getSceneElements()), width, height, loadSetting("itemGap"));
 }
 
 /**
@@ -44,7 +41,10 @@ export function placeNewItem(
 ) {
   const prev = opts?.above ? [opts.above] : selectedLine(api);
   const others = api.getSceneElements().filter((el) => !prev.some((p) => p.id === el.id));
-  const next = prev.length && !prev.some((el) => el.type === "embeddable") ? lineBelow(boxOf(prev), contentBoxes(others), width, height, opts) : null;
+  // under an equation with a frame the line starts under the equation itself
+  const framed = prev.length === 1 && opts?.align !== "right" && prev[0].customData?.frame ? prev[0] : null;
+  const x = opts?.x ?? (framed ? framed.x + ((framed.customData!.lead ?? 0) * framed.width) / framed.customData!.baseWidth : undefined);
+  const next = prev.length && !prev.some((el) => el.type === "embeddable") ? lineBelow(boxOf(prev), contentBoxes(others), width, height, { gap: loadSetting("lineGap"), ...opts, x }) : null;
   if (next) return next;
   const center = placementCenter(api, width, height);
   return { x: center.x - width / 2, y: center.y - height / 2 };

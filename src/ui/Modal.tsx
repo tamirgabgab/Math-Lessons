@@ -29,6 +29,7 @@ export function Modal({
       // only the top dialog reacts
       const dialogs = document.querySelectorAll(".modal");
       if (dialogs[dialogs.length - 1] !== box) return;
+      if ((e.target as HTMLElement).closest?.("[data-keys]")) return; // a new shortcut is being chosen, and every key is for it
       if (e.key === "Escape") {
         e.preventDefault();
         e.stopPropagation();

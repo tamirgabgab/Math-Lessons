@@ -1,7 +1,9 @@
 /** The geometry of the ruler, the compass and the protractor. Pure. Angles are in degrees, on the screen: y goes down. */
 
-/** A big square of the grid is one unit of length. */
-export const UNIT = 100;
+import { loadSetting } from "../settings";
+
+/** What is called 1: a big square of the grid, unless the teacher chose another length. */
+export const unit = () => loadSetting("rulerUnit");
 
 export interface Point { x: number; y: number }
 export interface Segment { a: Point; b: Point }
@@ -151,4 +153,4 @@ export function arcPoints({ c, r, from, sweep }: Arc): Point[] {
 }
 
 /** How far along the line from a to b the point is, in units, rounded to a tenth. */
-export const along = (a: Point, b: Point, p: Point) => Math.round((((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / dist(a, b) / UNIT) * 10) / 10;
+export const along = (a: Point, b: Point, p: Point) => Math.round((((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / dist(a, b) / unit()) * 10) / 10;

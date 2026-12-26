@@ -6,6 +6,7 @@ import { upgradeSnippet, type OldSnippet } from "../library/legacy";
 import type { LibraryItem, TopicId } from "../library/types";
 import { isDemo } from "../demos/list";
 import type { ProfileId } from "../profiles/profiles";
+import { loadSetting, type PageBackground } from "../settings";
 import { pageText } from "./searchText";
 import { BACKUP_VERSION, compare, compareSnippets, type BackupFile, type Comparison } from "./backupFile";
 
@@ -22,6 +23,8 @@ export interface Page {
   elements: readonly ExcalidrawElement[];
   view?: PageView;
   thumbnail?: string;
+  /** Missing: squares. */
+  background?: PageBackground;
 }
 
 /** Light-weight record shown in the lesson library. */
@@ -41,7 +44,7 @@ export interface BoardMeta {
   thumbnail?: string;
   /** The words of every page, for the search. Missing in a lesson that wasn't saved since the search was added. */
   text?: string[];
-  /** When it was moved to the trash. It's kept there for TRASH_DAYS. */
+  /** When it was moved to the trash. It's kept there for the days in the settings. */
   deletedAt?: number;
   createdAt: number;
   updatedAt: number;
@@ -67,7 +70,7 @@ export interface BoardContent {
   id: string;
   pages: Page[];
   files: BinaryFiles;
-  /** Pages that were deleted in the last TRASH_DAYS, the newest first. */
+  /** Pages that were deleted and still kept, the newest first. */
   trash?: DeletedPage[];
 }
 
@@ -78,8 +81,7 @@ export interface DeletedPage {
   deletedAt: number;
 }
 
-export const TRASH_DAYS = 30;
-const trashLimit = () => Date.now() - TRASH_DAYS * 24 * 3600 * 1000;
+const trashLimit = () => Date.now() - loadSetting("trashDays") * 24 * 3600 * 1000;
 
 const makeStudent = (name: string, at: number): Student => ({
   id: newId(),
@@ -156,7 +158,7 @@ export function newId() {
   return crypto.randomUUID() as string;
 }
 
-export const newPage = (): Page => ({ id: newId(), elements: [] });
+export const newPage = (background?: PageBackground): Page => ({ id: newId(), elements: [], ...(background && background !== "squares" ? { background } : {}) });
 
 export async function requestPersistentStorage() {
   try {
@@ -195,7 +197,7 @@ export async function createBoard(
   };
   await db.transaction("rw", db.boards, db.contents, async () => {
     await db.boards.add(meta);
-    await db.contents.add({ id: meta.id, pages: [newPage()], files: {} });
+    await db.contents.add({ id: meta.id, pages: [newPage(loadSetting("pageBackground"))], files: {} });
   });
   return meta;
 }
@@ -316,7 +318,7 @@ export async function deleteBoards(ids: string[]) {
   });
 }
 
-/** Deletes what has been in the trash for more than TRASH_DAYS. */
+/** Deletes what has been in the trash for longer than the days in the settings. */
 export async function emptyOldTrash() {
   const limit = trashLimit();
   await deleteBoards(await db.boards.filter((b) => b.deletedAt !== undefined && b.deletedAt <= limit).primaryKeys());

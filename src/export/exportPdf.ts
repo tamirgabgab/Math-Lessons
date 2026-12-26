@@ -1,9 +1,11 @@
 import { exportToCanvas, getCommonBounds } from "@excalidraw/excalidraw";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { BoardContent, BoardMeta } from "../storage/db";
+import { drawBackground } from "../board/background";
+import { loadSetting, type PageBackground } from "../settings";
 import { replaceGraphsWithSnapshots } from "./snapshots";
 import { splitOnA4, type Span } from "./pdfLayout";
-import { addPageNumbers, FOOTER, HEADER, headerImage, loadPdfFont, MARGIN, safeFileName } from "./pdfParts";
+import { addPageNumbers, FOOTER, HEADER, headerImage, loadPdfFont, safeFileName } from "./pdfParts";
 
 /** White space around the drawing, in board pixels. */
 const PADDING = 24;
@@ -29,26 +31,27 @@ function spansOf(elements: readonly ExcalidrawElement[], top: number): Span[] {
 
 /** Renders the non-empty pages of a board onto A4 sheets, a long page onto several, and downloads the PDF. */
 export async function exportBoardPdf(meta: Pick<BoardMeta, "title" | "student" | "isTemplate" | "createdAt">, content: BoardContent): Promise<void> {
-  const pages = content.pages.map((page) => page.elements.filter((el) => !el.isDeleted)).filter((elements) => elements.length > 0);
+  const pages = content.pages.map((page) => ({ background: page.background, elements: page.elements.filter((el) => !el.isDeleted) })).filter((page) => page.elements.length > 0);
   if (pages.length === 0) throw new Error("השיעור ריק — אין מה לייצא");
 
   const student = meta.isTemplate ? "" : meta.student.trim();
   const date = new Date(meta.createdAt).toLocaleDateString("he-IL");
   // the usual title of a lesson is its date
   const details = [student, meta.isTemplate || meta.title.includes(date) ? "" : date].filter(Boolean).join(" · ");
+  const [margin, titled, numbered, printed] = [loadSetting("pdfMargin"), loadSetting("pdfHeader"), loadSetting("pdfNumbers"), loadSetting("pdfBackground")];
   await loadPdfFont();
 
   const { jsPDF } = await import("jspdf");
   let pdf: InstanceType<typeof jsPDF> | null = null;
   const widths: number[] = [];
 
-  for (const elements of pages) {
+  for (const { elements, background } of pages) {
     const scene = replaceGraphsWithSnapshots(elements, content.files);
     if (scene.elements.length === 0) continue;
     const [x1, y1, x2, y2] = getCommonBounds(scene.elements);
     const [boardWidth, boardHeight] = [x2 - x1 + 2 * PADDING, y2 - y1 + 2 * PADDING];
-    const header = pdf ? 0 : HEADER;
-    const parts = splitOnA4(boardWidth, boardHeight, spansOf(scene.elements, y1 - PADDING), { margin: MARGIN, header, footer: FOOTER });
+    const header = pdf || !titled ? 0 : HEADER;
+    const parts = splitOnA4(boardWidth, boardHeight, spansOf(scene.elements, y1 - PADDING), { margin, header, footer: numbered ? FOOTER : 0 });
 
     const sheet = Math.max(boardWidth, ...parts.map((p) => p.to - p.from));
     const scale = Math.min(
@@ -56,26 +59,39 @@ export async function exportBoardPdf(meta: Pick<BoardMeta, "title" | "student" |
       MAX_CANVAS_SIDE / Math.max(boardWidth, boardHeight),
       Math.sqrt(MAX_CANVAS_AREA / (boardWidth * boardHeight)),
     );
-    const canvas = await exportToCanvas({
+    const drawn = await exportToCanvas({
       elements: scene.elements,
       files: scene.files,
-      appState: { exportBackground: true, viewBackgroundColor: "#ffffff" },
+      appState: { exportBackground: !printed, viewBackgroundColor: "#ffffff" },
       exportPadding: PADDING,
       getDimensions: (width: number, height: number) => ({ width: width * scale, height: height * scale, scale }),
     });
+    const canvas = printed ? withBackground(drawn, background, { x: x1 - PADDING, y: y1 - PADDING, zoom: scale }) : drawn;
 
     for (const part of parts) {
       if (!pdf) pdf = new jsPDF({ orientation: part.orientation, unit: "mm", format: "a4", compress: true });
       else pdf.addPage("a4", part.orientation);
       pdf.addImage(parts.length === 1 ? canvas : crop(canvas, part.from / boardHeight, part.to / boardHeight), "PNG", part.x, part.y, part.width, part.height, undefined, "FAST");
-      if (widths.length === 0) pdf.addImage(headerImage(meta.title, details, part.pageWidth), "PNG", 0, MARGIN / 2, part.pageWidth, HEADER);
+      if (widths.length === 0 && titled) pdf.addImage(headerImage(meta.title, details, part.pageWidth, margin), "PNG", 0, margin / 2, part.pageWidth, HEADER);
       widths.push(part.pageWidth);
     }
   }
 
   if (!pdf) throw new Error("לא נמצא תוכן לייצוא");
-  addPageNumbers(pdf, widths);
+  if (numbered) addPageNumbers(pdf, widths, margin);
   pdf.save(`${safeFileName([meta.title, student].filter(Boolean).join(" - "))}.pdf`);
+}
+
+/** The drawing over the squares or the lines of its page. */
+function withBackground(drawn: HTMLCanvasElement, background: PageBackground | undefined, place: { x: number; y: number; zoom: number }): HTMLCanvasElement {
+  const canvas = document.createElement("canvas");
+  [canvas.width, canvas.height] = [drawn.width, drawn.height];
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  drawBackground(ctx, background, { ...place, width: canvas.width, height: canvas.height }, Math.max(1, Math.round(place.zoom)));
+  ctx.drawImage(drawn, 0, 0);
+  return canvas;
 }
 
 /** The strip of a picture between two heights, given as parts of its height. */

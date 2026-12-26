@@ -16,8 +16,6 @@ export interface TidyItem {
 }
 export interface Move { dx: number; dy: number }
 
-const LINE = 20;
-const PART = 30;
 /** A bigger space was left on purpose, between two exercises, so this much of it stays. */
 const APART = 100;
 const right = (b: Box) => b.x + b.width;
@@ -100,8 +98,8 @@ function runsOf(column: Column): Row[][] {
 }
 const signOf = (row: Row) => row.items[0].sign ?? row.box.width + 8;
 
-/** How far each item moves. Items that stay aren't in the result. */
-export function tidy(all: readonly TidyItem[]): Map<string, Move> {
+/** How far each item moves. Items that stay aren't in the result. `line`: between two equations. `part`: between other items. */
+export function tidy(all: readonly TidyItem[], { line = 20, part = 30 }: { line?: number; part?: number } = {}): Map<string, Move> {
   const moves = new Map<string, Move>();
   const free = all.filter((x) => !x.fixed);
   const fixed = all.filter((x) => x.fixed);
@@ -117,7 +115,7 @@ export function tidy(all: readonly TidyItem[]): Map<string, Move> {
       const area = unionBox(items.map((x) => x.box))!;
       const edge = Math.min(right(area), limit);
       // columns that start at about the same height start together
-      let y = Math.max(area.y - top < 60 ? top : area.y, floor + PART);
+      let y = Math.max(area.y - top < 60 ? top : area.y, floor + part);
       let left = edge;
       let before: Row | null = null;
       for (const run of runsOf(column)) {
@@ -127,15 +125,15 @@ export function tidy(all: readonly TidyItem[]): Map<string, Move> {
           const x = run.length > 1 ? edge - width + meet - signOf(row) : edge - row.box.width;
           if (before) {
             const space = row.box.y - bottom(before.box);
-            y += space > APART - 1 ? APART : before.items[0].sign !== undefined && row.items[0].sign !== undefined ? LINE : PART;
+            y += space > APART - 1 ? APART : before.items[0].sign !== undefined && row.items[0].sign !== undefined ? line : part;
           }
           // what stays and was above this line stays above it
-          for (const { home } of obstacles) if (home.sign !== undefined && home.box.y < row.box.y && share(home.box.x, right(home.box), x, x + row.box.width) > 0 && bottom(home.box) + LINE > y) y = bottom(home.box) + LINE;
+          for (const { home } of obstacles) if (home.sign !== undefined && home.box.y < row.box.y && share(home.box.x, right(home.box), x, x + row.box.width) > 0 && bottom(home.box) + line > y) y = bottom(home.box) + line;
           for (let guard = 0; guard < 200; guard++) {
             const here = { x, y, width: row.box.width, height: row.box.height };
             const hit = obstacles.find(({ piece }) => overlaps({ ...here, x: here.x - 6, width: here.width + 12 }, piece));
             if (!hit) break;
-            y = bottom(hit.piece) + LINE / 2;
+            y = bottom(hit.piece) + line / 2;
           }
           for (const item of row.items) {
             const [dx, dy] = [x - row.box.x, y - row.box.y];

@@ -11,20 +11,24 @@ async function backup(page: Page) {
 }
 const choose = (page: Page, text: string) =>
   page.locator('.settings-dialog input[type="file"]').setInputFiles({ name: "backup.json", mimeType: "application/json", buffer: Buffer.from(text) });
+const openBackup = async (page: Page) => {
+  await pick(page, "עוד פעולות", "הגדרות");
+  await page.getByRole("tab", { name: "שמירה וגיבוי" }).click();
+};
 const dialog = (page: Page) => page.getByRole("dialog", { name: "שחזור מגיבוי" });
 
 test("restoring inside a lesson asks first, and replaces the open lesson only when told to", async ({ page }) => {
   await newLesson(page);
   await addParagraph(page, "לפני הגיבוי");
   await expect.poll(async () => (await elementsOf(page, TITLE)).length).toBe(1);
-  await pick(page, "עוד פעולות", "הגדרות");
+  await openBackup(page);
   const text = await backup(page);
   await page.keyboard.press("Escape");
   await page.locator(".canvas-wrap").click({ position: { x: 80, y: 700 } });
   await addParagraph(page, "אחרי הגיבוי");
   await expect.poll(async () => (await elementsOf(page, TITLE)).length).toBe(2);
 
-  await pick(page, "עוד פעולות", "הגדרות");
+  await openBackup(page);
   await choose(page, text);
   await expect(dialog(page)).toContainText("יישארו כמו שהם 1");
   await expect(dialog(page).getByRole("button", { name: "שחזר" })).toBeDisabled();
@@ -40,7 +44,7 @@ test("restoring inside a lesson asks first, and replaces the open lesson only wh
 
 test("a file that isn't a backup changes nothing", async ({ page }) => {
   await newLesson(page);
-  await pick(page, "עוד פעולות", "הגדרות");
+  await openBackup(page);
   await choose(page, "not a backup");
   await expect(page.locator(".toast.error")).toContainText("אי אפשר לשחזר");
   await expect(dialog(page)).toHaveCount(0);

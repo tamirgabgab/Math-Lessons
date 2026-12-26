@@ -1,0 +1,66 @@
+import { isDefault, LIMITS, loadSetting, resetSettings, saveSetting, type Settings } from "../../settings";
+import { Icon } from "../../ui/icons";
+import type { SettingRow } from "./rows";
+
+/** Takes one setting back. Its place is kept when there is nothing to take back, so the row doesn't move. */
+export const Reset = ({ of, title }: { of: keyof Settings; title: string }) => (
+  <button type="button" className="icon-btn setting-reset" style={{ visibility: isDefault(of) ? "hidden" : "visible" }} aria-label={`החזר לברירת מחדל: ${title}`} title="החזר לברירת מחדל" onClick={() => resetSettings([of])}>
+    <Icon name="undo" size={16} />
+  </button>
+);
+
+function Control({ row }: { row: SettingRow }) {
+  const name = `setting-${row.key}`;
+  switch (row.kind) {
+    case "number": {
+      const { min, max, step } = LIMITS[row.key];
+      const value = loadSetting(row.key);
+      return (
+        <span className="setting-number">
+          <input type="range" aria-labelledby={name} min={min} max={max} step={step} value={value} onChange={(e) => saveSetting(row.key, Number(e.target.value))} />
+          <output dir="auto">{row.least && value === min ? row.least : `${value}${row.unit === "%" ? "%" : row.unit ? ` ${row.unit}` : ""}`}</output>
+        </span>
+      );
+    }
+    case "choice": {
+      const value = loadSetting(row.key);
+      // the letters A− and A+ on a graph have sizes that aren't in this list
+      return (
+        <div className="seg" role="radiogroup" aria-labelledby={name}>
+          {row.options.map((o) => (
+            <button key={o.value} type="button" role="radio" aria-checked={o.value === value} className={o.value === value ? "on" : ""} onClick={() => saveSetting(row.key, o.value as never)}>{o.label}</button>
+          ))}
+        </div>
+      );
+    }
+    case "switch":
+      return <input type="checkbox" className="switch" aria-labelledby={name} checked={loadSetting(row.key)} onChange={(e) => saveSetting(row.key, e.target.checked)} />;
+    case "color":
+      return <input type="color" aria-labelledby={name} value={loadSetting(row.key)} onChange={(e) => saveSetting(row.key, e.target.value)} />;
+    case "colors": {
+      const list = loadSetting(row.key);
+      return (
+        <span className="setting-colors">
+          {list.map((color, i) => (
+            <input key={i} type="color" aria-label={`${row.each} ${i + 1}`} title={`${row.each} ${i + 1}`} value={color} onChange={(e) => saveSetting(row.key, list.map((c, j) => (j === i ? e.target.value : c)))} />
+          ))}
+        </span>
+      );
+    }
+  }
+}
+
+export function SettingLine({ row }: { row: SettingRow }) {
+  return (
+    <div className="setting-row">
+      <div>
+        <b id={`setting-${row.key}`}>{row.title}</b>
+        {row.hint && <span className="muted small">{row.hint}</span>}
+      </div>
+      <div className="setting-control">
+        <Control row={row} />
+        <Reset of={row.key} title={row.title} />
+      </div>
+    </div>
+  );
+}

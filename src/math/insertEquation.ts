@@ -1,8 +1,10 @@
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawElement, ExcalidrawImageElement } from "@excalidraw/excalidraw/element/types";
-import { PIXEL_SCALE, redrawn, upsertSvg } from "../board/svgElement";
+import { PIXEL_SCALE, redrawn, upsertSvg, type FileStore } from "../board/svgElement";
+import { framed, roomOf } from "./frame";
 import { latexToSvg } from "./latexToSvg";
 import { dressed } from "../board/numbers";
+import { loadSetting, type FrameStyle } from "../settings";
 import { startOf } from "../writer/even";
 import { atRelation, withoutColors } from "./parts";
 
@@ -16,9 +18,12 @@ export interface EquationValue {
   mark?: string;
   /** How it came out of numbered equations: (1)-2·(2). */
   from?: string;
+  /** The frame of a final answer. */
+  frame?: FrameStyle;
 }
 
-export const EQUATION_DEFAULTS: Omit<EquationValue, "latex"> = { fontSize: 28, color: "#1e1e1e" };
+/** What a new equation starts with. */
+export const equationDefaults = (): Omit<EquationValue, "latex"> => ({ fontSize: loadSetting("equationSize"), color: loadSetting("equationColor") });
 
 export interface MathData extends EquationValue {
   kind: "math";
@@ -44,12 +49,14 @@ export function isMathElement(el: ExcalidrawElement | null | undefined): el is E
 }
 
 /** The picture of an equation, and what its element remembers. */
-export function renderEquation({ latex, fontSize, color, number, mark, from }: EquationValue) {
+export function renderEquation({ latex, fontSize, color, number, mark, from, frame }: EquationValue) {
   const draw = (tex: string) => latexToSvg(tex, { fontSize, color, pixelScale: PIXEL_SCALE });
   const { full, tail } = dressed(latex, { number, mark, from });
-  const rendered = draw(full);
-  const lead = full === tail ? 0 : rendered.width - draw(tail).width;
-  const data: MathData = { kind: "math", latex, fontSize, color, baseWidth: rendered.width, ...(number ? { number } : {}), ...(mark ? { mark } : {}), ...(from ? { from } : {}), ...(lead ? { lead } : {}) };
+  const bare = draw(full);
+  const before = full === tail ? 0 : bare.width - draw(tail).width;
+  const rendered = frame ? framed(bare, frame, { fontSize, color, from: before, to: mark ? before + draw(latex).width : bare.width, scale: PIXEL_SCALE }) : bare;
+  const lead = before + ((rendered as { shift?: number }).shift ?? 0);
+  const data: MathData = { kind: "math", latex, fontSize, color, baseWidth: rendered.width, ...(number ? { number } : {}), ...(mark ? { mark } : {}), ...(from ? { from } : {}), ...(frame ? { frame } : {}), ...(lead ? { lead } : {}) };
   return { rendered, data };
 }
 
@@ -60,18 +67,24 @@ export function signAt({ latex, fontSize, lead = 0 }: Pick<MathData, "latex" | "
 }
 
 const startsAt = (d: MathData) => latexToSvg(dressed(d.latex, d).full, { fontSize: d.fontSize, color: d.color });
-/** How far down a picture has to move, so that the same equation with something new beside it stays on its line. */
+/** How far down a picture has to move so that what is written stays on its line. */
 function lowered(old: MathData, data: MathData): number {
-  if (old.latex !== data.latex || old.fontSize !== data.fontSize) return 0;
   const [a, b] = [startsAt(old), startsAt(data)];
-  return a.height + a.verticalAlign - b.height - b.verticalAlign;
+  return a.height + a.verticalAlign + roomOf(old.frame, old.fontSize).top - b.height - b.verticalAlign - roomOf(data.frame, data.fontSize).top;
 }
 
-/** Adds a new equation (under the selected element, or on free space), or re-renders an existing one, which keeps its number. */
+/** Adds a new equation (under the selected element, or on free space), or re-renders an existing one, which keeps its number and its frame. */
 export function upsertEquation(api: ExcalidrawImperativeAPI, input: EquationValue, existing?: ExcalidrawImageElement) {
   const old = existing && getMathData(api.getSceneElements().find((el) => el.id === existing.id) ?? existing);
-  const { rendered, data } = renderEquation({ ...(old ? { number: old.number, mark: old.mark, from: old.from } : {}), ...input });
-  return upsertSvg(api, rendered, data, existing, "left", { down: old ? lowered(old, data) : 0 });
+  const { rendered, data } = renderEquation({ ...(old ? { number: old.number, mark: old.mark, from: old.from, frame: old.frame } : {}), ...input });
+  return upsertSvg(api, rendered, data, existing, "left", { down: old && old.latex === data.latex && old.fontSize === data.fontSize ? lowered(old, data) : 0 });
+}
+
+/** The element with another equation in it, on the same line. An equation of another size keeps its top. */
+export function redrawEquation(store: FileStore, el: ExcalidrawImageElement, value: EquationValue): ExcalidrawImageElement {
+  const old = getMathData(el)!;
+  const { rendered, data } = renderEquation(value);
+  return redrawn(store, el, rendered, data, "left", old.fontSize === data.fontSize ? lowered(old, data) : 0);
 }
 
 /** An operation that is written beside an equation, and the line that comes out of it, with its relation sign under the one above. */

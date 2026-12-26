@@ -1,6 +1,10 @@
 /** Per-browser preferences (localStorage). Lesson data lives in storage/db.ts. */
 
 export type ThemeChoice = "auto" | "dark" | "light";
+/** What is drawn behind a page. */
+export type PageBackground = "squares" | "lines" | "dots" | "plain";
+/** How a final answer is framed. */
+export type FrameStyle = "box" | "color" | "double";
 
 export interface Settings {
   /** The font of the text in paragraphs, cards and formula sheets: see fonts/fonts.ts. */
@@ -25,9 +29,71 @@ export interface Settings {
   pageLegend: boolean;
   /** What is on the writing page and not yet on the board. `key` is the element that is being changed, or "new". */
   pageDraft: { key?: string; source?: string };
+
+  // ---------- writing and pens: what a new item starts with ----------
+  equationSize: number;
+  equationColor: string;
+  paragraphSize: number;
+  paragraphColor: string;
+  /** Width of a line of text, in board units. */
+  paragraphWidth: number;
+  /** The four pens of the pen bar. */
+  penColors: string[];
+  penWidth: number;
+  markerColor: string;
+  markerWidth: number;
+  markerOpacity: number;
+  frameStyle: FrameStyle;
+
+  // ---------- the board ----------
+  /** The background of the first page of a new lesson. */
+  pageBackground: PageBackground;
+  /** Side of a square, and the distance between dots. */
+  gridSize: number;
+  /** Distance between the lines of a ruled page. */
+  ruledSize: number;
+  /** Items hold on to the squares while they are dragged. */
+  snapGrid: boolean;
+  /** Items hold on to the edges of other items. */
+  snapItems: boolean;
+  /** Space between a new line and the one above it. */
+  lineGap: number;
+  /** Space beside an item, when a new one is put next to it. */
+  itemGap: number;
+  /** "Tidy the page": between equations, and between other items. */
+  tidyLine: number;
+  tidyPart: number;
+  /** Length that the ruler calls 1. */
+  rulerUnit: number;
+  /** Length of a ruler that is taken out, and radius of the protractor, in pixels. */
+  rulerLength: number;
+  protractorSize: number;
+  /** How many tools the list of the last ones keeps. */
+  recentCount: number;
+
+  // ---------- keyboard: action id → keys, only what the teacher changed. "" takes the keys away ----------
+  shortcuts: Record<string, string>;
+
+  // ---------- graphs, PDF, saving ----------
+  /** Size of the text inside a new graph. */
+  graphScale: number;
+  graphColors: string[];
+  /** Millimetres around a sheet. */
+  pdfMargin: number;
+  pdfHeader: boolean;
+  pdfNumbers: boolean;
+  pdfBackground: boolean;
+  /** Seconds from the last change until the lesson is saved. */
+  saveDelay: number;
+  trashDays: number;
+  /** How many files the automatic backup keeps. */
+  backupKeep: number;
+  /** Days without a backup until the home screen says so. 0: never. */
+  backupReminder: number;
 }
 
-const DEFAULTS: Settings = {
+/** What everything was before it could be changed. A new default changes the app for everyone who didn't touch it. */
+export const DEFAULTS: Settings = {
   textFont: "paper",
   theme: "auto",
   hideAnswers: true,
@@ -40,7 +106,89 @@ const DEFAULTS: Settings = {
   symbolCodes: {},
   pageLegend: true,
   pageDraft: {},
+
+  equationSize: 28,
+  equationColor: "#1e1e1e",
+  paragraphSize: 22,
+  paragraphColor: "#1e1e1e",
+  paragraphWidth: 640,
+  penColors: ["#1e1e1e", "#1971c2", "#e03131", "#2f9e44"],
+  penWidth: 2,
+  markerColor: "#fab005",
+  markerWidth: 4,
+  markerOpacity: 40,
+  frameStyle: "box",
+
+  pageBackground: "squares",
+  gridSize: 20,
+  ruledSize: 40,
+  snapGrid: true,
+  snapItems: false,
+  lineGap: 18,
+  itemGap: 30,
+  tidyLine: 20,
+  tidyPart: 30,
+  rulerUnit: 100,
+  rulerLength: 300,
+  protractorSize: 150,
+  recentCount: 5,
+
+  shortcuts: {},
+
+  graphScale: 1,
+  graphColors: ["#2d70b3", "#c74440", "#388c46", "#6042a6", "#fa7e19", "#000000"],
+  pdfMargin: 12,
+  pdfHeader: true,
+  pdfNumbers: true,
+  pdfBackground: false,
+  saveDelay: 1,
+  trashDays: 30,
+  backupKeep: 14,
+  backupReminder: 7,
 };
+
+/** The least and the greatest value of each number, and the step of its field. */
+export const LIMITS: { [K in keyof Settings as Settings[K] extends number ? K : never]: { min: number; max: number; step: number } } = {
+  equationSize: { min: 12, max: 90, step: 1 },
+  paragraphSize: { min: 12, max: 60, step: 1 },
+  paragraphWidth: { min: 240, max: 1600, step: 20 },
+  penWidth: { min: 0.5, max: 12, step: 0.5 },
+  markerWidth: { min: 1, max: 20, step: 1 },
+  // the pen bar knows the marker by its opacity
+  markerOpacity: { min: 10, max: 90, step: 5 },
+  gridSize: { min: 10, max: 60, step: 5 },
+  ruledSize: { min: 20, max: 120, step: 5 },
+  lineGap: { min: 0, max: 100, step: 2 },
+  itemGap: { min: 5, max: 150, step: 5 },
+  tidyLine: { min: 4, max: 90, step: 2 },
+  tidyPart: { min: 4, max: 90, step: 2 },
+  rulerUnit: { min: 20, max: 400, step: 10 },
+  rulerLength: { min: 150, max: 1000, step: 50 },
+  protractorSize: { min: 100, max: 300, step: 10 },
+  recentCount: { min: 0, max: 15, step: 1 },
+  graphScale: { min: 0.8, max: 2, step: 0.05 },
+  pdfMargin: { min: 0, max: 30, step: 1 },
+  saveDelay: { min: 0.5, max: 60, step: 0.5 },
+  trashDays: { min: 1, max: 365, step: 1 },
+  backupKeep: { min: 1, max: 200, step: 1 },
+  backupReminder: { min: 0, max: 90, step: 1 },
+};
+
+const COLOR = /^#[0-9a-f]{6}$/i;
+/** Is this value something that the app can work with? What isn't becomes the default, so a broken value never breaks a lesson. */
+function fits<K extends keyof Settings>(key: K, value: unknown): value is Settings[K] {
+  const wanted = DEFAULTS[key];
+  if (value === null || typeof value !== typeof wanted || Array.isArray(value) !== Array.isArray(wanted)) return false;
+  if (typeof value === "number") {
+    const { min, max } = LIMITS[key as keyof typeof LIMITS];
+    return Number.isFinite(value) && value >= min && value <= max;
+  }
+  if (typeof wanted === "string" && COLOR.test(wanted)) return COLOR.test(value as string);
+  if (key === "penColors" || key === "graphColors") return (value as unknown[]).length === (wanted as unknown[]).length && (value as unknown[]).every((x) => typeof x === "string" && COLOR.test(x));
+  if (key === "pageBackground") return ["squares", "lines", "dots", "plain"].includes(value as string);
+  if (key === "frameStyle") return ["box", "color", "double"].includes(value as string);
+  return true;
+}
 
 const PREFIX = "math-lessons:";
 type Listener = () => void;
@@ -50,8 +198,8 @@ export function loadSetting<K extends keyof Settings>(key: K): Settings[K] {
   try {
     const raw = localStorage.getItem(PREFIX + key);
     if (raw === null) return DEFAULTS[key];
-    const value = JSON.parse(raw) as Settings[K];
-    return typeof value === typeof DEFAULTS[key] ? value : DEFAULTS[key];
+    const value: unknown = JSON.parse(raw);
+    return fits(key, value) ? value : DEFAULTS[key];
   } catch {
     return DEFAULTS[key];
   }
@@ -62,6 +210,18 @@ export function saveSetting<K extends keyof Settings>(key: K, value: Settings[K]
     localStorage.setItem(PREFIX + key, JSON.stringify(value));
   } catch {
     // storage unavailable — the choice lasts until the page is closed
+  }
+  listeners.forEach((fn) => fn());
+}
+
+export const isDefault = (key: keyof Settings) => JSON.stringify(loadSetting(key)) === JSON.stringify(DEFAULTS[key]);
+
+/** Back to what the app comes with. */
+export function resetSettings(keys: readonly (keyof Settings)[]) {
+  try {
+    keys.forEach((key) => localStorage.removeItem(PREFIX + key));
+  } catch {
+    // nothing was stored
   }
   listeners.forEach((fn) => fn());
 }

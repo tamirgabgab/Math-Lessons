@@ -2,8 +2,8 @@ import { useEffect, useRef } from "react";
 import type { BinaryFiles, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawImageElement } from "@excalidraw/excalidraw/element/types";
 import { dialogOpen, isTypingTarget } from "../board/boardItems";
-import { EQUATION_DEFAULTS, upsertEquation } from "../math/insertEquation";
-import { PARA_DEFAULTS, upsertParagraph } from "../para/insertParagraph";
+import { equationDefaults, upsertEquation } from "../math/insertEquation";
+import { paraDefaults, upsertParagraph } from "../para/insertParagraph";
 import { fillClipboard } from "./clipboard";
 import { hasMath, textsOf } from "./fromBoard";
 import { onlyMath, pageFromHtml } from "./readHtml";
@@ -37,8 +37,8 @@ export function useWordClipboard(api: ExcalidrawImperativeAPI | null) {
       if (!source) return;
       const latex = onlyMath(source);
       try {
-        if (latex) upsertEquation(api, { ...EQUATION_DEFAULTS, latex });
-        else upsertParagraph(api, { ...PARA_DEFAULTS, source, page: { align: "center" } });
+        if (latex) upsertEquation(api, { ...equationDefaults(), latex });
+        else upsertParagraph(api, { ...paraDefaults(), source, page: { align: "center" } });
       } catch (error) {
         console.error(error); // Excalidraw pastes it as text
         return;

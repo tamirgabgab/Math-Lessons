@@ -1,17 +1,15 @@
-import { CaptureUpdateAction, getCommonBounds, newElementWith } from "@excalidraw/excalidraw";
+import { CaptureUpdateAction, newElementWith } from "@excalidraw/excalidraw";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import { getMathData, signAt } from "../math/insertEquation";
 import { atRelation, withoutColors } from "../math/parts";
+import { loadSetting } from "../settings";
 import { isNote } from "./sceneUtils";
 import type { Box } from "./placement";
+import { boxOf, unitsOf } from "./units";
 import { tidy, type TidyItem } from "./tidy";
 
 const DRAWN = new Set(["freedraw", "line", "arrow", "rectangle", "ellipse", "diamond"]);
-const boxOf = (els: readonly ExcalidrawElement[]): Box => {
-  const [x1, y1, x2, y2] = getCommonBounds(els);
-  return { x: x1, y: y1, width: x2 - x1, height: y2 - y1 };
-};
 
 /** A drawing in small pieces, so that a long line over the page doesn't count as everything under it. */
 function piecesOf(els: readonly ExcalidrawElement[]): Box[] {
@@ -40,13 +38,7 @@ const touch = (a: Box, b: Box) => a.x < b.x + b.width && b.x < a.x + a.width && 
  */
 export function tidyPage(api: ExcalidrawImperativeAPI): { moved: number; stayed: number } {
   const scene = api.getSceneElements();
-  // a figure, or an equation with its notes, is one item. A text inside a shape goes with it
-  const units = new Map<string, ExcalidrawElement[]>();
-  for (const el of scene) {
-    const holder = "containerId" in el && el.containerId ? scene.find((x) => x.id === el.containerId) : undefined;
-    const key = (holder ?? el).groupIds.at(-1) ?? holder?.id ?? el.id;
-    units.set(key, [...(units.get(key) ?? []), el]);
-  }
+  const units = unitsOf(scene);
   const drawing = (els: readonly ExcalidrawElement[]) => els.some((el) => el.locked || el.angle) || els.every((el) => (DRAWN.has(el.type) && !el.customData) || el.type === "frame" || ("containerId" in el && el.containerId));
   const ink = [...units.values()].filter(drawing).map((els) => ({ els, pieces: piecesOf(els) }));
   const { selectedElementIds } = api.getAppState();
@@ -69,7 +61,7 @@ export function tidyPage(api: ExcalidrawImperativeAPI): { moved: number; stayed:
       ...(math ? { sign: sign === null ? null : own[0].x - box.x + (sign * own[0].width) / math.baseWidth, opens: atRelation(withoutColors(math.latex))?.left === "" } : {}),
     };
   });
-  const moves = tidy(items);
+  const moves = tidy(items, { line: loadSetting("tidyLine"), part: loadSetting("tidyPart") });
   if (moves.size) {
     const home = new Map([...units].flatMap(([key, els]) => els.map((el) => [el.id, key] as const)));
     api.updateScene({

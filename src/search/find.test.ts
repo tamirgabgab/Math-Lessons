@@ -5,12 +5,12 @@ import { BUILTIN } from "../library/content";
 import { PROFILE_LIST } from "../profiles/profiles";
 import { SIMS } from "../sim";
 import type { BoardMeta, Student } from "../storage/db";
-import { findAll, fit, keyOf, lineOf, type Hit, type Sources } from "./find";
+import { boardActionHits, findAll, fit, keyOf, lineOf, type Hit, type Sources } from "./find";
 import { leave, take } from "./handoff";
 
 const lesson = (id: string, title: string, more: Partial<BoardMeta> = {}): BoardMeta => ({ id, title, student: "", subject: "", isTemplate: false, pageCount: 1, createdAt: 1, updatedAt: 1, ...more });
 const base: Sources = {
-  profile: "u5", all: true, items: BUILTIN, exercises: EXERCISES, students: [{ id: "s1", name: "נועה", profile: "u4" } as Student],
+  profile: "u5", all: true, actions: boardActionHits(), items: BUILTIN, exercises: EXERCISES, students: [{ id: "s1", name: "נועה", profile: "u4" } as Student],
   boards: [lesson("b1", "שיעור ראשון", { student: "נועה", text: ["שלום", "x^2-4x+3=0\nמשפט ויאטה"] }), lesson("b2", "אינטגרלים", { studentId: "s2" }), lesson("b3", "עוד אינטגרלים", { studentId: "s1" })],
 };
 const find = (q: string, s: Partial<Sources> = {}) => findAll(q, { ...base, ...s });

@@ -18,13 +18,11 @@ export function unionBox(boxes: readonly Box[]): Box | null {
   };
 }
 
-const GAP = 30;
-
 /**
  * Centre for a new item of the given size: the middle of the view when it is free, otherwise the
  * free spot beside existing content that shows the most of the item (nearest to the middle on a tie).
  */
-export function findFreeSpot(view: Box, content: readonly Box[], width: number, height: number): Point {
+export function findFreeSpot(view: Box, content: readonly Box[], width: number, height: number, gap = 30): Point {
   const center = { x: view.x + view.width / 2, y: view.y + view.height / 2 };
   const boxAt = (c: Point): Box => ({ x: c.x - width / 2, y: c.y - height / 2, width, height });
   const free = (c: Point) => !content.some((b) => overlaps(boxAt(c), b));
@@ -39,12 +37,12 @@ export function findFreeSpot(view: Box, content: readonly Box[], width: number, 
   const around = (b: Box): Point[] => {
     const top = b.y + height / 2;
     return [
-      { x: b.x - GAP - width / 2, y: center.y },
-      { x: b.x - GAP - width / 2, y: top },
-      { x: b.x + b.width + GAP + width / 2, y: center.y },
-      { x: b.x + b.width + GAP + width / 2, y: top },
-      { x: center.x, y: b.y + b.height + GAP + height / 2 },
-      { x: center.x, y: b.y - GAP - height / 2 },
+      { x: b.x - gap - width / 2, y: center.y },
+      { x: b.x - gap - width / 2, y: top },
+      { x: b.x + b.width + gap + width / 2, y: center.y },
+      { x: b.x + b.width + gap + width / 2, y: top },
+      { x: center.x, y: b.y + b.height + gap + height / 2 },
+      { x: center.x, y: b.y - gap - height / 2 },
     ];
   };
   const inView = content.filter((b) => overlaps(b, view));

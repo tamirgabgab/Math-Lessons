@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
+  CaptureUpdateAction,
   Excalidraw,
   MainMenu,
 } from "@excalidraw/excalidraw";
@@ -33,10 +34,11 @@ import {
 } from "../storage/db";
 import { DEFAULT_PROFILE, PROFILES, type ProfileId, type ToolId } from "../profiles/profiles";
 import { SettingsDialog } from "../home/SettingsDialog";
+import type { GroupId } from "../home/settings/rows";
 import { KnowledgePanel } from "../library/KnowledgePanel";
 import { SnippetDialog } from "../library/SnippetDialog";
 import type { LibraryItem } from "../library/types";
-import { loadSetting, saveSetting } from "../settings";
+import { loadSetting, saveSetting, type PageBackground } from "../settings";
 import { currentSource } from "./oldTools";
 import { rememberTool, toggleFavourite, useToolMemory } from "./toolMemory";
 import { toolGroups, toolInfo } from "./tools";
@@ -45,8 +47,8 @@ import { PagesPanel } from "./PagesPanel";
 import { PartsColoring } from "./PartsColoring";
 import { elementAtClientPoint, ensureVisible, selectedOf, singleSelected } from "./sceneUtils";
 import { EquationEditor, type SubmitMode } from "../math/EquationEditor";
-import { addLine, EQUATION_DEFAULTS, getMathData, plainLatex, upsertEquation, type EquationValue } from "../math/insertEquation";
-import { getParaData, PARA_DEFAULTS, upsertParagraph, type ParagraphValue } from "../para/insertParagraph";
+import { addLine, equationDefaults, getMathData, plainLatex, upsertEquation, type EquationValue } from "../math/insertEquation";
+import { getParaData, paraDefaults, upsertParagraph, type ParagraphValue } from "../para/insertParagraph";
 import { ParagraphEditor } from "../para/ParagraphEditor";
 import { WriterPanel } from "../writer/WriterPanel";
 import {
@@ -69,7 +71,7 @@ import {
   type GraphData,
 } from "../graph/graphs";
 import { ProbabilityDialog } from "../probability/ProbabilityDialog";
-import { insertDiagram } from "../probability/materialize";
+import { insertDiagram, selectedFigure } from "../probability/materialize";
 import { graphExpressions, mergeExpressions } from "../graph/fromLatex";
 import { listOf } from "../graph/list";
 import { restoreKept } from "../draw/ui";
@@ -84,8 +86,12 @@ import { useWordClipboard } from "../word/useWordClipboard";
 import { exportBoardPdf } from "../export/exportPdf";
 import { toggleTheme, useTheme } from "../theme/theme";
 import { askConfirm, askText, toast } from "../ui/dialogs";
+import { Icon } from "../ui/icons";
 import type { MenuItem, MenuSection } from "../ui/Menu";
-import { CARRIED_KEYS, DEFAULT_APP_STATE, HIGHLIGHTER } from "./boardDefaults";
+import { useSettingsVersion } from "../useSettings";
+import { canvasLook, isCanvasGrid } from "./background";
+import { CARRIED_KEYS, defaultAppState, marker } from "./boardDefaults";
+import { restyle, wouldChange, type ApplyKey } from "./changeItems";
 import { contentKey, customKind, isEditable, isKnownEmbed, isTypingTarget, renderEmbed, simTitle } from "./boardItems";
 import { ContextBar } from "./ContextBar";
 import { contextActions } from "./contextActions";
@@ -93,6 +99,7 @@ import { insertAxes } from "./axesActions";
 import { AxesBars } from "./AxesBars";
 import { BoardWelcome } from "./BoardWelcome";
 import { Calculator } from "../calc/ui/Calculator";
+import { PageBackdrop } from "./PageBackdrop";
 import { PenBar } from "./PenBar";
 import { PresentBar } from "./PresentBar";
 import { questionItem } from "../exercises/find";
@@ -100,11 +107,15 @@ import { sheetItem } from "../library/sheets/types";
 import type { Hit } from "../search/find";
 import { take } from "../search/handoff";
 import type { Outcome } from "../both/operate";
+import { keysOf, type ActionId, type BoardAction } from "./keys";
+import { LetterDialog } from "./LetterDialog";
 import { nextNumber, numberedIn } from "./numbers";
 import { OperateBar } from "./OperateBar";
 import { RefLinks } from "./RefLinks";
 import { SubstituteBar } from "./SubstituteBar";
 import { Instruments } from "../instruments/Instruments";
+import { SpaceTool } from "./SpaceTool";
+import { useCloseUp } from "./useCloseUp";
 import { tidyPage } from "./tidyPage";
 import { TopBar, type SaveState } from "./TopBar";
 import { usePresenting } from "./usePresenting";
@@ -124,7 +135,6 @@ import { openTeacherWindow, type BoardState, type ToBoard } from "../teacher/cha
 
 const SearchWindow = lazy(() => import("../search/SearchWindow"));
 
-const SAVE_DELAY = 1000;
 /** The size and the colour of an equation, for the line that is written under it. */
 const styleOf = (api: ExcalidrawImperativeAPI, id: string) => {
   const math = getMathData(api.getSceneElements().find((el) => el.id === id));
@@ -177,7 +187,8 @@ export function BoardScreen(props: BoardProps) {
 function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: BoardProps & Pick<BoardLock, "lastSave">) {
   const [meta, setMeta] = useState<BoardMeta | null>(null);
   const [student, setStudent] = useState<Student | null>(null);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  /** Which group is open, or only that the settings are. */
+  const [settingsOpen, setSettingsOpen] = useState<GroupId | boolean>(false);
   const [panelOpen, setPanelOpen] = useState(() => loadSetting("panelOpen"));
   const [searching, setSearching] = useState(false);
   const [snippets, setSnippets] = useState<LibraryItem[]>([]);
@@ -208,6 +219,10 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   const theme = useTheme();
   const { presenting, presentPanel, setPresentPanel, togglePresenting, shownTool } = usePresenting(tool);
   const [exporting, setExporting] = useState(false);
+  const settings = useSettingsVersion();
+  const { close, zoomTo, back, forget, viewToSave } = useCloseUp(api);
+  /** Does Excalidraw show its own squares now? A change that we didn't make is Ctrl+'. */
+  const gridRef = useRef<boolean | null>(null);
 
   const lastHashRef = useRef<number | null>(null);
   const dirtyRef = useRef(false);
@@ -224,7 +239,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     getBoard(boardId).then((board) => {
       if (cancelled) return;
       if (!board) return setNotFound(true);
-      if (board.content.pages.length === 0) board.content.pages.push(newPage());
+      if (board.content.pages.length === 0) board.content.pages.push(newPage(loadSetting("pageBackground")));
       contentRef.current = board.content;
       setPageIndex(Math.min(Math.max(firstPage, 1), board.content.pages.length) - 1);
       setMeta(board.meta);
@@ -271,13 +286,14 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     const before = JSON.stringify(page.view);
     const s = api.getAppState();
     page.elements = api.getSceneElements();
-    page.view = { scrollX: s.scrollX, scrollY: s.scrollY, zoom: s.zoom.value, width: canvasRef.current?.clientWidth };
+    const view = viewToSave(s);
+    page.view = { scrollX: view.scrollX, scrollY: view.scrollY, zoom: view.zoom.value, width: canvasRef.current?.clientWidth };
     content.files = { ...content.files, ...api.getFiles() };
     for (const key of CARRIED_KEYS) (carriedRef.current as Record<string, unknown>)[key] = s[key];
     if (highlighterPrevRef.current) Object.assign(carriedRef.current, highlighterPrevRef.current);
     if (lastHashRef.current !== null && key !== lastHashRef.current) return "changed";
     return JSON.stringify(page.view) === before ? "same" : "view";
-  }, []);
+  }, [viewToSave]);
 
   /** Writes the lesson after the writes before it, so that waiting for the last one is waiting for all of them. */
   const write = useCallback((content: BoardContent, changed: boolean, drawn?: Page) => {
@@ -314,7 +330,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     dirtyRef.current = true;
     setSaveState("dirty");
     window.clearTimeout(saveTimerRef.current);
-    saveTimerRef.current = window.setTimeout(saveNow, SAVE_DELAY);
+    saveTimerRef.current = window.setTimeout(saveNow, loadSetting("saveDelay") * 1000);
   }, [saveNow]);
 
   // Closing the lesson in any way, also with the browser's Back button. This runs before the canvas is taken down,
@@ -352,6 +368,14 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
         scheduleSave();
       }
 
+      if (!appState.isLoading && gridRef.current === null) {
+        const mine = isCanvasGrid(contentRef.current?.pages[pageIndexRef.current]?.background);
+        if (appState.gridModeEnabled === mine) gridRef.current = mine;
+      } else if (!appState.isLoading && appState.gridModeEnabled !== gridRef.current) {
+        gridRef.current = appState.gridModeEnabled;
+        queueMicrotask(() => toggleGridRef.current());
+      }
+
       const beside = dockedRef.current;
       if (beside && !elements.some((e) => e.id === beside && !e.isDeleted)) queueMicrotask(() => dockGraph(null));
 
@@ -386,12 +410,14 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
       if (index === pageIndexRef.current) return;
       await saveNow();
       lastHashRef.current = null;
+      gridRef.current = null;
+      forget();
       setEditor((ed) => (ed?.existing ? null : ed)); // the edited element is on the page we leave
       setTool((t) => (t?.replace ? null : t));
       setApi(null);
       setPageIndex(index);
     },
-    [saveNow],
+    [saveNow, forget],
   );
 
   const mutatePages = useCallback(
@@ -404,6 +430,8 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
       if (content.pages[next]?.id !== prevId) {
         // the canvas remounts with another page; drop the old API so nothing reads the stale scene
         lastHashRef.current = null;
+        gridRef.current = null;
+        forget();
         setTool((t) => (t?.replace ? null : t));
         setApi(null);
       }
@@ -411,18 +439,18 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
       setPageIndex(next);
       await write(content, true);
     },
-    [saveNow, write],
+    [saveNow, write, forget],
   );
 
   const addPage = () =>
     mutatePages((pages, cur) => {
-      pages.splice(cur + 1, 0, newPage());
+      pages.splice(cur + 1, 0, newPage(pages[cur]?.background));
       return cur + 1;
     });
   const duplicatePage = () =>
     mutatePages((pages, cur) => {
       const src = pages[cur];
-      pages.splice(cur + 1, 0, { ...newPage(), elements: src.elements, view: src.view, thumbnail: src.thumbnail });
+      pages.splice(cur + 1, 0, { ...newPage(src.background), elements: src.elements, view: src.view, thumbnail: src.thumbnail });
       return cur + 1;
     });
   /** The page goes to the trash of the lesson, unless it's empty. */
@@ -460,7 +488,78 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
       return to;
     });
 
+  /** What is behind the page: it stays with the page. */
+  const setBackground = (background: PageBackground) => {
+    const page = contentRef.current?.pages[pageIndexRef.current];
+    if (!page || !apiRef.current) return;
+    if (background === "squares") delete page.background;
+    else page.background = background;
+    showBackground(page);
+    setPages([...contentRef.current!.pages]);
+    scheduleSave();
+  };
+  const showBackground = ({ background }: Page) => {
+    const look = canvasLook(background);
+    gridRef.current = look.gridModeEnabled;
+    apiRef.current?.updateScene({ appState: look as AppState, captureUpdate: CaptureUpdateAction.NEVER });
+  };
+  const toggleGridRef = useRef(() => {});
+  toggleGridRef.current = () => setBackground((contentRef.current?.pages[pageIndexRef.current]?.background ?? "squares") === "squares" ? "plain" : "squares");
+  // a setting that was changed while the lesson is open is seen right away
+  const [penWidth, snapItems] = [loadSetting("penWidth"), loadSetting("snapItems")];
+  const lookKey = JSON.stringify([loadSetting("gridSize"), loadSetting("snapGrid")]);
+  const seenRef = useRef({ lookKey, penWidth, snapItems });
+  useEffect(() => {
+    const seen = seenRef.current;
+    seenRef.current = { lookKey, penWidth, snapItems };
+    const page = contentRef.current?.pages[pageIndexRef.current];
+    if (!api || !page) return;
+    if (seen.lookKey !== lookKey) showBackground(page);
+    if (seen.penWidth !== penWidth || seen.snapItems !== snapItems) {
+      const width = highlighterPrevRef.current ? {} : { currentItemStrokeWidth: penWidth };
+      if (highlighterPrevRef.current) highlighterPrevRef.current.currentItemStrokeWidth = penWidth as AppState["currentItemStrokeWidth"];
+      api.updateScene({ appState: { ...width, objectsSnapModeEnabled: snapItems } as AppState, captureUpdate: CaptureUpdateAction.NEVER });
+    }
+  }, [api, settings]);
+
+  /** The sizes and the colours of the settings on what is already written, in all the pages. */
+  const applySettings = async (keys: ReadonlySet<ApplyKey>) => {
+    const content = contentRef.current;
+    if (!content) return;
+    await saveNow();
+    const before = [...content.pages];
+    const put = async (next: readonly Page[]) => {
+      const live = apiRef.current;
+      if (contentRef.current !== content || !live) return;
+      content.pages.splice(0, content.pages.length, ...next);
+      const page = content.pages[pageIndexRef.current];
+      live.addFiles(Object.values(content.files));
+      showBackground(page);
+      live.updateScene({ elements: page.elements, captureUpdate: CaptureUpdateAction.IMMEDIATELY });
+      live.addFiles([]); // draws the new pictures now
+      setPages([...content.pages]);
+      for (const p of content.pages) p.thumbnail = await makeThumbnail(p.elements, content.files);
+      await write(content, true);
+    };
+    try {
+      const files = { ...content.files };
+      const next = before.map((page) => restyle(page, keys, files));
+      content.files = files;
+      await put(next);
+      const ids = before.map((p) => p.id).join();
+      toast("ההגדרות הוחלו על כל העמודים של השיעור.", "info", { label: "בטל", run: () => void (async () => {
+        await saveNow();
+        if (content.pages.map((p) => p.id).join() === ids) await put(before);
+        else toast("העמודים השתנו מאז, ולכן אי אפשר לבטל.", "error");
+      })() });
+    } catch (e) {
+      toast((e as Error).message, "error");
+    }
+  };
+
   // ---------- tools ----------
+  const [spacing, setSpacing] = useState(false);
+  const [lettersOpen, setLettersOpen] = useState(false);
   /** The equation whose parts are being coloured. */
   const [colouring, setColouring] = useState<string | null>(null);
   const [calculator, setCalculator] = useState(false);
@@ -522,6 +621,16 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     const left = stayed ? stayed === 1 ? " פריט אחד נשאר במקום, כי יש עליו ציור ביד." : ` ${stayed} פריטים נשארו במקום, כי יש עליהם ציור ביד.` : "";
     toast(moved ? `העמוד סודר.${left} Ctrl+Z מחזיר.` : `אין מה לסדר בעמוד.${left}`);
   };
+  const toggleFrame = (el: ExcalidrawElement | null) => {
+    const math = getMathData(el);
+    if (!math) return toast("מסמנים קודם את המשוואה של התשובה, ואז מוסיפים מסגרת.");
+    insertSafely((api) => void upsertEquation(api, { ...math, frame: math.frame ? undefined : loadSetting("frameStyle") }, el as ExcalidrawImageElement));
+  };
+  const toggleCloseUp = (el: ExcalidrawElement | null) => {
+    if (close) back();
+    else if (el) zoomTo(el);
+    else toast("מסמנים קודם פריט, ואז מתקרבים אליו.");
+  };
   const jumpRef = useRef<string | null>(null);
   const showItem = (api: ExcalidrawImperativeAPI, id: string) => {
     const el = api.getSceneElements().find((x) => x.id === id);
@@ -556,7 +665,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
         currentItemOpacity: s.currentItemOpacity,
       };
     }
-    api.updateScene({ appState: HIGHLIGHTER as Partial<AppState> as AppState });
+    api.updateScene({ appState: marker() as Partial<AppState> as AppState });
     api.setActiveTool({ type: "freedraw" });
   };
 
@@ -648,8 +757,8 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   const insertItem = (item: LibraryItem) => {
     if (!api) return;
     try {
-      if (item.kind === "formula") upsertEquation(api, { latex: item.body, ...EQUATION_DEFAULTS });
-      else upsertParagraph(api, { source: item.body, ...PARA_DEFAULTS });
+      if (item.kind === "formula") upsertEquation(api, { latex: item.body, ...equationDefaults() });
+      else upsertParagraph(api, { source: item.body, ...paraDefaults() });
     } catch (e) {
       toast((e as Error).message, "error");
     }
@@ -657,7 +766,8 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
 
   /** What was chosen in the search window. */
   const openHit = (hit: Hit) => {
-    if (hit.kind === "tool") openTool(hit.id);
+    if (hit.kind === "action") runAction(hit.id as ActionId);
+    else if (hit.kind === "tool") openTool(hit.id);
     else if (hit.kind === "sim") boardActions.simulation(hit.id);
     else if (hit.kind === "card") insertItem(hit.item);
     else if (hit.kind === "exercise") insertItem(questionItem(hit.exercise));
@@ -734,8 +844,8 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     }
   };
   const boardActions: BoardActions = {
-    paragraph: (source) => insertSafely((api) => upsertParagraph(api, { source, ...PARA_DEFAULTS })),
-    equation: (latex, fontSize = EQUATION_DEFAULTS.fontSize) => insertSafely((api) => upsertEquation(api, { latex, ...EQUATION_DEFAULTS, fontSize })),
+    paragraph: (source) => insertSafely((api) => upsertParagraph(api, { source, ...paraDefaults() })),
+    equation: (latex, fontSize = loadSetting("equationSize")) => insertSafely((api) => upsertEquation(api, { latex, ...equationDefaults(), fontSize })),
     diagram: (skeletons, source) => insertSafely((api) => insertDiagram(api, skeletons, source)),
     graph: (seed, app = "graphing", link) => insertSafely((api) => void (link ? linkGraph(api, seed, app, link) : insertGraph(api, app, seed))),
     picture: (picture) => insertSafely((api) => upsertSvg(api, picture, { kind: "picture", baseWidth: picture.width }, undefined, "right")),
@@ -805,25 +915,63 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   };
 
   useWordClipboard(api);
-  useShortcuts(api, {
-    search: () => setSearching(true),
-    present: () => void togglePresenting(false),
-    help: () => setShortcutsOpen(true),
-    turnPage: presenting
-      ? (delta) => {
-          const next = pageIndexRef.current + delta;
-          if (next >= 0 && next < (contentRef.current?.pages.length ?? 0)) void switchToPage(next);
-        }
-      : null,
+  // ---------- actions, from the keyboard and from the search ----------
+  const selectedNow = () => {
+    const live = apiRef.current;
+    return live ? (singleSelected(live) ?? selectedFigure(live)?.elements.find((el) => el.customData) ?? null) : null;
+  };
+  const turnPage = (delta: number) => {
+    const next = pageIndexRef.current + delta;
+    if (next >= 0 && next < (contentRef.current?.pages.length ?? 0)) void switchToPage(next);
+  };
+  const hold = (type: "selection" | "freedraw" | "eraser" | "laser" | "text") => () => apiRef.current?.setActiveTool({ type });
+  const actions: Record<BoardAction, () => void> = {
     equation: () => openEquationEditor(),
+    equationWord: () => openEquationEditor(),
     paragraph: () => openParagraphEditor(),
     writer: openWriter,
-    tools: () => document.querySelector<HTMLElement>('button[data-menu="tools"]')?.click(),
-    tool: (id) => openTool(id),
-    graph: addGraph,
-    marker: activateHighlighter,
+    graph: () => addGraph(),
+    graph3: () => addGraph("3d"),
+    graphBeside,
+    import: () => setPdfOpen(true),
+    addPage: () => void addPage(),
+    duplicatePage: () => void duplicatePage(),
+    deletePage: () => (pages.length > 1 ? void deletePage() : toast("זה העמוד היחיד בשיעור, ולכן אי אפשר למחוק אותו.")),
+    nextPage: () => turnPage(1),
+    prevPage: () => turnPage(-1),
+    squares: () => setBackground("squares"),
+    lines: () => setBackground("lines"),
+    dots: () => setBackground("dots"),
+    plain: () => setBackground("plain"),
     tidy: tidyUp,
+    space: () => { closeEditor(); setSpacing((on) => !on); },
+    letter: () => setLettersOpen(true),
+    frame: () => toggleFrame(selectedNow()),
+    zoom: () => toggleCloseUp(selectedNow()),
+    select: hold("selection"),
+    pen: hold("freedraw"),
+    marker: activateHighlighter,
+    eraser: hold("eraser"),
+    laser: hold("laser"),
+    text: hold("text"),
+    present: () => void togglePresenting(false),
+    fullscreen: () => void togglePresenting(true),
+    knowledge: () => toggleKnowledge(),
+    theme: toggleTheme,
+    search: () => setSearching(true),
+    tools: () => document.querySelector<HTMLElement>('button[data-menu="tools"]')?.click(),
+    help: () => setShortcutsOpen(true),
+    settings: () => setSettingsOpen(true),
+    pdf: () => void exportPdf(),
+    word: () => void exportWord(),
+    template: () => void saveTemplate(),
+  };
+  const runAction = (id: ActionId) => (id.startsWith("tool:") ? openTool(id.slice(5) as ToolId) : actions[id as BoardAction]());
+  useShortcuts(api, {
+    run: runAction,
+    presenting,
     edit: openEditorFor,
+    escape: close && !editor && !colouring && !typing && !spacing ? back : null,
   });
 
   // ---------- meta ----------
@@ -885,8 +1033,8 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   };
 
   const graphItems: MenuItem[] = [
-    { id: "2d", icon: "graph", label: "גרף דו-ממדי", shortcut: "Alt+G", onSelect: () => addGraph("graphing") },
-    { id: "3d", icon: "cube", label: "גרף תלת-ממדי", shortcut: "Alt+3", onSelect: () => addGraph("3d") },
+    { id: "2d", icon: "graph", label: "גרף דו-ממדי", shortcut: keysOf("graph"), onSelect: () => addGraph("graphing") },
+    { id: "3d", icon: "cube", label: "גרף תלת-ממדי", shortcut: keysOf("graph3"), onSelect: () => addGraph("3d") },
     { id: "ready", icon: "function", label: "פונקציות וגרפים מוכנים", description: "כמה פונקציות יחד, עם מחוונים", onSelect: () => openTool("graphs") },
     { id: "beside", icon: "columns", label: "גרף לצד הלוח", description: "חצי מסך לוח, חצי מסך Desmos", onSelect: graphBeside },
   ];
@@ -919,7 +1067,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
       elements: stored.elements,
       files: content.files,
       appState: {
-        ...DEFAULT_APP_STATE,
+        ...defaultAppState(stored.background),
         ...carriedRef.current,
         ...(stored.view
           ? { scrollX: stored.view.scrollX, scrollY: stored.view.scrollY, zoom: { value: stored.view.zoom as AppState["zoom"]["value"] } }
@@ -961,6 +1109,8 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           onWriter={openWriter}
           onKnowledge={toggleKnowledge}
           onTidy={tidyUp}
+          onSpace={() => runAction("space")}
+          onLetter={() => runAction("letter")}
           onWord={() => void exportWord()}
           onPdf={() => void exportPdf()}
           onImport={() => setPdfOpen(true)}
@@ -984,10 +1134,12 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
             deletedCount={contentRef.current?.trash?.length ?? 0}
             onDeleted={() => setDeletedOpen(true)}
             onMove={movePage}
+            onBackground={setBackground}
           />
         )}
         <div className="canvas-column">
         <div className="canvas-wrap" ref={canvasRef} data-selected={selectedKind ?? (shownTool ? "tool" : undefined)} onDoubleClickCapture={onDoubleClickCapture}>
+          {api && page.background !== "plain" && !isCanvasGrid(page.background) && <PageBackdrop key={`behind-${page.id}`} api={api} background={page.background} sizes={{ grid: loadSetting("gridSize"), ruled: loadSetting("ruledSize") }} />}
           <Excalidraw
             key={page.id}
             excalidrawAPI={setApi}
@@ -1012,7 +1164,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
             </MainMenu>
           </Excalidraw>
           {api && colouring && !editor && <PartsColoring key={colouring} api={api} id={colouring} onClose={() => setColouring(null)} />}
-          {api && substituting && !editor && !colouring && <SubstituteBar key={substituting} api={api} id={substituting} onAdd={(latex) => insertSafely((a) => upsertEquation(a, { ...EQUATION_DEFAULTS, ...styleOf(a, substituting), latex }))} onClose={() => setSubstituting(null)} />}
+          {api && substituting && !editor && !colouring && <SubstituteBar key={substituting} api={api} id={substituting} onAdd={(latex) => insertSafely((a) => upsertEquation(a, { ...equationDefaults(), ...styleOf(a, substituting), latex }))} onClose={() => setSubstituting(null)} />}
           {api && operating && !editor && !colouring && <OperateBar key={operating} api={api} id={operating} numbers={numbers()} onAdd={addOperation} onClear={(el) => insertSafely((a) => { upsertEquation(a, { ...getMathData(el)!, mark: undefined }, el); })} onClose={() => setOperating((now) => (now === operating ? null : now)) /* the bar may already be at the next line */} />}
           {api && <RefLinks api={api} known={numbers} onJump={(n) => void jumpTo(n)} />}
           {api && ((!colouring && !typing) || editor) && (
@@ -1033,6 +1185,9 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
                   substitute: (item) => setSubstituting(item.id),
                   operate: (item) => setOperating(item.id),
                   number: toggleNumber,
+                  frame: toggleFrame,
+                  zoom: toggleCloseUp,
+                  close,
                 })
               }
             />
@@ -1040,6 +1195,8 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           {calculator && <Calculator onInsert={(latex) => boardActions.equation(latex)} onClose={() => { setCalculator(false); document.querySelector<HTMLElement>(".excalidraw-container")?.focus(); }} />}
           {api && !colouring && <AxesBars api={api} onEdit={(id, config) => { restoreKept({ "axes.edited": config }); setTool({ id: "axes", key: Date.now(), replace: id }); }} />}
           {api && instruments && !colouring && <Instruments key={`instruments-${page.id}`} api={api} onClose={() => { setInstruments(false); document.querySelector<HTMLElement>(".excalidraw-container")?.focus(); }} />}
+          {close && <button className="btn small close-up" onClick={back} title="חזרה בדיוק למקום שממנו התקרבת"><Icon name="zoom" size={16} /> חזור לתצוגה הקודמת (Esc)</button>}
+          {api && spacing && <SpaceTool key={`space-${page.id}`} api={api} onClose={() => setSpacing(false)} />}
           <PenBar
             instruments={instruments}
             onInstruments={() => setInstruments((open) => !open)}
@@ -1133,7 +1290,8 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
         />
       )}
 
-      {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} onRestored={afterRestore} />}
+      {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} onRestored={afterRestore} start={settingsOpen === true ? undefined : settingsOpen} counts={() => { captureCurrentPage(); return wouldChange(contentRef.current?.pages ?? []); }} onApply={(keys) => void applySettings(keys)} />}
+      {lettersOpen && api && <LetterDialog api={api} onClose={() => setLettersOpen(false)} />}
       {deletedOpen && (
         <DeletedPages
           pages={contentRef.current?.trash ?? []}
@@ -1144,7 +1302,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           }}
         />
       )}
-      {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
+      {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} onChange={() => { setShortcutsOpen(false); setSettingsOpen("keys"); }} />}
       {searching && <Suspense fallback={null}><SearchWindow profile={profileId} studentId={meta?.studentId} boardId={boardId} onPick={openHit} onClose={() => setSearching(false)} /></Suspense>}
       {focusSim && <SimFocus id={focusSim} title={simTitle(api, focusSim)} onClose={() => setFocusSim(null)} />}
       {focusGraph && <GraphFocus {...focusGraph} onClose={() => setFocusGraph(null)} />}

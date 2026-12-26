@@ -50,7 +50,8 @@ const newest = async (page: Page) => {
 };
 
 async function choose(page: Page) {
-  await page.getByRole("button", { name: "הגדרות" }).click();
+  await page.getByRole("tab", { name: "הגדרות" }).click();
+  await page.getByRole("tab", { name: "שמירה וגיבוי" }).click();
   await page.getByRole("button", { name: "בחר תיקייה" }).click();
 }
 
@@ -72,7 +73,7 @@ test("the backup is written to the chosen folder after a lesson", async ({ page 
     }
   }, OURS);
   await choose(page);
-  await expect(page.locator(".settings-dialog")).toContainText("הגיבוי האחרון");
+  await expect(page.locator(".settings")).toContainText("הגיבוי האחרון");
   await expect.poll(() => newest(page)).toEqual([]);
   const names = Object.keys(await files(page));
   expect(names.filter((n) => n.startsWith(OURS))).toHaveLength(14);
@@ -87,7 +88,7 @@ test("after the browser was closed, one click brings the folder back", async ({ 
   await pickBackups(page);
   await page.goto("/");
   await choose(page);
-  await expect(page.locator(".settings-dialog")).toContainText("הגיבוי האחרון");
+  await expect(page.locator(".settings")).toContainText("הגיבוי האחרון");
 
   const context = await openChrome();
   await fakeSites(context);
@@ -121,7 +122,7 @@ test("a backup that fails says so in Hebrew, and works again in another folder",
     await folder.getDirectoryHandle(`${ours}${new Date().toLocaleDateString("sv-SE")}.json`, { create: true });
   }, OURS);
   await choose(page);
-  const dialog = page.locator(".settings-dialog");
+  const dialog = page.locator(".settings");
   await expect(dialog).toContainText("הגיבוי נכשל: אי אפשר ליצור בתיקייה את קובץ הגיבוי");
   await expect(dialog).not.toContainText("path supplied");
 

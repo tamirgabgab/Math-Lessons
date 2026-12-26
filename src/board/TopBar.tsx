@@ -4,6 +4,7 @@ import { loadSetting } from "../settings";
 import type { BoardMeta, Student } from "../storage/db";
 import { ThemeSwitch } from "../theme/ThemeSwitch";
 import { Icon, SigmaIcon } from "../ui/icons";
+import { keysOf, withKeys } from "./keys";
 import { Menu, type MenuItem, type MenuSection } from "../ui/Menu";
 
 export type SaveState = "saved" | "dirty" | "saving" | "error";
@@ -26,6 +27,8 @@ interface Props {
   onKnowledge: () => void;
   onPdf: () => void;
   onTidy: () => void;
+  onSpace: () => void;
+  onLetter: () => void;
   onWord: () => void;
   onImport: () => void;
   onTeacher: () => void;
@@ -38,7 +41,7 @@ interface Props {
 /** The bar above the board. It is hidden while presenting. */
 export function TopBar({
   meta, student, profileId, saveState, exporting, knowledgeOpen, graphItems, toolSections,
-  onExit, onRename, onProfile, onEquation, onParagraph, onWriter, onKnowledge, onPdf, onTidy, onWord, onImport, onTeacher, onTemplate, onSettings, onShortcuts, onPresent,
+  onExit, onRename, onProfile, onEquation, onParagraph, onWriter, onKnowledge, onPdf, onTidy, onSpace, onLetter, onWord, onImport, onTeacher, onTemplate, onSettings, onShortcuts, onPresent,
 }: Props) {
   return (
     <header className="topbar">
@@ -69,17 +72,17 @@ export function TopBar({
       </div>
 
       <div className="topbar-group tools">
-        <button className="tool-btn" onClick={onEquation} title="משוואה (M)">
+        <button className="tool-btn" onClick={onEquation} title={withKeys("משוואה", "equation")}>
           <SigmaIcon /> <span className="tool-label">משוואה</span>
         </button>
-        <button className="tool-btn" onClick={onParagraph} title="פסקה עם נוסחאות (Alt+T)">
+        <button className="tool-btn" onClick={onParagraph} title={withKeys("פסקה עם נוסחאות", "paragraph")}>
           <Icon name="text" /> <span className="tool-label">פסקה</span>
         </button>
-        <button className="tool-btn" onClick={onWriter} title="דף משוואות: שורות של טקסט ומשוואות, כמו ב-Word (Alt+W)">
+        <button className="tool-btn" onClick={onWriter} title={withKeys("דף משוואות: שורות של טקסט ומשוואות, כמו ב-Word", "writer")}>
           <Icon name="file" /> <span className="tool-label">דף</span>
         </button>
         <Menu
-          title="גרף (Alt+G)"
+          title={withKeys("גרף", "graph")}
           button={<><Icon name="graph" /> <span className="tool-label">גרף</span></>}
           sections={[{ items: graphItems }]}
         />
@@ -105,17 +108,19 @@ export function TopBar({
           sections={[
             {
               items: [
-                { id: "tidy", icon: "tidy", label: "סדר את העמוד", description: "טקסט לימין, רווחים שווים וסימני = זה מתחת לזה. ציורים ביד לא זזים", shortcut: "Alt+O", onSelect: onTidy },
+                { id: "tidy", icon: "tidy", label: "סדר את העמוד", description: "טקסט לימין, רווחים שווים וסימני = זה מתחת לזה. ציורים ביד לא זזים", shortcut: keysOf("tidy"), onSelect: onTidy },
+                { id: "space", icon: "space", label: "הוסף רווח באמצע העמוד", description: "גוררים קו, וכל מה שמתחתיו זז יחד", shortcut: keysOf("space"), onSelect: onSpace },
+                { id: "letter", icon: "swap", label: "החלף אות", description: "למשל x ב-t, בפריטים המסומנים או בכל העמוד", shortcut: keysOf("letter"), onSelect: onLetter },
                 { id: "word", icon: "file", label: "הורד כקובץ Word", description: "הטקסט והמשוואות של כל העמודים, בלי ציורים", onSelect: onWord },
                 { id: "import", icon: "upload", label: "ייבא שאלה מ-PDF", description: "סימון שאלה מתוך קובץ במחשב", onSelect: onImport },
                 ...(loadSetting("teacherWindow") ? [{ id: "teacher", icon: "window" as const, label: "פתח חלון מורה", description: "פאנל, תשובות והערות. ב-Zoom משתפים רק את חלון הלוח", onSelect: onTeacher }] : []),
                 ...(meta.isTemplate ? [] : [{ id: "tpl", icon: "star" as const, label: "שמור כתבנית", description: "עותק לשימוש חוזר", onSelect: onTemplate }]),
               ],
             },
-            { items: [{ id: "settings", icon: "settings", label: "הגדרות", onSelect: onSettings }, { id: "keys", icon: "keyboard", label: "קיצורי מקלדת", shortcut: "?", onSelect: onShortcuts }] },
+            { items: [{ id: "settings", icon: "settings", label: "הגדרות", onSelect: onSettings }, { id: "keys", icon: "keyboard", label: "קיצורי מקלדת", shortcut: keysOf("help"), onSelect: onShortcuts }] },
           ]}
         />
-        <button className="btn primary" onClick={onPresent} title="מסך מלא בלי סרגלים, לשיתוף מסך. Alt+C: לוח נקי בתוך החלון">
+        <button className="btn primary" onClick={onPresent} title={`מסך מלא בלי סרגלים, לשיתוף מסך${keysOf("present") && `. ${keysOf("present")}: לוח נקי בתוך החלון`}`}>
           <Icon name="present" /> <span className="tool-label">הצג</span>
         </button>
       </div>

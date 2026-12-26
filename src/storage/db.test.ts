@@ -12,7 +12,6 @@ import {
   emptyOldTrash,
   indexOldBoards,
   listTrash,
-  TRASH_DAYS,
   trashBoard,
   untrashBoard,
   type BoardContent,
@@ -228,7 +227,7 @@ describe("boards", () => {
     await untrashBoard(a.id);
     expect((await getBoard(a.id))!.meta).toEqual(a);
 
-    await db.boards.update(a.id, { deletedAt: Date.now() - (TRASH_DAYS + 1) * 24 * 3600 * 1000 });
+    await db.boards.update(a.id, { deletedAt: Date.now() - 31 * 24 * 3600 * 1000 });
     await emptyOldTrash();
     expect(await db.boards.get(a.id)).toBeUndefined();
     expect(await db.contents.get(a.id)).toBeUndefined();
@@ -252,7 +251,7 @@ describe("boards", () => {
     const day = 24 * 3600 * 1000;
     const trash = [
       { page: picture("new"), index: 1, deletedAt: Date.now() },
-      { page: picture("old"), index: 0, deletedAt: Date.now() - (TRASH_DAYS + 1) * day },
+      { page: picture("old"), index: 0, deletedAt: Date.now() - 31 * day },
     ];
     await saveBoardContent({ ...content, files: { "f-new": file, "f-old": file }, trash });
     const saved = (await getBoard(a.id))!.content;

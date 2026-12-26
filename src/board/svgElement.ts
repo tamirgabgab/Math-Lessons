@@ -10,7 +10,10 @@ export const PIXEL_SCALE = 3;
 type Rendered = { svg: string; width: number; height: number };
 type SvgData = { kind: string; baseWidth: number; lead?: number };
 
-function addFile(api: ExcalidrawImperativeAPI, svg: string): FileId {
+/** Where new pictures go: the board, or a page that isn't on it now. */
+export type FileStore = Pick<ExcalidrawImperativeAPI, "addFiles">;
+
+function addFile(api: FileStore, svg: string): FileId {
   const file: BinaryFileData = { id: crypto.randomUUID() as FileId, dataURL: svgToDataURL(svg) as BinaryFileData["dataURL"], mimeType: "image/svg+xml", created: Date.now() };
   api.addFiles([file]);
   return file.id;
@@ -20,7 +23,7 @@ function addFile(api: ExcalidrawImperativeAPI, svg: string): FileId {
  * The same element with another picture, in the user's own size. `down`: how far the picture moves at scale 1,
  * so that what is written stays where it was.
  */
-export function redrawn(api: ExcalidrawImperativeAPI, current: ExcalidrawImageElement, rendered: Rendered, data: SvgData, align: "left" | "right" = "left", down = 0): ExcalidrawImageElement {
+export function redrawn(api: FileStore, current: ExcalidrawImageElement, rendered: Rendered, data: SvgData, align: "left" | "right" = "left", down = 0): ExcalidrawImageElement {
   const old = current.customData as { baseWidth?: number; lead?: number } | undefined;
   const userScale = old?.baseWidth ? current.width / old.baseWidth : 1;
   const width = rendered.width * userScale;

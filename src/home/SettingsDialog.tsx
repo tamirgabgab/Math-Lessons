@@ -1,164 +1,66 @@
-import { useRef, useState } from "react";
-import { loadSetting, saveSetting, type Settings } from "../settings";
-import { ThemeSwitch } from "../theme/ThemeSwitch";
-import { toast } from "../ui/dialogs";
+import { useState } from "react";
+import type { ApplyKey } from "../board/changeItems";
 import { Icon } from "../ui/icons";
 import { Modal } from "../ui/Modal";
-import { useInstallPrompt } from "../pwa";
-import { readBackup, type ReadBackup } from "../storage/backupFile";
-import { allowFolder, forgetFolder, runAutoBackup, useAutoBackup } from "./autoBackup";
-import { downloadBackup } from "./backup";
-import { pickFolder } from "./BackupBanner";
-import { FontChoice } from "./FontChoice";
-import { RestoreDialog } from "./RestoreDialog";
+import type { GroupId } from "./settings/rows";
+import { SettingsView } from "./settings/SettingsView";
 
-/** Read by public/desmos.html. */
-const DESMOS_KEY = "math-lessons:desmosApiKey";
-
-const readKey = () => {
-  try {
-    return localStorage.getItem(DESMOS_KEY) ?? "";
-  } catch {
-    return "";
-  }
-};
-
-type Switch = "hideAnswers" | "invertImages" | "teacherWindow";
-
-const SWITCHES: { key: Switch; title: string; hint: string }[] = [
-  { key: "hideAnswers", title: "הסתר תשובות עד לחיצה", hint: "התלמיד רואה את המסך, ולכן תשובה מהפתרון המהיר נחשפת רק כשלוחצים עליה" },
-  { key: "invertImages", title: "התאם צילומי מסך לרקע כהה", hint: "צילום לבן שמודבק ללוח הופך לכהה. ב-PDF הוא נשאר לבן" },
-  { key: "teacherWindow", title: "חלון מורה נפרד", hint: "מוסיף לתפריט של הלוח חלון עם פאנל הידע, התשובות וההערות. ב-Zoom משתפים רק את חלון הלוח" },
+const APPLY: { key: ApplyKey; title: string; one: string; many: (n: number) => string }[] = [
+  { key: "equationSize", title: "גודל המשוואות", one: "משוואה אחת", many: (n) => `${n} משוואות` },
+  { key: "equationColor", title: "צבע המשוואות", one: "משוואה אחת", many: (n) => `${n} משוואות` },
+  { key: "frameStyle", title: "סגנון המסגרות", one: "מסגרת אחת", many: (n) => `${n} מסגרות` },
+  { key: "paragraphSize", title: "גודל הפסקאות", one: "פסקה אחת", many: (n) => `${n} פסקאות` },
+  { key: "paragraphColor", title: "צבע הפסקאות", one: "פסקה אחת", many: (n) => `${n} פסקאות` },
+  { key: "paragraphWidth", title: "רוחב הפסקאות", one: "פסקה אחת", many: (n) => `${n} פסקאות` },
+  { key: "textFont", title: "גופן הטקסט", one: "פסקה אחת", many: (n) => `${n} פסקאות` },
+  { key: "pageBackground", title: "רקע העמודים", one: "עמוד אחד", many: (n) => `${n} עמודים` },
 ];
+/** A colour may have been chosen by hand for one item, so it's changed only when asked. */
+const ASKED: ApplyKey[] = ["equationColor", "paragraphColor"];
 
-const when = (at?: number) =>
-  at ? `הגיבוי האחרון: ${new Date(at).toLocaleString("he-IL", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}` : "עוד לא נשמר קובץ";
-
-/** Choosing the folder of the automatic backup, and what happened with it. */
-function AutoBackupRow() {
-  const auto = useAutoBackup();
-  const text = {
-    loading: "בודק…",
-    unsupported: "אפשרי רק ב-Chrome וב-Edge במחשב.",
-    off: "בוחרים תיקייה פעם אחת, למשל של Google Drive, והאתר שומר בה קובץ אחרי כל שיעור.",
-    on: "",
-    saving: "שומר…",
-    permission: "הדפדפן צריך אישור מחדש כדי לכתוב לתיקייה.",
-    error: "message" in auto ? `הגיבוי נכשל: ${auto.message}.` : "",
-  }[auto.state];
-  const folder = "folder" in auto;
-
+/** Which of the settings to put on what is already written in the lesson. */
+function ApplyDialog({ counts, onApply, onClose }: { counts: ReadonlyMap<ApplyKey, number>; onApply: (keys: ReadonlySet<ApplyKey>) => void; onClose: () => void }) {
+  const rows = APPLY.filter((a) => counts.has(a.key));
+  const [chosen, setChosen] = useState<ReadonlySet<ApplyKey>>(() => new Set(rows.map((r) => r.key).filter((k) => !ASKED.includes(k))));
+  const toggle = (key: ApplyKey) => setChosen((now) => new Set(now.has(key) ? [...now].filter((k) => k !== key) : [...now, key]));
   return (
-    <div className="setting-row">
-      <div>
-        <b>גיבוי אוטומטי{folder && <>: <bdi>{auto.folder}</bdi></>}</b>
-        <span className="muted small" role="status">{text || (folder ? when(auto.at) : "")}</span>
-      </div>
-      <div className="button-row">
-        {auto.state === "off" && <button className="btn primary" onClick={() => void pickFolder()}>בחר תיקייה</button>}
-        {auto.state === "permission" && <button className="btn primary" onClick={() => void allowFolder()}>אשר וגבה</button>}
-        {(auto.state === "on" || auto.state === "saving") && <button className="btn" disabled={auto.state === "saving"} onClick={() => void runAutoBackup(true)}>גבה עכשיו</button>}
-        {folder && <button className="btn" onClick={() => void pickFolder()}>החלף תיקייה</button>}
-        {folder && <button className="btn" onClick={() => void forgetFolder()}>הפסק</button>}
-      </div>
-    </div>
+    <Modal
+      title="החלת ההגדרות על השיעור הזה"
+      onClose={onClose}
+      footer={rows.length > 0 && <><button className="btn primary" disabled={chosen.size === 0} onClick={() => onApply(chosen)}>החל על השיעור</button><button className="btn" onClick={onClose}>ביטול</button></>}
+    >
+      {rows.length === 0 ? (
+        <p>כל מה שכתוב בשיעור כבר לפי ההגדרות.</p>
+      ) : (
+        <>
+          <p>מה לשנות בכל העמודים של השיעור:</p>
+          {rows.map((r) => (
+            <label key={r.key} className="setting-row">
+              <div><b>{r.title}</b><span className="muted small">{counts.get(r.key) === 1 ? r.one : r.many(counts.get(r.key)!)}</span></div>
+              <input type="checkbox" checked={chosen.has(r.key)} onChange={() => toggle(r.key)} />
+            </label>
+          ))}
+          <p className="muted small">כשהמשוואות גדלות, מה שמתחתיהן יורד. ציורים ביד לא משתנים, רק זזים עם השאר.</p>
+        </>
+      )}
+    </Modal>
   );
 }
 
-export function SettingsDialog({ onClose, onRestored }: { onClose: () => void; onRestored?: () => void }) {
-  const [values, setValues] = useState<Pick<Settings, Switch>>({
-    hideAnswers: loadSetting("hideAnswers"),
-    invertImages: loadSetting("invertImages"),
-    teacherWindow: loadSetting("teacherWindow"),
-  });
-  const [key, setKey] = useState(readKey);
-  const [savedKey, setSavedKey] = useState(readKey);
-  const [restoring, setRestoring] = useState<ReadBackup | null>(null);
-  const fileInput = useRef<HTMLInputElement>(null);
-  const install = useInstallPrompt();
-
-  const toggle = (k: Switch) => {
-    const next = !values[k];
-    setValues((v) => ({ ...v, [k]: next }));
-    saveSetting(k, next);
-  };
-
-  const saveKey = () => {
-    try {
-      if (key.trim()) localStorage.setItem(DESMOS_KEY, key.trim());
-      else localStorage.removeItem(DESMOS_KEY);
-      setSavedKey(key.trim());
-      toast("המפתח נשמר. הוא ישפיע על גרפים שייפתחו מעכשיו.");
-    } catch {
-      toast("הדפדפן חוסם שמירה, ולכן המפתח לא נשמר.", "error");
-    }
-  };
-
-  const openBackup = async (file: File) => {
-    try {
-      setRestoring(readBackup(await file.text()));
-    } catch (e) {
-      toast(`אי אפשר לשחזר מהקובץ: ${(e as Error).message}.`, "error");
-    }
-  };
-
+/** The settings in a window over the board. */
+export function SettingsDialog({ start, onClose, onRestored, counts, onApply }: {
+  start?: GroupId;
+  onClose: () => void;
+  onRestored?: () => void;
+  /** How many items of the lesson each setting would change. */
+  counts: () => ReadonlyMap<ApplyKey, number>;
+  onApply: (keys: ReadonlySet<ApplyKey>) => void;
+}) {
+  const [applying, setApplying] = useState<ReadonlyMap<ApplyKey, number> | null>(null);
   return (
     <Modal title="הגדרות" onClose={onClose} className="settings-dialog">
-      <section>
-        <h3>תצוגה</h3>
-        <div className="setting-row">
-          <div>
-            <b>צבעים</b>
-            <span className="muted small">כרגע Auto מציג כהה</span>
-          </div>
-          <ThemeSwitch />
-        </div>
-        <FontChoice />
-        {SWITCHES.map((s) => (
-          <label key={s.key} className="setting-row">
-            <div>
-              <b>{s.title}</b>
-              <span className="muted small">{s.hint}</span>
-            </div>
-            <input type="checkbox" className="switch" checked={values[s.key]} onChange={() => toggle(s.key)} />
-          </label>
-        ))}
-      </section>
-      <section>
-        <h3>גרפים</h3>
-        <label className="field">
-          מפתח API של Desmos
-          <span className="field-row">
-            <input dir="ltr" value={key} onChange={(e) => setKey(e.target.value)} spellCheck={false} autoComplete="off" />
-            <button className="btn" onClick={saveKey} disabled={key.trim() === savedKey}>שמור מפתח</button>
-          </span>
-          <span className="muted small">
-            אפשר להשאיר ריק: האתר משתמש במפתח המובנה. מפתח אחר שתשמור כאן נשמר רק בדפדפן הזה.
-          </span>
-        </label>
-      </section>
-      <section>
-        <h3>נתונים</h3>
-        <AutoBackupRow />
-        <div className="button-row">
-          <button className="btn" onClick={() => void downloadBackup()}><Icon name="download" /> הורד גיבוי</button>
-          <button className="btn" onClick={() => fileInput.current?.click()}><Icon name="upload" /> שחזר מגיבוי</button>
-          {install && <button className="btn" onClick={() => void install()}><Icon name="window" /> התקן כתוכנה</button>}
-        </div>
-        <span className="muted small">לפני השחזור רואים מה יתווסף ומה יוחלף. שיעור שחדש יותר במחשב הזה נשאר כמו שהוא.</span>
-        <input
-          ref={fileInput}
-          type="file"
-          accept="application/json,.json"
-          hidden
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            if (f) void openBackup(f);
-            e.target.value = "";
-          }}
-        />
-      </section>
-      {restoring && <RestoreDialog {...restoring} onClose={() => setRestoring(null)} onRestored={onRestored} />}
+      <SettingsView start={start} onRestored={onRestored} apply={<button type="button" className="btn small primary" onClick={() => setApplying(counts())}><Icon name="check" size={16} /> החל על השיעור הזה</button>} />
+      {applying && <ApplyDialog counts={applying} onClose={() => setApplying(null)} onApply={(keys) => { setApplying(null); onClose(); onApply(keys); }} />}
     </Modal>
   );
 }

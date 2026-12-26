@@ -15,7 +15,7 @@ import { SIMS, simPicture } from "../sim";
 import { listBoards, listSnippets, listStudents, type BoardMeta, type Student } from "../storage/db";
 import { Icon } from "../ui/icons";
 import { Modal } from "../ui/Modal";
-import { findAll, GROUP_TITLE, keyOf, lineOf, type Hit, type HitKind } from "./find";
+import { boardActionHits, findAll, GROUP_TITLE, homeActionHits, keyOf, lineOf, type Hit, type HitKind } from "./find";
 
 /** How many of each kind are shown before asking for one kind alone. */
 const FEW = 5;
@@ -54,7 +54,8 @@ export default function SearchWindow({ profile, home = false, studentId, boardId
 
   const all = home || everywhere || !PROFILES[profile].closed;
   const items = useMemo(() => [...snippets, ...BUILTIN], [snippets]);
-  const groups = useMemo(() => findAll(query, { profile, all, items, exercises: bank, boards, students, studentId }), [query, profile, all, items, bank, boards, students, studentId]);
+  const actions = useMemo(() => (home ? homeActionHits() : boardActionHits()), [home]);
+  const groups = useMemo(() => findAll(query, { profile, actions, all, items, exercises: bank, boards, students, studentId }), [query, profile, actions, all, items, bank, boards, students, studentId]);
   const shown = groups.filter((g) => !only || g.kind === only || !groups.some((x) => x.kind === only)).map((g) => ({ ...g, hits: only === g.kind ? g.hits : g.hits.slice(0, FEW), more: only === g.kind ? 0 : g.hits.length - FEW }));
   const hits = shown.flatMap((g) => g.hits);
   const current = hits[Math.min(at, hits.length - 1)] ?? null;
@@ -82,7 +83,7 @@ export default function SearchWindow({ profile, home = false, studentId, boardId
           aria-controls="search-found"
           aria-activedescendant={current ? id(current) : undefined}
           aria-label="מה מחפשים"
-          placeholder={home ? "תלמיד, שיעור, נוסחה, כלי, הדמיה או תרגיל" : "נוסחה, משפט, כלי, הדמיה, תרגיל או שיעור קודם"}
+          placeholder={home ? "תלמיד, שיעור, נוסחה, כלי, פעולה, הדמיה או תרגיל" : "נוסחה, משפט, כלי, פעולה, הדמיה, תרגיל או שיעור קודם"}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {
@@ -133,7 +134,7 @@ export default function SearchWindow({ profile, home = false, studentId, boardId
               {!all && <button className="btn small" onClick={() => setEverywhere(true)}>חפש בכל הפרופילים</button>}
             </>
           ) : (
-            <p>כותבים מילה אחת או יותר. החצים עוברים בין התוצאות, ו-Enter {home ? "פותח" : "מוסיף ללוח או פותח"} את התוצאה המסומנת.</p>
+            <p>כותבים מילה אחת או יותר. החצים עוברים בין התוצאות, ו-Enter {home ? "פותח" : "מוסיף ללוח, פותח או מבצע"} את התוצאה המסומנת.</p>
           )}
         </div>
       )}
@@ -146,10 +147,11 @@ const Card = ({ item }: { item: LibraryItem }) => <div className={item.kind === 
 /** What the marked result looks like, and what a click on it does. */
 function Preview({ hit: h, home, here, mine, onPick }: { hit: Hit; home: boolean; here: boolean; mine: boolean; onPick: () => void }) {
   const picture = useMemo(() => (h.kind === "sim" ? svgToDataURL(simPicture(h.id, SIMS[h.id].initial, []).svg) : null), [h]);
-  const action = h.kind === "lesson" ? (home ? "פתח את השיעור" : here ? "עבור לעמוד" : "פתח בלשונית חדשה") : h.kind === "student" ? "פתח את הדף של התלמיד" : home ? (h.kind === "tool" ? "פתח את הכלי בשיעור חדש" : "הוסף לשיעור חדש") : h.kind === "tool" ? "פתח את הכלי" : "הוסף ללוח";
+  const action = h.kind === "action" ? "בצע" : h.kind === "lesson" ? (home ? "פתח את השיעור" : here ? "עבור לעמוד" : "פתח בלשונית חדשה") : h.kind === "student" ? "פתח את הדף של התלמיד" : home ? (h.kind === "tool" ? "פתח את הכלי בשיעור חדש" : "הוסף לשיעור חדש") : h.kind === "tool" ? "פתח את הכלי" : "הוסף ללוח";
   return (
     <aside className="search-preview" aria-label="תצוגה מקדימה">
       <div className="search-shown">
+        {h.kind === "action" && <><h4><Icon name={h.info.icon} size={18} /> {h.info.title}</h4><p>{h.info.about}</p>{h.keys && <p className="muted small">קיצור: <bdi>{h.keys}</bdi></p>}</>}
         {h.kind === "tool" && <><h4><Icon name={h.info.icon} size={18} /> {h.info.title}</h4><p>{h.info.description}</p>{h.info.shortcut && <p className="muted small">קיצור בשיעור: {h.info.shortcut}</p>}</>}
         {h.kind === "sim" && <><h4>{SIMS[h.id].title}</h4><p>{SIMS[h.id].about}</p><img className="sim-preview" src={picture!} alt="" /></>}
         {h.kind === "card" && <><h4>{h.item.title}</h4><p className="muted small">{[KIND_TITLE[h.item.kind], topicTitle(h.item.topic), h.from].filter(Boolean).join(" · ")}</p><Card item={h.item} /></>}

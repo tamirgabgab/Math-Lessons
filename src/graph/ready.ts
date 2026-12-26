@@ -1,3 +1,4 @@
+import { palette } from "./fromLatex";
 import type { FunctionList, Slider } from "./list";
 import type { GraphSeed } from "./seed";
 
@@ -40,10 +41,9 @@ export const READY: ReadyGraph[] = [
   { id: "exp-density", title: "צפיפות מעריכית", group: "הסתברות", rows: [r`${f}=k e^{-kx}\left\{x\ge0\right\}`, r`0\le y\le f\left(x\right)\left\{0\le x\le b\right\}`], sliders: [["k", 1, 0.1, 4], ["b", 1, 0, 8]], bounds: { left: -1, right: 7, bottom: -0.2, top: 1.5 } },
 ];
 
-const COLORS = ["#2d70b3", "#c74440", "#388c46", "#6042a6"];
 export function readyList({ id, rows, sliders }: ReadyGraph): FunctionList {
   return {
-    rows: rows.map((latex, i) => ({ id: `${id}-${i}`, latex, source: latex, color: COLORS[i % COLORS.length] })),
+    rows: rows.map((latex, i) => ({ id: `${id}-${i}`, latex, source: latex, color: palette()[i % 4] })),
     sliders: sliders.map(([name, value, min, max, step]): Slider => ({ name, value: String(value), min: String(min), max: String(max), ...(step ? { step: String(step) } : {}) })),
     from: [],
   };

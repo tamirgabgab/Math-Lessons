@@ -12,7 +12,7 @@ export function textsOf(elements: readonly ExcalidrawElement[]): WordText[] {
     const math = getMathData(el);
     const para = getParaData(el);
     const text = math
-      ? { source: `$$${dressed(math.latex, math).full}$$`, color: math.color, page: { align: "center" as const } }
+      ? { source: `$$${dressed(math.frame ? String.raw`\boxed{${math.latex}}` : math.latex, math).full}$$`, color: math.color, page: { align: "center" as const } }
       : para
         ? { source: para.source, color: para.color, page: para.page }
         : el.type === "text" && !el.containerId && !(el.customData as { note?: boolean; anchor?: unknown } | undefined)?.note && !el.groupIds.length

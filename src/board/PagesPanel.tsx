@@ -1,5 +1,9 @@
 import type { Page } from "../storage/db";
+import { loadSetting, type PageBackground } from "../settings";
 import { Icon } from "../ui/icons";
+import { Menu } from "../ui/Menu";
+import { BACKGROUNDS, backgroundTitle } from "./background";
+import { actionInfo } from "./keys";
 
 export function PagesPanel({
   pages,
@@ -11,6 +15,7 @@ export function PagesPanel({
   onMove,
   deletedCount,
   onDeleted,
+  onBackground,
 }: {
   pages: Page[];
   current: number;
@@ -22,7 +27,10 @@ export function PagesPanel({
   /** Pages in the trash of the lesson. */
   deletedCount: number;
   onDeleted: () => void;
+  /** Squares, lines, dots or nothing behind the current page. */
+  onBackground: (background: PageBackground) => void;
 }) {
+  const background = pages[current]?.background ?? "squares";
   return (
     <aside className="pages-panel" aria-label="עמודים">
       <div className="pages-list">
@@ -48,8 +56,14 @@ export function PagesPanel({
           <button className="icon-btn" onClick={onDuplicate} title="שכפל עמוד" aria-label="שכפל עמוד"><Icon name="copy" size={16} /></button>
           <button className="icon-btn danger" onClick={onDelete} disabled={pages.length <= 1} title="מחק עמוד" aria-label="מחק עמוד"><Icon name="trash" size={16} /></button>
         </div>
+        <Menu
+          title="רקע העמוד"
+          className="link-btn small"
+          button={<>רקע: {backgroundTitle(background)}</>}
+          sections={[{ title: "רקע לעמוד הזה", items: BACKGROUNDS.map((b) => ({ id: b.id, label: b.title, icon: b.id === background ? "check" : actionInfo(b.id).icon, onSelect: () => onBackground(b.id) })) }]}
+        />
         {deletedCount > 0 && (
-          <button className="link-btn small" onClick={onDeleted} title="עמודים שנמחקו ב-30 הימים האחרונים">נמחקו ({deletedCount})</button>
+          <button className="link-btn small" onClick={onDeleted} title={`עמודים שנמחקו ב-${loadSetting("trashDays")} הימים האחרונים`}>נמחקו ({deletedCount})</button>
         )}
       </div>
     </aside>

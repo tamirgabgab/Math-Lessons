@@ -3,30 +3,21 @@ import { useEffect, useRef } from "react";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawElement, ExcalidrawImageElement } from "@excalidraw/excalidraw/element/types";
 import { dialogOpen, isEditable, isTypingTarget, latinKey } from "./boardItems";
-import type { ToolId } from "../profiles/profiles";
+import { actionOf, comboOf, isCanvasKey, isRetired, keysOf, type ActionId } from "./keys";
 import { singleSelected } from "./sceneUtils";
-import { TOOL_KEYS } from "./tools";
 
 interface Handlers {
-  search: () => void;
-  present: () => void;
-  help: () => void;
-  /** Only while presenting. */
-  turnPage: ((delta: -1 | 1) => void) | null;
-  equation: () => void;
-  paragraph: () => void;
-  /** The page of text and equations. */
-  writer: () => void;
-  /** Opens the menu of the tools, with its search. */
-  tools: () => void;
-  tool: (id: ToolId) => void;
-  graph: (app: "graphing" | "3d") => void;
-  marker: () => void;
-  tidy: () => void;
+  run: (id: ActionId) => void;
+  /** PageUp and PageDown move between the pages only then; otherwise they scroll the board. */
+  presenting: boolean;
   edit: (el: ExcalidrawImageElement) => void;
+  /** What Esc closes on the board itself. */
+  escape: (() => void) | null;
 }
+/** Also while a field of a tool has the focus. */
+const ANYWHERE = new Set<ActionId>(["search", "present", "tools"]);
 
-/** The keyboard shortcuts of the board. They are listed for the teacher in ShortcutsDialog. */
+/** The keyboard shortcuts of the board. The list of them is in keys.ts. */
 export function useShortcuts(api: ExcalidrawImperativeAPI | null, handlers: Handlers) {
   const latest = useRef({ api, on: handlers });
   latest.current = { api, on: handlers };
@@ -39,70 +30,28 @@ export function useShortcuts(api: ExcalidrawImperativeAPI | null, handlers: Hand
         e.stopPropagation(); // Excalidraw has its own meaning for some of these keys
       };
       if (dialogOpen()) return;
-      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.code === "KeyK") {
-        // Excalidraw uses Ctrl+K for links; here it searches the library
+      const action = actionOf(e);
+      const run = (id: ActionId) => {
         handled();
-        on.search();
-        return;
-      }
-      if (e.altKey && !e.shiftKey && !e.ctrlKey && !e.metaKey && e.code === "KeyC") {
-        // also while a field of a tool has the focus
-        handled();
-        on.present();
-        return;
-      }
-      if (e.altKey && !e.shiftKey && !e.ctrlKey && !e.metaKey && e.code === "KeyK") {
-        handled();
-        on.tools();
-        return;
-      }
+        on.run(id);
+      };
+      if (action && ANYWHERE.has(action) && /^(?:Ctrl|Alt)/.test(keysOf(action))) return run(action);
       if (isTypingTarget(e.target)) return;
+      const retired = isRetired(e);
       const latin = e.altKey ? null : latinKey(e);
       if (latin) Object.defineProperty(e, "key", { value: latin }); // Excalidraw gets the same event after us
-      if (e.ctrlKey || e.metaKey) return;
-      if (!api) return;
-      if (api.getAppState().editingTextElement) return;
-      const k = e.key.toLowerCase();
-      if (e.key === "?") {
+      if (!api || api.getAppState().editingTextElement) return;
+      if ((action === "nextPage" || action === "prevPage") && !on.presenting && /^Page/.test(comboOf(e)!)) return;
+      // moving a point of a simulation with the arrows
+      if (action !== "help" && action !== "nextPage" && action !== "prevPage" && e.target instanceof Element && e.target.closest(".sim-body")) return;
+      if (action) {
+        if (!isCanvasKey(action)) run(action); // the canvas knows its own keys
+      } else if (retired) handled();
+      else if (e.key === "Escape" && on.escape) {
         handled();
-        on.help();
-        return;
+        on.escape();
       }
-      if (on.turnPage && (e.key === "PageDown" || e.key === "PageUp")) {
-        handled();
-        on.turnPage(e.key === "PageDown" ? 1 : -1);
-        return;
-      }
-      if (e.target instanceof Element && e.target.closest(".sim-body")) return; // moving a point with the arrows
-      if (e.altKey && (e.key === "=" || e.code === "Equal")) {
-        // same shortcut as Word's "insert equation"
-        handled();
-        on.equation();
-      } else if (e.altKey && (k === "t" || e.code === "KeyT")) {
-        handled();
-        on.paragraph();
-      } else if (e.altKey && !e.shiftKey && (k === "w" || e.code === "KeyW")) {
-        handled();
-        on.writer();
-      } else if (e.altKey && !e.shiftKey && e.code === "KeyO") {
-        handled();
-        on.tidy();
-      } else if (e.altKey && !e.shiftKey && TOOL_KEYS.has(e.code)) {
-        handled();
-        on.tool(TOOL_KEYS.get(e.code)!);
-      } else if (e.altKey && (e.key === "3" || e.code === "Digit3")) {
-        handled();
-        on.graph("3d");
-      } else if (e.altKey && (k === "g" || e.code === "KeyG")) {
-        handled();
-        on.graph("graphing");
-      } else if (!e.altKey && (k === "m" || e.code === "KeyM")) {
-        handled();
-        on.equation();
-      } else if (!e.altKey && (k === "u" || e.code === "KeyU")) {
-        handled();
-        on.marker();
-      } else if (e.key === "Enter") {
+      else if (e.key === "Enter" && !e.ctrlKey && !e.metaKey) {
         // Excalidraw would start cropping the image
         const el = singleSelected(api);
         if (!isEditable(el)) return;

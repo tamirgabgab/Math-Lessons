@@ -1,7 +1,5 @@
 /** The files of the automatic backup: their names, which are old, and what to say when one can't be written. Pure. */
 
-const KEEP_DAYS = 14;
-
 /**
  * In Latin letters: Chrome can't create a file with a Hebrew name on Linux without a UTF-8 locale,
  * and says that "the path supplied exists".
@@ -11,13 +9,13 @@ export const autoBackupName = (date: string) => `math-lessons-auto-backup-${date
 /** The Hebrew name is from the first version. Nothing else in the folder is ours to delete. */
 const OURS = /^(?:math-lessons-auto-backup|גיבוי-אוטומטי)-(\d{4}-\d\d-\d\d)\.json$/;
 
-/** Our files that can be deleted: all but the last KEEP_DAYS. */
-export function oldBackups(names: string[]): string[] {
+/** Our files that can be deleted: all but the last ones. */
+export function oldBackups(names: string[], keep = 14): string[] {
   const date = (name: string) => OURS.exec(name)![1];
   return names
     .filter((name) => OURS.test(name))
     .sort((a, b) => date(a).localeCompare(date(b)))
-    .slice(0, -KEEP_DAYS);
+    .slice(0, -keep);
 }
 
 const REASONS: Record<string, string> = {

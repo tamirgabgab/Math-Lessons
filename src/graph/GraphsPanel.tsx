@@ -6,7 +6,7 @@ import { MathInput } from "../math/MathInput";
 import { Icon } from "../ui/icons";
 import { useFourUnits } from "../profiles/scope";
 import { ToolPanel } from "../ui/ToolPanel";
-import { PALETTE } from "./fromLatex";
+import { palette } from "./fromLatex";
 import { fingerprint, newRow, toSeed, type FunctionList, type Row, type Slider } from "./list";
 import { boundsOf, READY, readyList } from "./ready";
 
@@ -41,12 +41,12 @@ export function GraphsPanel({ board, onClose, selected, editing }: ToolProps) {
         <h3>הפונקציות</h3>
         {list.rows.map((row, i) => (
           <div key={row.id} className="graph-row">
-            <input type="color" value={row.color ?? PALETTE[i % PALETTE.length]} onChange={(e) => setRow(row.id, { color: e.target.value })} aria-label={`הצבע של שורה ${i + 1}`} title="צבע" />
+            <input type="color" value={row.color ?? palette()[i % palette().length]} onChange={(e) => setRow(row.id, { color: e.target.value })} aria-label={`הצבע של שורה ${i + 1}`} title="צבע" />
             <MathInput label={`שורה ${i + 1}`} value={row.latex} onChange={(latex) => setRow(row.id, { latex })} />
             <button className="icon-btn small" onClick={() => setList({ ...list, rows: list.rows.filter((x) => x.id !== row.id) })} title="מחק את השורה" aria-label={`מחק את שורה ${i + 1}`}><Icon name="trash" size={15} /></button>
           </div>
         ))}
-        <button className="btn small self-start" onClick={() => setList({ ...list, rows: [...list.rows, newRow("", PALETTE[list.rows.length % PALETTE.length])] })}><Icon name="plus" size={14} /> עוד פונקציה</button>
+        <button className="btn small self-start" onClick={() => setList({ ...list, rows: [...list.rows, newRow("", palette()[list.rows.length % palette().length])] })}><Icon name="plus" size={14} /> עוד פונקציה</button>
         <p className="tool-hint">אפשר לכתוב פונקציה, משוואה או נקודה כמו (2,3). כל אות אחרת מקבלת מחוון.</p>
       </div>
       {error && <Problem text={error} />}

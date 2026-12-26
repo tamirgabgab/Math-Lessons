@@ -1,5 +1,6 @@
 import type { jsPDF } from "jspdf";
 
+/** Millimetres around a formula sheet. A lesson has its own, from the settings. */
 export const MARGIN = 12;
 export const HEADER = 14;
 export const FOOTER = 8;
@@ -34,9 +35,9 @@ const footerImage = (text: string, widthMm: number) =>
   });
 
 /** The title on the right, the details on the left. */
-export const headerImage = (title: string, details: string, widthMm: number) =>
+export const headerImage = (title: string, details: string, widthMm: number, margin = MARGIN) =>
   strip(widthMm, HEADER, (ctx, width) => {
-    const edge = MARGIN * PX_PER_MM;
+    const edge = Math.max(4, margin) * PX_PER_MM;
     const middle = 4 * PX_PER_MM;
     ctx.fillStyle = "#1e1e1e";
     ctx.font = font(5, 500);
@@ -53,10 +54,10 @@ export const headerImage = (title: string, details: string, widthMm: number) =>
 export const safeFileName = (name: string) => name.replace(/[\\/:*?"<>|]+/g, "-").trim() || "שיעור";
 
 /** Written last, because only then the number of sheets is known. */
-export function addPageNumbers(pdf: jsPDF, widths: readonly number[]) {
+export function addPageNumbers(pdf: jsPDF, widths: readonly number[], margin = MARGIN) {
   widths.forEach((width, i) => {
     pdf.setPage(i + 1);
     const height = pdf.internal.pageSize.getHeight();
-    pdf.addImage(footerImage(`עמוד ${i + 1} מתוך ${widths.length}`, width), "PNG", 0, height - MARGIN / 2 - FOOTER, width, FOOTER);
+    pdf.addImage(footerImage(`עמוד ${i + 1} מתוך ${widths.length}`, width), "PNG", 0, height - margin / 2 - FOOTER, width, FOOTER);
   });
 }

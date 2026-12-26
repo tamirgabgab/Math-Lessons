@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { svgToDataURL } from "../math/latexToSvg";
 import type { SubmitMode } from "../math/EquationEditor";
 import { EditorDock, SizeAndColor } from "../ui/EditorDock";
-import { PARA_DEFAULTS, type ParagraphValue } from "./insertParagraph";
+import { paraDefaults, type ParagraphValue } from "./insertParagraph";
 import { parseParagraph } from "./parse";
 import { renderParagraph } from "./renderParagraph";
 import { useSlashMenu } from "./SlashMenu";
@@ -15,7 +15,9 @@ const WIDTHS = [
 ];
 
 // the last choice is kept for the next paragraph
-let lastStyle = { ...PARA_DEFAULTS };
+let last: { style: ReturnType<typeof paraDefaults>; from: string } | null = null;
+/** The last choice, unless the settings were changed since then. */
+const lastStyle = () => (last?.from === JSON.stringify(paraDefaults()) ? last.style : paraDefaults());
 
 export function ParagraphEditor({
   initial,
@@ -30,10 +32,9 @@ export function ParagraphEditor({
 }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   const [source, setSource] = useState(initial?.source ?? "");
-  const [style, setStyle] = useState({
-    fontSize: initial?.fontSize ?? lastStyle.fontSize,
-    color: initial?.color ?? lastStyle.color,
-    width: initial?.width ?? lastStyle.width,
+  const [style, setStyle] = useState(() => {
+    const start = lastStyle();
+    return { fontSize: initial?.fontSize ?? start.fontSize, color: initial?.color ?? start.color, width: initial?.width ?? start.width };
   });
   const [preview, setPreview] = useState<{ url: string; width: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -73,7 +74,7 @@ export function ParagraphEditor({
     } catch (e) {
       return setError((e as Error).message);
     }
-    lastStyle = style;
+    last = { style, from: JSON.stringify(paraDefaults()) };
     onSubmit({ source: source.trim(), ...style }, mode);
     if (mode === "next") {
       setSource("");

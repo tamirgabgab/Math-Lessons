@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { PARA_DEFAULTS, renderPara, type ParagraphValue } from "../para/insertParagraph";
+import { paraDefaults, renderPara, type ParagraphValue } from "../para/insertParagraph";
 import { loadSetting, saveSetting } from "../settings";
 import { askConfirm, toast } from "../ui/dialogs";
 import { SizeAndColor } from "../ui/EditorDock";
@@ -19,7 +19,14 @@ const ALIGNS: { id: Align; label: string }[] = [
 const LIMIT = 40;
 
 // the last choice is kept for the next page
-let last = { fontSize: PARA_DEFAULTS.fontSize, color: PARA_DEFAULTS.color, align: "center" as Align, even: true, tab: SYMBOL_GROUPS[0].id };
+const fresh = () => ({ ...paraDefaults(), from: JSON.stringify(paraDefaults()), align: "center" as Align, even: true, tab: SYMBOL_GROUPS[0].id });
+let last = fresh();
+/** The size and the colour start again when the settings were changed. */
+const lastStyle = () => {
+  const now = fresh();
+  if (last.from !== now.from) last = { ...last, ...paraDefaults(), from: now.from };
+  return last;
+};
 
 interface Menu { by: "/" | "\\"; query: string; index: number; left: number; top: number; bottom: number }
 
@@ -41,7 +48,10 @@ export function WriterPanel({ initial, editingId, onSubmit, onClose }: {
   const [restored, setRestored] = useState(draft !== null);
   const start = initial?.source ?? "";
   const source = useRef(draft ?? start);
-  const [style, setStyle] = useState({ fontSize: initial?.fontSize ?? last.fontSize, color: initial?.color ?? last.color, align: initial?.page?.align ?? last.align, even: initial?.page ? initial.page.even !== false : last.even });
+  const [style, setStyle] = useState(() => {
+    const last = lastStyle();
+    return { fontSize: initial?.fontSize ?? last.fontSize, color: initial?.color ?? last.color, align: initial?.page?.align ?? last.align, even: initial?.page ? initial.page.even !== false : last.even };
+  });
   const [tab, setTab] = useState(last.tab);
   const [legend, setLegend] = useState(() => loadSetting("pageLegend"));
   const [own, setOwn] = useState(() => loadSetting("symbolCodes"));
@@ -52,7 +62,7 @@ export function WriterPanel({ initial, editingId, onSubmit, onClose }: {
   const submit = () => {
     source.current = field.current?.source() ?? source.current;
     if (!source.current.trim()) return setError("הדף עדיין ריק");
-    const value: ParagraphValue = { source: source.current.replace(/\s+$/, ""), fontSize: style.fontSize, color: style.color, width: initial?.width ?? PARA_DEFAULTS.width, page: { align: style.align, ...(style.even ? {} : { even: false }) } };
+    const value: ParagraphValue = { source: source.current.replace(/\s+$/, ""), fontSize: style.fontSize, color: style.color, width: initial?.width ?? paraDefaults().width, page: { align: style.align, ...(style.even ? {} : { even: false }) } };
     try {
       renderPara(value); // validate before adding
     } catch (e) {

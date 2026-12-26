@@ -1,0 +1,178 @@
+import type { ToolId } from "../profiles/profiles";
+import { loadSetting, saveSetting } from "../settings";
+import type { IconName } from "../ui/icons";
+import { TOOLS } from "./tools";
+
+/**
+ * Everything that the board can do with a key or from the search window, and the keys of each action.
+ * The teacher can change the keys (setting `shortcuts`, only what was changed). Pure, apart from the setting.
+ */
+
+export type BoardAction =
+  | "equation" | "equationWord" | "paragraph" | "writer" | "graph" | "graph3" | "graphBeside" | "import"
+  | "addPage" | "duplicatePage" | "deletePage" | "nextPage" | "prevPage" | "squares" | "lines" | "dots" | "plain"
+  | "tidy" | "space" | "letter" | "frame" | "zoom"
+  | "select" | "pen" | "marker" | "eraser" | "laser" | "text"
+  | "present" | "fullscreen" | "knowledge" | "theme"
+  | "search" | "tools" | "help" | "settings" | "pdf" | "word" | "template";
+export type ActionId = BoardAction | `tool:${ToolId}`;
+
+export interface ActionInfo {
+  title: string;
+  /** More words for the search, and a line under the title there. */
+  about?: string;
+  icon: IconName;
+  group: string;
+  /** The keys that it comes with. */
+  keys?: string;
+  /** Not in the search window: it's the search itself, or another way to the same thing. */
+  quiet?: boolean;
+}
+
+const [ADD, PAGES, EDIT, PENS, VIEW, MORE] = ["הוספה ללוח", "עמודים", "סידור ועריכה", "עטים", "תצוגה", "כללי"];
+
+export const ACTIONS: Record<BoardAction, ActionInfo> = {
+  equation: { title: "משוואה", about: "פותח את עורך המשוואות", icon: "function", group: ADD, keys: "M" },
+  equationWord: { title: "משוואה (קיצור נוסף, כמו ב-Word)", icon: "function", group: ADD, keys: "Alt+=", quiet: true },
+  paragraph: { title: "פסקה עם נוסחאות", about: "טקסט בעברית עם נוסחאות בתוכו", icon: "text", group: ADD, keys: "Alt+T" },
+  writer: { title: "דף משוואות", about: "שורות של טקסט ומשוואות, כמו ב-Word", icon: "file", group: ADD, keys: "Alt+W" },
+  graph: { title: "גרף", about: "מערכת צירים של Desmos", icon: "graph", group: ADD, keys: "Alt+G" },
+  graph3: { title: "גרף תלת-ממדי", about: "משטחים במרחב", icon: "cube", group: ADD, keys: "Alt+3" },
+  graphBeside: { title: "גרף לצד הלוח", about: "חצי מסך לוח, חצי מסך Desmos", icon: "columns", group: ADD },
+  import: { title: "ייבא שאלה מ-PDF", about: "סימון שאלה מתוך קובץ במחשב", icon: "upload", group: ADD },
+
+  addPage: { title: "עמוד חדש", about: "הוסף עמוד אחרי העמוד הנוכחי", icon: "plus", group: PAGES },
+  duplicatePage: { title: "שכפל עמוד", about: "עותק של העמוד הנוכחי", icon: "copy", group: PAGES },
+  deletePage: { title: "מחק עמוד", about: "העמוד עובר לסל של השיעור", icon: "trash", group: PAGES },
+  nextPage: { title: "עמוד הבא", icon: "down", group: PAGES, keys: "PageDown" },
+  prevPage: { title: "עמוד קודם", icon: "up", group: PAGES, keys: "PageUp" },
+  squares: { title: "רקע משבצות", about: "הרקע של העמוד הזה, דף מתמטיקה", icon: "grid", group: PAGES },
+  lines: { title: "רקע שורות", about: "הרקע של העמוד הזה, דף שורות", icon: "list", group: PAGES },
+  dots: { title: "רקע נקודות", about: "הרקע של העמוד הזה", icon: "dots", group: PAGES },
+  plain: { title: "רקע חלק", about: "הרקע של העמוד הזה, דף לבן בלי משבצות", icon: "file", group: PAGES },
+
+  tidy: { title: "סדר את העמוד", about: "רווחים שווים וסימני = זה מתחת לזה, או רק הפריטים המסומנים", icon: "tidy", group: EDIT, keys: "Alt+O" },
+  space: { title: "הוסף רווח באמצע העמוד", about: "גוררים קו, וכל מה שמתחתיו זז", icon: "space", group: EDIT, keys: "Alt+J" },
+  letter: { title: "החלף אות", about: "למשל x ב-t, בפריטים המסומנים או בכל העמוד", icon: "swap", group: EDIT, keys: "Alt+X" },
+  frame: { title: "מסגרת לתשובה", about: "מסגרת סביב המשוואה המסומנת, ושוב כדי להוריד", icon: "frame", group: EDIT, keys: "Alt+B" },
+  zoom: { title: "התקרב לפריט המסומן", about: "הפריט ממלא את המסך, ושוב כדי לחזור", icon: "zoom", group: EDIT, keys: "Alt+Z" },
+
+  select: { title: "בחירה והזזה", icon: "cursor", group: PENS, keys: "V" },
+  pen: { title: "עט", icon: "pen", group: PENS, keys: "P" },
+  marker: { title: "מרקר", icon: "marker", group: PENS, keys: "U" },
+  eraser: { title: "מחק", about: "גומי", icon: "eraser", group: PENS, keys: "E" },
+  laser: { title: "מצביע לייזר", icon: "laser", group: PENS, keys: "K" },
+  text: { title: "טקסט חופשי", icon: "text", group: PENS, keys: "T" },
+
+  present: { title: "לוח נקי בלי סרגלים", about: "בתוך החלון, ושוב כדי להחזיר הכול", icon: "present", group: VIEW, keys: "Alt+C" },
+  fullscreen: { title: "הצג במסך מלא", about: "מצב הצגה לשיתוף מסך", icon: "present", group: VIEW },
+  knowledge: { title: "פאנל הידע", about: "פותח או סוגר את הנוסחאות והשיטות", icon: "book", group: VIEW },
+  theme: { title: "החלף בין כהה לבהיר", about: "צבעי הלוח, מצב לילה", icon: "moon", group: VIEW },
+
+  search: { title: "חיפוש בכל האתר", icon: "search", group: MORE, keys: "Ctrl+K", quiet: true },
+  tools: { title: "תפריט הכלים, עם חיפוש", icon: "tools", group: MORE, keys: "Alt+K", quiet: true },
+  help: { title: "קיצורי מקלדת", about: "רשימת הקיצורים", icon: "keyboard", group: MORE, keys: "?" },
+  settings: { title: "הגדרות", about: "גדלים, צבעים, קיצורים, PDF וגיבוי", icon: "settings", group: MORE },
+  pdf: { title: "הורד PDF", about: "כל העמודים, לשליחה לתלמיד או להדפסה", icon: "download", group: MORE },
+  word: { title: "הורד כקובץ Word", about: "הטקסט והמשוואות של כל העמודים", icon: "file", group: MORE },
+  template: { title: "שמור כתבנית", about: "עותק של השיעור לשימוש חוזר", icon: "star", group: MORE },
+};
+
+const toolIds = (Object.keys(TOOLS) as ToolId[]).filter((id) => id !== "graph"); // the graph is an action of its own
+export const ACTION_IDS: ActionId[] = [...(Object.keys(ACTIONS) as BoardAction[]), ...toolIds.map((id): ActionId => `tool:${id}`)];
+export const TOOL_GROUP = "כלים";
+
+const toolOf = (id: ActionId) => (id.startsWith("tool:") ? (id.slice(5) as ToolId) : null);
+export function actionInfo(id: ActionId): ActionInfo {
+  const tool = toolOf(id);
+  if (!tool) return ACTIONS[id as BoardAction];
+  const { title, description, icon, shortcut } = TOOLS[tool]!;
+  return { title, about: description, icon, group: TOOL_GROUP, keys: shortcut };
+}
+
+type Custom = Record<string, string>;
+export const defaultKeys = (id: ActionId): string => actionInfo(id).keys ?? "";
+/** The keys of an action as they are now. "" when it has none. */
+export const keysOf = (id: ActionId, custom: Custom = loadSetting("shortcuts")): string => (typeof custom[id] === "string" ? custom[id] : defaultKeys(id));
+/** "משוואה (M)", for the hint of a button. */
+export const withKeys = (title: string, id: ActionId): string => {
+  const keys = keysOf(id);
+  return keys ? `${title} (${keys})` : title;
+};
+
+// ---------- reading a key ----------
+
+type Pressed = Pick<KeyboardEvent, "key" | "code" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey">;
+const SIGNS: Record<string, string> = { Equal: "=", Minus: "-", Comma: ",", Period: ".", Slash: "/", Backslash: "\\", Semicolon: ";", Quote: "'", BracketLeft: "[", BracketRight: "]", Backquote: "`" };
+const NAMED = /^(?:F\d{1,2}|PageUp|PageDown|Home|End|Insert)$/;
+
+/**
+ * "Alt+Shift+T", or null for a key that can't be a shortcut. By the place of the key and not by its letter,
+ * so it's the same with a Hebrew keyboard.
+ */
+export function comboOf(e: Pressed): string | null {
+  const ctrl = e.ctrlKey || e.metaKey;
+  if (e.key === "?" && !ctrl && !e.altKey) return "?";
+  const key = /^Key([A-Z])$/.exec(e.code)?.[1] ?? /^(?:Digit|Numpad)(\d)$/.exec(e.code)?.[1] ?? SIGNS[e.code] ?? (NAMED.test(e.code) ? e.code : e.key === "=" ? "=" : null);
+  return key && `${ctrl ? "Ctrl+" : ""}${e.altKey ? "Alt+" : ""}${e.shiftKey ? "Shift+" : ""}${key}`;
+}
+
+/** These work with Shift too, as they always did. */
+const LOOSE = new Set<ActionId>(["equation", "equationWord", "paragraph", "graph", "graph3", "marker"]);
+
+/** What the pressed keys do. */
+export function actionOf(e: Pressed, custom: Custom = loadSetting("shortcuts")): ActionId | null {
+  const combo = comboOf(e);
+  if (!combo) return null;
+  const find = (keys: string) => ACTION_IDS.find((id) => keysOf(id, custom) === keys) ?? null;
+  const exact = find(combo);
+  if (exact || !combo.includes("Shift+")) return exact;
+  const loose = find(combo.replace("Shift+", ""));
+  return loose && LOOSE.has(loose) ? loose : null;
+}
+
+/** Keys of the canvas itself for the pens. When the teacher gives a pen other keys, the old ones have to stop working. */
+const CANVAS: BoardAction[] = ["select", "pen", "eraser", "laser", "text"];
+export const isCanvasKey = (id: ActionId, custom: Custom = loadSetting("shortcuts")) => CANVAS.includes(id as BoardAction) && keysOf(id, custom) === defaultKeys(id);
+export const isRetired = (e: Pressed, custom: Custom = loadSetting("shortcuts")) => {
+  const combo = comboOf(e);
+  return CANVAS.some((id) => defaultKeys(id) === combo && keysOf(id, custom) !== combo);
+};
+
+// ---------- changing ----------
+
+/** Copying, undo and the tabs of the browser: taking these would hurt. */
+const TAKEN = new Set(["C", "X", "V", "Z", "Y", "A", "T", "N", "W", "R", "Shift+Z", "Shift+T", "Shift+N", "Shift+W", "Shift+V"].map((x) => `Ctrl+${x}`));
+const DRAWING: Record<string, string> = {
+  R: "מלבן", D: "מעוין", O: "אליפסה", A: "חץ", L: "קו", F: "מסגרת", H: "גרירת הלוח", I: "דגימת צבע",
+  "Ctrl+D": "שכפול", "Ctrl+G": "קיבוץ", "Ctrl+S": "שמירה", "Ctrl+B": "מודגש", "Ctrl+F": "חיפוש בלוח", "Alt+S": "הצמדה לפריטים", "Alt+D": "שורת הכתובת", "Alt+F": "תפריט הדפדפן", "Alt+E": "תפריט הדפדפן",
+  ...Object.fromEntries("1234567890".split("").map((d) => [d, "כלי ציור"])),
+};
+
+export type KeyProblem =
+  /** It can't be used at all. */
+  | { kind: "taken" }
+  /** Another action has it, and will lose it. */
+  | { kind: "used"; by: ActionId }
+  /** The board or the browser does something else with it, and will stop. */
+  | { kind: "covers"; what: string };
+
+export function problemWith(id: ActionId, keys: string, custom: Custom = loadSetting("shortcuts")): KeyProblem | null {
+  if (TAKEN.has(keys)) return { kind: "taken" };
+  const by = ACTION_IDS.find((other) => other !== id && keysOf(other, custom) === keys);
+  if (by) return { kind: "used", by };
+  return DRAWING[keys] ? { kind: "covers", what: DRAWING[keys] } : null;
+}
+
+/** The new list. An action that had these keys is left without any, and a value that is the default isn't kept. */
+export function withKeysOf(id: ActionId, keys: string, custom: Custom): Custom {
+  const next = { ...custom };
+  const set = (x: ActionId, value: string) => {
+    if (value === defaultKeys(x)) delete next[x];
+    else next[x] = value;
+  };
+  if (keys) for (const other of ACTION_IDS) if (other !== id && keysOf(other, custom) === keys) set(other, "");
+  set(id, keys);
+  return next;
+}
+export const setKeys = (id: ActionId, keys: string) => saveSetting("shortcuts", withKeysOf(id, keys, loadSetting("shortcuts")));

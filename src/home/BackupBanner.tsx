@@ -1,11 +1,11 @@
 import { useState } from "react";
+import { loadSetting } from "../settings";
 import { toast } from "../ui/dialogs";
 import { allowFolder, chooseFolder, useAutoBackup } from "./autoBackup";
 import { downloadBackup, readLastBackup } from "./backup";
 import { backupProblem } from "./backupFiles";
 
 const DAY = 24 * 3600 * 1000;
-const REMINDER_DAYS = 7;
 
 /** Opens the folder window of the browser. Shows what went wrong instead of throwing. */
 export const pickFolder = () =>
@@ -37,8 +37,9 @@ export function BackupBanner({ hasLessons }: { hasLessons: boolean }) {
   }
   if (auto.state !== "off" && auto.state !== "unsupported") return null;
 
+  const remind = loadSetting("backupReminder");
   const last = Math.max(downloaded, readLastBackup() ?? 0);
-  if (!hasLessons || Date.now() - last <= REMINDER_DAYS * DAY) return null;
+  if (!hasLessons || !remind || Date.now() - last <= remind * DAY) return null;
   return (
     <div className="banner">
       <span>

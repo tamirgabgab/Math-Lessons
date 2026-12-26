@@ -1,6 +1,7 @@
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawElement, ExcalidrawImageElement } from "@excalidraw/excalidraw/element/types";
 import { PIXEL_SCALE, upsertSvg } from "../board/svgElement";
+import { loadSetting } from "../settings";
 import { parsePage, type PageLook } from "../writer/source";
 import { parseParagraph } from "./parse";
 import { renderParagraph, type Mention, type ParaRenderOptions } from "./renderParagraph";
@@ -22,7 +23,8 @@ export interface ParaData extends ParagraphValue {
   refs?: Mention[];
 }
 
-export const PARA_DEFAULTS: Omit<ParagraphValue, "source"> = { fontSize: 22, color: "#1e1e1e", width: 640 };
+/** What a new paragraph starts with. */
+export const paraDefaults = (): Pick<ParagraphValue, "fontSize" | "color" | "width"> => ({ fontSize: loadSetting("paragraphSize"), color: loadSetting("paragraphColor"), width: loadSetting("paragraphWidth") });
 
 export function getParaData(el: ExcalidrawElement | null | undefined): ParaData | null {
   const data = el?.customData as ParaData | undefined;

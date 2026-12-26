@@ -1,3 +1,4 @@
+import { loadSetting } from "../settings";
 import { evaluate, isConstant, parseExpr, substitute, toLatex, variable, type Expr } from "../investigate/expr";
 import { definitionParts, latexToGgb } from "../solve/latexToGgb";
 import type { GraphSeed } from "./seed";
@@ -115,7 +116,8 @@ export function graphExpressions(latex: string): GraphExpression[] {
   return [...out, ...[...free].map((n) => ({ latex: `${letter(n)}=1`, slider: { min: -10, max: 10, step: 0.1 } }))];
 }
 
-export const PALETTE = ["#2d70b3", "#c74440", "#388c46", "#6042a6", "#fa7e19", "#000000"];
+/** The colours that new functions get, one after the other. */
+export const palette = () => loadSetting("graphColors");
 const definedName = (latex: string) => /^([a-zA-Z]|\\[a-z]+)(_\{\w+\})?(?:\\left\(x\\right\)|\(x\))?\s*=/.exec(latex);
 
 /** Fits new expressions into a graph that already has some: other colours, no second f and no second slider for a. */
@@ -128,6 +130,6 @@ export function mergeExpressions(existing: readonly string[], added: readonly Gr
     const slider = name !== undefined && !name.includes("(") && !/^[xy]=$/.test(name);
     if (slider) return taken.has(name) ? [] : [e];
     const latex = name && taken.has(name) ? `y=${e.latex.slice(e.latex.indexOf("=") + 1)}` : e.latex;
-    return [{ ...e, latex, color: e.color ?? PALETTE[color++ % PALETTE.length] }];
+    return [{ ...e, latex, color: e.color ?? palette()[color++ % palette().length] }];
   });
 }

@@ -1,4 +1,5 @@
 import { PROFILES, type ProfileId, type ToolId } from "../profiles/profiles";
+import { loadSetting } from "../settings";
 import type { IconName } from "../ui/icons";
 
 /** The tools that add something to the board. Shown in the tools menu and in the knowledge panel. */
@@ -95,15 +96,11 @@ const FOUR: Partial<Record<ToolId, Partial<ToolInfo>>> = {
   fprime: { description: "מהגרף של f′ לעלייה, ירידה וקיצון של f, שטחים וערכים, והזזה ומתיחה של גרף" },
   sims: { description: "מחותך למשיק, סכומי רימן, בעיות קיצון, התפלגות נורמלית וזווית היקפית" },
 };
-export const toolInfo = (id: ToolId, profile: ProfileId): ToolInfo => ({ ...TOOLS[id]!, ...(profile === "u4" ? FOUR[id] : undefined) });
-
-/** The tools that a key opens, by the code of the key: the shortcut is written once, in TOOLS. */
-export const TOOL_KEYS = new Map<string, ToolId>(
-  (Object.keys(TOOLS) as ToolId[]).flatMap((id) => {
-    const letter = /^Alt\+([A-Z])$/.exec(TOOLS[id]!.shortcut ?? "")?.[1];
-    return letter && id !== "graph" ? [[`Key${letter}`, id] as const] : [];
-  }),
-);
+/** A tool as this profile sees it, with the shortcut that it has now (the teacher can change it: see keys.ts). */
+export const toolInfo = (id: ToolId, profile: ProfileId): ToolInfo => {
+  const own = loadSetting("shortcuts")[id === "graph" ? id : `tool:${id}`];
+  return { ...TOOLS[id]!, ...(profile === "u4" ? FOUR[id] : undefined), ...(own === undefined ? {} : { shortcut: own || undefined }) };
+};
 
 /** All the tools by subject. The graph has its own button. */
 export const TOOL_GROUPS: { title: string; tools: ToolId[] }[] = [
