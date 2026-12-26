@@ -18,6 +18,7 @@ import reals from "./infi/reals";
 import infiSequences from "./infi/sequences";
 import series from "./infi/series";
 import linalg from "./linalg";
+import mechanics from "./mechanics";
 import odeFirst from "./ode/first";
 import odeLaplace from "./ode/laplace";
 import odeSecond from "./ode/second";
@@ -50,4 +51,5 @@ export const BUILTIN: readonly LibraryItem[] = [
   probSpace, probDiscrete, probContinuous, probMoments, probJoint, probMarkov,
   statSampling, statEstimation, statTesting, statRegression,
   u4,
+  mechanics,
 ].flat();

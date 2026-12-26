@@ -12,6 +12,7 @@ export interface Topic {
 const ONLY_581 = "581/582";
 const ONLY_571 = "571";
 const EXTRA = "הרחבה";
+const UNI = "אוניברסיטה";
 const INFI = "אינפי";
 
 /** Every topic in the app. Profiles are ordered selections of these, so content can be shared between them. */
@@ -169,6 +170,21 @@ export const TOPICS: Record<TopicId, Topic> = {
   "s4.regression": { title: "מתאם וקו רגרסיה" },
   "s4.testing": { title: "בדיקת השערות" },
   "s4.instead": { title: "חדו״א וגאומטריה, 4 יחידות", within: "u4" },
+  // physics: mechanics
+  "me.vectors": { title: "וקטורים ויחידות" },
+  "me.kinematics": { title: "תנועה בקו ישר" },
+  "me.graphs": { title: "גרפים של תנועה" },
+  "me.projectile": { title: "זריקה במישור" },
+  "me.newton": { title: "חוקי ניוטון" },
+  "me.friction": { title: "חיכוך ומישור משופע" },
+  "me.circular": { title: "תנועה מעגלית" },
+  "me.energy": { title: "עבודה, אנרגיה והספק" },
+  "me.momentum": { title: "תנע, מתקף והתנגשויות" },
+  "me.oscillation": { title: "תנועה הרמונית" },
+  "me.gravitation": { title: "כבידה ולוויינים" },
+  "me.gas": { title: "גז אידאלי" },
+  "me.system": { title: "מערכת גופים, גרר ומערכות מאיצות", tag: UNI },
+  "me.rotation": { title: "גוף קשיח וסיבוב", tag: UNI },
   "stat.anova": { title: "ניתוח שונות", tag: EXTRA },
 };
 

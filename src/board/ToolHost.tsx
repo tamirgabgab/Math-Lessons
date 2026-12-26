@@ -56,6 +56,7 @@ import { RowReducePanel } from "../linalg/ui/RowReducePanel";
 import { SpacePanel } from "../linalg/ui/SpacePanel";
 import { SimsPanel } from "../sim/SimsPanel";
 import { PanelNote } from "../ui/ToolPanel";
+import { MechanicsPanel } from "../mechanics/MechanicsPanel";
 import type { BoardActions, ToolProps } from "./boardActions";
 
 /** Tools that open beside the board. */
@@ -115,6 +116,7 @@ const PANELS: Partial<Record<ToolId, ComponentType<ToolProps>>> = {
   systems: SystemsPanel,
   double: DoublePanel,
   fields: FieldsPanel,
+  mechanics: MechanicsPanel,
 };
 
 export const hasPanel = (id: ToolId) => id in PANELS;

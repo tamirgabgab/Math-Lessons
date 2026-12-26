@@ -17,7 +17,7 @@ describe("built-in content", () => {
   });
 
   it("every topic of the finished profiles has content", () => {
-    for (const t of [PROFILES.u5, PROFILES.u4, PROFILES.calc1, PROFILES.calc2, PROFILES.ode, PROFILES.prob].flatMap((p) => p.tabs.flatMap((x) => x.topics))) {
+    for (const t of [PROFILES.u5, PROFILES.u4, PROFILES.calc1, PROFILES.calc2, PROFILES.ode, PROFILES.prob, PROFILES.mech].flatMap((p) => p.tabs.flatMap((x) => x.topics))) {
       expect(BUILTIN.filter((i) => i.topic === t).length, t).toBeGreaterThan(2);
     }
   });

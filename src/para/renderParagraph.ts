@@ -38,7 +38,20 @@ export function paragraphHtml(blocks: readonly Block[], { fontSize, color }: Pic
     const text = escape(x.v).replace(/\n/g, "<br/>");
     return x.bold ? `<b>${text}</b>` : text;
   };
-  const line = (inlines: Inline[]) => inlines.map(inline).join("");
+  /** A bracket or a prefix such as ו- stays on the line of the formula after it, and a comma or a full stop on the line of the one before. */
+  const line = (inlines: Inline[]) => {
+    const parts = inlines.map((x) => ({ ...x }));
+    return parts
+      .map((x, i) => {
+        if (x.t !== "math") return inline(x);
+        const [before, after] = [parts[i - 1], parts[i + 1]];
+        const tail = after?.t === "text" && !after.bold ? (/^[.,:;)?!%]+/.exec(after.v)?.[0] ?? "") : "";
+        if (after?.t === "text" && tail) after.v = after.v.slice(tail.length);
+        const head = before?.t === "text" && !before.bold ? (/[^\s]*[(\-־]$/.exec(before.v)?.[0] ?? "") : "";
+        return head || tail ? { head, html: `<span style="white-space:nowrap">${escape(head)}${math(x.latex, true)}${escape(tail)}</span>` } : math(x.latex, true);
+      })
+      .reduce<string>((out, x) => (typeof x === "string" ? out + x : out.slice(0, out.length - escape(x.head).length) + x.html), "");
+  };
   return blocks
     .map((b) => {
       if (b.t === "display") return `<div class="d">${math(b.latex, false)}</div>`;

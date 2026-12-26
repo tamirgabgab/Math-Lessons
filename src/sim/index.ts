@@ -28,6 +28,7 @@ import { spring } from "./spring";
 import { sumSim } from "./sum";
 import { ltr, text } from "./svg";
 import { lagrangeSim, levelSim } from "./surfaces";
+import { collisionSim, motion, pendulum, projectileSim } from "./mechanics";
 import { sweep } from "./sweep";
 import { taylorSim } from "./taylorSim";
 import { trials } from "./trials";
@@ -50,6 +51,7 @@ export const SIMS = {
   projection, det: detSim, "linear-map": linearMap, eigen: eigenSim,
   level: levelSim, lagrange: lagrangeSim, sweep, work: workSim, flow: flowSim,
   slope, spring, phase,
+  motion, projectile: projectileSim, pendulum, collision: collisionSim,
 } as unknown as Record<SimId, Sim<SimState>>;
 export const SIM_LIST = Object.values(SIMS);
 
@@ -61,6 +63,7 @@ export const SIM_GROUPS: { title: string; sims: SimId[] }[] = [
   { title: "שני משתנים", sims: ["level", "lagrange", "sweep"] },
   { title: "שדות וקטוריים", sims: ["work", "flow"] },
   { title: "משוואות דיפרנציאליות", sims: ["slope", "spring", "phase"] },
+  { title: "מכניקה", sims: ["motion", "projectile", "pendulum", "collision"] },
   { title: "הסתברות", sims: ["trials", "bayes", "poisson", "normal", "sum", "bounds", "clt", "markov", "walk"] },
   { title: "סטטיסטיקה", sims: ["coverage", "power"] },
   { title: "וקטורים ולינארית", sims: ["projection", "det", "linear-map", "eigen"] },
@@ -132,6 +135,22 @@ export const CARD_SIMS: Record<string, { sim: SimId; state?: SimState }> = {
   "inf.tests/integral": { sim: "integral-test" },
   "inf.series/harmonic": { sim: "integral-test" },
   "inf.series/p-series": { sim: "integral-test", state: { latex: "f(x)=\\frac{1}{x^2}", side: "below" } },
+  "me.kinematics/position": { sim: "motion" },
+  "me.kinematics/throw-up": { sim: "motion", state: { x0: 0, v0: 20, a: -10, end: 4 } },
+  "me.graphs/slope": { sim: "motion" },
+  "me.graphs/shape": { sim: "motion", state: { x0: 0, v0: 8, a: -4, end: 5 } },
+  "me.projectile/steps": { sim: "projectile" },
+  "me.projectile/path": { sim: "projectile", state: { h: 15, angle: 40 } },
+  "me.projectile/range": { sim: "projectile", state: { h: 0, angle: 30, twin: true } },
+  "me.projectile/horizontal": { sim: "projectile", state: { h: 20, v0: 15, angle: 0 } },
+  "me.momentum/conservation": { sim: "collision" },
+  "me.momentum/plastic": { sim: "collision", state: { e: 0 } },
+  "me.momentum/elastic-rest": { sim: "collision", state: { m1: 1, m2: 6 } },
+  "me.momentum/equal": { sim: "collision" },
+  "me.oscillation/pendulum": { sim: "pendulum", state: { deg: 8 } },
+  "me.oscillation/amplitude": { sim: "pendulum", state: { deg: 80 } },
+  "me.oscillation/spring": { sim: "spring", state: { b: 0, k: 1, F: 0, w: 1, y0: 1.5, v0: 0 } },
+  "me.energy/conservation": { sim: "pendulum", state: { deg: 60 } },
   "trig.identities/pythagorean": { sim: "unit-wave", state: { fn: "both" } },
   "trig.equations/sin": { sim: "unit-wave", state: { fn: "sin", deg: 30 } },
   "trig.equations/cos": { sim: "unit-wave", state: { fn: "cos", deg: 60 } },

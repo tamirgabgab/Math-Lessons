@@ -37,6 +37,7 @@ export const TOOLS: Partial<Record<ToolId, ToolInfo>> = {
   hypothesis: { title: "בדיקת השערות", description: "Z, ‏t וחי-בריבוע: אזור דחייה, p-value ומסקנה", icon: "bars" },
   data: { title: "ניתוח נתונים", description: "מדדים והיסטוגרמה, רגרסיה וניתוח שונות", icon: "table" },
   stats4: { title: "סטטיסטיקה לבגרות", description: "ממוצע וסטיית תקן, התפלגות נורמלית לפי הטבלה, קו רגרסיה ובדיקת השערות, בצעדים", icon: "bars" },
+  mechanics: { title: "מכניקה בצעדים", description: "קינמטיקה, זריקה, כוחות, מעגל, אנרגיה, התנגשויות, תנודות ולוויינים: פתרון עם תרשים כוחות והדמיה", icon: "function" },
   sims: { title: "הדמיות", description: "הדמיות לחדו״א, הסתברות, סטטיסטיקה, וקטורים ולינארית", icon: "play", shortcut: "Alt+L" },
   dynamic: { title: "גאומטריה דינמית", description: "סרטוט שגוררים את נקודותיו, מוכן או בבנייה חופשית", icon: "shapes" },
   graphs: { title: "פונקציות וגרפים מוכנים", description: "כמה פונקציות יחד ב-Desmos, עם מחוונים", icon: "graph" },
@@ -97,6 +98,7 @@ export const TOOL_GROUPS: { title: string; tools: ToolId[] }[] = [
   { title: "הסתברות", tools: ["chance", "prob", "distribution", "counting", "transform", "joint", "clt", "markov"] },
   { title: "סטטיסטיקה", tools: ["data", "interval", "hypothesis", "stats4"] },
   { title: "גאומטריה וטריגונומטריה", tools: ["geometry", "proofs", "proof", "analytic", "triangle", "plane", "trig", "unit-circle"] },
+  { title: "פיזיקה", tools: ["mechanics"] },
   { title: "אלגברה לינארית", tools: ["rowreduce", "matrix", "space", "linmap", "eigen", "gramschmidt"] },
   { title: "מרחב, וקטורים ומרוכבים", tools: ["spatial", "solids", "complex", "gauss"] },
 ];

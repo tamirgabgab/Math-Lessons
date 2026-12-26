@@ -1,7 +1,7 @@
 import type { TopicId } from "../library/types";
 import { U4_CARDS } from "./u4";
 
-export type ProfileId = "u5" | "u4" | "al" | "calc1" | "calc2" | "ode" | "prob";
+export type ProfileId = "u5" | "u4" | "al" | "calc1" | "calc2" | "ode" | "prob" | "mech";
 
 export type ToolId =
   | "prob" | "related" | "geometry" | "proof" | "solids" | "unit-circle" | "triangle"
@@ -16,7 +16,8 @@ export type ToolId =
   | "surface" | "double" | "fields"
   | "ode" | "laplace" | "systems"
   | "study" | "parameter" | "tangent" | "chance" | "plane"
-  | "proofs" | "fprime" | "revolve";
+  | "proofs" | "fprime" | "revolve"
+  | "mechanics";
 
 export interface TabDef {
   id: string;
@@ -186,6 +187,27 @@ export const PROFILES: Record<ProfileId, Profile> = {
       { id: "estimation", title: "אמידה ורווח סמך", filters: ["stat"], topics: ["stat.estimation", "stat.intervals"], tools: ["interval", "sims"] },
       { id: "testing", title: "בדיקת השערות", filters: ["stat"], topics: ["stat.testing", "stat.tests"], tools: ["hypothesis", "sims"] },
       { id: "regression", title: "רגרסיה וניתוח שונות", filters: ["stat"], topics: ["stat.regression", "stat.anova"], tools: ["data"] },
+    ],
+  },
+  mech: {
+    id: "mech",
+    title: "פיזיקה: מכניקה",
+    short: "מכניקה",
+    filters: [
+      { id: "bagrut", title: "בגרות", hint: "שאלון המכניקה של הבגרות" },
+      { id: "uni", title: "פיזיקה 1", hint: "הקורס הראשון באוניברסיטה: גם גוף קשיח, גרר ומערכות מאיצות" },
+    ],
+    tabs: [
+      { id: "kinematics", title: "קינמטיקה", filters: ["bagrut", "uni"], topics: ["me.vectors", "me.kinematics", "me.graphs"], tools: ["mechanics", "sims", "graphs"] },
+      { id: "throw", title: "זריקה", filters: ["bagrut", "uni"], topics: ["me.projectile"], tools: ["mechanics", "sims"] },
+      { id: "forces", title: "כוחות", filters: ["bagrut", "uni"], topics: ["me.newton", "me.friction"], tools: ["mechanics"] },
+      { id: "circular", title: "תנועה מעגלית", filters: ["bagrut", "uni"], topics: ["me.circular"], tools: ["mechanics"] },
+      { id: "energy", title: "אנרגיה", filters: ["bagrut", "uni"], topics: ["me.energy"], tools: ["mechanics", "sims"] },
+      { id: "momentum", title: "תנע", filters: ["bagrut", "uni"], topics: ["me.momentum"], tools: ["mechanics", "sims"] },
+      { id: "oscillation", title: "תנודות", filters: ["bagrut", "uni"], topics: ["me.oscillation"], tools: ["mechanics", "sims", "graphs"] },
+      { id: "gravity", title: "כבידה", filters: ["bagrut", "uni"], topics: ["me.gravitation"], tools: ["mechanics"] },
+      { id: "gas", title: "גז אידאלי", filters: ["bagrut"], topics: ["me.gas"], tools: [] },
+      { id: "rigid", title: "גוף קשיח ומערכות", filters: ["uni"], topics: ["me.system", "me.rotation"], tools: ["mechanics", "ode"] },
     ],
   },
 };
