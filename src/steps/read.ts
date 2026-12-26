@@ -1,3 +1,4 @@
+import { looksPiecewise, readPiecewise } from "../piecewise/read";
 import { definitionParts, integralParts, latexToGgb, LatexConvertError } from "../solve/latexToGgb";
 import { hasVariable } from "../analysis/poly";
 import { parseExpr, type Expr } from "../investigate/expr";
@@ -207,6 +208,14 @@ function isTrig(latex: string): boolean {
 
 /** The tool that solves an equation of the board in steps. null when none of them reads it. */
 export function solverFor(latex: string): ToolId | null {
+  if (looksPiecewise(latex)) {
+    try {
+      readPiecewise(latex);
+      return "piecewise";
+    } catch {
+      return null;
+    }
+  }
   if (looksLikeSystem(latex)) return "systems";
   // y(t), and not y(x)
   if (looksLikeOde(latex)) return /(?<![a-zA-Z\\])t(?![a-zA-Z])/.test(latex) && !/(?<![a-zA-Z\\])x(?![a-zA-Z])/.test(latex) ? "laplace" : "ode";

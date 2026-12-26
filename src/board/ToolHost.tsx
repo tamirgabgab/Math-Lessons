@@ -8,6 +8,7 @@ import { SpatialPanel } from "../spatial/ui/SpatialPanel";
 import { ParameterPanel } from "../parameter/ui/ParameterPanel";
 import { TangentPanel } from "../tangent/ui/TangentPanel";
 import { GrowthPanel } from "../growth/ui/GrowthPanel";
+import { PiecewisePanel } from "../piecewise/ui/PiecewisePanel";
 import { PrimePanel } from "../fprime/ui/PrimePanel";
 import { RevolvePanel } from "../revolve/ui/RevolvePanel";
 import { ChancePanel } from "../chance/ui/ChancePanel";
@@ -74,6 +75,7 @@ const PANELS: Partial<Record<ToolId, ComponentType<ToolProps>>> = {
   study: StudyPanel,
   parameter: ParameterPanel,
   tangent: TangentPanel,
+  piecewise: PiecewisePanel,
   fprime: PrimePanel,
   revolve: RevolvePanel,
   chance: ChancePanel,

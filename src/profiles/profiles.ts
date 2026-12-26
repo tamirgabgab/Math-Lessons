@@ -17,7 +17,7 @@ export type ToolId =
   | "curves" | "implicit"
   | "ode" | "laplace" | "systems" | "fourier" | "numeric"
   | "study" | "parameter" | "tangent" | "chance" | "plane"
-  | "proofs" | "fprime" | "revolve"
+  | "proofs" | "fprime" | "revolve" | "piecewise"
   | "mechanics" | "electric" | "circuits";
 
 export interface TabDef {
@@ -59,7 +59,7 @@ export const PROFILES: Record<ProfileId, Profile> = {
       { id: "probability", title: "הסתברות", filters: ["first"], topics: ["prob.basics", "prob.conditional", "prob.binomial", "prob.normal"], tools: ["chance", "sims", "prob"] },
       { id: "geometry", title: "גאומטריה", filters: ["first"], topics: ["geo.triangles", "geo.quads", "geo.similarity", "geo.circle"], tools: ["proofs", "dynamic", "geometry", "proof"] },
       { id: "trig", title: "טריגונומטריה", filters: ["first"], topics: ["trig.identities", "trig.equations", "trig.plane"], tools: ["trig", "plane", "sims", "unit-circle", "triangle"] },
-      { id: "calculus", title: "חדו״א", filters: ["first"], topics: ["calc.derivative", "calc.investigation", "calc.related", "calc.optimization", "calc.integral", "calc.volume"], tools: ["study", "fprime", "tangent", "revolve", "steps", "sims", "optimum", "related", "graphs"] },
+      { id: "calculus", title: "חדו״א", filters: ["first"], topics: ["calc.derivative", "calc.investigation", "calc.related", "calc.optimization", "calc.integral", "calc.volume"], tools: ["study", "piecewise", "fprime", "tangent", "revolve", "steps", "sims", "optimum", "related", "graphs"] },
       { id: "powers", title: "חזקות, לוג וגדילה", filters: ["second"], topics: ["exp.powers", "exp.logs", "exp.growth"], tools: ["steps", "growth"] },
       { id: "explog", title: "חדו״א מעריכית ולוג", filters: ["second"], topics: ["explog.derivative", "explog.integral"], tools: ["study", "fprime", "tangent", "revolve", "related"] },
       { id: "analytic", title: "אנליטית", filters: ["second"], topics: ["ana.line", "ana.circle", "ana.parabola", "ana.ellipse", "ana.locus"], tools: ["analytic", "graphs", "graph"] },
@@ -124,8 +124,8 @@ export const PROFILES: Record<ProfileId, Profile> = {
       { id: "reals", title: "ממשיים ופונקציות", filters: ["calc", "infi"], topics: ["inf.functions", "inf.sup"], tools: ["sims", "graphs", "graph"] },
       { id: "sequences", title: "סדרות", filters: ["calc", "infi"], topics: ["inf.sequences", "inf.cauchy"], tools: ["sims", "series", "epsilon"] },
       { id: "series", title: "טורים", filters: ["calc", "infi"], topics: ["inf.series", "inf.tests"], tools: ["sims", "series"] },
-      { id: "limits", title: "גבולות ורציפות", filters: ["calc", "infi"], topics: ["inf.limits", "inf.continuity", "inf.uniform"], tools: ["steps", "sims", "epsilon", "study"] },
-      { id: "derivative", title: "נגזרות וערך ממוצע", filters: ["calc", "infi"], topics: ["inf.derivative", "inf.mvt", "inf.lhopital", "calc.derivative", "explog.derivative"], tools: ["steps", "implicit", "curves", "sims", "study", "numeric", "related"] },
+      { id: "limits", title: "גבולות ורציפות", filters: ["calc", "infi"], topics: ["inf.limits", "inf.continuity", "inf.uniform"], tools: ["steps", "piecewise", "sims", "epsilon", "study"] },
+      { id: "derivative", title: "נגזרות וערך ממוצע", filters: ["calc", "infi"], topics: ["inf.derivative", "inf.mvt", "inf.lhopital", "calc.derivative", "explog.derivative"], tools: ["steps", "piecewise", "implicit", "curves", "sims", "study", "numeric", "related"] },
       { id: "investigation", title: "טיילור וחקירה", filters: ["calc", "infi"], topics: ["inf.taylor", "calc.investigation", "calc.related", "calc.optimization"], tools: ["study", "sims", "taylor", "related", "optimum"] },
       { id: "integral", title: "אינטגרלים", filters: ["calc", "infi"], topics: ["inf.integration", "inf.riemann", "inf.applications", "inf.improper", "calc.integral", "explog.integral", "calc.volume"], tools: ["sims", "integral", "riemann", "curves", "numeric"] },
       { id: "proofs", title: "תבניות הוכחה", filters: ["infi"], topics: ["inf.proofs", "seq.induction"], tools: ["induction", "proof"] },

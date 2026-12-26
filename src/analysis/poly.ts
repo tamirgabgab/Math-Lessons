@@ -104,7 +104,10 @@ export function constant(c: number): Expr {
   // 1/ln²3, from ∫ x·3^x
   const log = inverse ? null : closedForm(1 / Math.sqrt(c));
   if (log?.startsWith("ln(")) return bin("/", num(1), bin("^", parseExpr(log), num(2)));
-  return inverse ? bin("/", num(1), parseExpr(inverse)) : num(c);
+  if (!inverse) return num(c);
+  // 4/π, and not one over π/4
+  const under = parseExpr(inverse);
+  return under.t === "bin" && under.op === "/" ? bin("/", under.b, under.a) : bin("/", num(1), under);
 }
 
 export const hasVariable = (e: Expr): boolean => e.t === "var" || (e.t === "neg" ? hasVariable(e.a) : e.t === "bin" ? hasVariable(e.a) || hasVariable(e.b) : e.t === "call" && e.args.some(hasVariable));
