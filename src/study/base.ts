@@ -4,7 +4,8 @@ import { simplify } from "../analysis/simplify";
 import { bin, derive, evaluate, num, parseExpr, substitute, type Expr } from "../investigate/expr";
 import { findRoots, samplePoints } from "../investigate/numeric";
 import { latexToGgb } from "../solve/latexToGgb";
-import { at, isLong, Notes, NoWay, tex } from "../steps/common";
+import { isArc } from "../steps/arcs";
+import { at, isLong, Notes, NoWay, parts, tex } from "../steps/common";
 import { ALL, conditions, domainStep, edges, solveIt } from "../steps/equation";
 import { written } from "../steps/radical";
 import { sortRoots, type Root } from "../steps/sets";
@@ -90,7 +91,8 @@ export function zerosOf(e: Expr, fun: Fun, notes: Notes, right: Expr = num(0)): 
     } else if (roots.length) notes.aside("הפתרונות בתחום", `${v}=${roots.map((r) => tex(r.expr)).join(",\\ ")}`);
     else notes.tell("אין פתרון בתחום.");
   } else {
-    const found = solveIt(e, right, v, notes);
+    // x − 2arctan x = 0 has no algebra
+    const found = parts(e, isArc).length ? notes.attempt(() => { try { return solveIt(e, right, v, notes); } catch { return null; } }) ?? unsolved() : solveIt(e, right, v, notes);
     if (found === ALL) throw new NoWay("הביטוי מתאפס בכל מקום");
     roots = sortRoots(found.filter((r) => inRange(r.value)));
   }
@@ -98,6 +100,11 @@ export function zerosOf(e: Expr, fun: Fun, notes: Notes, right: Expr = num(0)): 
   const seen = numeric();
   return { roots: real, complete: seen.every((s) => real.some((r) => Math.abs(r.value - s.value) < 1e-4 * (1 + Math.abs(s.value)))) };
 
+  function unsolved(): Root[] {
+    const found = numeric();
+    notes.aside("אין דרך אלגברית פשוטה. הפתרונות נמצאו בחישוב מספרי", found.length ? found.map((r) => `${v}${r.approx ? "\\approx " : "="}${tex(r.expr)}`).join(",\\ ") : `${v}\\in\\varnothing`);
+    return found;
+  }
   function numeric(): Root[] {
     const d = derive(D, v);
     const [lo, hi] = range ? [range.lo.value, range.hi.value] : [-Infinity, Infinity];

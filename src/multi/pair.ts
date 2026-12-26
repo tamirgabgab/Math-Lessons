@@ -1,7 +1,8 @@
 import { build, factorsOf } from "../analysis/factors";
 import { constant, fromPoly, hasVariable, scaled, termsOf, toPoly, total, degree } from "../analysis/poly";
 import { derive, evaluate, isConstant, num, substitute, variable, bin, type Expr } from "../investigate/expr";
-import { close, Notes, NoWay, whole } from "../steps/common";
+import { close, isLong, Notes, NoWay, whole } from "../steps/common";
+import { written } from "../steps/radical";
 import { ALL, solveIt } from "../steps/equation";
 import type { Root } from "../steps/sets";
 import { factorsIn, flat, isNothing, positive, primitivePart, tex } from "./common";
@@ -18,7 +19,14 @@ export interface Pairs {
 }
 type V = "x" | "y";
 const other = (v: V): V => (v === "x" ? "y" : "x");
-const root = (value: number, approx = false): Root => (approx ? { expr: num(Number(value.toFixed(4))), value, approx } : { expr: constant(value), value });
+const root = (value: number, approx = false): Root => (approx ? { expr: num(Number(value.toFixed(4))), value, approx } : { expr: exactRoot(value), value });
+/** (17 + √33)/8, where `constant` only has a decimal. */
+function exactRoot(v: number): Expr {
+  const c = constant(v);
+  if (!isLong(tex(c))) return c;
+  const w = written(v);
+  return w.exact ? w.expr : c;
+}
 const zero = (e: Expr) => `${tex(e)}=0`;
 export const pointTex = (p: Point) => `\\left(${tex(p.x.expr)},\\,${tex(p.y.expr)}\\right)`;
 const only = (e: Expr): V | null => (isConstant(e, "x") ? (isConstant(e, "y") ? null : "y") : isConstant(e, "y") ? "x" : null);

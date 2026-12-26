@@ -5,6 +5,9 @@ import { bounds } from "./bounds";
 import { cltSim } from "./cltSim";
 import { complexPower, complexProduct } from "./complexSims";
 import { cobweb } from "./cobweb";
+import { composeSim } from "./compose";
+import { objective } from "./objective";
+import { pathsSim } from "./paths";
 import { coverage } from "./coverage";
 import { ftc } from "./ftc";
 import { inscribed } from "./inscribed";
@@ -64,7 +67,7 @@ import { flowSim, workSim } from "./vectorField";
 export const SIMS = {
   geo, inscribed, "unit-wave": unitWave,
   secant, limit: limitSim, "mean-value": meanValue, optimum: optimumSim, taylor: taylorSim, riemann: riemannSim, solid,
-  ivt, uniform, inverse, ftc,
+  ivt, uniform, inverse, compose: composeSim, objective, paths: pathsSim, ftc,
   sequence, cobweb, "integral-test": integralTest,
   trials, bayes: bayesSim, normal: normalSim, clt: cltSim,
   bounds, poisson: poissonLimit, sum: sumSim,
@@ -86,12 +89,12 @@ export const SIM_LIST = Object.values(SIMS);
 
 /** How the panel is divided. Dynamic geometry has a tool of its own. */
 export const SIM_GROUPS: { title: string; sims: SimId[] }[] = [
-  { title: "פונקציות וגרפים", sims: ["transform", "tracer"] },
+  { title: "פונקציות וגרפים", sims: ["transform", "compose", "tracer", "objective"] },
   { title: "גבולות, רציפות ונגזרות", sims: ["limit", "ivt", "uniform", "inverse", "secant", "slope-graph", "mean-value", "taylor", "roots", "optimum", "rates", "parameters"] },
   { title: "אינטגרלים", sims: ["riemann", "area-rules", "ftc", "solid"] },
   { title: "סדרות וטורים", sims: ["stairs", "series-area", "sequence", "cobweb", "integral-test", "fourier"] },
   { title: "מספרים מרוכבים", sims: ["complex-product", "complex-power"] },
-  { title: "שני משתנים", sims: ["level", "lagrange", "sweep", "triple"] },
+  { title: "שני משתנים", sims: ["level", "paths", "lagrange", "sweep", "triple"] },
   { title: "שדות וקטוריים", sims: ["work", "flow"] },
   { title: "משוואות דיפרנציאליות", sims: ["slope", "spring", "phase"] },
   { title: "מכניקה", sims: ["motion", "projectile", "pendulum", "collision"] },
@@ -185,6 +188,7 @@ export const CARD_SIMS: Record<string, { sim: SimId; state?: SimState }> = {
   "inf.uniform/disprove": { sim: "uniform", state: { latex: "f(x)=x^2", left: 0, right: 5, ray: true, eps: 2, delta: 0.6, x: 0.8 } },
   "inf.uniform/unbounded-derivative": { sim: "uniform" },
   "inf.functions/inverse": { sim: "inverse" },
+  "inf.functions/composition": { sim: "compose" },
   "inf.functions/injective": { sim: "inverse", state: { latex: "f(x)=x^2", a: 0, b: 2, x: 1, left: -1, right: 4 } },
   "inf.functions/arcs": { sim: "inverse", state: { latex: "f(x)=\\sin x", a: -1.5708, b: 1.5708, x: 0.6, left: -2, right: 2 } },
   "inf.continuity/inverse": { sim: "inverse" },
@@ -282,6 +286,9 @@ export const CARD_SIMS: Record<string, { sim: SimId; state?: SimState }> = {
   "stat.testing/tradeoff": { sim: "power" },
   "stat.testing/power-steps": { sim: "power" },
   "mv.functions/level": { sim: "level" },
+  "mv.functions/no-limit": { sim: "paths" },
+  "mv.functions/lines": { sim: "paths", state: { f: "\\frac{x^2y}{x^4+y^2}", shape: "up", k: 1 } },
+  "mv.functions/has-limit": { sim: "paths", state: { f: "\\frac{x^2y}{x^2+y^2}" } },
   "mv.gradient/gradient": { sim: "level" },
   "mv.gradient/directional": { sim: "level", state: { f: "x^2+4y^2", x: 2, y: 0.5 } },
   "mv.gradient/directional-angle": { sim: "level" },

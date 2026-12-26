@@ -1,6 +1,7 @@
 import { constant, fromPoly, toPoly, trim, type Poly } from "../analysis/poly";
 import type { Expr } from "../investigate/expr";
 import { close, degreeOf, gcd, Notes, tex, whole, type Solved } from "../steps/common";
+import { exactSteps, wantsExact } from "../steps/exact";
 import { solveExercise, type Exercise } from "../steps/read";
 import { written } from "../steps/radical";
 import { lengthOf, sameWay, working, type Way } from "./common";
@@ -14,7 +15,16 @@ const paren = (v: number) => (v < 0 ? r`\left(${T(v)}\right)` : T(v));
 export function exerciseWays(e: Exercise, main: Solved): Way[] {
   if (e.kind === "equation") return quadraticWays(e.L, e.R, e.v, main);
   if (e.kind === "limit") return working([() => limitWay(e, main)]);
+  if (e.kind === "simplify" && wantsExact(e.f)) return working([() => halfAngle(e, main)]);
   return [];
+}
+
+/** sin 15° by the half of 30°, where the first way used 45° − 30°. */
+function halfAngle(e: Exercise & { kind: "simplify" }, main: Solved): Way | null {
+  if (e.f.t !== "call") return null;
+  const other = exactSteps(e.f, { degrees: e.degrees, half: true });
+  if (sameWay(other.steps, main.steps)) return null;
+  return { title: "חצי זווית", steps: other.steps, verified: other.verified && other.answer === main.answer, compare: "שתי הדרכים באותו אורך בערך. בסכום ובהפרש אין שורש בתוך שורש, ולכן קל יותר להגיע לתשובה הפשוטה. נוסחת חצי הזווית עובדת גם לזוויות שהן לא סכום של זוויות מהטבלה, כמו $22.5^{\\circ}$." };
 }
 
 /** ax² + bx + c = 0 by factoring, by completing the square and by the formula: the two that weren't used. */

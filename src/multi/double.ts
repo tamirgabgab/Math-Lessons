@@ -13,6 +13,7 @@ import { line, text, type Skeleton } from "../probability/shapes";
 import { path } from "../stats/chart";
 import { between, checkRegion, innerOf, partialIntegral, primitive, sideAt, swap, type Region, type Side, type Zone } from "../stats/region";
 import { fraction, isLong, Notes, rounded } from "../steps/common";
+import { written } from "../steps/radical";
 import { exactly, tex, tidy } from "./common";
 
 /** Double integrals as they are written on a board: the region, the bounds, the inner integral, the outer one. */
@@ -29,20 +30,22 @@ export interface DoubleResult {
   outer: string;
 }
 const sideTex = (s: Side) => (typeof s === "number" ? (s < 0 ? "-\\infty" : "\\infty") : tex(s));
-const endTex = (v: number) => (Number.isFinite(v) ? rounded(tex(constant(v))) : sideTex(v));
+const endTex = (v: number) => (Number.isFinite(v) ? rounded(tex(endOf(v))) : sideTex(v));
+/** (√33 − 1)/4 and not √33/4 − 1/4. */
+const endOf = (v: number) => { const c = constant(v); const w = (c.t === "bin" || c.t === "neg") && /[+-]/.test(tex(c).slice(1)) ? written(v) : null; return w?.exact ? w.expr : c; };
 const inBrackets = (e: Expr) => (e.t === "bin" && (e.op === "+" || e.op === "-") ? `\\left(${tex(e)}\\right)` : e.t === "num" && e.v === 1 ? "" : tex(e));
 const d = (v: string) => `\\,d${v === "θ" ? "\\theta" : v}`;
 const letter = (v: string) => (v === "θ" ? "\\theta" : v);
 
 /** The bounds of a region, zone by zone. */
-interface Plan {
+export interface Plan {
   outer: string;
   inner: string;
   zones: Zone[];
 }
 const planOf = (R: Region): Plan => ({ outer: R.outer, inner: innerOf(R.outer), zones: [{ from: R.a, to: R.b, parts: [{ low: R.low, high: R.high }] }] });
 /** \int_0^1\int_x^1 f dy dx + … */
-const iterated = (f: Expr | null, { outer, inner, zones }: Plan) =>
+export const iterated = (f: Expr | null, { outer, inner, zones }: Plan) =>
   zones.flatMap((z) => z.parts.map((p) => `\\int_{${endTex(z.from)}}^{${endTex(z.to)}}\\int_{${sideTex(p.low)}}^{${sideTex(p.high)}} ${f ? inBrackets(f) : "f(x,y)"}${d(inner)}${d(outer)}`)).join("+");
 const describe = ({ outer, inner, zones }: Plan) =>
   zones.flatMap((z) => z.parts.map((p) => `${endTex(z.from)}\\le ${letter(outer)}\\le ${endTex(z.to)},\\quad ${sideTex(p.low)}\\le ${letter(inner)}${p.high === Infinity ? "<" : "\\le "}${sideTex(p.high)}`).map((s) => s.replace("\\le \\infty", "<\\infty")));

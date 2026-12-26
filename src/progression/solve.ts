@@ -5,6 +5,7 @@ import { close, degreeOf, list, Notes, NoWay, polyGcd, tex, whole, type Solved }
 import { ALL, solvePoly } from "../steps/equation";
 import { degreeIn, plus, ring, stretch, termsOfRing, times, toRing, type Ring } from "../steps/ring";
 import { solveSystem } from "../steps/system";
+import { fitsBound, fromWhich, hasPlace, splitBounds } from "./from";
 import { A1, base, eq, exact, inFormulas, namesOf, paren, readAsks, readGivens, show, STEP, valueOf, W, writeQ, type Given, type Kind } from "./givens";
 
 const r = String.raw;
@@ -81,20 +82,25 @@ function direct(g: Given, name: string): number | null {
 
 /** From the data to a₁ and d or q, and then to whatever is asked. */
 export function solveProgression(kind: Kind, text: string, asked: string): Progression {
-  const givens = readGivens(text, kind);
-  const asks = readAsks(asked, kind);
+  const [data, more] = [splitBounds(text, kind), splitBounds(asked, kind)];
+  // S_n > 100 is a question wherever it was typed, and q > 0 is always something that is given
+  const bounds = [...data.bounds, ...more.bounds];
+  const [from_, limits] = [bounds.filter(hasPlace), bounds.filter((b) => !hasPlace(b))];
+  const givens = readGivens(data.rest, kind);
+  const asks = readAsks(more.rest, kind);
   const s = STEP[kind];
   const notes = new Notes();
   const plain = givens.filter((g) => !hasN(g));
   const withN = givens.filter(hasN);
   const wants = [...(givens.some((g) => direct(g, "a_{1}") !== null) ? [] : ["a_{1}"]), ...(givens.some((g) => direct(g, s) !== null) ? [] : [s]), ...(withN.length ? ["n"] : []), ...asks.map(show)];
-  const question = `בסדרה ${NAMES[kind]} נתון: ${givens.map((g) => `$${g.latex}$`).join(", ")}. ${wants.length ? `מצא את ${wants.map((x) => `$${x}$`).join(", ")}.` : ""}`;
+  const question = `בסדרה ${NAMES[kind]} נתון: ${[...givens, ...limits].map((g) => `$${g.latex}$`).join(", ")}. ${wants.length ? `מצא את ${wants.map((x) => `$${x}$`).join(", ")}.` : ""}${from_.map((b) => ` עבור אילו ערכים של $n$ מתקיים $${b.latex}$?`).join("")}`.replace(/ +/g, " ").trim();
+  if (from_.length && withN.length) throw new NoWay("הנתונים כבר קובעים את n, ולכן אי אפשר לשאול גם מאיזה n מתקיים אי־שוויון");
 
   notes.aside(kind === "arith" ? "הנוסחאות של סדרה חשבונית" : kind === "geo" ? "הנוסחאות של סדרה הנדסית" : r`סדרה הנדסית מתכנסת: $-1<q<1$`,
     kind === "arith" ? r`a_{n}=a_{1}+(n-1)d,\quad S_{n}=\frac{n\left(2a_{1}+(n-1)d\right)}{2}` : kind === "geo" ? r`a_{n}=a_{1}q^{n-1},\quad S_{n}=\frac{a_{1}\left(q^{n}-1\right)}{q-1}` : r`a_{n}=a_{1}q^{n-1},\quad S=\frac{a_{1}}{1-q}`);
 
   let cases: Case[];
-  if (!withN.length && plain.length === 1 && kind === "arith") {
+  if (!withN.length && !bounds.length && plain.length === 1 && kind === "arith") {
     const only = proportional(plain[0], asks, notes);
     if (only) return { steps: notes.steps, answer: only.answer, verified: only.verified, question, found: [] };
   }
@@ -109,8 +115,13 @@ export function solveProgression(kind: Kind, text: string, asked: string): Progr
     if (out.length) notes.tell(`${out.map((c) => `$q${eq(c.step)}$`).join(", ")} ${out.length > 1 ? "נפסלים" : "נפסל"}: בסדרה מתכנסת $-1<q<1$.`);
     cases = cases.filter((c) => !out.includes(c));
   }
+  if (limits.length) {
+    const out = cases.filter((c) => !limits.every((b) => fitsBound(b, kind, c.a1, c.step)));
+    if (out.length) notes.tell(`נתון ש-${limits.map((b) => `$${b.latex}$`).join(", ")}, ולכן ${out.map((c) => `$a_{1}${eq(c.a1)},\\ ${s}${eq(c.step)}$`).join(" וגם ")} ${out.length > 1 ? "נפסלות" : "נפסלת"}.`);
+    cases = cases.filter((c) => !out.includes(c));
+  }
   const fits = (c: Case) => givens.every((g) => close(valueOf(g.L, kind, c.a1, c.step, c.n), valueOf(g.R, kind, c.a1, c.step, c.n)));
-  const verified = cases.every(fits);
+  let verified = cases.every(fits);
   if (!cases.length) {
     notes.tell("**אין סדרה כזאת.**");
     return { steps: notes.steps, answer: "אין סדרה כזאת", verified, question, found: [] };
@@ -119,8 +130,13 @@ export function solveProgression(kind: Kind, text: string, asked: string): Progr
   notes.aside(cases.length > 1 ? `יש ${cases.length} סדרות מתאימות` : "הסדרה", cases.map(line).join(r`\quad\lor\quad `));
   const answers: string[] = [];
   for (const c of cases) {
-    if (cases.length > 1 && asks.length) notes.tell(`**הסדרה שבה $${s}${eq(c.step)}$${cases.filter((x) => close(x.step, c.step)).length > 1 ? ` ו-$a_{1}${eq(c.a1)}$` : ""}:**`);
+    if (cases.length > 1 && (asks.length || from_.length)) notes.tell(`**הסדרה שבה $${s}${eq(c.step)}$${cases.filter((x) => close(x.step, c.step)).length > 1 ? ` ו-$a_{1}${eq(c.a1)}$` : ""}:**`);
     for (const a of asks) answers.push(answerTo(a, c, kind, notes));
+    for (const b of from_) {
+      const x = fromWhich(b, kind, c.a1, c.step, notes);
+      if (x.answer) answers.push(x.answer);
+      verified &&= x.verified;
+    }
   }
   const rounded = cases.some((c) => !exact(c.a1) || !exact(c.step));
   return { steps: notes.steps, answer: list([...cases.map(line), ...answers], ",\\ "), verified, question, found: cases, note: rounded ? "חלק מהערכים מעוגלים." : undefined };
