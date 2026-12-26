@@ -5,7 +5,8 @@ import { need } from "../../draw/nice";
 import { attempt, Check, Choice, Field, Problem, useKept } from "../../draw/ui";
 import { Solution } from "../../steps/ui/Solution";
 import { ToolPanel } from "../../ui/ToolPanel";
-import { hasWave, lettersOf, readSides, splitRange, unitOf, type Unit } from "../angles";
+import { hasWave, lettersOf, readRelation, splitRange, unitOf, type Unit } from "../angles";
+import { isInequality, solveTrigInequality } from "../inequality";
 import { proveIdentity } from "../prove";
 import { solveTrig } from "../solve";
 
@@ -19,6 +20,7 @@ const EQUATIONS: [string, string][] = [
   ["זווית עזר", r`\sin x+\sqrt{3}\cos x=1`],
   ["סכום למכפלה", r`\sin x+\sin 2x+\sin 3x=0`],
   ["עם מכנה", r`\tan x=2\sin x`],
+  ["אי־שוויון", r`2\sin x>1`],
   ["עם תחום", r`\sin 2x=\cos x,\ 0\le x\le 2\pi`],
 ];
 const IDENTITIES: [string, string][] = [
@@ -28,15 +30,16 @@ const IDENTITIES: [string, string][] = [
   ["חזקה רביעית", r`\cos^4 x-\sin^4 x=\cos 2x`],
   ["סכום זוויות", r`\sin(\alpha+\beta)\sin(\alpha-\beta)=\sin^2\alpha-\sin^2\beta`],
 ];
+const sidesOf = (latex: string) => { const { L, R } = readRelation(latex); return [L, R]; };
 const accepts = (latex: string) => {
-  if (!readSides(latex).some(hasWave)) throw new Error("אין כאן פונקציה טריגונומטרית");
+  if (!sidesOf(latex).some(hasWave)) throw new Error("אין כאן פונקציה טריגונומטרית");
 };
 
 /** Several letters are an identity: an equation has one unknown. */
 const modeOf = (latex: string | undefined) => {
   try {
     accepts(latex ?? "");
-    return new Set(readSides(latex!).flatMap((e) => [...lettersOf(e)])).size > 1 ? "identity" : "equation";
+    return new Set(sidesOf(latex!).flatMap((e) => [...lettersOf(e)])).size > 1 ? "identity" : "equation";
   } catch {
     return null;
   }
@@ -57,15 +60,16 @@ export function TrigPanel({ board, onClose, selected }: ToolProps) {
   const typed = useMemo(() => { try { return Boolean(splitRange(latex).range); } catch { return true; } }, [latex]);
   const { value, error } = useMemo(() => attempt(() => {
     if (mode === "identity") return proveIdentity(latex, unit);
-    if (!ranged || typed) return solveTrig(latex, unit);
+    const solve = isInequality(latex) ? solveTrigInequality : solveTrig;
+    if (!ranged || typed) return solve(latex, unit);
     const [lo, hi] = [need(from[real], "מ-"), need(to[real], "עד")];
     if (lo >= hi) throw new Error("הקצה השמאלי של התחום צריך להיות קטן מהימני");
-    return solveTrig(latex, unit, () => ({ lo, hi, open: [false, false] }));
+    return solve(latex, unit, () => ({ lo, hi, open: [false, false] }));
   }), [mode, latex, unit, real, ranged, typed, from, to]);
   return (
     <ToolPanel title="משוואות וזהויות טריגונומטריות" onClose={onClose}>
-      <Choice label="מה עושים" value={mode} onChange={setMode} options={[["equation", "פתרון משוואה"], ["identity", "הוכחת זהות"]]} />
-      {mode === "equation" ? equationField("המשוואה", EQUATIONS) : identityField("הזהות", IDENTITIES)}
+      <Choice label="מה עושים" value={mode} onChange={setMode} options={[["equation", "פתרון משוואה או אי־שוויון"], ["identity", "הוכחת זהות"]]} />
+      {mode === "equation" ? equationField("המשוואה או אי־השוויון", EQUATIONS) : identityField("הזהות", IDENTITIES)}
       <Choice label="הזוויות" value={real} onChange={setUnit} options={[["deg", "במעלות"], ["rad", "ברדיאנים"]]} />
       {real !== unit && <p className="tool-hint">{real === "deg" ? "יש בתרגיל סימן מעלות, ולכן הזוויות במעלות." : "יש בתרגיל π, ולכן הזוויות ברדיאנים."}</p>}
       {mode === "equation" && typed && <p className="tool-hint">התחום נקרא מהתרגיל.</p>}

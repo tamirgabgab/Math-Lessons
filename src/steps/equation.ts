@@ -500,6 +500,13 @@ function exponential(L: Expr, R: Expr, powers: Expr[], v: string, notes: Notes):
         return equalExponents(f, g);
       }
     }
+    if (-q.c / p.c > 0 && close(p.a, q.a)) {
+      // e^(2x) = 2e^x
+      const power = bin("^", constantBase(p.a), tidySum(bin("-", p.g, q.g), v));
+      const right = constant(-q.c / p.c);
+      notes.say(`מחלקים ב-$${tex(bin("^", constantBase(q.a), q.g))}$. החזקה תמיד חיובית, ולכן מותר`, `${tex(power)}=${tex(right)}`);
+      return solveIt(power, right, v, notes);
+    }
     if (-q.c / p.c > 0) {
       // different bases: f·ln a = g·ln b + ln c
       const lnOf = (a: number): Expr => (Math.abs(a - Math.E) < 1e-12 ? num(1) : call("ln", constant(a)));

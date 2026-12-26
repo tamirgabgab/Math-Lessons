@@ -5,6 +5,7 @@ import { AnalyticPanel } from "../analytic/ui/AnalyticPanel";
 import { ComplexPanel } from "../complex/ui/ComplexPanel";
 import { ProgressionPanel } from "../progression/ui/ProgressionPanel";
 import { SpatialPanel } from "../spatial/ui/SpatialPanel";
+import { StudyPanel } from "../study/ui/StudyPanel";
 import { TrigPanel } from "../trig/ui/TrigPanel";
 import { InductionPanel } from "../induction/ui/InductionPanel";
 import { OptimumPanel } from "../optimum/ui/OptimumPanel";
@@ -49,6 +50,7 @@ import type { BoardActions, ToolProps } from "./boardActions";
 const PANELS: Partial<Record<ToolId, ComponentType<ToolProps>>> = {
   investigate: InvestigatePanel,
   steps: StepsPanel,
+  study: StudyPanel,
   related: RelatedPanel,
   optimum: OptimumPanel,
   words: WordsPanel,

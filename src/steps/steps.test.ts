@@ -365,7 +365,17 @@ describe("reading the exercise", () => {
   });
 
   it.each([
-    ["ax^2+bx=0", "כמה אותיות"], [r`\int x\,dx`, "אינטגרלים"], [r`\sum_{n=1}^{\infty}\frac{1}{n}`, "סדרות וטורים"], [r`\begin{pmatrix}1&2\\3&4\end{pmatrix}`, "דירוג מטריצות"], ["1<x<3", "כפול"], ["2+3=5", "אין כאן נעלם"],
+    [r`-3<2x+1\le 7`, r`-2<x\le 3`],
+    [r`0\le x^2-4\le 5`, r`-3\le x\le -2\ \lor\ 2\le x\le 3`],
+    [r`\begin{cases}x^2-5x+6>0\\x-1>0\end{cases}`, r`1<x<2\ \lor\ x>3`],
+    ["3<x<1", "אין פתרון"],
+  ])("solves several inequalities together: %s", (latex, answer) => {
+    const s = solve(latex);
+    expect([s.answer, s.verified]).toEqual([answer, true]);
+  });
+
+  it.each([
+    ["ax^2+bx=0", "כמה אותיות"], [r`\int x\,dx`, "אינטגרלים"], [r`\sum_{n=1}^{\infty}\frac{1}{n}`, "סדרות וטורים"], [r`\begin{pmatrix}1&2\\3&4\end{pmatrix}`, "דירוג מטריצות"], ["1<x>3", "כפול"], ["2+3=5", "אין כאן נעלם"],
     [r`\sin x=\frac{1}{2}`, "טריגונומטריות"],
   ])("explains why it doesn't solve %s", (latex, message) => {
     expect(() => solve(latex)).toThrow(message);

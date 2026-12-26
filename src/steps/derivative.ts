@@ -1,8 +1,8 @@
-import { bin, call, derive, evaluate, num, variable, type Expr } from "../investigate/expr";
+import { bin, call, derive, evaluate, neg, num, variable, type Expr } from "../investigate/expr";
 import { cancel, expand, simplify } from "../analysis/simplify";
 import { build, factorsOf, isExp, SAMPLES, tidy, type Item } from "../analysis/factors";
 import { constant, degree, fromPoly, hasVariable, powerOf, scaled, termsOf, toPoly, toRational, total, type Poly } from "../analysis/poly";
-import { fraction, isSum, Notes, parts, replacePart, tex, whole, wrapped, type Solved } from "./common";
+import { fraction, gcd, isSum, Notes, parts, replacePart, tex, whole, wrapped, type Solved } from "./common";
 import { factored } from "./equation";
 
 /** A row of the table of derivatives, or a number times it: no step is needed. */
@@ -183,7 +183,22 @@ export function tidyDerivative(raw: Expr, v: string): Expr {
     push(() => tidy(raw, v));
     push(() => simplify(raw, { [v]: 0.7 }));
   }
-  return forms.sort((a, b) => cost(a) - cost(b))[0] ?? raw;
+  const best = forms.sort((a, b) => cost(a) - cost(b))[0] ?? raw;
+  const clean = wholeTop(best);
+  return clean && same(clean, raw, v) ? clean : best;
+}
+/** (1/2 − √x)/√x → (1 − 2√x)/(2√x): no fraction inside the numerator. */
+function wholeTop(e: Expr): Expr | null {
+  if (e.t === "neg") { const a = wholeTop(e.a); return a && neg(a); }
+  if (e.t !== "bin" || e.op !== "/") return null;
+  const terms = termsOf(e.a).map((t) => ({ t, q: fraction(factorsOf(t).c, 60) }));
+  if (terms.some((x) => !x.q)) return null;
+  const n = terms.reduce((m, x) => (m * x.q![1]) / gcd(m, x.q![1]), 1);
+  if (n === 1) return null;
+  const top = total(terms.map((x) => scaled(n, x.t)));
+  const bottom = scaled(n, e.b);
+  const c = hasVariable(top) ? NaN : evaluate(top, {});
+  return top.t === "neg" ? neg(bin("/", top.a, bottom)) : c < 0 ? neg(bin("/", constant(-c), bottom)) : bin("/", top, bottom);
 }
 /** How long it looks, and a fine for a fraction inside a fraction or beside one. */
 export const cost = (e: Expr) => {

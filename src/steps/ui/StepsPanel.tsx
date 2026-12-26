@@ -15,6 +15,7 @@ const EXAMPLES: [string, string][] = [
   ["לוגריתמית", r`\log_2(x)+\log_2(x-2)=3`],
   ["עם שורש", r`\sqrt{x+3}=x-3`],
   ["אי־שוויון", r`\frac{x-1}{x+2}\ge 0`],
+  ["אי־שוויון כפול", r`-3<2x+1\le 7`],
   ["מערכת", r`\begin{cases} x+y=5 \\ xy=6 \end{cases}`],
   ["גבול", r`\lim_{x\to 3}\frac{\sqrt{x+1}-2}{x-3}`],
   ["נגזרת", r`f(x)=x^2e^{-x}`],

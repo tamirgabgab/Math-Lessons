@@ -26,8 +26,15 @@ export function signTable(name: string, v: string, points: readonly Root[], f: (
   return `\\begin{array}{|c|${"c|".repeat(top.length)}} \\hline ${[v, ...top].join(" & ")} \\\\ \\hline ${[name, ...row].join(" & ")} \\\\ \\hline \\end{array}`;
 }
 
+/** What another solver needs in order to go on from the answer. */
+export interface Ineq extends Solved {
+  /** Where the answer can change. */
+  points: Root[];
+  holds: (x: number) => boolean;
+}
+
 /** L rel R, in the steps that are written on a board. */
-export function solveInequality(L: Expr, rel0: Relation, R: Expr, v: string): Solved {
+export function solveInequality(L: Expr, rel0: Relation, R: Expr, v: string): Ineq {
   let rel = rel0;
   const notes = new Notes();
   notes.say("אי־השוויון", `${tex(L)}${rel}${tex(R)}`);
@@ -53,7 +60,7 @@ export function solveInequality(L: Expr, rel0: Relation, R: Expr, v: string): So
       const q = whole(p);
       const x = ratio(-q[0], q[1]);
       if (a !== 1) notes.say(a < 0 ? `מחלקים ב-$${tex(ratio(a, 1))}$. המספר שלילי, ולכן הסימן מתהפך` : `מחלקים ב-$${tex(ratio(a, 1))}$. המספר חיובי, ולכן הסימן נשאר`, `${v}${rel}${tex(x)}`);
-      return done(`${v}${rel}${tex(x)}`);
+      return done(`${v}${rel}${tex(x)}`, [{ expr: x, value: -q[0] / q[1] }]);
     }
   }
 
@@ -109,7 +116,7 @@ export function solveInequality(L: Expr, rel0: Relation, R: Expr, v: string): So
     const found = solveIt(e, num(0), v, notes);
     return found === ALL ? [] : found;
   }
-  function done(answer: string, points: readonly Root[] = []): Solved {
+  function done(answer: string, points: readonly Root[] = []): Ineq {
     if (answer === "\\varnothing") notes.tell("**אין פתרון.**");
     else notes.say("התשובה", answer);
     // the original, at many places
@@ -120,21 +127,68 @@ export function solveInequality(L: Expr, rel0: Relation, R: Expr, v: string): So
     const inside = membership();
     const samples = Array.from({ length: 400 }, (_, i) => -20 + i * 0.1003 + 0.0007);
     const bad = samples.filter((x) => Math.abs(at(D, v, x)) > 1e-6 && test(x) !== inside(x));
-    return { steps: notes.steps, answer: answer === "\\varnothing" ? "אין פתרון" : rounded(answer), verified: !bad.length, note: points.some((p) => p.approx) ? "חלק מהנקודות מקורבות." : undefined };
+    return { steps: notes.steps, answer: answer === "\\varnothing" ? "אין פתרון" : rounded(answer), verified: !bad.length, note: points.some((p) => p.approx) ? "חלק מהנקודות מקורבות." : undefined, points: [...points], holds: inside };
   }
   function membership() {
     const p = l && r ? trim(polySum([l, r.map((c) => -c)])) : null;
-    if (!p || degree(p) > 1) return fits_;
+    if (!p || degree(p) > 1) return fits;
     return (x: number) => {
       if (degree(p) < 1) return holds(rel0, p[0] ?? 0);
-      return holds(rel, x + p[0] / p[1]);
+      const y = x + p[0] / p[1];
+      return holds(rel, Math.abs(y) < 1e-9 * (1 + Math.abs(x)) ? 0 : y);
     };
   }
-  function fits_(x: number) {
-    const y = at(f, v, x);
-    return inDomain(x) && Number.isFinite(y) && holds(rel, y);
-  }
 }
+
+/** Several inequalities that have to be true together: a < f(x) < b, or the rows of a system. */
+export interface Part { L: Expr; rel: Relation; R: Expr }
+export function solveTogether(list: readonly Part[], v: string, chain: boolean): Solved {
+  const notes = new Notes();
+  const write = (p: Part) => `${tex(p.L)}${p.rel}${tex(p.R)}`;
+  const [one, two] = list;
+  notes.say(chain ? "אי־השוויון הכפול" : "כל אי־השוויונות צריכים להתקיים יחד", chain ? `${tex(one.L)}${one.rel}${tex(one.R)}${two.rel}${tex(two.R)}` : `\\begin{cases} ${list.map(write).join(" \\\\ ")} \\end{cases}`);
+
+  // numbers on both sides of something linear: the same is done to all three
+  const line = chain ? toPoly(one.R, v) : null;
+  const ends = chain ? [toPoly(one.L, v), toPoly(two.R, v)] : [];
+  if (line && degree(line) === 1 && ends.every((e) => e && degree(e) < 1)) {
+    const [b, a] = line;
+    let [lo, hi] = ends.map((e) => e![0] ?? 0);
+    let [r1, r2] = [one.rel, two.rel];
+    const row = (mid: string) => `${tex(ratio(lo, 1))}${r1}${mid}${r2}${tex(ratio(hi, 1))}`;
+    if (b) {
+      [lo, hi] = [lo - b, hi - b];
+      notes.say(b > 0 ? `מחסרים $${tex(ratio(b, 1))}$ מכל שלושת האגפים` : `מוסיפים $${tex(ratio(-b, 1))}$ לכל שלושת האגפים`, row(writePoly([0, a], v)));
+    }
+    if (a !== 1) {
+      [lo, hi] = [lo / a, hi / a];
+      if (a < 0) [r1, r2] = [flip[r1], flip[r2]];
+      notes.say(a < 0 ? `מחלקים ב-$${tex(ratio(a, 1))}$. המספר שלילי, ולכן שני הסימנים מתהפכים` : `מחלקים ב-$${tex(ratio(a, 1))}$`, row(v));
+    }
+    if (r1 === ">" || r1 === "\\ge ") {
+      [lo, hi, r1, r2] = [hi, lo, flip[r2], flip[r1]];
+      notes.say("כותבים מהקטן לגדול", row(v));
+    }
+  }
+  const quick = notes.steps.length > 1;
+  const solved = list.map((p, i) => {
+    const s = solveInequality(p.L, p.rel, p.R, v);
+    if (!quick) {
+      notes.tell(`**אי־השוויון ה${ORDINALS[i] ?? `-${i + 1}`}:** $${write(p)}$`);
+      s.steps.slice(1).forEach((x) => notes.steps.push(x));
+    }
+    return s;
+  });
+  const points = sortRoots(solved.flatMap((s) => s.points));
+  const holdsAll = (x: number) => solved.every((s) => s.holds(x));
+  const answer = writeSet(points, holdsAll, v);
+  const none = answer === "\\varnothing";
+  if (none) notes.tell(quick ? "**אין פתרון.**" : "אין מספר שמקיים את כולם, ולכן **אין פתרון**.");
+  else if (quick) notes.say("התשובה", rounded(answer));
+  else notes.aside("החיתוך: מה שמקיים את כולם יחד", rounded(answer));
+  return { steps: notes.steps, answer: none ? "אין פתרון" : rounded(answer), verified: solved.every((s) => s.verified), note: solved.find((s) => s.note)?.note };
+}
+const ORDINALS = ["ראשון", "שני", "שלישי", "רביעי"];
 const gcdOf = (a: number, b: number): number => (b ? gcdOf(b, a % b) : Math.abs(a));
 
 /** Everything on one fraction, over the least common denominator. */
