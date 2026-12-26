@@ -10,9 +10,9 @@ export type ToolId =
   | "interval" | "hypothesis" | "data"
   | "sims" | "dynamic" | "graphs"
   | "induction" | "words" | "optimum" | "analytic"
-  | "trig" | "progression" | "complex" | "spatial"
+  | "trig" | "progression" | "spatial"
   | "rowreduce" | "matrix" | "space" | "linmap" | "eigen" | "gramschmidt"
-  | "surface" | "double"
+  | "surface" | "double" | "fields"
   | "ode"
   | "study" | "parameter" | "tangent" | "chance" | "plane";
 
@@ -109,6 +109,8 @@ export const PROFILES: Record<ProfileId, Profile> = {
       { id: "extrema", title: "קיצון ולגרנז'", topics: ["mv.extrema", "mv.lagrange"], tools: ["surface", "sims"] },
       { id: "double", title: "אינטגרל כפול", topics: ["mi.double", "mi.polar"], tools: ["double", "sims", "integral"] },
       { id: "triple", title: "משולש והחלפת משתנים", topics: ["mi.triple", "mi.jacobian"], tools: ["double", "solids", "matrix"] },
+      { id: "line-integrals", title: "אינטגרל קווי וגרין", topics: ["vf.line", "vf.conservative", "vf.green"], tools: ["fields", "sims", "double"] },
+      { id: "surface-integrals", title: "משטחים, גאוס וסטוקס", topics: ["vf.surface", "vf.gauss", "vf.stokes"], tools: ["fields", "sims", "double", "solids"] },
       { id: "functions-series", title: "טורי פונקציות", topics: ["fs.uniform", "fs.power", "fs.fourier"], tools: ["series", "taylor", "sims"] },
       { id: "base", title: "בסיס", topics: ["inf.integration", "inf.improper", "inf.tests", "inf.taylor", "vec.basics", "vec.lines", "vec.planes"], tools: ["steps", "integral", "vectors"] },
     ],

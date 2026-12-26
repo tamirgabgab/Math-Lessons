@@ -3,6 +3,7 @@ import algebra from "./algebra";
 import analytic from "./analytic";
 import calculus from "./calculus";
 import calc2Extrema from "./calc2/extrema";
+import calc2Fields from "./calc2/fields";
 import calc2Integrals from "./calc2/integrals";
 import calc2Series from "./calc2/series";
 import calc2Several from "./calc2/several";
@@ -40,7 +41,7 @@ import words from "./words";
 export const BUILTIN: readonly LibraryItem[] = [
   algebra, words, sequences, probability, geometry, trig, calculus, powers, explog, analytic, space, vectors, complex, linalg,
   reals, infiSequences, series, limits, derivatives, integrals, proofs,
-  calc2Several, calc2Extrema, calc2Integrals, calc2Series,
+  calc2Several, calc2Extrema, calc2Integrals, calc2Fields, calc2Series,
   odeFirst, odeSecond,
   probSpace, probDiscrete, probContinuous, probMoments, probJoint,
   statSampling, statEstimation, statTesting, statRegression,

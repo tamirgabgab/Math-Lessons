@@ -21,6 +21,8 @@ export interface DoubleResult {
   steps: Step[];
   /** NaN when the integral diverges. */
   value: number;
+  /** The exact value, when there is one. */
+  form?: Expr | null;
   verified: boolean;
   note?: string;
   /** The order that was used. */
@@ -46,7 +48,7 @@ const describe = ({ outer, inner, zones }: Plan) =>
   zones.flatMap((z) => z.parts.map((p) => `${endTex(z.from)}\\le ${letter(outer)}\\le ${endTex(z.to)},\\quad ${sideTex(p.low)}\\le ${letter(inner)}${p.high === Infinity ? "<" : "\\le "}${sideTex(p.high)}`).map((s) => s.replace("\\le \\infty", "<\\infty")));
 
 /** "= ln 2 − 1/2", exact when there is a short form. */
-function writes(v: number, form: Expr | null): string {
+export function writes(v: number, form: Expr | null): string {
   const e = exact(v);
   if (e.exact) return `=${e.latex.replace(/\\ln\\left\((\d+)\\right\)/g, "\\ln $1")}`;
   if (form) {
@@ -63,7 +65,7 @@ function writes(v: number, form: Expr | null): string {
 class Stuck extends Error {}
 
 /** ∫∫ f in the order of the plan. Throws Stuck when an antiderivative isn't found. */
-function run(f: Expr, plan: Plan, notes: Notes): number {
+function run(f: Expr, plan: Plan, notes: Notes): { value: number; form: Expr | null } {
   const { outer: u, inner: w, zones } = plan;
   const many = zones.length > 1 || zones.some((z) => z.parts.length > 1);
   if (many) notes.tell("מחשבים כל אינטגרל בנפרד ומחברים.");
@@ -124,7 +126,7 @@ function run(f: Expr, plan: Plan, notes: Notes): number {
     sum += v;
   });
   if (zones.length > 1) notes.say("מחברים", `${names.join("+")}${writes(sum, forms.every(Boolean) ? total(forms as Expr[]) : null)}`);
-  return sum;
+  return { value: sum, form: forms.every(Boolean) ? exactly(total(forms as Expr[])) : null };
 }
 const tidyIn = (F: Expr, point: Env) => {
   const s = simplify(F, point);
@@ -157,8 +159,8 @@ export function doubleIntegral(f: Expr, R: Region, order: "auto" | "given" | "ot
     }
     const start = notes.steps.length;
     try {
-      const value = run(f, plan, notes);
-      return { steps: notes.steps, value, verified: Math.abs(value - check) < 1e-6 * (1 + Math.abs(check)), outer: plan.outer };
+      const { value, form } = run(f, plan, notes);
+      return { steps: notes.steps, value, form, verified: Math.abs(value - check) < 1e-6 * (1 + Math.abs(check)), outer: plan.outer };
     } catch (e) {
       if (!(e instanceof Stuck)) throw e;
       reasons.push(e.message);
@@ -266,7 +268,11 @@ export function polarize(f: Expr, right = false): Expr {
   return simplify(go(f), { r: 1.3, "θ": 0.6 });
 }
 
-export function polarIntegral(f: Expr, P: PolarRegion): DoubleResult {
+/** f(x + a, y + b) */
+const moved = (f: Expr, [a, b]: readonly [number, number]) => tidy(substitute(substitute(f, "x", bin("+", variable("x"), constant(a))), "y", bin("+", variable("y"), constant(b))));
+
+/** `centre`: r and θ are measured from there, for a circle that isn't around the origin. */
+export function polarIntegral(f: Expr, P: PolarRegion, centre: readonly [number, number] = [0, 0]): DoubleResult {
   if (!(P.a < P.b) || P.b - P.a > 2 * Math.PI + 1e-9) throw new Error("הזווית צריכה לגדול, ולא ביותר מסיבוב שלם");
   for (let i = 1; i < 40; i++) {
     const t = P.a + ((P.b - P.a) * i) / 40;
@@ -274,20 +280,22 @@ export function polarIntegral(f: Expr, P: PolarRegion): DoubleResult {
     if (Number.isNaN(l) || Number.isNaN(h)) throw new Error("אחד הגבולות של r לא מוגדר בכל הטווח של הזווית");
     if (l < -1e-9 || l > h + 1e-9) throw new Error("צריך 0 ≤ r, והגבול התחתון של r צריך להיות קטן מהעליון");
   }
+  const away = centre.some(Boolean);
+  const from = (i: 0 | 1) => (centre[i] ? `${endTex(centre[i])}+` : "");
   const notes = new Notes();
   const plan: Plan = { outer: "θ", inner: "r", zones: [{ from: P.a, to: P.b, parts: [{ low: P.low, high: P.high }] }] };
-  notes.say("עוברים לקואורדינטות קוטביות. היעקוביאן הוא $r$", "x=r\\cos\\theta,\\quad y=r\\sin\\theta,\\quad dx\\,dy=r\\,dr\\,d\\theta");
+  notes.say("עוברים לקואורדינטות קוטביות. היעקוביאן הוא $r$", `x=${from(0)}r\\cos\\theta,\\quad y=${from(1)}r\\sin\\theta,\\quad dx\\,dy=r\\,dr\\,d\\theta`);
   notes.say("התחום בקואורדינטות קוטביות", describe(plan)[0]);
-  const g = polarize(f, P.a >= -Math.PI / 2 - 1e-9 && P.b <= Math.PI / 2 + 1e-9);
-  if (hasVariable(f)) notes.say("הפונקציה, לפי $x^2+y^2=r^2$", `f(x,y)=${tex(f)}=${tex(g)}`);
+  const g = away ? polarize(moved(f, centre)) : polarize(f, P.a >= -Math.PI / 2 - 1e-9 && P.b <= Math.PI / 2 + 1e-9);
+  if (hasVariable(f)) notes.say(away ? "הפונקציה אחרי ההצבה" : "הפונקציה, לפי $x^2+y^2=r^2$", `f(x,y)=${tex(f)}=${tex(g)}`);
   const whole = tidyPolar(bin("*", g, radius));
   notes.say("כופלים ביעקוביאן", `\\iint_D ${inBrackets(f)}\\,dA=${iterated(whole, plan)}`);
   const check = numeric(whole, plan);
   if (!Number.isFinite(check)) throw new Error("האינטגרל לא התכנס, או שהפונקציה לא מוגדרת בחלק מהתחום");
   const start = notes.steps.length;
   try {
-    const value = run(whole, plan, notes);
-    return { steps: notes.steps, value, verified: Math.abs(value - check) < 1e-6 * (1 + Math.abs(check)), outer: "θ" };
+    const { value, form } = run(whole, plan, notes);
+    return { steps: notes.steps, value, form, verified: Math.abs(value - check) < 1e-6 * (1 + Math.abs(check)), outer: "θ" };
   } catch (e) {
     if (!(e instanceof Stuck)) throw e;
     notes.steps.length = start;

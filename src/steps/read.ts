@@ -161,6 +161,7 @@ function isTrig(latex: string): boolean {
 /** The tool that solves an equation of the board in steps. null when none of them reads it. */
 export function solverFor(latex: string): ToolId | null {
   if (looksLikeOde(latex)) return "ode";
+  if (/\\o?int/.test(latex) && /d\s*x/.test(latex) && /d\s*y/.test(latex) && !/\\i+int|\\int[^d]*\\int/.test(latex)) return "fields";
   if (integralParts(latex)) return "integral";
   if (/^\s*\\sum/.test(latex)) return "series";
   if (isTrig(latex)) return "trig";

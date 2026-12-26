@@ -19,6 +19,7 @@ describe("formula sheets", () => {
         for (const { latex } of g.rows) {
           expect(latex, s.id).not.toMatch(/[֐-׿]/);
           expect(() => latexToSvg(latex, { fontSize: 20, color: "#000" }), `${s.id}: ${latex}`).not.toThrow();
+          expect(latexToSvg(latex, { fontSize: 20, color: "#000" }).svg, `${s.id}: ${latex}`).not.toMatch(/"red"/);
         }
       }
     }

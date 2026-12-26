@@ -204,6 +204,24 @@ test("calculus 2: critical points and a double integral in steps, with their sim
   await expect.poll(async () => (await kinds(page)).length).toBeGreaterThan(3);
 });
 
+test("calculus 2: a line integral and Gauss in steps, the path and the field", async ({ page }) => {
+  await newLesson(page);
+  await pick(page, "כלים", "אינטגרלים קוויים ומשטחיים");
+  const panel = page.locator(".tool-panel");
+  await panel.getByRole("button", { name: "מעגל", exact: true }).click();
+  await panel.getByRole("button", { name: "הצג כאן" }).click();
+  await expect(panel).toContainText("מציבים ומכפילים");
+  await panel.getByRole("button", { name: "הוסף את הציור" }).click();
+  await expect.poll(async () => (await kinds(page)).length).toBeGreaterThan(3);
+  await panel.getByRole("button", { name: "הדמיה: עבודה לאורך מסלול" }).click();
+  await expect(page.locator(".sim-body").first()).toBeVisible();
+  await panel.locator("select").first().selectOption("gauss");
+  await panel.getByRole("button", { name: "פרבולואיד בלי מכסה" }).click();
+  await panel.getByRole("button", { name: "הצג כאן" }).click();
+  await expect(panel).toContainText("סוגרים אותו");
+  await expect(panel).toContainText("מחסרים");
+});
+
 test("differential equations: steps, another way, the family of curves and the direction field", async ({ page }) => {
   await newLesson(page);
   await pick(page, "כלים", "מד״ר בצעדים");

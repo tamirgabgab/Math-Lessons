@@ -7,6 +7,8 @@ import type { Curve, Pt } from "./curve";
 export interface Figure {
   curves: { curve: Curve; color?: string; dashed?: boolean; name?: string }[];
   points: { p: Pt; name: string; color?: string }[];
+  /** Curves that are given as points. The arrow stands in the middle and shows the direction. */
+  traces?: { ps: Pt[]; color?: string; dashed?: boolean; arrow?: boolean }[];
   segments?: { a: Pt; b: Pt; color?: string; dashed?: boolean }[];
 }
 const SIZE = 460;
@@ -14,7 +16,7 @@ interface Box { left: number; right: number; bottom: number; top: number }
 
 /** A box that holds the points and the closed curves, and the part of the others that is near them. */
 function boxOf(f: Figure): Box {
-  const ps: Pt[] = [...f.points.map((x) => x.p), ...(f.segments ?? []).flatMap((s) => [s.a, s.b])];
+  const ps: Pt[] = [...f.points.map((x) => x.p), ...(f.segments ?? []).flatMap((s) => [s.a, s.b]), ...(f.traces ?? []).flatMap((t) => t.ps)];
   for (const { curve: c } of f.curves) {
     if (c.kind === "circle") ps.push({ x: c.c.x - c.r, y: c.c.y - c.r }, { x: c.c.x + c.r, y: c.c.y + c.r });
     if (c.kind === "ellipse") ps.push({ x: c.c.x - c.a, y: c.c.y - c.b }, { x: c.c.x + c.a, y: c.c.y + c.b });
@@ -107,6 +109,13 @@ export function drawFigure(f: Figure): Skeleton[] {
     if (free(ox - 16, y)) out.push(text(ox - 8, y, label(i * step), { size: 14, color: COLORS.muted, anchor: "right" }));
   }
   for (const s of f.segments ?? []) out.push(line(...at(s.a), ...at(s.b), { color: s.color ?? COLORS.ink, width: 2, dashed: s.dashed }));
+  for (const { ps, color = COLORS.sets[0], dashed, arrow: pointed } of f.traces ?? []) {
+    out.push(polyline(ps.map(at), { color, width: 2, dashed }));
+    if (!pointed) continue;
+    const [p, q] = ps.length > 2 ? [ps[Math.floor(ps.length * 0.3)], ps[Math.floor(ps.length * 0.3) + 1]].map(at) : [at(ps[0]), at({ x: (ps[0].x + ps[1].x) / 2, y: (ps[0].y + ps[1].y) / 2 })];
+    const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+    out.push(arrow([q[0] - ((q[0] - p[0]) / l) * 14, q[1] - ((q[1] - p[1]) / l) * 14], q, { color, width: 2 }));
+  }
   f.curves.forEach(({ curve, color = PALETTE[f.curves.findIndex((c) => c.curve === curve) % PALETTE.length], dashed, name }) => {
     const pieces = sample(curve, b);
     for (const ps of pieces) out.push(polyline(ps.map(at), { color, width: 2, dashed }));

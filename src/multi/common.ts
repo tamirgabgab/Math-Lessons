@@ -22,9 +22,9 @@ function positiveFirst(e: Expr): Expr {
   return total([...ts.slice(i), ...ts.slice(0, i).reverse()].map(positiveFirst));
 }
 /** θ is one letter in the tree, and a command in LaTeX. */
-export const tex = (e: Expr) => plain(positiveFirst(e)).replace(/θ/g, "\\theta ").replace(/(?<![\w\\])y(\^\{\d+\})? x(\^\{\d+\})?(?!\w)/g, (_, a = "", b = "") => `x${b} y${a}`);
+export const tex = (e: Expr) => plain(positiveFirst(e)).replace(/θ/g, "\\theta ").replace(/φ/g, "\\varphi ").replace(/ρ/g, "\\rho ").replace(/(?<![\w\\])y(\^\{\d+\})? x(\^\{\d+\})?(?!\w)/g, (_, a = "", b = "") => `x${b} y${a}`);
 
-const POINTS: Env[] = [[0.7, 1.3, 0.9], [1.9, 0.4, 2.2], [0.35, 2.6, 0.6], [-0.8, 1.7, 1.1], [1.2, -0.65, 0.45], [-1.45, -0.55, 1.6], [2.3, 1.15, -0.7], [0.15, 0.25, 0.3], [-0.3, 0.2, -0.25]].map(([x, y, z]) => ({ x, y, z, r: Math.abs(x), "θ": y, C: 0.6 + x * x / 3 }));
+const POINTS: Env[] = [[0.7, 1.3, 0.9], [1.9, 0.4, 2.2], [0.35, 2.6, 0.6], [-0.8, 1.7, 1.1], [1.2, -0.65, 0.45], [-1.45, -0.55, 1.6], [2.3, 1.15, -0.7], [0.15, 0.25, 0.3], [-0.3, 0.2, -0.25]].map(([x, y, z]) => ({ x, y, z, r: Math.abs(x), "θ": y, "φ": 0.3 + z * z / 3, "ρ": Math.abs(y), t: x + 0.05, C: 0.6 + x * x / 3 }));
 
 /** Equal at every point where both are defined. */
 export function same(f: Expr, g: Expr): boolean {
@@ -146,10 +146,22 @@ export function readConstraint(latex: string): { g: Expr; c: number } {
   return { g: total(rest), c: -free || 0 };
 }
 
+const E1: Expr = { t: "const", name: "e" };
+const exponentOf = (x: Expr): number | null => (x.t === "const" && x.name === "e" ? 1 : x.t === "bin" && x.op === "^" && x.a.t === "const" && x.a.name === "e" ? evaluate(x.b, {}) : null);
+/** 53.59815 is close to a fraction with a large denominator, and isn't one. */
+const rational = (v: number) => {
+  const f = fraction(v);
+  return f && Math.abs(v * f[1] - f[0]) < 1e-12 * Math.max(1, Math.abs(f[0])) ? f : null;
+};
+
 /** A number without letters as Σ c·(π, √2, ln 3, e²…), with a fraction c in every term. null when a decimal is left. */
 export function exactly(e: Expr): Expr | null {
   const sum = new Map<string, { c: number; rest: Expr[] }>();
-  const add = (c: number, rest: Expr[]) => {
+  const add = (c: number, given: Expr[]) => {
+    // e⁴·e⁻² is one power
+    const powers = given.map(exponentOf);
+    const joined = powers.reduce<number>((s, p) => s + (p ?? 0), 0);
+    const rest = powers.filter((p) => p !== null).length > 1 ? [...given.filter((_, i) => powers[i] === null), ...(Math.abs(joined) < 1e-12 ? [] : [joined === 1 ? E1 : bin("^", E1, constant(joined))])] : given;
     const all = rest.map((r) => ({ r, id: JSON.stringify(r) })).sort((a, b) => a.id.length - b.id.length || (a.id < b.id ? -1 : 1)).map((x) => x.r);
     const id = JSON.stringify(all);
     sum.set(id, { c: (sum.get(id)?.c ?? 0) + c, rest: all });
@@ -160,7 +172,7 @@ export function exactly(e: Expr): Expr | null {
     const v = evaluate(x, {});
     if (!Number.isFinite(v)) return null;
     if (Math.abs(v) < 1e-13) return [];
-    if (fraction(v)) return [{ c: v, rest: [] }];
+    if (rational(v)) return [{ c: v, rest: [] }];
     if (x.t === "neg") return go(x.a)?.map((p) => ({ ...p, c: -p.c })) ?? null;
     if (x.t === "const") return [{ c: 1, rest: [x] }];
     if (x.t === "bin") {
