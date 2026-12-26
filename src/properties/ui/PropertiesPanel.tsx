@@ -70,7 +70,7 @@ export function PropertiesPanel({ board, onClose, selected }: ToolProps) {
           </div>
           <Field label="מספר לדוגמה (לא חובה)" value={point} onChange={setPoint} hint="למשל 2 או 1/2" />
         </>
-      ) : task !== "period" && <Field label="תחום (לא חובה)" value={domain} onChange={setDomain} dir="auto" hint="למשל x≥2 או 0≤x≤π. אפשר גם x>=2" />}
+      ) : task !== "period" && <Field label="תחום (לא חובה)" value={domain} onChange={setDomain} hint="x>=2,  0<=x<=3" />}
       <Examples list={EXAMPLES} use={(t, f, d, g) => { setTask(t); setLatex(f); setDomain(d); if (g) setInner(g); }} />
       {error && <Problem text={error} />}
       {a && <Solution answer={a} board={board} />}

@@ -15,7 +15,7 @@ export const TOOLS: Partial<Record<ToolId, ToolInfo>> = {
   tangent: { title: "משיקים ושטחים", description: "משיק בנקודה, בשיפוע נתון ומנקודה חיצונית, ושטח בין גרפים, עם ציור", icon: "graph" },
   properties: { title: "תכונות של פונקציה", description: "תמונה, חד־חד־ערכיות ופונקציה הפוכה, הרכבה, זוגיות ומחזוריות, בצעדים ועם גרף", icon: "graph" },
   approach: { title: "גבול ורציפות בשני משתנים", description: "מסלולים, קוטביות וסנדוויץ', רציפות, נגזרות חלקיות לפי ההגדרה ודיפרנציאביליות", icon: "graph" },
-  region: { title: "תחום במישור", description: "אי־שוויונות ב-x וב-y: שרטוט, פינות, מקסימום ומינימום של ax+by, וגבולות לאינטגרל כפול", icon: "graph" },
+  region: { title: "תחום במישור", description: "אי־שוויונות ב-x וב-y: שרטוט, פינות, מקסימום ומינימום של ax+by, וגבולות של אינטגרל על התחום", icon: "graph" },
   piecewise: { title: "פונקציה מפוצלת", description: "רציפות וגזירות בנקודת התפר, מציאת a ו-b, וחקירה מלאה עם סקיצה", icon: "graph" },
   fprime: { title: "גרף הנגזרת והקשר ל-f", description: "מהגרף של f′ לתכונות של f, שטחים וערכים, והזזה ומתיחה של גרף", icon: "graph" },
   revolve: { title: "גופי סיבוב", description: "נפח הגוף שנוצר בסיבוב סביב ציר x, של גרף אחד או בין שניים, עם ציור", icon: "cube" },
