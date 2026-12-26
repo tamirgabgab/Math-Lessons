@@ -15,6 +15,10 @@ export interface Sketch {
   /** Segments from the axis to the graph, at the ends of an area. */
   posts?: { x: number; y: number }[];
   box?: { left: number; right: number; bottom: number; top: number };
+  /** Without numbers on the axes: a graph with letters. */
+  bare?: boolean;
+  /** What is written beside an asymptote. */
+  names?: { x?: number; y?: number; text: string }[];
 }
 const [W, H] = [460, 340];
 
@@ -67,19 +71,20 @@ export function drawSketch(s: Sketch): Skeleton[] {
   const label = (v: number) => String(Number(v.toPrecision(8))).replace("-", "−");
   const sx = niceStep(b.right - b.left, 8);
   for (let i = Math.ceil(b.left / sx + 0.2); i * sx < b.right - sx * 0.2; i++) {
-    if (!i) continue;
+    if (!i || s.bare) continue;
     out.push(line(X(i * sx), oy - 4, X(i * sx), oy + 4, { color: COLORS.muted, width: 1 }));
     if (free(X(i * sx), oy + 14)) out.push(text(X(i * sx), oy + 16, label(i * sx), { size: 13, color: COLORS.muted }));
   }
   const sy = niceStep(b.top - b.bottom, 6);
   for (let i = Math.ceil(b.bottom / sy + 0.2); i * sy < b.top - sy * 0.2; i++) {
-    if (!i) continue;
+    if (!i || s.bare) continue;
     out.push(line(ox - 4, Y(i * sy), ox + 4, Y(i * sy), { color: COLORS.muted, width: 1 }));
     if (free(ox - 18, Y(i * sy))) out.push(text(ox - 8, Y(i * sy), label(i * sy), { size: 13, color: COLORS.muted, anchor: "right" }));
   }
 
   for (const x of s.verticals ?? []) out.push(line(X(x), 0, X(x), H, { color: COLORS.grid, width: 1, dashed: true }));
   for (const y of s.levels ?? []) out.push(line(0, Y(y), W, Y(y), { color: COLORS.grid, width: 1, dashed: true }));
+  for (const n of s.names ?? []) out.push(n.x !== undefined ? text(X(n.x), H + 20, n.text, { size: 14, color: COLORS.muted }) : text(W + 6, Y(n.y!) - 12, n.text, { size: 14, color: COLORS.muted, anchor: "right" }));
   for (const p of s.posts ?? []) out.push(line(X(p.x), oy, X(p.x), Y(p.y), { color: COLORS.muted, width: 1, dashed: true }));
 
   s.curves.forEach((c, k) => {
