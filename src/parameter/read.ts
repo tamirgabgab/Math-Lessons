@@ -57,7 +57,7 @@ export function readGiven(latex: string): Given {
   };
   const [L, R] = [read(s.slice(0, signs[0].index)), read(s.slice(signs[0].index + signs[0][0].length))];
   const letters = lettersOf(bin("-", L, R));
-  if (letters.length < 2) throw new NoWay("אין כאן פרמטר. משוואה עם נעלם אחד פותרים בכלי \"פתרון בצעדים\"");
+  if (letters.length < 2) throw new NoWay("אין כאן פרמטר. משוואה עם נעלם אחד פותרים בכלי \"משוואות, גבולות ונגזרות בצעדים\"");
   if (letters.length > 2) throw new NoWay(`יש כאן יותר מפרמטר אחד (${letters.join(", ")})`);
   const x = letters.includes("x") ? "x" : letters.find((l) => /[tyz]/.test(l)) ?? letters[0];
   const m = letters.find((l) => l !== x)!;

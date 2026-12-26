@@ -7,6 +7,7 @@ import { ToolPanel } from "../../ui/ToolPanel";
 import { solveBinomial, type BinomialGoal } from "../binomial";
 import { solveTable } from "../table";
 import { solveDraws, solveStages, type DrawGoal, type Group, type StageGoal } from "../tree";
+import { QuickBinomial, QuickTable } from "./Quick";
 
 type Mode = "stages" | "draws" | "table" | "binomial";
 const MODES: [Mode, string][] = [["stages", "עץ"], ["draws", "הוצאה מכד"], ["table", "טבלה"], ["binomial", "בינומית"]];
@@ -20,6 +21,12 @@ const TABLES: [string, string, string][] = [
   ["איחוד", "P(A)=0.6, P(B)=0.5, P(A∪B)=0.8", "P(A|B')"],
   ["עם נעלם", "P(A|B)=0.8, P(A|B')=0.3, P(A)=0.5", "P(B|A)"],
 ];
+
+/** A table can be written as data or typed into its cells, and a binomial question has a quick answer too. */
+const HOW = {
+  table: [["full", "נתונים, עם כל הדרך"], ["quick", "למלא טבלה, גם עם נעלם"]],
+  binomial: [["full", "כל הדרך"], ["quick", "תשובה מהירה, כל תנאי"]],
+} as const;
 
 /** The rows of the groups and of the colours: the same buttons for both. */
 function Rows<T>({ rows, set, empty, most, children }: { rows: T[]; set: (rows: T[]) => void; empty: T; most: number; children: (row: T, change: (part: Partial<T>) => void, i: number) => React.ReactNode }) {
@@ -38,6 +45,8 @@ function Rows<T>({ rows, set, empty, most, children }: { rows: T[]; set: (rows: 
 
 export function ChancePanel({ board, onClose }: ToolProps) {
   const [mode, setMode] = useKept<Mode>("chance.mode", "stages");
+  const [how, setHow] = useKept<"full" | "quick">("chance.how", "full");
+  const quick = how === "quick" && (mode === "table" || mode === "binomial");
   const [groups, setGroups] = useKept<Group[]>("chance.groups", GROUPS);
   const [event, setEvent] = useKept("chance.event", "משחקים");
   const [stage, setStage] = useKept<StageGoal>("chance.stage", "bayes");
@@ -53,12 +62,13 @@ export function ChancePanel({ board, onClose }: ToolProps) {
   const [b, setB] = useKept("chance.binomial", { goal: "exactly" as BinomialGoal, n: "5", p: "0.3", k: "2", j: "4", q: "0.9" });
   const { value, error } = useMemo(
     () => attempt(() => {
+      if (quick) return null;
       if (mode === "stages") return solveStages({ groups, event, goal: stage, which });
       if (mode === "draws") return solveDraws({ colours: bag, draws: Number(draws), back, goal, k: Number(some.trim() || NaN) });
       if (mode === "table") return solveTable({ data, ask, independent });
       return solveBinomial(b);
     }),
-    [mode, groups, event, stage, which, bag, draws, back, goal, some, data, ask, independent, b],
+    [quick, mode, groups, event, stage, which, bag, draws, back, goal, some, data, ask, independent, b],
   );
   const input = (id: "n" | "p" | "k" | "j" | "q", label: string) => <Field label={label} value={b[id]} onChange={(v) => setB({ ...b, [id]: v })} width={80} />;
   const named = (i: number) => groups[i]?.name.trim() || `קבוצה ${i + 1}`;
@@ -67,9 +77,11 @@ export function ChancePanel({ board, onClose }: ToolProps) {
     <ToolPanel
       title="הסתברות בצעדים"
       onClose={onClose}
-      footer={<button className="btn primary" disabled={!value?.sketch.length} onClick={() => value && board.diagram(value.sketch)}>{`הוסף את ${drawing}`}</button>}
+      footer={quick ? undefined : <button className="btn primary" disabled={!value?.sketch.length} onClick={() => value && board.diagram(value.sketch)}>{`הוסף את ${drawing}`}</button>}
     >
       <Choice label="סוג השאלה" value={mode} onChange={setMode} options={MODES} />
+      {(mode === "table" || mode === "binomial") && <Choice label="איך" value={how} onChange={setHow} options={HOW[mode]} />}
+      {quick && (mode === "table" ? <QuickTable board={board} /> : <QuickBinomial board={board} />)}
       {mode === "stages" && (
         <>
           <Field label="המאורע" value={event} onChange={setEvent} width={140} />
@@ -109,7 +121,7 @@ export function ChancePanel({ board, onClose }: ToolProps) {
           </div>
         </>
       )}
-      {mode === "table" && (
+      {mode === "table" && !quick && (
         <>
           <Field label="הנתונים" value={data} onChange={setData} width={330} />
           <Examples list={TABLES} use={(d, a) => { setData(d); setAsk(a); }} />
@@ -118,7 +130,7 @@ export function ChancePanel({ board, onClose }: ToolProps) {
           <Check label="לבדוק אם המאורעות בלתי תלויים" value={independent} onChange={setIndependent} />
         </>
       )}
-      {mode === "binomial" && (
+      {mode === "binomial" && !quick && (
         <>
           <Pick label="מה מחפשים" value={b.goal} onChange={(next) => setB({ ...b, goal: next, ...(next === "ratio" ? { q: "2", k: "3", j: "2" } : next === "findP" || next === "findN" ? { q: "0.9" } : next === "between" ? { k: "2", j: "4" } : next === "given" ? { k: "3", j: "1" } : {}) })} options={BINOMIAL} />
           <div className="tool-row">

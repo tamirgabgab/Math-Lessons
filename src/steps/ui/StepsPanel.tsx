@@ -48,7 +48,7 @@ export function StepsPanel({ board, onClose, selected }: ToolProps) {
   }), [latex, task, point]);
   const shown = value && (hopital && value.offer ? value.other! : value.short);
   return (
-    <ToolPanel title="פתרון בצעדים" onClose={onClose}>
+    <ToolPanel title="משוואות, גבולות ונגזרות בצעדים" onClose={onClose}>
       {field("התרגיל", EXAMPLES)}
       {value?.plain || (error && task === "limit") ? (
         <Choice label="מה עושים עם הפונקציה" value={task} onChange={setTask} options={[["derivative", "גוזרים"], ["zeros", "מתי היא אפס"], ["limit", "גבול"]]} />

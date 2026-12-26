@@ -37,6 +37,7 @@ import { KnowledgePanel } from "../library/KnowledgePanel";
 import { SnippetDialog } from "../library/SnippetDialog";
 import type { LibraryItem } from "../library/types";
 import { loadSetting, saveSetting } from "../settings";
+import { currentSource } from "./oldTools";
 import { toolGroups, TOOLS } from "./tools";
 import { DeletedPages } from "./DeletedPages";
 import { PagesPanel } from "./PagesPanel";
@@ -509,8 +510,10 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   };
   freezeRef.current = (id) => void drawOnGraph(id);
 
-  toolRef.current = ({ link, source }) => {
-    if (!link || !source || !hasPanel(source.tool)) return;
+  toolRef.current = ({ link, source: saved }) => {
+    if (!link || !saved) return;
+    const source = currentSource(saved);
+    if (!hasPanel(source.tool)) return;
     restoreKept(source.config);
     setTool({ id: source.tool, key: Date.now(), linked: link });
   };
@@ -704,7 +707,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     equation: () => openEquationEditor(),
     paragraph: () => openParagraphEditor(),
     probability: () => setProbDialog({}),
-    investigate: () => openTool("investigate"),
+    investigate: () => openTool("study"),
     graph: addGraph,
     marker: activateHighlighter,
     edit: openEditorFor,

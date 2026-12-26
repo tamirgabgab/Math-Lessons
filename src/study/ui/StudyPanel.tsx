@@ -1,9 +1,14 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useFormula } from "../../analysis/ui/useFormula";
 import type { ToolProps } from "../../board/boardActions";
 import { attempt, Check, Choice, Field, Pick, Problem, useKept } from "../../draw/ui";
 import { GraphButton } from "../../graph/GraphButton";
+import { describe, discontinuities } from "../../analysis/points";
+import { graphSeed } from "../../investigate/plot";
+import { signTableLatex } from "../../investigate/signTable";
+import { useFunction } from "../../investigate/useFunction";
 import { readFunction } from "../../investigate/investigate";
+import { AnswerList } from "../../ui/AnswerList";
 import { StepList } from "../../linalg/ui/parts";
 import { ParaView } from "../../para/ParaView";
 import { ToolPanel } from "../../ui/ToolPanel";
@@ -21,8 +26,21 @@ const EXAMPLES: [string, string][] = [
   ["טריגונומטרית", r`f(x)=\sin x+\cos x`],
 ];
 
-export function StudyPanel({ board, onClose, selected }: ToolProps) {
+type How = "full" | "quick";
+/** What both sides of the tool have: the choice, and the function that is passed from one to the other. */
+interface Side extends ToolProps { choice: ReactNode; onFunction: (latex: string) => void }
+
+export function StudyPanel(props: ToolProps) {
+  const [how, setHow] = useKept<How>("study.how", "full");
+  const [latex, setLatex] = useState(props.selected);
+  const choice = <Choice label="איך" value={how} onChange={setHow} options={[["full", "כל הדרך, כמו במחברת"], ["quick", "תשובה מהירה"]]} />;
+  const Side = how === "full" ? FullStudy : QuickStudy;
+  return <Side {...props} selected={latex} onFunction={setLatex} choice={choice} />;
+}
+
+function FullStudy({ board, onClose, selected, choice, onFunction }: Side) {
   const [latex, field] = useFormula("study.f", EXAMPLES[1][1], selected, (l) => void readFunction(l));
+  useEffect(() => onFunction(latex), [latex, onFunction]);
   const [ranged, setRanged] = useKept("study.ranged", false);
   const [closed, setClosed] = useKept("study.closed", true);
   const [from, setFrom] = useKept("study.from", "0");
@@ -36,7 +54,7 @@ export function StudyPanel({ board, onClose, selected }: ToolProps) {
   const shown = value?.sections.find((s) => s.id === part) ?? value?.sections[0];
   return (
     <ToolPanel
-      title="חקירת פונקציה בצעדים"
+      title="חקירת פונקציה"
       onClose={onClose}
       footer={
         <>
@@ -45,6 +63,7 @@ export function StudyPanel({ board, onClose, selected }: ToolProps) {
         </>
       }
     >
+      {choice}
       {field("הפונקציה", EXAMPLES)}
       {wave ? <p className="tool-hint">פונקציה טריגונומטרית חוקרים בתחום סופי.</p> : <Check label="בתחום סופי" value={ranged} onChange={setRanged} />}
       {within && (
@@ -66,6 +85,45 @@ export function StudyPanel({ board, onClose, selected }: ToolProps) {
           {!shown.verified && <Problem text="הבדיקה המספרית לא אישרה את הסעיף הזה. לא אומת, בדוק ידנית." />}
           <StepList key={shown.id} title={shown.title} steps={shown.steps} board={board} explained />
           <Covered title="הסקיצה" skeletons={value.sketch} />
+        </>
+      )}
+    </ToolPanel>
+  );
+}
+
+const TABLE_SIZE = 20;
+
+/** The CAS finds the exact values, so there can also be a letter with a value, and the answers come all at once. */
+function QuickStudy({ board, onClose, selected, choice, onFunction }: Side) {
+  const { latex, status, form } = useFunction(selected);
+  useEffect(() => onFunction(latex), [latex, onFunction]);
+  const result = status.kind === "done" ? status.result : null;
+  const breaks = useMemo(() => (result ? discontinuities(result.f.expr, result.f.v, -50, 50).slice(0, 8) : []), [result]);
+
+  return (
+    <ToolPanel title="חקירת פונקציה" onClose={onClose}>
+      {choice}
+      {form("חקור את הפונקציה")}
+      {result && (
+        <>
+          <section className="tool-section">
+            <h3>הוספה ללוח</h3>
+            <div className="tool-row">
+              <button className="btn small" onClick={() => board.equation(latex)}>הפונקציה</button>
+              <button className="btn small" onClick={() => board.paragraph(result.rows.map((r, i) => `${i + 1}. ${r.question}`).join("\n"))}>כל השאלות</button>
+              <button className="btn small" onClick={() => board.equation(signTableLatex(result, { filled: false }), TABLE_SIZE)}>טבלה ריקה</button>
+              <button className="btn small" onClick={() => board.equation(signTableLatex(result), TABLE_SIZE)}>טבלה מלאה</button>
+              <GraphButton board={board} slot="marks" seed={graphSeed(result)}>גרף עם הנקודות</GraphButton>
+              <GraphButton board={board} slot="plain" seed={graphSeed(result, { marks: false })}>גרף בלי הנקודות</GraphButton>
+            </div>
+          </section>
+          <AnswerList title="שלבי החקירה" answers={result.rows} board={board} resetKey={result} />
+          {breaks.length > 0 && (
+            <details className="tool-details">
+              <summary>מיון נקודות אי-רציפות</summary>
+              <AnswerList title="סוגי אי-הרציפות" answers={breaks.map((d, i) => ({ id: String(i), title: `נקודה ${i + 1}`, answer: describe(d), verified: d.kind !== "unknown" }))} board={board} resetKey={result} />
+            </details>
+          )}
         </>
       )}
     </ToolPanel>

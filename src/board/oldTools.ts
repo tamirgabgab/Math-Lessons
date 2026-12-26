@@ -30,7 +30,16 @@ function fromVectors(config: Record<string, unknown>): Record<string, unknown> {
 /** What a figure of "מרחב בצעדים" didn't have yet, so that it doesn't get what was typed since then. */
 const NEW_FIELDS = { "sp.ask": "express", "sp.letters": "", "sp.way": "equations" };
 
+/** "טבלה משלימה" and "התפלגות בינומית" are the quick side of "הסתברות בצעדים", with the same fields. */
+const QUICK = ["table", "binomial"];
+
 export function currentSource({ tool, config }: FigureSource): FigureSource {
+  if (QUICK.includes(tool as string)) return { tool: "chance", config: { ...config, "chance.mode": tool, "chance.how": "quick" } };
+  // a graph of "חוקר הפונקציות"
+  if ((tool as string) === "investigate") return { tool: "study", config: { ...config, "study.how": "quick" } };
+  // a figure that was made before there was a choice
+  if (tool === "chance") return { tool, config: { "chance.how": "full", ...config } };
+  if (tool === "study") return { tool, config: { "study.how": "full", ...config } };
   if ((tool as string) === "vectors") return { tool: "spatial", config: { ...NEW_FIELDS, ...fromVectors(config) } };
   if (tool === "spatial") return { tool, config: { ...NEW_FIELDS, ...config } };
   return { tool, config };

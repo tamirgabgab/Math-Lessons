@@ -51,7 +51,7 @@ test("the actions of an equation: next line, graph, reduction", async ({ page })
 test("the keyboard shortcuts of the board", async ({ page }) => {
   await newLesson(page);
   await page.keyboard.press("Alt+i");
-  await expect(page.locator(".tool-panel")).toContainText("חוקר");
+  await expect(page.locator(".tool-panel")).toContainText("חקירת פונקציה");
   await page.locator(".tool-panel").getByRole("button", { name: "סגור את הכלי" }).click();
   await page.keyboard.press("u");
   await expect(page.getByRole("button", { name: "מרקר (U)" })).toHaveAttribute("aria-pressed", "true");
@@ -365,7 +365,7 @@ test("the tools of functions, parameters, probability and plane trigonometry: a 
   await newLesson(page);
   const panel = page.locator(".tool-panel");
   for (const [tool, answer, drawing] of [
-    ["חקירת פונקציה בצעדים", "תחום ההגדרה", "הוסף את הסקיצה"],
+    ["חקירת פונקציה", "תחום ההגדרה", "הוסף את הסקיצה"],
     ["חקירת פרמטר", "סיכום", ""],
     ["משיקים ושטחים", "משוואת המשיק", "הוסף ציור"],
     ["הסתברות בצעדים", "ההסתברות השלמה", "הוסף את העץ"],
@@ -385,6 +385,29 @@ test("the tools of functions, parameters, probability and plane trigonometry: a 
   await expect(panel).toContainText("חסום במעגל");
   await panel.getByRole("button", { name: "לפי הרדיוס" }).click();
   await expect(panel).toContainText("הפתרון");
+});
+
+test("the quick side of the probability tool and of the function tool", async ({ page }) => {
+  await newLesson(page);
+  const panel = page.locator(".tool-panel");
+  await pick(page, "כלים", "הסתברות בצעדים");
+  await panel.getByRole("button", { name: "טבלה", exact: true }).click();
+  await panel.getByRole("button", { name: "למלא טבלה, גם עם נעלם" }).click();
+  await panel.getByRole("button", { name: "הוסף טבלה מלאה" }).click();
+  await expect.poll(async () => (await kinds(page)).length).toBeGreaterThan(15);
+  await panel.getByRole("button", { name: "בינומית", exact: true }).click();
+  await expect(panel.getByRole("button", { name: "הוסף דיאגרמת עמודות" })).toBeVisible();
+  // the table opens again with what was in it
+  await expect(action(page, "ערוך ציור")).toBeVisible();
+  await action(page, "ערוך ציור").click();
+  await expect(panel.getByLabel("שורה 1, עמודה 1")).toHaveValue("0.2");
+
+  await page.keyboard.press("Escape");
+  await pick(page, "כלים", "חקירת פונקציה");
+  await panel.getByRole("button", { name: "תשובה מהירה" }).click();
+  await panel.getByRole("button", { name: "חקור את הפונקציה" }).click();
+  await expect(panel).toContainText("שלבי החקירה");
+  await expect(panel.getByRole("button", { name: "טבלה ריקה" })).toBeVisible();
 });
 
 test("an equation on the board opens in the tool for its subject", async ({ page }) => {

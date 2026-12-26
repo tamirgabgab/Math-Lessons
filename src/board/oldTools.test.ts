@@ -24,6 +24,15 @@ describe("figures of a tool that is gone", () => {
     expect(crossPlane({ ...setup(box), points: "" }, "KR", "PLN").answer).toContain("=1:2");
     expect(old("vector", { kind: "prism", letters: "", lengths: ["3", "4", "5"], angles: ["60", "", ""], points: [], one: "AB'", two: "" }).config["sp.sizes"]).toEqual(["3", "4", "5", "60", "90", "90"]);
   });
+  it("opens the tables, the bars and the graphs of the tools that were merged on their quick side", () => {
+    const cells = [["0.1", "", ""], ["", "", ""], ["0.4", "", ""]];
+    expect(currentSource({ tool: "table", config: { "table.cells": cells } } as unknown as FigureSource)).toEqual({ tool: "chance", config: { "table.cells": cells, "chance.mode": "table", "chance.how": "quick" } });
+    expect(currentSource({ tool: "binomial", config: { "bin.n": "7" } } as unknown as FigureSource)).toMatchObject({ tool: "chance", config: { "bin.n": "7", "chance.mode": "binomial", "chance.how": "quick" } });
+    expect(currentSource({ tool: "investigate", config: {} } as unknown as FigureSource)).toEqual({ tool: "study", config: { "study.how": "quick" } });
+    // a figure that was made before the choice existed, and one that was made after
+    expect(currentSource({ tool: "chance", config: { "chance.mode": "table" } }).config["chance.how"]).toBe("full");
+    expect(currentSource({ tool: "chance", config: { "chance.how": "quick" } }).config["chance.how"]).toBe("quick");
+  });
   it("leaves the others as they are", () => {
     const other: FigureSource = { tool: "gauss", config: { a: 1 } };
     expect(currentSource(other)).toEqual(other);

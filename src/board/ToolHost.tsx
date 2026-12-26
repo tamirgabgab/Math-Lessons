@@ -13,8 +13,7 @@ import { TrigPanel } from "../trig/ui/TrigPanel";
 import { InductionPanel } from "../induction/ui/InductionPanel";
 import { OptimumPanel } from "../optimum/ui/OptimumPanel";
 import { WordsPanel } from "../words/ui/WordsPanel";
-import { InvestigatePanel } from "../investigate/InvestigatePanel";
-import { BinomialPanel, GrowthPanel, SequencePanel, TablePanel, TrianglePanel } from "../draw/CalcPanels";
+import { GrowthPanel, SequencePanel, TrianglePanel } from "../draw/CalcPanels";
 import { GaussPanel, GeometryPanel, SolidsPanel, UnitCirclePanel } from "../draw/FigurePanels";
 import { ProofPanel } from "../draw/ProofPanel";
 import { RelatedPanel } from "../investigate/RelatedPanel";
@@ -55,7 +54,6 @@ import type { BoardActions, ToolProps } from "./boardActions";
 
 /** Tools that open beside the board. */
 const PANELS: Partial<Record<ToolId, ComponentType<ToolProps>>> = {
-  investigate: InvestigatePanel,
   steps: StepsPanel,
   study: StudyPanel,
   parameter: ParameterPanel,
@@ -78,8 +76,6 @@ const PANELS: Partial<Record<ToolId, ComponentType<ToolProps>>> = {
   triangle: TrianglePanel,
   gauss: GaussPanel,
   sequence: SequencePanel,
-  binomial: BinomialPanel,
-  table: TablePanel,
   growth: GrowthPanel,
   series: SeriesPanel,
   epsilon: EpsilonPanel,

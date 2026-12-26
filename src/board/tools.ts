@@ -3,12 +3,11 @@ import type { IconName } from "../ui/icons";
 
 /** The tools that add something to the board. Shown in the tools menu and in the knowledge panel. */
 export const TOOLS: Partial<Record<ToolId, { title: string; description: string; icon: IconName; shortcut?: string }>> = {
-  investigate: { title: "חוקר הפונקציות", description: "תחום, אסימפטוטות, קיצון, פיתול, טבלה וגרף", icon: "function", shortcut: "Alt+I" },
-  steps: { title: "פתרון בצעדים", description: "משוואה, אי־שוויון, מערכת, גבול ונגזרת, שלב אחרי שלב", icon: "list" },
-  study: { title: "חקירת פונקציה בצעדים", description: "תחום, אסימפטוטות, קיצון, פיתול, סקיצה ומספר הפתרונות, כמו במחברת", icon: "function" },
+  steps: { title: "משוואות, גבולות ונגזרות בצעדים", description: "פתרון של תרגיל אחד שלב אחרי שלב: משוואה, אי־שוויון, מערכת, גבול או נגזרת", icon: "list" },
+  study: { title: "חקירת פונקציה", description: "תשובה מהירה עם טבלה וגרף, או הדרך המלאה כמו במחברת: תחום, אסימפטוטות, קיצון, פיתול וסקיצה", icon: "function", shortcut: "Alt+I" },
   parameter: { title: "חקירת פרמטר", description: "משוואה או אי־שוויון עם m: מתי יש פתרון, כמה, ומה סימן השורשים", icon: "list" },
   tangent: { title: "משיקים ושטחים", description: "משיק בנקודה, בשיפוע נתון ומנקודה חיצונית, ושטח בין גרפים, עם ציור", icon: "graph" },
-  chance: { title: "הסתברות בצעדים", description: "עץ ובייס, הוצאות חוזרות, טבלה והתפלגות בינומית, עם כל הדרך", icon: "tree" },
+  chance: { title: "הסתברות בצעדים", description: "עץ ובייס, הוצאה מכד, טבלה שמשלימים והתפלגות בינומית: תשובה מהירה או כל הדרך", icon: "tree" },
   plane: { title: "מרובעים ומשולשים צמודים", description: "אלכסון, חוצה זווית, תיכון וגובה: משפט הסינוסים והקוסינוסים בצעדים", icon: "shapes" },
   related: { title: "פונקציות קשורות", description: "הנגזרת, ‎1/f, ערך מוחלט ועוד, עם כללי המעבר", icon: "graph" },
   optimum: { title: "בעיות קיצון", description: "מלבן, קופסה, גליל ומרחק: ציור שגוררים, גרף ופתרון בנגזרת", icon: "function" },
@@ -19,9 +18,7 @@ export const TOOLS: Partial<Record<ToolId, { title: string; description: string;
   progression: { title: "סדרות בצעדים", description: "חשבונית והנדסית לפי נתונים, סכום אינסופי וכלל נסיגה", icon: "list" },
   complex: { title: "מרוכבים בצעדים", description: "חישוב והצגה קוטבית, משוואות ושורשים, ומקום גאומטרי עם ציור", icon: "graph" },
   spatial: { title: "וקטורים ומרחב בצעדים", description: "מכפלות והיטל, ישרים ומישורים, u, v, w בתוך גוף, תיבה ופירמידה: זוויות, מרחקים ונפח, עם ציור", icon: "cube" },
-  prob: { title: "הסתברות", description: "עץ, דיאגרמת ון וטבלה דו-ממדית", icon: "tree", shortcut: "Alt+P" },
-  table: { title: "טבלה משלימה", description: "משלימה טבלת הסתברות, גם עם נעלם", icon: "table" },
-  binomial: { title: "התפלגות בינומית", description: "ההסתברות ל-k הצלחות, עמודות ותנאי", icon: "bars" },
+  prob: { title: "ציור עץ, ון וטבלה", description: "ציור של עץ הסתברויות, דיאגרמת ון או טבלה, בלי שאלה", icon: "tree", shortcut: "Alt+P" },
   series: { title: "מעבדת סדרות וטורים", description: "מבחני התכנסות עם נימוק, סכומים חלקיים ונסיגה", icon: "list" },
   epsilon: { title: "המחשת אפסילון", description: "רצועת ε, ה-N או ה-δ ושלד ההוכחה", icon: "graph" },
   taylor: { title: "מעבדת טיילור", description: "פולינום, שארית לגרנז' והסדר הדרוש", icon: "graph" },
@@ -65,11 +62,11 @@ export const TOOLS: Partial<Record<ToolId, { title: string; description: string;
 /** All the tools by subject. The graph has its own button. */
 export const TOOL_GROUPS: { title: string; tools: ToolId[] }[] = [
   { title: "המחשה", tools: ["sims", "dynamic", "graphs"] },
-  { title: "פונקציות וסדרות", tools: ["steps", "parameter", "study", "tangent", "investigate", "related", "optimum", "words", "progression", "sequence", "induction", "growth"] },
+  { title: "פונקציות וסדרות", tools: ["steps", "parameter", "study", "tangent", "related", "optimum", "words", "progression", "sequence", "induction", "growth"] },
   { title: "חדו״א 1", tools: ["series", "epsilon", "taylor", "integral", "riemann"] },
   { title: "חדו״א 2", tools: ["surface", "double", "fields"] },
   { title: "משוואות דיפרנציאליות", tools: ["ode", "laplace", "systems"] },
-  { title: "הסתברות", tools: ["chance", "prob", "table", "binomial", "distribution", "counting", "transform", "joint", "clt", "markov"] },
+  { title: "הסתברות", tools: ["chance", "prob", "distribution", "counting", "transform", "joint", "clt", "markov"] },
   { title: "סטטיסטיקה", tools: ["data", "interval", "hypothesis"] },
   { title: "גאומטריה וטריגונומטריה", tools: ["geometry", "proof", "analytic", "triangle", "plane", "trig", "unit-circle"] },
   { title: "אלגברה לינארית", tools: ["rowreduce", "matrix", "space", "linmap", "eigen", "gramschmidt"] },
