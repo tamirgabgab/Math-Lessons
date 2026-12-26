@@ -4,16 +4,20 @@ import { attempt, Problem, useKept } from "../draw/ui";
 import { latexToSvg, svgToDataURL } from "../math/latexToSvg";
 import { MathInput } from "../math/MathInput";
 import { Icon } from "../ui/icons";
+import { useFourUnits } from "../profiles/scope";
 import { ToolPanel } from "../ui/ToolPanel";
 import { PALETTE } from "./fromLatex";
 import { fingerprint, newRow, toSeed, type FunctionList, type Row, type Slider } from "./list";
 import { boundsOf, READY, readyList } from "./ready";
 
+/** Waves, ellipses and the rest of what 4 units don't learn. */
+const BEYOND_FOUR = ["sine", "ellipse", "canonical", "derivative", "accumulate", "taylor", "polar", "exp-density"];
 const GROUPS = [...new Set(READY.map((g) => g.group))];
 
 /** The functions of a graph in a Hebrew list: for a new graph, or for one that is on the board. */
 export function GraphsPanel({ board, onClose, selected, editing }: ToolProps) {
   const [kept, setList] = useKept<FunctionList>(editing ? "graphs.list" : "graphs.new", { rows: [newRow(selected ?? "y=x^2")], sliders: [], from: [] });
+  const four = useFourUnits();
   const [ready, setReady] = useKept("graphs.ready", "");
   const list = kept.rows.length ? kept : { ...kept, rows: [newRow()] };
   const { value, error } = useMemo(() => attempt(() => toSeed(list)), [list]);
@@ -63,7 +67,7 @@ export function GraphsPanel({ board, onClose, selected, editing }: ToolProps) {
         <div key={group} className="tool-section" role="group" aria-label={group}>
           <h3>{group}</h3>
           <div className="chips">
-            {READY.filter((g) => g.group === group).map((g) => (
+            {READY.filter((g) => g.group === group && !(four && BEYOND_FOUR.includes(g.id))).map((g) => (
               <button key={g.id} type="button" className={`chip-btn ${g.id === ready ? "on" : ""}`} aria-pressed={g.id === ready} onClick={() => { setReady(g.id); setList(readyList(g)); }}>{g.title}</button>
             ))}
           </div>

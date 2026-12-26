@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { MathInput } from "../math/MathInput";
+import { useFourUnits } from "../profiles/scope";
 import { getCas } from "../solve/cas";
 import { investigate, readFunction, withParameters, type FunctionInput, type Investigation, type Range } from "./investigate";
 
@@ -22,6 +23,7 @@ export type Status = { kind: "idle" } | { kind: "loading" } | { kind: "error"; m
 
 /** The function, its parameters and its range, and running the investigation on them. */
 export function useFunction(selected?: string) {
+  const four = useFourUnits();
   const [latex, setLatexState] = useState(() => (selected && isFunction(selected) ? selected : memory.latex || EXAMPLES[0]));
   const [values, setValues] = useState(memory.values);
   const [range, setRange] = useState(memory.range);
@@ -84,7 +86,7 @@ export function useFunction(selected?: string) {
       </div>
       <div className="tool-row">
         <span className="muted small">דוגמאות:</span>
-        {["רציונלית", "עם שורש", "טריגונומטרית", "מעריכית"].map((name, i) => (
+        {["רציונלית", "עם שורש", "טריגונומטרית", "מעריכית"].map((name, i) => four && i === 2 ? null : (
           <button key={name} type="button" className="chip-btn" onClick={() => setLatex(EXAMPLES[i])}>{name}</button>
         ))}
       </div>

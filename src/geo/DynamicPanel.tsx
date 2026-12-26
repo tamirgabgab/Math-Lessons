@@ -4,13 +4,18 @@ import { Field, useKept } from "../draw/ui";
 import { svgToDataURL } from "../math/latexToSvg";
 import { answersHidden } from "../settings";
 import { ALL, simPicture } from "../sim";
+import { useFourUnits } from "../profiles/scope";
 import { ToolPanel } from "../ui/ToolPanel";
 import { buildDynamic, DYNAMIC, dynamicById, GROUPS } from "./templates";
+
+/** Theorems that 4 units don't learn. */
+export const BEYOND_FOUR = ["euler", "varignon", "tangent-chord", "chords", "secants", "tangent-secant", "two-circles"];
 
 /** Ready figures whose points can be dragged, and an empty board to build on. */
 export function DynamicPanel({ board, onClose }: ToolProps) {
   const [kept, setId] = useKept("dynamic.id", "medians");
   const [names, setNames] = useKept("dynamic.letters", "");
+  const four = useFourUnits();
   const template = dynamicById(kept) ?? DYNAMIC[0];
   const { id } = template;
   const state = useMemo(() => ({ doc: JSON.stringify(buildDynamic(id, names)) }), [id, names]);
@@ -30,7 +35,7 @@ export function DynamicPanel({ board, onClose }: ToolProps) {
         <div key={group} className="tool-section" role="group" aria-label={title}>
           <h3>{title}</h3>
           <div className="chips">
-            {DYNAMIC.filter((t) => t.group === group).map((t) => (
+            {DYNAMIC.filter((t) => t.group === group && !(four && BEYOND_FOUR.includes(t.id))).map((t) => (
               <button key={t.id} type="button" className={`chip-btn ${t.id === id ? "on" : ""}`} aria-pressed={t.id === id} onClick={() => { setId(t.id); setNames(""); }}>{t.title}</button>
             ))}
           </div>

@@ -1,13 +1,14 @@
 import type { TopicId } from "../library/types";
+import { U4_CARDS } from "./u4";
 
-export type ProfileId = "u5" | "al" | "calc1" | "calc2" | "ode" | "prob";
+export type ProfileId = "u5" | "u4" | "al" | "calc1" | "calc2" | "ode" | "prob";
 
 export type ToolId =
   | "prob" | "related" | "geometry" | "proof" | "solids" | "unit-circle" | "triangle"
   | "gauss" | "complex" | "sequence" | "growth" | "graph"
   | "steps" | "series" | "epsilon" | "taylor" | "riemann" | "integral"
   | "distribution" | "counting" | "transform" | "joint" | "clt" | "markov"
-  | "interval" | "hypothesis" | "data"
+  | "interval" | "hypothesis" | "data" | "stats4"
   | "sims" | "dynamic" | "graphs"
   | "induction" | "words" | "optimum" | "analytic"
   | "trig" | "progression" | "spatial"
@@ -33,6 +34,10 @@ export interface Profile {
   /** The filter the panel opens with. Missing means "הכול". */
   defaultFilter?: string;
   tabs: TabDef[];
+  /** The cards of a topic that this profile shows, in this order. A topic without a list is shown whole. */
+  cards?: Record<TopicId, readonly string[]>;
+  /** Only this profile's own content and tools are offered: the search and the tools menu stay inside it. */
+  closed?: boolean;
 }
 
 export const PROFILES: Record<ProfileId, Profile> = {
@@ -58,6 +63,32 @@ export const PROFILES: Record<ProfileId, Profile> = {
       { id: "space", title: "טריגו במרחב", filters: ["second"], topics: ["space.angles", "space.solids", "space.round"], tools: ["spatial", "solids", "triangle"] },
       { id: "vectors", title: "וקטורים", filters: ["second"], topics: ["vec.basics", "vec.lines", "vec.planes"], tools: ["spatial", "sims", "solids"] },
       { id: "complex", title: "מרוכבים", filters: ["second"], topics: ["cx.algebra", "cx.polar", "cx.locus"], tools: ["complex", "gauss"] },
+    ],
+  },
+  u4: {
+    id: "u4",
+    title: "בגרות 4 יחידות",
+    short: "4 יח״ל",
+    filters: [
+      { id: "471", title: "471", hint: "שאלון 471: סטטיסטיקה והסתברות, גאומטריה, חדו״א" },
+      { id: "472", title: "472", hint: "שאלון 472: בדיקת השערות, גדילה ודעיכה, סדרות, וקטורים, חדו״א מעריכית ולוג" },
+    ],
+    closed: true,
+    cards: U4_CARDS,
+    tabs: [
+      { id: "algebra", title: "אלגברה", filters: ["471", "472"], topics: ["alg.basics", "alg.equations", "alg.inequalities"], tools: ["steps"] },
+      { id: "statistics", title: "סטטיסטיקה", filters: ["471"], topics: ["s4.data", "s4.normal", "s4.regression"], tools: ["stats4", "graphs"] },
+      { id: "probability", title: "הסתברות", filters: ["471"], topics: ["prob.basics", "prob.conditional"], tools: ["chance", "prob"] },
+      { id: "geometry", title: "גאומטריה", filters: ["471"], topics: ["geo.triangles", "geo.quads", "geo.similarity", "geo.circle"], tools: ["dynamic", "geometry", "proof"] },
+      { id: "trig", title: "טריגונומטריה", filters: ["471"], topics: ["trig.plane", "trig.identities"], tools: ["plane", "triangle"] },
+      { id: "analytic", title: "אנליטית", filters: ["471"], topics: ["ana.line", "ana.circle"], tools: ["analytic", "graphs", "graph"] },
+      { id: "calculus", title: "חדו״א", filters: ["471"], topics: ["calc.derivative", "calc.investigation", "calc.related", "calc.optimization", "calc.integral"], tools: ["study", "tangent", "optimum", "related", "sims", "steps"] },
+      { id: "testing", title: "בדיקת השערות", filters: ["472"], topics: ["s4.testing"], tools: ["stats4"] },
+      { id: "growth", title: "גדילה ודעיכה", filters: ["472"], topics: ["exp.growth"], tools: ["growth"] },
+      { id: "sequences", title: "סדרות", filters: ["472"], topics: ["seq.arithmetic", "seq.geometric", "seq.general"], tools: ["progression", "sequence"] },
+      { id: "vectors", title: "וקטורים במרחב", filters: ["472"], topics: ["vec.basics", "space.solids"], tools: ["spatial", "solids"] },
+      { id: "powers", title: "חזקות ולוגריתמים", filters: ["472"], topics: ["exp.powers", "exp.logs"], tools: ["steps"] },
+      { id: "explog", title: "חדו״א מעריכית ולוג", filters: ["472"], topics: ["explog.derivative", "explog.integral"], tools: ["study", "tangent", "related"] },
     ],
   },
   al: {

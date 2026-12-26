@@ -4,6 +4,7 @@ import type { ToolProps } from "../../board/boardActions";
 import { attempt, Check, Field, Pick, Problem, useKept } from "../../draw/ui";
 import { GraphButton } from "../../graph/GraphButton";
 import { readFunction } from "../../investigate/investigate";
+import { useFourUnits } from "../../profiles/scope";
 import { Examples, Solution } from "../../steps/ui/Solution";
 import { Covered } from "../../study/ui/Covered";
 import { ToolPanel } from "../../ui/ToolPanel";
@@ -44,6 +45,7 @@ interface Fields { x0: string; slope: string; p: string; q: string; line: string
 const START: Fields = { x0: "2", slope: "9", p: "1", q: "-3", line: "y=5x-3", g: "g(x)=2x", from: "", to: "" };
 
 export function TangentPanel({ board, onClose, selected }: ToolProps) {
+  const four = useFourUnits();
   const [kind, setKind] = useKept<Kind>("tangent.kind", "at");
   const [f, field, setF] = useFormula("tangent.f", EXAMPLES.at[0][1], selected, (l) => void readFunction(l));
   const [g, second, setG] = useFormula("tangent.g", START.g, undefined, (l) => void readFunction(l));
@@ -85,7 +87,7 @@ export function TangentPanel({ board, onClose, selected }: ToolProps) {
       <Pick label="השאלה" value={kind} onChange={choose} options={KINDS} />
       {field("הפונקציה")}
       {kind === "graphs" && second("הפונקציה השנייה")}
-      <Examples list={EXAMPLES[kind]} use={(latex, values) => { setF(latex); fill(values); }} />
+      <Examples list={EXAMPLES[kind].filter(([name]) => !four || name !== "סינוס")} use={(latex, values) => { setF(latex); fill(values); }} />
       <div className="tool-row">
         {(kind === "at" || kind === "letters" || kind === "tangent" || kind === "tangentX" || kind === "tangentY") && input("x0", "נקודת ההשקה, x =")}
         {kind === "slope" && input("slope", "השיפוע")}

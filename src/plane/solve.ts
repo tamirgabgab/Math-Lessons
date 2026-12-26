@@ -12,6 +12,8 @@ export interface PlaneAsk {
   target: string;
   /** When the law of sines leaves two angles, take the obtuse one. */
   obtuse: boolean;
+  /** 4 units don't learn the law of cosines, so everything has to come from the law of sines. */
+  sinesOnly?: boolean;
 }
 export interface Plane extends Solved {
   question: string;
@@ -39,7 +41,7 @@ export function solvePlane(ask: PlaneAsk): Plane {
   if (!fresh.length) throw new NoWay("מה שמחפשים כבר נתון");
   const attempt = (obtuse: boolean) => {
     try {
-      const e = new Engine(shape, givens, unit, obtuse);
+      const e = new Engine(shape, givens, unit, obtuse, ask.sinesOnly);
       e.run(fresh);
       const at = e.place();
       return { e, at, ok: at !== null && e.fits(at, givens), error: null };
@@ -87,7 +89,7 @@ class Engine {
   known = new Map<Key, Fact>();
   /** An angle was chosen from two. */
   doubt = false;
-  constructor(private shape: Shape, givens: Given[], private unit: string, private obtuse: boolean) {
+  constructor(private shape: Shape, givens: Given[], private unit: string, private obtuse: boolean, private sinesOnly = false) {
     for (const g of givens) this.known.set(g.key, { v: g.value, steps: [], from: [] });
   }
 
@@ -117,7 +119,7 @@ class Engine {
     for (let round = 0; round < 24; round++) {
       const done = targets.every((t) => this.known.has(t)) && this.place() !== null;
       if (done) return;
-      const all = this.candidates();
+      const all = this.candidates().filter((c) => !this.sinesOnly || !c.steps.some((s) => /קוסינוס/.test(`${s.why ?? ""}${s.text ?? ""}`)));
       const sure = all.filter((c) => c.other === undefined);
       const doubtful = all.filter((c) => c.other !== undefined);
       const next = sure.length ? sure : doubtful.slice(0, 1);
@@ -129,7 +131,7 @@ class Engine {
         this.known.set(c.key, { v: settle(c.v), steps: c.steps, from: c.from });
       }
     }
-    if (!targets.every((t) => this.known.has(t))) throw new NoWay("הנתונים לא מספיקים, או שצריך כאן דרך שהכלי לא מכיר. אפשר להוסיף נתון");
+    if (!targets.every((t) => this.known.has(t))) throw new NoWay(this.sinesOnly ? "הנתונים לא מספיקים, או שצריך כאן את משפט הקוסינוסים, שלא נמצא בתוכנית של 4 יחידות" : "הנתונים לא מספיקים, או שצריך כאן דרך שהכלי לא מכיר. אפשר להוסיף נתון");
   }
 
   private candidates(): Found[] {

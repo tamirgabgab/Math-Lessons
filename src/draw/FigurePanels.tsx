@@ -1,7 +1,9 @@
 import { useMemo } from "react";
 import type { ToolProps } from "../board/boardActions";
 import { AnswerList } from "../ui/AnswerList";
+import { BEYOND_FOUR } from "../geo/DynamicPanel";
 import { buildDynamic } from "../geo/templates";
+import { useFourUnits } from "../profiles/scope";
 import { ToolPanel } from "../ui/ToolPanel";
 import type { Answer } from "./answers";
 import { abs, algebraic, buildGauss, parseComplex, polarForm, roots, type Complex, type GaussConfig } from "./complex";
@@ -15,12 +17,13 @@ export function GeometryPanel({ board, onClose, editing }: ToolProps) {
   const [id, setId] = useKept("geometry.id", "triangle");
   const [names, setNames] = useKept("geometry.letters", "");
   const [marks, setMarks] = useKept("geometry.marks", true);
+  const four = useFourUnits();
   const template = GEOMETRY.find((g) => g.id === id)!;
   const figure = useMemo(() => buildGeometry(id, names, marks), [id, names, marks]);
   return (
     <ToolPanel title="סרטוטי גאומטריה" onClose={onClose} footer={<><button className="btn primary" onClick={() => board.diagram(figure)}>{editing ? "עדכן את הסרטוט" : "הוסף את הסרטוט"}</button><button className="btn" onClick={() => board.simulation("geo", { doc: JSON.stringify(buildDynamic(id, names, template.letters)) })} title="אותו סרטוט, עם נקודות שאפשר לגרור">הוסף סרטוט דינמי</button></>}>
       <Preview skeletons={figure} />
-      <Choice label="הצורה" value={id} onChange={(v) => { setId(v); setNames(""); }} options={GEOMETRY.map((g) => [g.id, g.title] as const)} />
+      <Choice label="הצורה" value={id} onChange={(v) => { setId(v); setNames(""); }} options={GEOMETRY.filter((g) => !(four && BEYOND_FOUR.includes(g.id))).map((g) => [g.id, g.title] as const)} />
       <Field label={`אותיות, לפי הסדר (${template.letters.split(" ").length})`} value={names} onChange={setNames} hint={template.letters} />
       <Check label="סמן זוויות ישרות, צלעות שוות וזוויות" value={marks} onChange={setMarks} />
     </ToolPanel>
@@ -37,13 +40,14 @@ export function SolidsPanel({ board, onClose, editing }: ToolProps) {
   const [w, setW] = useKept<string>("solids.w", "100");
   const [d, setD] = useKept<string>("solids.d", "100");
   const [h, setH] = useKept<string>("solids.h", "100");
+  const four = useFourUnits();
   const solid = SOLIDS.find((s) => s.kind === kind)!;
   const round = solid.tag !== undefined;
   const figure = useMemo(() => buildSolid({ kind, letters: names, vectors, height, size: { w: +w, d: +d, h: +h } }), [kind, names, vectors, height, w, d, h]);
   return (
     <ToolPanel title="גופים במרחב" onClose={onClose} footer={<button className="btn primary" onClick={() => board.diagram(figure)}>{editing ? "עדכן את הסרטוט" : "הוסף את הסרטוט"}</button>}>
       <Preview skeletons={figure} />
-      <Choice label="הגוף" value={kind} onChange={(v) => { setKind(v); setNames(""); }} options={SOLIDS.map((s) => [s.kind, s.tag ? `${s.title} (${s.tag})` : s.title] as const)} />
+      <Choice label="הגוף" value={kind} onChange={(v) => { setKind(v); setNames(""); }} options={SOLIDS.filter((s) => !four || s.tag === undefined).map((s) => [s.kind, s.tag ? `${s.title} (${s.tag})` : s.title] as const)} />
       <Field label={`אותיות, לפי הסדר (${solid.letters.split(" ").length})`} value={names} onChange={setNames} hint={solid.letters} />
       <div className="tool-row">
         <Pick label={round ? "רדיוס" : "רוחב"} value={w} onChange={setW} options={SIZES} />

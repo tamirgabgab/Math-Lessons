@@ -9,6 +9,7 @@ import { signTableLatex } from "../../investigate/signTable";
 import { useFunction } from "../../investigate/useFunction";
 import { readFunction } from "../../investigate/investigate";
 import { AnswerList } from "../../ui/AnswerList";
+import { useFourUnits } from "../../profiles/scope";
 import { StepList } from "../../linalg/ui/parts";
 import { ParaView } from "../../para/ParaView";
 import { ToolPanel } from "../../ui/ToolPanel";
@@ -26,6 +27,10 @@ const EXAMPLES: [string, string][] = [
   ["טריגונומטרית", r`f(x)=\sin x+\cos x`],
 ];
 
+/** 4 units: no waves, and no asymptote that is neither vertical nor horizontal. */
+const FOUR_EXAMPLES: [string, string][] = [["פולינום", r`f(x)=x^3-3x^2`], ["רציונלית", r`f(x)=\frac{4x}{x^2+1}`], ["עם אסימפטוטות", r`f(x)=\frac{x^2-1}{x^2-4}`], ["עם שורש", r`f(x)=x\sqrt{6-x}`], ["מעריכית", r`f(x)=xe^{-x}`], ["לוגריתמית", r`f(x)=x\ln x`]];
+const SECOND = ["second", "inflection", "concavity"];
+
 type How = "full" | "quick";
 /** What both sides of the tool have: the choice, and the function that is passed from one to the other. */
 interface Side extends ToolProps { choice: ReactNode; onFunction: (latex: string) => void }
@@ -39,13 +44,16 @@ export function StudyPanel(props: ToolProps) {
 }
 
 function FullStudy({ board, onClose, selected, choice, onFunction }: Side) {
-  const [latex, field] = useFormula("study.f", EXAMPLES[1][1], selected, (l) => void readFunction(l));
+  const four = useFourUnits();
+  const examples = four ? FOUR_EXAMPLES : EXAMPLES;
+  const [latex, field] = useFormula("study.f", examples[1][1], selected, (l) => void readFunction(l));
   useEffect(() => onFunction(latex), [latex, onFunction]);
   const [ranged, setRanged] = useKept("study.ranged", false);
   const [closed, setClosed] = useKept("study.closed", true);
   const [from, setFrom] = useKept("study.from", "0");
   const [to, setTo] = useKept("study.to", "2π");
-  const [second, setSecond] = useKept("study.second", true);
+  const [keptSecond, setSecond] = useKept("study.second", true);
+  const second = keptSecond && !four;
   const [part, setPart] = useKept<Section["id"]>("study.part", "domain");
   // a wave without a range has infinitely many extrema
   const wave = useMemo(() => { try { return readFunction(latex).trig; } catch { return false; } }, [latex]);
@@ -64,7 +72,7 @@ function FullStudy({ board, onClose, selected, choice, onFunction }: Side) {
       }
     >
       {choice}
-      {field("הפונקציה", EXAMPLES)}
+      {field("הפונקציה", examples)}
       {wave ? <p className="tool-hint">פונקציה טריגונומטרית חוקרים בתחום סופי.</p> : <Check label="בתחום סופי" value={ranged} onChange={setRanged} />}
       {within && (
         <div className="tool-row">
@@ -73,7 +81,7 @@ function FullStudy({ board, onClose, selected, choice, onFunction }: Side) {
           <Choice label="הקצוות" value={closed ? "in" : "out"} onChange={(v) => setClosed(v === "in")} options={[["in", "כולל"], ["out", "לא כולל"]]} />
         </div>
       )}
-      <Check label="גם נגזרת שנייה: פיתול וקעירות" value={second} onChange={setSecond} />
+      {!four && <Check label="גם נגזרת שנייה: פיתול וקעירות" value={second} onChange={setSecond} />}
       {error && <Problem text={error} />}
       {value && shown && (
         <>
@@ -97,7 +105,9 @@ const TABLE_SIZE = 20;
 function QuickStudy({ board, onClose, selected, choice, onFunction }: Side) {
   const { latex, status, form } = useFunction(selected);
   useEffect(() => onFunction(latex), [latex, onFunction]);
-  const result = status.kind === "done" ? status.result : null;
+  const four = useFourUnits();
+  const found = status.kind === "done" ? status.result : null;
+  const result = useMemo(() => (found && four ? { ...found, rows: found.rows.filter((x) => !SECOND.includes(x.id)), points: found.points.filter((p) => p.kind !== "inflection") } : found), [found, four]);
   const breaks = useMemo(() => (result ? discontinuities(result.f.expr, result.f.v, -50, 50).slice(0, 8) : []), [result]);
 
   return (
@@ -118,7 +128,7 @@ function QuickStudy({ board, onClose, selected, choice, onFunction }: Side) {
             </div>
           </section>
           <AnswerList title="שלבי החקירה" answers={result.rows} board={board} resetKey={result} />
-          {breaks.length > 0 && (
+          {!four && breaks.length > 0 && (
             <details className="tool-details">
               <summary>מיון נקודות אי-רציפות</summary>
               <AnswerList title="סוגי אי-הרציפות" answers={breaks.map((d, i) => ({ id: String(i), title: `נקודה ${i + 1}`, answer: describe(d), verified: d.kind !== "unknown" }))} board={board} resetKey={result} />

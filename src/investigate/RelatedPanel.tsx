@@ -3,14 +3,19 @@ import type { ToolProps } from "../board/boardActions";
 import { GraphButton } from "../graph/GraphButton";
 import { MathView } from "../math/MathView";
 import { ParaView } from "../para/ParaView";
+import { useFourUnits } from "../profiles/scope";
 import { ToolPanel } from "../ui/ToolPanel";
 import { evaluate } from "./expr";
 import { graphSeed, plotGrid, windowFor } from "./plot";
 import { distractors, RELATED, relatedById, type RelatedId } from "./related";
 import { useFunction } from "./useFunction";
 
+/** What a student of 4 units knows about. */
+const FOUR: readonly RelatedId[] = ["derivative", "negative", "abs", "reciprocal", "ln", "exp", "up", "stretch", "reflect"];
+
 export function RelatedPanel({ board, onClose, selected }: ToolProps) {
   const { status, form } = useFunction(selected);
+  const four = useFourUnits();
   const [id, setId] = useState<RelatedId>("derivative");
   const [param, setParam] = useState("2");
   const [quiz, setQuiz] = useState<{ answer: string; shown: boolean } | null>(null);
@@ -45,7 +50,7 @@ export function RelatedPanel({ board, onClose, selected }: ToolProps) {
           <section className="tool-section">
             <h3>הפונקציה החדשה</h3>
             <div className="related-grid" role="radiogroup" aria-label="הפונקציה החדשה">
-              {RELATED.map((r) => (
+              {RELATED.filter((r) => !four || FOUR.includes(r.id)).map((r) => (
                 <button key={r.id} role="radio" aria-checked={r.id === id} className={`related-btn ${r.id === id ? "on" : ""}`} onClick={() => { setId(r.id); setQuiz(null); }}>
                   <MathView latex={r.latex} fontSize={16} />
                   <span className="small">{r.title}</span>

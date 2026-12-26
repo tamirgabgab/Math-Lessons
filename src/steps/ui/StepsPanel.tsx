@@ -3,6 +3,7 @@ import type { ToolProps } from "../../board/boardActions";
 import { attempt, Choice, Field, Problem, useKept } from "../../draw/ui";
 import { useFormula } from "../../analysis/ui/useFormula";
 import { num } from "../../investigate/expr";
+import { useFourUnits } from "../../profiles/scope";
 import { StepList } from "../../linalg/ui/parts";
 import { ToolPanel } from "../../ui/ToolPanel";
 import { readExercise, solveExercise, TITLES, type Exercise } from "../read";
@@ -34,6 +35,7 @@ function asked(e: Exercise, task: Task, point: string): Exercise {
 
 export function StepsPanel({ board, onClose, selected }: ToolProps) {
   const [latex, field] = useFormula("steps.exercise", "x^2-5x+6=0", selected, readExercise);
+  const four = useFourUnits();
   const [task, setTask] = useKept<Task>("steps.task", "derivative");
   const [point, setPoint] = useKept("steps.point", "0");
   const [hopital, setHopital] = useKept("steps.hopital", false);
@@ -48,10 +50,10 @@ export function StepsPanel({ board, onClose, selected }: ToolProps) {
   }), [latex, task, point]);
   const shown = value && (hopital && value.offer ? value.other! : value.short);
   return (
-    <ToolPanel title="משוואות, גבולות ונגזרות בצעדים" onClose={onClose}>
-      {field("התרגיל", EXAMPLES)}
+    <ToolPanel title={four ? "משוואות ונגזרות בצעדים" : "משוואות, גבולות ונגזרות בצעדים"} onClose={onClose}>
+      {field("התרגיל", four ? EXAMPLES.filter(([name]) => name !== "גבול") : EXAMPLES)}
       {value?.plain || (error && task === "limit") ? (
-        <Choice label="מה עושים עם הפונקציה" value={task} onChange={setTask} options={[["derivative", "גוזרים"], ["zeros", "מתי היא אפס"], ["limit", "גבול"]]} />
+        <Choice label="מה עושים עם הפונקציה" value={task} onChange={setTask} options={[["derivative", "גוזרים"], ["zeros", "מתי היא אפס"], ...(four ? [] : [["limit", "גבול"] as const])]} />
       ) : null}
       {(value?.plain || error) && task === "limit" && <Field label="לאן המשתנה שואף (גם ∞, או 0^+)" value={point} onChange={setPoint} width={210} />}
       {error && <Problem text={error} />}

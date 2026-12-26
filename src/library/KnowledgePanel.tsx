@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { TOOLS } from "../board/tools";
+import { toolInfo, TOOLS } from "../board/tools";
 import { PROFILE_LIST, PROFILES, type ProfileId, type ToolId } from "../profiles/profiles";
 import { PROGRESS_LABEL } from "../profiles/progress";
+import { itemsOf } from "../profiles/scope";
 import type { Student } from "../storage/db";
 import type { SimId, SimState } from "../sim/types";
 import { Icon } from "../ui/icons";
@@ -91,8 +92,11 @@ export function KnowledgePanel({
   const tabs = profile.tabs.filter((t) => !filter || t.filters?.includes(filter));
   const tab = tabs.find((t) => t.id === tabId) ?? tabs[0];
   const showPinned = tabId === PINNED && pinned.length > 0;
-  const results = useMemo(() => searchLibrary(items, query, viewed), [items, query, viewed]);
-  const sheets = useMemo(() => searchSheets(query, viewed), [query, viewed]);
+  // a closed profile looks elsewhere only when it's asked to, for this one search
+  const [everywhere, setEverywhere] = useState("");
+  const all = !profile.closed || (everywhere !== "" && everywhere === query.trim());
+  const results = useMemo(() => searchLibrary(items, query, viewed, 40, all), [items, query, viewed, all]);
+  const sheets = useMemo(() => searchSheets(query, viewed, 4, all), [query, viewed, all]);
   const showSheets = tabId === SHEETS_TAB;
   const searching = query.trim() !== "";
 
@@ -108,7 +112,7 @@ export function KnowledgePanel({
   );
 
   const topicSection = (id: TopicId, removable = false) => {
-    const list = items.filter((i) => i.topic === id);
+    const list = itemsOf(items, viewed, id);
     return (
       <section key={id} className="lib-topic">
         <header>
@@ -198,7 +202,8 @@ export function KnowledgePanel({
               </>
             ) : (
               <div className="empty-state small">
-                <p>לא נמצא "{query.trim()}" באף פרופיל.</p>
+                <p>לא נמצא "{query.trim()}" {all ? "באף פרופיל" : `בחומר של ${profile.title}`}.</p>
+                {!all && <button className="btn small" onClick={() => setEverywhere(query.trim())}>חפש בכל הפרופילים</button>}
                 <button className="btn small" onClick={() => setQuery("")}>נקה חיפוש</button>
               </div>
             )
@@ -213,9 +218,9 @@ export function KnowledgePanel({
             <>
               {actions.onTool && tools.length > 0 && (
                 <div className="lib-tools">
-                  {tools.map((id) => (
-                    <button key={id} className="btn small" title={TOOLS[id]!.description} onClick={() => actions.onTool!(id)}>
-                      <Icon name={TOOLS[id]!.icon} size={15} /> {TOOLS[id]!.title}
+                  {tools.map((id) => [id, toolInfo(id, viewed)] as const).map(([id, t]) => (
+                    <button key={id} className="btn small" title={t.description} onClick={() => actions.onTool!(id)}>
+                      <Icon name={t.icon} size={15} /> {t.title}
                     </button>
                   ))}
                 </div>

@@ -37,6 +37,7 @@ import statRegression from "./stat/regression";
 import statSampling from "./stat/sampling";
 import statTesting from "./stat/testing";
 import trig from "./trig";
+import u4 from "./u4";
 import vectors from "./vectors";
 import words from "./words";
 
@@ -48,4 +49,5 @@ export const BUILTIN: readonly LibraryItem[] = [
   odeFirst, odeSecond, odeLaplace, odeSystems,
   probSpace, probDiscrete, probContinuous, probMoments, probJoint, probMarkov,
   statSampling, statEstimation, statTesting, statRegression,
+  u4,
 ].flat();

@@ -132,7 +132,7 @@ export function TeacherScreen({ boardId }: { boardId: string }) {
 
       <main className="teacher-body">
         {tab === "library" && (tool && tool.id !== "prob" ? (
-          <ToolHost key={tool.id} id={tool.id} selected={tool.selected} board={board} onClose={() => setTool(null)} />
+          <ToolHost profile={state.profileId} key={tool.id} id={tool.id} selected={tool.selected} board={board} onClose={() => setTool(null)} />
         ) : (
           <KnowledgePanel
             profileId={state.profileId}

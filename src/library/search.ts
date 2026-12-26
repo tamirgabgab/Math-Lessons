@@ -1,6 +1,7 @@
-import { PROFILE_LIST, PROFILES, type ProfileId, type TabDef } from "../profiles/profiles";
-import { topicTitle } from "./topics";
-import type { LibraryItem, TopicId } from "./types";
+import { PROFILE_LIST, PROFILES, type ProfileId } from "../profiles/profiles";
+import { placeOf } from "../profiles/scope";
+import { TOPICS, topicTitle } from "./topics";
+import type { LibraryItem } from "./types";
 
 export const KIND_TITLE: Record<LibraryItem["kind"], string> = {
   formula: "נוסחה",
@@ -20,10 +21,6 @@ export function normalize(s: string): string {
     .replace(/\s+/g, " ")
     .trim();
 }
-
-/** The tab of a profile that shows a topic. */
-export const tabOf = (profile: ProfileId, topic: TopicId): TabDef | undefined =>
-  PROFILES[profile].tabs.find((t) => t.topics.includes(topic));
 
 export interface SearchResult {
   item: LibraryItem;
@@ -53,15 +50,16 @@ function score(item: LibraryItem, words: string[]): number {
   return total;
 }
 
-/** Results from the current profile come first; the rest say which profile they are from. */
-export function searchLibrary(items: readonly LibraryItem[], query: string, profile: ProfileId, limit = 40): SearchResult[] {
+/** Results from the current profile come first; the rest say which profile they are from. A closed profile gives only its own, unless `all`. */
+export function searchLibrary(items: readonly LibraryItem[], query: string, profile: ProfileId, limit = 40, all = !PROFILES[profile].closed): SearchResult[] {
   const words = normalize(query).split(" ").filter(Boolean);
   if (!words.length) return [];
   return items
     .map((item, i) => {
-      const mine = Boolean(tabOf(profile, item.topic));
-      const from = mine ? undefined : PROFILE_LIST.find((p) => tabOf(p.id, item.topic))?.title;
-      return { item, from, mine, i, s: score(item, words) };
+      const mine = placeOf(profile, item) !== undefined;
+      const hidden = !mine && (!all || TOPICS[item.topic]?.within !== undefined);
+      const from = mine ? undefined : PROFILE_LIST.find((p) => placeOf(p.id, item))?.title;
+      return { item, from, mine, i, s: hidden ? 0 : score(item, words) };
     })
     .filter((x) => x.s > 0)
     .sort((a, b) => Number(b.mine) - Number(a.mine) || b.s - a.s || a.i - b.i)

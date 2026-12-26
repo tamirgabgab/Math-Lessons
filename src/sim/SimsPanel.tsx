@@ -6,6 +6,7 @@ import { readTerm } from "../analysis/series";
 import { useFormula } from "../analysis/ui/useFormula";
 import { svgToDataURL } from "../math/latexToSvg";
 import { answersHidden } from "../settings";
+import { useFourUnits } from "../profiles/scope";
 import { ToolPanel } from "../ui/ToolPanel";
 import { ALL, SIM_GROUPS, SIMS, simPicture } from "./index";
 import { compile } from "./plane";
@@ -40,6 +41,8 @@ const ON_FUNCTION: Partial<Record<SimId, { range?: string; point?: string; free?
 };
 
 const OWN = "-1";
+/** What fits the program of 4 units. */
+const FOUR: readonly SimId[] = ["secant", "riemann", "optimum", "normal", "inscribed"];
 
 /** Picks a simulation and, where it works on a function, the function and the part of the axis. */
 export function SimsPanel({ board, onClose, selected, editing }: ToolProps) {
@@ -51,7 +54,8 @@ export function SimsPanel({ board, onClose, selected, editing }: ToolProps) {
   const [to, setTo] = useKept("sims.to", "2");
   const [point, setPoint] = useKept("sims.point", "1");
   // dynamic geometry is added by its own tool
-  const id = kept in SIMS && kept !== "geo" ? kept : "secant";
+  const four = useFourUnits();
+  const id = kept in SIMS && kept !== "geo" && (editing || !four || FOUR.includes(kept)) ? kept : "secant";
   const sim = SIMS[id];
   const onFunction = ON_FUNCTION[id];
   const [example, setExample] = useState(editing || selected ? OWN : "0");
@@ -79,7 +83,7 @@ export function SimsPanel({ board, onClose, selected, editing }: ToolProps) {
       onClose={onClose}
       footer={<button className="btn primary" disabled={error !== null} onClick={() => board.simulation(id, value ?? undefined)}>{editing ? "עדכן את ההדמיה" : "הוסף את ההדמיה"}</button>}
     >
-      {!editing && SIM_GROUPS.map((group) => (
+      {!editing && SIM_GROUPS.map((g) => (four ? { ...g, sims: g.sims.filter((s) => FOUR.includes(s)) } : g)).filter((g) => g.sims.length).map((group) => (
         <div key={group.title} className="tool-section" role="group" aria-label={group.title}>
           <h3>{group.title}</h3>
           <div className="chips">

@@ -11,6 +11,7 @@ import { ALL, simPicture } from "../../sim";
 import { compile } from "../../sim/plane";
 import { written } from "../../steps/radical";
 import { tex } from "../../steps/common";
+import { useFourUnits } from "../../profiles/scope";
 import { ToolPanel } from "../../ui/ToolPanel";
 import { SITUATIONS, situation, type SituationId } from "../situations";
 import { findOptimum, show, solveSituation, type Goal } from "../solve";
@@ -18,8 +19,13 @@ import { findOptimum, show, solveSituation, type Goal } from "../solve";
 const r = String.raw;
 const EXAMPLES: [string, string][] = [["פולינום", "f(x)=x^3-3x"], ["שורש", r`f(x)=x\sqrt{6-x}`], ["מעריכית", "f(x)=xe^{-x}"]];
 
+/** Solids of revolution are not in the program of 4 units. */
+const BEYOND_FOUR: readonly SituationId[] = ["cone", "sphere", "can"];
+
 export function OptimumPanel({ board, onClose, selected }: ToolProps) {
-  const [kind, setKind] = useKept<SituationId | "own">("optimum.kind", selected ? "own" : "parabola");
+  const four = useFourUnits();
+  const [kept, setKind] = useKept<SituationId | "own">("optimum.kind", selected ? "own" : "parabola");
+  const kind = four && kept !== "own" && BEYOND_FOUR.includes(kept) ? "parabola" : kept;
   // each situation remembers its own numbers
   const [numbers, setNumbers] = useKept<Record<string, string[]>>("optimum.numbers", {});
   const [latex, field] = useFormula("optimum.f", "f(x)=x^3-3x", selected, compile);
@@ -66,7 +72,7 @@ export function OptimumPanel({ board, onClose, selected }: ToolProps) {
       onClose={onClose}
       footer={own ? <button className="btn primary" disabled={!value?.state} onClick={() => value?.state && board.simulation("optimum", value.state)}>הוסף את ההדמיה</button> : undefined}
     >
-      <Choice label="המצב" value={kind} onChange={setKind} options={[...SITUATIONS.map((s) => [s.id, s.title] as const), ["own", "פונקציה משלי"] as const]} />
+      <Choice label="המצב" value={kind} onChange={setKind} options={[...SITUATIONS.filter((s) => !(four && BEYOND_FOUR.includes(s.id))).map((s) => [s.id, s.title] as const), ["own", "פונקציה משלי"] as const]} />
       {own ? (
         <div className="tool-row">{own.params.map((p, i) => <Field key={`${own.id}${i}`} label={p.label} value={typed[i]} onChange={(t) => set(i, t)} width={150} />)}</div>
       ) : (

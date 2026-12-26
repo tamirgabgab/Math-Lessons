@@ -1,9 +1,12 @@
+import type { ProfileId } from "../profiles/profiles";
 import type { TopicId } from "./types";
 
 export interface Topic {
   title: string;
   /** Shown next to the title when only one of the two exam programs has the topic. */
   tag?: string;
+  /** Cards that stand in for others in one profile, and are found only there. */
+  within?: ProfileId;
 }
 
 const ONLY_581 = "581/582";
@@ -160,6 +163,12 @@ export const TOPICS: Record<TopicId, Topic> = {
   "stat.testing": { title: "בדיקת השערות: המושגים" },
   "stat.tests": { title: "המבחנים" },
   "stat.regression": { title: "רגרסיה ליניארית" },
+  // 4 units (471 and 472)
+  "s4.data": { title: "ממוצע, חציון, שכיח וסטיית תקן" },
+  "s4.normal": { title: "התפלגות נורמלית" },
+  "s4.regression": { title: "מתאם וקו רגרסיה" },
+  "s4.testing": { title: "בדיקת השערות" },
+  "s4.instead": { title: "חדו״א וגאומטריה, 4 יחידות", within: "u4" },
   "stat.anova": { title: "ניתוח שונות", tag: EXTRA },
 };
 

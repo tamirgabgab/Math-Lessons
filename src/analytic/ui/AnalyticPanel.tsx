@@ -3,6 +3,7 @@ import type { ToolProps } from "../../board/boardActions";
 import { useFormula } from "../../analysis/ui/useFormula";
 import { need } from "../../draw/nice";
 import { attempt, Choice, Field, Pick, Preview, Problem, useKept } from "../../draw/ui";
+import { useFourUnits } from "../../profiles/scope";
 import { StepList } from "../../linalg/ui/parts";
 import { ParaView } from "../../para/ParaView";
 import { ToolPanel } from "../../ui/ToolPanel";
@@ -52,14 +53,17 @@ const GROUPS: { id: string; label: string; tasks: Task[] }[] = [
     ],
   },
 ];
-const TASKS = GROUPS.flatMap((g) => g.tasks);
+const FOUR_GROUPS = GROUPS.filter((g) => g.id !== "locus").map((g) => (g.id === "curves" ? { ...g, label: "ישר, מעגל ופרבולה" } : g));
 const CURVES: [string, string][] = [["מעגל", "x^2+y^2=25"], ["מעגל בצורה כללית", "x^2+y^2-4x+6y-12=0"], ["פרבולה", "y^2=8x"], ["אליפסה", r`\frac{x^2}{25}+\frac{y^2}{9}=1`], ["פונקציה", "y=x^2-4x+3"]];
+const FOUR_CURVES = CURVES.filter(([name]) => name !== "פרבולה" && name !== "אליפסה");
 const LINES: [string, string][] = [["ישר", "3x-4y+2=0"], ["מפורש", "y=2x-3"], ["אנכי", "x=-3"]];
 
 export function AnalyticPanel({ board, onClose, selected }: ToolProps) {
   const [id, setId] = useKept("analytic.task", selected ? "study" : "tangent");
-  const task = TASKS.find((t) => t.id === id) ?? TASKS[0];
-  const group = GROUPS.find((g) => g.tasks.includes(task))!;
+  const four = useFourUnits();
+  const [groups, examples] = four ? [FOUR_GROUPS, FOUR_CURVES] : [GROUPS, CURVES];
+  const group = groups.find((g) => g.tasks.some((t) => t.id === id)) ?? groups[0];
+  const task = group.tasks.find((t) => t.id === id) ?? group.tasks[0];
   // each question remembers its own points and numbers
   const [typed, setTyped] = useKept<Record<string, string>>("analytic.typed", {});
   const [one, oneField] = useFormula("analytic.one", "x^2+y^2=25", selected, readCurve);
@@ -86,7 +90,7 @@ export function AnalyticPanel({ board, onClose, selected }: ToolProps) {
       onClose={onClose}
       footer={<button className="btn primary" disabled={!answer} onClick={() => answer && board.diagram(answer.drawing)}>הוסף את הציור</button>}
     >
-      <Pick label="הנושא" value={group.id} onChange={(g) => setId(GROUPS.find((x) => x.id === g)!.tasks[0].id)} options={GROUPS.map((g) => [g.id, g.label] as const)} />
+      <Pick label="הנושא" value={group.id} onChange={(g) => setId(groups.find((x) => x.id === g)!.tasks[0].id)} options={groups.map((g) => [g.id, g.label] as const)} />
       <Choice label="השאלה" value={task.id} onChange={setId} options={group.tasks.map((t) => [t.id, t.label] as const)} />
       {task.points && (
         <div className="tool-row">
@@ -98,7 +102,7 @@ export function AnalyticPanel({ board, onClose, selected }: ToolProps) {
           {task.numbers.map(([label], i) => <Field key={`${task.id}.${i}`} label={label} value={numbers[i]} onChange={(v) => set(`n${i}`, v)} width={70} />)}
         </div>
       )}
-      {task.curves?.map(([label, which]) => <div key={which}>{fields[which](label, which === "line" ? LINES : which === "two" ? [...LINES, ...CURVES] : CURVES)}</div>)}
+      {task.curves?.map(([label, which]) => <div key={which}>{fields[which](label, which === "line" ? LINES : which === "two" ? [...LINES, ...examples] : examples)}</div>)}
       {error && <Problem text={error} />}
       {answer && (
         <>

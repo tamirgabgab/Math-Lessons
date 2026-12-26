@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import type { ToolProps } from "../../board/boardActions";
 import { attempt, Check, Choice, Field, Pick, Problem, useKept } from "../../draw/ui";
+import { useFourUnits } from "../../profiles/scope";
 import { Examples, Solution } from "../../steps/ui/Solution";
 import { Covered } from "../../study/ui/Covered";
 import { ToolPanel } from "../../ui/ToolPanel";
@@ -44,7 +45,9 @@ function Rows<T>({ rows, set, empty, most, children }: { rows: T[]; set: (rows: 
 }
 
 export function ChancePanel({ board, onClose }: ToolProps) {
-  const [mode, setMode] = useKept<Mode>("chance.mode", "stages");
+  const four = useFourUnits();
+  const [kept, setMode] = useKept<Mode>("chance.mode", "stages");
+  const mode = four && kept === "binomial" ? "stages" : kept;
   const [how, setHow] = useKept<"full" | "quick">("chance.how", "full");
   const quick = how === "quick" && (mode === "table" || mode === "binomial");
   const [groups, setGroups] = useKept<Group[]>("chance.groups", GROUPS);
@@ -79,7 +82,7 @@ export function ChancePanel({ board, onClose }: ToolProps) {
       onClose={onClose}
       footer={quick ? undefined : <button className="btn primary" disabled={!value?.sketch.length} onClick={() => value && board.diagram(value.sketch)}>{`הוסף את ${drawing}`}</button>}
     >
-      <Choice label="סוג השאלה" value={mode} onChange={setMode} options={MODES} />
+      <Choice label="סוג השאלה" value={mode} onChange={setMode} options={four ? MODES.filter(([id]) => id !== "binomial") : MODES} />
       {(mode === "table" || mode === "binomial") && <Choice label="איך" value={how} onChange={setHow} options={HOW[mode]} />}
       {quick && (mode === "table" ? <QuickTable board={board} /> : <QuickBinomial board={board} />)}
       {mode === "stages" && (

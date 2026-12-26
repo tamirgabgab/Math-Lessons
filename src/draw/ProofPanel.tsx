@@ -1,7 +1,8 @@
-import { useMemo, useRef, useState } from "react";
+import { useContext, useMemo, useRef, useState } from "react";
 import type { ToolProps } from "../board/boardActions";
 import { BUILTIN } from "../library/content";
 import { Icon } from "../ui/icons";
+import { placeOf, ProfileContext } from "../profiles/scope";
 import { ToolPanel } from "../ui/ToolPanel";
 import { proofGrid, REASONS, type ProofRow } from "./proof";
 import { Check, Field, useKept } from "./ui";
@@ -18,7 +19,13 @@ export function ProofPanel({ board, onClose }: ToolProps) {
   const box = useRef<HTMLDivElement>(null);
   // the field that gets a symbol from the buttons
   const [target, setTarget] = useState<HTMLInputElement | null>(null);
-  const suggestions = useMemo(() => [...REASONS, ...BUILTIN.filter((i) => i.topic.startsWith("geo.") && i.kind !== "pitfall").map((i) => i.title)], []);
+  const profile = useContext(ProfileContext);
+  // the theorems of the lesson's own profile, when it has a list of them
+  const suggestions = useMemo(() => {
+    const four = profile === "u4";
+    const theorems = BUILTIN.filter((i) => (four ? placeOf(profile, i)?.startsWith("geo.") : i.topic.startsWith("geo.")) && i.kind !== "pitfall");
+    return [...REASONS.filter((x) => !four || !x.includes("צ.צ.ז")), ...theorems.map((i) => i.title)];
+  }, [profile]);
 
   const set = (i: number, patch: Partial<ProofRow>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   const focusClaim = (i: number) => setTimeout(() => box.current?.querySelectorAll<HTMLInputElement>("[data-claim]")[i]?.focus());

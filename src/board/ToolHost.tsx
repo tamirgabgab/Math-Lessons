@@ -1,5 +1,6 @@
 import { useMemo, useState, type ComponentType } from "react";
-import type { ToolId } from "../profiles/profiles";
+import type { ProfileId, ToolId } from "../profiles/profiles";
+import { ProfileContext } from "../profiles/scope";
 import { AnalyticPanel } from "../analytic/ui/AnalyticPanel";
 import { ComplexPanel } from "../complex/ui/ComplexPanel";
 import { ProgressionPanel } from "../progression/ui/ProgressionPanel";
@@ -27,6 +28,7 @@ import { FieldsPanel } from "../fields/ui/FieldsPanel";
 import { LaplacePanel } from "../laplace/ui/LaplacePanel";
 import { OdePanel } from "../ode/ui/OdePanel";
 import { SystemsPanel } from "../systems/ui/SystemsPanel";
+import { FourPanel } from "../stats4/ui/FourPanel";
 import { SurfacePanel } from "../multi/ui/SurfacePanel";
 import { StepsPanel } from "../steps/ui/StepsPanel";
 import { CltPanel } from "../stats/ui/CltPanel";
@@ -90,6 +92,7 @@ const PANELS: Partial<Record<ToolId, ComponentType<ToolProps>>> = {
   interval: IntervalPanel,
   hypothesis: HypothesisPanel,
   data: DataPanel,
+  stats4: FourPanel,
   sims: SimsPanel,
   dynamic: DynamicPanel,
   graphs: GraphsPanel,
@@ -109,7 +112,7 @@ const PANELS: Partial<Record<ToolId, ComponentType<ToolProps>>> = {
 
 export const hasPanel = (id: ToolId) => id in PANELS;
 
-export function ToolHost({ id, board, linked, ...props }: ToolProps & { id: ToolId; linked?: string }) {
+export function ToolHost({ id, board, linked, profile, ...props }: ToolProps & { id: ToolId; linked?: string; profile: ProfileId }) {
   const Panel = PANELS[id];
   const [kept] = useState(() => new Map<string, unknown>());
   const [links] = useState(() => linksFrom(linked));
@@ -127,7 +130,9 @@ export function ToolHost({ id, board, linked, ...props }: ToolProps & { id: Tool
       {/* some tools have a few buttons that add a drawing, so what they do now is said once for all of them */}
       <PanelNote.Provider value={props.editing && id !== "sims" && id !== "graphs" ? "הכלי נפתח מציור שעל הלוח. הוספה של ציור תחליף אותו. כדי להוסיף ציור נפרד, פותחים את הכלי מהתפריט." : null}>
         <GraphLinksContext.Provider value={links}>
-          <Panel board={actions} {...props} />
+          <ProfileContext.Provider value={profile}>
+            <Panel board={actions} {...props} />
+          </ProfileContext.Provider>
         </GraphLinksContext.Provider>
       </PanelNote.Provider>
     </KeptScope.Provider>

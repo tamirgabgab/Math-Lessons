@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import type { ToolProps } from "../board/boardActions";
 import { AnswerList } from "../ui/AnswerList";
 import { StepList } from "../linalg/ui/parts";
+import { useFourUnits } from "../profiles/scope";
 import { ToolPanel } from "../ui/ToolPanel";
 import type { Answer } from "./answers";
 import { grid } from "./grid";
@@ -22,12 +23,18 @@ const isAngle = (p: Part): p is "A" | "B" | "C" => p in GREEK;
 export function TrianglePanel({ board, onClose }: ToolProps) {
   const [raw, setRaw] = useKept<Record<Part, string>>("triangle", { ...EMPTY, a: "6", b: "8", A: "40" });
   const [index, setIndex] = useKept<"0" | "1">("triangle.solution", "0");
+  const four = useFourUnits();
   const given = PARTS.filter((p) => raw[p].trim());
   const { value: solutions, error } = useMemo(() => attempt(() => {
     const filled = PARTS.filter((p) => raw[p].trim());
     if (filled.length < 3) return null;
-    return solveTriangle(Object.fromEntries(filled.map((p) => [p, need(raw[p], p)])) as Partial<Triangle>);
-  }), [raw]);
+    const found = solveTriangle(Object.fromEntries(filled.map((p) => [p, need(raw[p], p)])) as Partial<Triangle>);
+    const facing = filled.some((p) => !isAngle(p) && filled.includes(p.toUpperCase() as Part));
+    const sides = filled.filter((p) => !isAngle(p)).length;
+    // without an angle and the side in front of it, only the law of cosines can start
+    if (four && sides > 1 && !facing) throw new Error("לנתונים האלה צריך את משפט הקוסינוסים, שלא נמצא בתוכנית של 4 יחידות. חסרה זווית שמול אחת הצלעות");
+    return found;
+  }), [raw, four]);
   const t = solutions ? solutions[Number(index)] ?? solutions[0] : null;
   const write = (p: Part, v: number) => (isAngle(p) ? `${GREEK[p]} ${Math.abs(v - Number(v.toFixed(2))) < 1e-9 ? "=" : "\\approx"} ${Number(v.toFixed(2))}^{\\circ}` : equals(p, v));
   const answers = useMemo((): Answer[] => {

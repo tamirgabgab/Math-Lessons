@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import type { ToolProps } from "../../board/boardActions";
 import { attempt, Check, Choice, Field, Pick, Preview, Problem, useKept } from "../../draw/ui";
 import { need } from "../../draw/nice";
+import { useFourUnits } from "../../profiles/scope";
 import { Examples, Solution } from "../../steps/ui/Solution";
 import { ToolPanel } from "../../ui/ToolPanel";
 import { bodyOf, FRAMES, lettersOf, solveBasis, type Frame, type Three } from "../basis";
@@ -42,6 +43,11 @@ const TASKS: Record<Task, TaskInfo> = {
 };
 const GROUPS: Record<CoordGroup, readonly Task[]> = { vectors: ["two", "normal", "projection", "division"], lines: ["through", "pointLine", "triangle", "volume"], planes: ["plane3", "planeSpan", "planeLine", "planePlane", "pointPlane"], position: ["twoLines", "linePlane", "twoPlanes"] };
 
+/** 4 units: no equations of lines and planes, no vector product, and no angles in a solid by measures. */
+const FOUR: Partial<Record<CoordGroup, readonly Task[]>> = { vectors: ["two", "division"], lines: ["triangle"] };
+const TITLES: [Group, string][] = [["vectors", "וקטורים: אורך, זווית, היטל"], ["lines", "נקודות וישרים"], ["planes", "מישורים"], ["position", "מצב הדדי וזוויות"], ["basis", "וקטורים u, v, w בתוך גוף"], ["solid", "גוף עם מידות (טריגו במרחב)"]];
+const FOUR_TITLES: [Group, string][] = [["vectors", "וקטורים: אורך, זווית וחלוקת קטע"], ["lines", "משולש לפי קדקודים"], ["basis", "וקטורים u, v, w בתוך גוף"]];
+
 /** The questions in a solid by u, v, w. */
 type Ask = "express" | "lines" | "plane" | "normal";
 type Couple = readonly [string, string];
@@ -72,7 +78,11 @@ const SOLIDS: Record<SolidKind, { title: string; base: readonly string[]; start:
 };
 
 export function SpatialPanel({ board, onClose }: ToolProps) {
-  const [group, setGroup] = useKept<Group>("sp.group", "vectors");
+  const four = useFourUnits();
+  const [keptGroup, setGroup] = useKept<Group>("sp.group", "vectors");
+  const titles = four ? FOUR_TITLES : TITLES;
+  const group = titles.some(([id]) => id === keptGroup) ? keptGroup : "vectors";
+  const tasksOf = (g: CoordGroup) => (four && FOUR[g]) || GROUPS[g];
   const [chosen, setChosen] = useKept<Partial<Record<CoordGroup, Task>>>("sp.task", {});
   // a figure of an older version may have fewer fields
   const [typed, setTyped] = useKept<Partial<Data>>("sp.data", {});
@@ -81,7 +91,9 @@ export function SpatialPanel({ board, onClose }: ToolProps) {
   const [solids, setSolids] = useKept<Partial<Record<SolidKind, SolidData>>>("sp.solids", {});
   const [inA, setInA] = useKept("sp.inA", false);
   const [show, setShow] = useKept("sp.show", { angles: true, areas: false, volume: true });
-  const [ask, setAsk] = useKept<Ask>("sp.ask", "express");
+  const [keptAsk, setAsk] = useKept<Ask>("sp.ask", "express");
+  const asks = (Object.keys(ASKS) as Ask[]).filter((k) => !four || k === "express" || k === "normal");
+  const ask = asks.includes(keptAsk) ? keptAsk : "express";
   const [frame, setFrame] = useKept<Frame>("sp.frame", "box");
   const [letters, setLetters] = useKept("sp.letters", "");
   const [points, setPoints] = useKept("sp.points", "M=BC 1:2; N=C'D'");
@@ -95,7 +107,7 @@ export function SpatialPanel({ board, onClose }: ToolProps) {
   const setData = (next: Partial<Data>) => setTyped({ ...typed, ...next });
   const solid = solids[kind] ?? SOLIDS[kind].start;
   const setSolid = (next: Partial<SolidData>) => setSolids({ ...solids, [kind]: { ...solid, ...next } });
-  const task = group === "solid" || group === "basis" ? null : (chosen[group] ?? GROUPS[group][0]);
+  const task = group === "solid" || group === "basis" ? null : (tasksOf(group).find((t) => t === chosen[group]) ?? tasksOf(group)[0]);
   const [one, two] = ask === "express" ? pair : (others[ask] ?? ASKS[ask].start);
   const setCouple = (next: Couple, to = ask) => (to === "express" ? setPair(next) : setOthers({ ...others, [to]: next }));
   const { value, error } = useMemo(() => attempt(() => {
@@ -110,11 +122,11 @@ export function SpatialPanel({ board, onClose }: ToolProps) {
   const names = useMemo(() => attempt(() => bodyOf(frame, letters)).value?.names ?? lettersOf(frame), [frame, letters]);
   const info = task && TASKS[task];
   return (
-    <ToolPanel title="וקטורים ומרחב בצעדים" onClose={onClose} footer={value && <button className="btn primary" onClick={() => board.diagram(value.drawing)}>הוסף את הציור</button>}>
-      <Pick label="הנושא" value={group} onChange={setGroup} options={[["vectors", "וקטורים: אורך, זווית, היטל"], ["lines", "נקודות וישרים"], ["planes", "מישורים"], ["position", "מצב הדדי וזוויות"], ["basis", "וקטורים u, v, w בתוך גוף"], ["solid", "גוף עם מידות (טריגו במרחב)"]]} />
+    <ToolPanel title={four ? "וקטורים בצעדים" : "וקטורים ומרחב בצעדים"} onClose={onClose} footer={value && <button className="btn primary" onClick={() => board.diagram(value.drawing)}>הוסף את הציור</button>}>
+      <Pick label="הנושא" value={group} onChange={setGroup} options={titles} />
       {task && info && group !== "solid" && group !== "basis" && (
         <>
-          <Pick label="השאלה" value={task} onChange={(t) => setChosen({ ...chosen, [group]: t })} options={GROUPS[group].map((t) => [t, TASKS[t].title] as const)} />
+          <Pick label="השאלה" value={task} onChange={(t) => setChosen({ ...chosen, [group]: t })} options={tasksOf(group).map((t) => [t, TASKS[t].title] as const)} />
           <div className="tool-row">
             {info.needs.map((k) => <Field key={k} label={k === "C" && task === "through" ? "C (לא חובה)" : LABELS[k]} value={data[k]} onChange={(v) => setData({ [k]: v })} width={/^[A-Zuv]$|ratio/.test(k) ? 105 : "100%"} />)}
           </div>
@@ -140,7 +152,7 @@ export function SpatialPanel({ board, onClose }: ToolProps) {
       )}
       {group === "basis" && (
         <>
-          <Pick label="השאלה" value={ask} onChange={setAsk} options={(Object.keys(ASKS) as Ask[]).map((k) => [k, ASKS[k].title] as const)} />
+          <Pick label="השאלה" value={ask} onChange={setAsk} options={asks.map((k) => [k, ASKS[k].title] as const)} />
           <Pick label="הגוף" value={frame} onChange={(f) => { setFrame(f); setLetters(""); }} options={FRAMES} />
           <div className="tool-row">
             {ASKS[ask].labels.map((label, i) => <Field key={label} label={label} value={[one, two][i]} onChange={(v) => setCouple(i ? [one, v] : [v, two])} width={95} />)}
@@ -152,7 +164,7 @@ export function SpatialPanel({ board, onClose }: ToolProps) {
           {numbers && <div className="tool-row">{["|u|", "|v|", "|w|", "∠(u,v)", "∠(u,w)", "∠(v,w)"].map((label, i) => <Field key={label} label={<bdi dir="ltr">{label}</bdi>} value={sizes[i]} onChange={(v) => setSizes(sizes.map((x, j) => (i === j ? v : x)))} width={95} />)}</div>}
           <Field label="אותיות אחרות לקודקודים (לא חובה)" value={letters} onChange={setLetters} hint={lettersOf(frame).join("")} width="100%" />
           <p className="tool-hint">לפי הסדר: <bdi dir="ltr">{names.join(", ")}</bdi>. הווקטורים u, v, w יוצאים מ-<bdi dir="ltr">{names[0]}</bdi>.</p>
-          <Examples<readonly [Example]> list={EXAMPLES} use={(e) => { setAsk(e.ask); setFrame(e.frame); setLetters(""); setPoints(e.points); setCouple(e.pair, e.ask); setNumbers(!!e.sizes); if (e.sizes) setSizes(e.sizes.split(",")); }} />
+          <Examples<readonly [Example]> list={EXAMPLES.filter(([, e]) => asks.includes(e.ask))} use={(e) => { setAsk(e.ask); setFrame(e.frame); setLetters(""); setPoints(e.points); setCouple(e.pair, e.ask); setNumbers(!!e.sizes); if (e.sizes) setSizes(e.sizes.split(",")); }} />
         </>
       )}
       {error && <Problem text={error} />}

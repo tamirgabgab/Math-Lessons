@@ -39,7 +39,7 @@ import type { LibraryItem } from "../library/types";
 import { loadSetting, saveSetting } from "../settings";
 import { currentSource } from "./oldTools";
 import { rememberTool, toggleFavourite, useToolMemory } from "./toolMemory";
-import { toolGroups, TOOLS } from "./tools";
+import { toolGroups, toolInfo } from "./tools";
 import { DeletedPages } from "./DeletedPages";
 import { PagesPanel } from "./PagesPanel";
 import { elementAtClientPoint, singleSelected } from "./sceneUtils";
@@ -772,13 +772,15 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   ];
   const { recent, favourites } = useToolMemory();
   const toolItem = (id: ToolId): MenuItem => {
-    const t = TOOLS[id]!;
+    const t = toolInfo(id, profileId);
     return { id, icon: t.icon, label: t.title, description: t.description, shortcut: t.shortcut, onSelect: () => openTool(id), star: { on: favourites.includes(id), toggle: () => toggleFavourite(id) } };
   };
+  const groups = toolGroups(profileId);
+  const offered = (id: ToolId) => !PROFILES[profileId].closed || groups.some((g) => g.tools.includes(id));
   const toolSections: MenuSection[] = [
-    { title: "מועדפים", chips: true, items: favourites.map(toolItem) },
-    { title: "אחרונים", chips: true, items: recent.map(toolItem) },
-    ...toolGroups(profileId).map((g) => ({ title: g.title, main: g.main, items: g.tools.map(toolItem) })),
+    { title: "מועדפים", chips: true, items: favourites.filter(offered).map(toolItem) },
+    { title: "אחרונים", chips: true, items: recent.filter(offered).map(toolItem) },
+    ...groups.map((g) => ({ title: g.title, main: g.main, items: g.tools.map(toolItem) })),
   ].filter((s) => s.items.length > 0);
   const toggleKnowledge = () => {
     if (shownTool) setTool(null);
@@ -950,7 +952,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
         {docked && dockedGraph && <DockedGraph id={docked} data={dockedGraph} onFreeze={() => void drawOnGraph(docked)} />}
         {tool && (
           <div style={{ display: shownTool ? "contents" : "none" }}>
-            <ToolHost linked={tool.linked} key={tool.key} id={tool.id} selected={tool.selected} editing={Boolean(tool.replace)} board={toolActions} onClose={closeTool} />
+            <ToolHost profile={profileId} linked={tool.linked} key={tool.key} id={tool.id} selected={tool.selected} editing={Boolean(tool.replace)} board={toolActions} onClose={closeTool} />
           </div>
         )}
         {(knowledgeShown || (presenting && panelOpen && !tool)) && (

@@ -1,15 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { PROFILE_LIST } from "../profiles/profiles";
+import { PROFILE_LIST, PROFILES } from "../profiles/profiles";
 import { filterSections } from "../ui/Menu";
 import { TOOL_GROUPS, toolGroups, TOOLS } from "./tools";
 
 const all = TOOL_GROUPS.flatMap((g) => g.tools);
 
 describe("the tools menu", () => {
-  it.each(PROFILE_LIST.map((p) => p.id))("%s has every tool once, its own first", (id) => {
+  it.each(PROFILE_LIST.filter((p) => !p.closed).map((p) => p.id))("%s has every tool once, its own first", (id) => {
     const groups = toolGroups(id);
     expect(groups.flatMap((g) => g.tools).sort()).toEqual([...all].sort());
     expect(groups[0].main).toBe(true);
+  });
+
+  it("a closed profile has only the tools of its own tabs", () => {
+    const own = new Set(PROFILES.u4.tabs.flatMap((t) => t.tools).filter((id) => id !== "graph"));
+    expect(toolGroups("u4").flatMap((g) => g.tools).sort()).toEqual([...own].sort());
+    for (const id of ["trig", "gauss", "induction", "parameter", "derive", "words"]) expect(own, id).not.toContain(id);
   });
 
   it("every tool has a title, and every profile tool is in the menu", () => {

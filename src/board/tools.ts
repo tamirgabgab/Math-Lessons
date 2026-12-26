@@ -2,7 +2,8 @@ import { PROFILES, type ProfileId, type ToolId } from "../profiles/profiles";
 import type { IconName } from "../ui/icons";
 
 /** The tools that add something to the board. Shown in the tools menu and in the knowledge panel. */
-export const TOOLS: Partial<Record<ToolId, { title: string; description: string; icon: IconName; shortcut?: string }>> = {
+interface ToolInfo { title: string; description: string; icon: IconName; shortcut?: string }
+export const TOOLS: Partial<Record<ToolId, ToolInfo>> = {
   steps: { title: "משוואות, גבולות ונגזרות בצעדים", description: "פתרון של תרגיל אחד שלב אחרי שלב: משוואה, אי־שוויון, מערכת, גבול או נגזרת", icon: "list", shortcut: "Alt+Q" },
   study: { title: "חקירת פונקציה", description: "תשובה מהירה עם טבלה וגרף, או הדרך המלאה כמו במחברת: תחום, אסימפטוטות, קיצון, פיתול וסקיצה", icon: "function", shortcut: "Alt+I" },
   parameter: { title: "חקירת פרמטר", description: "משוואה או אי־שוויון עם m: מתי יש פתרון, כמה, ומה סימן השורשים", icon: "list" },
@@ -33,6 +34,7 @@ export const TOOLS: Partial<Record<ToolId, { title: string; description: string;
   interval: { title: "אמידה ורווח סמך", description: "תוחלת, הפרש, פרופורציה, שונות, גודל מדגם ונראות מרבית", icon: "bars" },
   hypothesis: { title: "בדיקת השערות", description: "Z, ‏t וחי-בריבוע: אזור דחייה, p-value ומסקנה", icon: "bars" },
   data: { title: "ניתוח נתונים", description: "מדדים והיסטוגרמה, רגרסיה וניתוח שונות", icon: "table" },
+  stats4: { title: "סטטיסטיקה לבגרות", description: "ממוצע וסטיית תקן, התפלגות נורמלית לפי הטבלה, קו רגרסיה ובדיקת השערות, בצעדים", icon: "bars" },
   sims: { title: "הדמיות", description: "הדמיות לחדו״א, הסתברות, סטטיסטיקה, וקטורים ולינארית", icon: "play", shortcut: "Alt+L" },
   dynamic: { title: "גאומטריה דינמית", description: "סרטוט שגוררים את נקודותיו, מוכן או בבנייה חופשית", icon: "shapes" },
   graphs: { title: "פונקציות וגרפים מוכנים", description: "כמה פונקציות יחד ב-Desmos, עם מחוונים", icon: "graph" },
@@ -59,6 +61,20 @@ export const TOOLS: Partial<Record<ToolId, { title: string; description: string;
   graph: { title: "גרף", description: "מערכת צירים אינטראקטיבית", icon: "graph", shortcut: "Alt+G" },
 };
 
+/** The same tools in the words of 4 units, without the parts that are hidden there. */
+const FOUR: Partial<Record<ToolId, Partial<ToolInfo>>> = {
+  steps: { title: "משוואות ונגזרות בצעדים", description: "פתרון של תרגיל אחד שלב אחרי שלב: משוואה, אי־שוויון, מערכת או נגזרת" },
+  study: { description: "תשובה מהירה עם טבלה וגרף, או הדרך המלאה כמו במחברת: תחום, אסימפטוטות, קיצון וסקיצה" },
+  chance: { description: "עץ והסתברות מותנית, הוצאה מכד וטבלה שמשלימים: תשובה מהירה או כל הדרך" },
+  plane: { description: "אלכסון, חוצה זווית, תיכון וגובה: משפט הסינוסים בצעדים" },
+  triangle: { description: "משפט הסינוסים בצעדים, גם כשיש שני משולשים" },
+  optimum: { description: "מלבן, קופסה, גדר ומרחק: ציור שגוררים, גרף ופתרון בנגזרת" },
+  analytic: { description: "ישר, מעגל ופרבולה: חיתוך ומשיק בצעדים" },
+  spatial: { title: "וקטורים בצעדים", description: "אורך, מכפלה סקלרית וזווית, חלוקת קטע, משולש, ו-u, v, w בתוך גוף" },
+  sims: { description: "מחותך למשיק, סכומי רימן, בעיות קיצון, התפלגות נורמלית וזווית היקפית" },
+};
+export const toolInfo = (id: ToolId, profile: ProfileId): ToolInfo => ({ ...TOOLS[id]!, ...(profile === "u4" ? FOUR[id] : undefined) });
+
 /** The tools that a key opens, by the code of the key: the shortcut is written once, in TOOLS. */
 export const TOOL_KEYS = new Map<string, ToolId>(
   (Object.keys(TOOLS) as ToolId[]).flatMap((id) => {
@@ -75,16 +91,16 @@ export const TOOL_GROUPS: { title: string; tools: ToolId[] }[] = [
   { title: "חדו״א 2", tools: ["surface", "double", "fields"] },
   { title: "משוואות דיפרנציאליות", tools: ["ode", "laplace", "systems"] },
   { title: "הסתברות", tools: ["chance", "prob", "distribution", "counting", "transform", "joint", "clt", "markov"] },
-  { title: "סטטיסטיקה", tools: ["data", "interval", "hypothesis"] },
+  { title: "סטטיסטיקה", tools: ["data", "interval", "hypothesis", "stats4"] },
   { title: "גאומטריה וטריגונומטריה", tools: ["geometry", "proof", "analytic", "triangle", "plane", "trig", "unit-circle"] },
   { title: "אלגברה לינארית", tools: ["rowreduce", "matrix", "space", "linmap", "eigen", "gramschmidt"] },
   { title: "מרחב, וקטורים ומרוכבים", tools: ["spatial", "solids", "complex", "gauss"] },
 ];
 
-/** The tools menu: first what this lesson's profile uses, in the order of its tabs, and then the rest by subject. */
+/** The tools menu: first what this lesson's profile uses, in the order of its tabs, and then the rest by subject. A closed profile has only its own. */
 export function toolGroups(profile: ProfileId): { title: string; tools: ToolId[]; main?: boolean }[] {
   const known = new Set(TOOL_GROUPS.flatMap((g) => g.tools));
   const mine = [...new Set(PROFILES[profile].tabs.flatMap((t) => t.tools))].filter((id) => known.has(id));
-  const rest = TOOL_GROUPS.map((g) => ({ ...g, tools: g.tools.filter((id) => !mine.includes(id)) })).filter((g) => g.tools.length);
+  const rest = PROFILES[profile].closed ? [] : TOOL_GROUPS.map((g) => ({ ...g, tools: g.tools.filter((id) => !mine.includes(id)) })).filter((g) => g.tools.length);
   return [...(mine.length ? [{ title: `לשיעור הזה: ${PROFILES[profile].short}`, tools: mine, main: true }] : []), ...rest];
 }
