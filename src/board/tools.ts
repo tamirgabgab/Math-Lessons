@@ -40,6 +40,7 @@ export const TOOLS: Partial<Record<ToolId, { title: string; description: string;
   dynamic: { title: "גאומטריה דינמית", description: "סרטוט שגוררים את נקודותיו, מוכן או בבנייה חופשית", icon: "shapes" },
   graphs: { title: "פונקציות וגרפים מוכנים", description: "כמה פונקציות יחד ב-Desmos, עם מחוונים", icon: "graph" },
   geometry: { title: "סרטוטי גאומטריה", description: "משולשים, מרובעים ומעגלים מוכנים", icon: "shapes" },
+  proofs: { title: "הוכחות וחישובים בגאומטריה", description: "הוכחות מוכנות שורה אחר שורה עם סימון בציור, וחישוב לפי תלס, דמיון ומעגל", icon: "shapes" },
   proof: { title: "טבלת הוכחה", description: "טענה ונימוק, עם השלמה מהמשפטים", icon: "list" },
   triangle: { title: "פותר משולשים", description: "סינוסים וקוסינוסים בצעדים, גם כשיש שני משולשים", icon: "shapes" },
   "unit-circle": { title: "מעגל היחידה", description: "זווית, ערכים ופתרון משוואות", icon: "circle" },
@@ -72,7 +73,7 @@ export const TOOL_GROUPS: { title: string; tools: ToolId[] }[] = [
   { title: "משוואות דיפרנציאליות", tools: ["ode", "laplace", "systems"] },
   { title: "הסתברות", tools: ["chance", "prob", "table", "binomial", "distribution", "counting", "transform", "joint", "clt", "markov"] },
   { title: "סטטיסטיקה", tools: ["data", "interval", "hypothesis"] },
-  { title: "גאומטריה וטריגונומטריה", tools: ["geometry", "proof", "analytic", "triangle", "plane", "trig", "unit-circle"] },
+  { title: "גאומטריה וטריגונומטריה", tools: ["geometry", "proofs", "proof", "analytic", "triangle", "plane", "trig", "unit-circle"] },
   { title: "אלגברה לינארית", tools: ["rowreduce", "matrix", "space", "linmap", "eigen", "gramschmidt"] },
   { title: "מרחב, וקטורים ומרוכבים", tools: ["spatial", "solids", "vectors", "complex", "gauss"] },
 ];

@@ -14,7 +14,8 @@ export type ToolId =
   | "rowreduce" | "matrix" | "space" | "linmap" | "eigen" | "gramschmidt"
   | "surface" | "double" | "fields"
   | "ode" | "laplace" | "systems"
-  | "study" | "parameter" | "tangent" | "chance" | "plane";
+  | "study" | "parameter" | "tangent" | "chance" | "plane"
+  | "proofs";
 
 export interface TabDef {
   id: string;
@@ -49,7 +50,7 @@ export const PROFILES: Record<ProfileId, Profile> = {
       { id: "words", title: "בעיות מילוליות", filters: ["first"], topics: ["word.motion", "word.work"], tools: ["words"] },
       { id: "sequences", title: "סדרות ואינדוקציה", filters: ["first"], topics: ["seq.arithmetic", "seq.geometric", "seq.general", "seq.induction"], tools: ["progression", "sequence", "induction"] },
       { id: "probability", title: "הסתברות", filters: ["first"], topics: ["prob.basics", "prob.conditional", "prob.binomial", "prob.normal"], tools: ["chance", "sims", "prob", "table", "binomial"] },
-      { id: "geometry", title: "גאומטריה", filters: ["first"], topics: ["geo.triangles", "geo.quads", "geo.similarity", "geo.circle"], tools: ["dynamic", "geometry", "proof"] },
+      { id: "geometry", title: "גאומטריה", filters: ["first"], topics: ["geo.triangles", "geo.quads", "geo.similarity", "geo.circle"], tools: ["proofs", "dynamic", "geometry", "proof"] },
       { id: "trig", title: "טריגונומטריה", filters: ["first"], topics: ["trig.identities", "trig.equations", "trig.plane"], tools: ["trig", "plane", "sims", "unit-circle", "triangle"] },
       { id: "calculus", title: "חדו״א", filters: ["first"], topics: ["calc.derivative", "calc.investigation", "calc.related", "calc.optimization", "calc.integral", "calc.volume"], tools: ["study", "tangent", "steps", "sims", "optimum", "investigate", "related", "graphs"] },
       { id: "powers", title: "חזקות, לוג וגדילה", filters: ["second"], topics: ["exp.powers", "exp.logs", "exp.growth"], tools: ["steps", "growth"] },

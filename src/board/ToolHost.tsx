@@ -9,6 +9,7 @@ import { ParameterPanel } from "../parameter/ui/ParameterPanel";
 import { TangentPanel } from "../tangent/ui/TangentPanel";
 import { ChancePanel } from "../chance/ui/ChancePanel";
 import { PlanePanel } from "../plane/ui/PlanePanel";
+import { ProofsPanel } from "../proofs/ui/ProofsPanel";
 import { StudyPanel } from "../study/ui/StudyPanel";
 import { TrigPanel } from "../trig/ui/TrigPanel";
 import { InductionPanel } from "../induction/ui/InductionPanel";
@@ -73,6 +74,7 @@ const PANELS: Partial<Record<ToolId, ComponentType<ToolProps>>> = {
   complex: ComplexPanel,
   spatial: SpatialPanel,
   geometry: GeometryPanel,
+  proofs: ProofsPanel,
   proof: ProofPanel,
   solids: SolidsPanel,
   "unit-circle": UnitCirclePanel,
