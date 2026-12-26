@@ -13,6 +13,7 @@ import { inverse } from "./inverse";
 import { ivt } from "./ivt";
 import { limitSim } from "./limit";
 import { detSim, eigenSim, linearMap, projection } from "./linear";
+import { locusSim } from "./locus";
 import { markovSim } from "./markov";
 import { meanValue } from "./meanValue";
 import { normalSim } from "./normalSim";
@@ -28,6 +29,11 @@ import { seriesArea } from "./seriesArea";
 import { slope } from "./slope";
 import { slopeGraph } from "./slopeGraph";
 import { solid } from "./solid";
+import { bodySim, type BodyState } from "./space/bodySim";
+import { frontOf, type Kind } from "./space/bodies";
+import { camFor, linesSim } from "./space/linesSim";
+import { sectionSim } from "./space/sectionSim";
+import { uvwSim } from "./space/uvwSim";
 import { spring } from "./spring";
 import { stairs } from "./stairs";
 import { sumSim } from "./sum";
@@ -36,6 +42,10 @@ import { lagrangeSim, levelSim } from "./surfaces";
 import { collisionSim, motion, pendulum, projectileSim } from "./mechanics";
 import { sweep } from "./sweep";
 import { taylorSim } from "./taylorSim";
+import { areaRulesSim } from "./areaRules";
+import { rootsSim } from "./roots";
+import { fourierSim } from "./fourier";
+import { transformSim } from "./transform";
 import { trials } from "./trials";
 import { H, readState, W, type Sim, type SimId, type SimState } from "./types";
 import { beamSim, chargesSim, circuitSim, rcSim, resonanceSim } from "./electricity";
@@ -60,14 +70,17 @@ export const SIMS = {
   motion, projectile: projectileSim, pendulum, collision: collisionSim,
   charges: chargesSim, circuit: circuitSim, rc: rcSim, cyclotron: beamSim, resonance: resonanceSim,
   stairs, "series-area": seriesArea, "complex-product": complexProduct, "complex-power": complexPower, "slope-graph": slopeGraph, parameters: parametersSim,
+  body: bodySim, section: sectionSim, lines: linesSim, uvw: uvwSim, locus: locusSim, transform: transformSim, fourier: fourierSim,
+  roots: rootsSim, "area-rules": areaRulesSim,
 } as unknown as Record<SimId, Sim<SimState>>;
 export const SIM_LIST = Object.values(SIMS);
 
 /** How the panel is divided. Dynamic geometry has a tool of its own. */
 export const SIM_GROUPS: { title: string; sims: SimId[] }[] = [
-  { title: "גבולות, רציפות ונגזרות", sims: ["limit", "ivt", "uniform", "inverse", "secant", "slope-graph", "mean-value", "taylor", "optimum", "parameters"] },
-  { title: "אינטגרלים", sims: ["riemann", "ftc", "solid"] },
-  { title: "סדרות וטורים", sims: ["stairs", "series-area", "sequence", "cobweb", "integral-test"] },
+  { title: "פונקציות וגרפים", sims: ["transform"] },
+  { title: "גבולות, רציפות ונגזרות", sims: ["limit", "ivt", "uniform", "inverse", "secant", "slope-graph", "mean-value", "taylor", "roots", "optimum", "parameters"] },
+  { title: "אינטגרלים", sims: ["riemann", "area-rules", "ftc", "solid"] },
+  { title: "סדרות וטורים", sims: ["stairs", "series-area", "sequence", "cobweb", "integral-test", "fourier"] },
   { title: "מספרים מרוכבים", sims: ["complex-product", "complex-power"] },
   { title: "שני משתנים", sims: ["level", "lagrange", "sweep"] },
   { title: "שדות וקטוריים", sims: ["work", "flow"] },
@@ -77,7 +90,8 @@ export const SIM_GROUPS: { title: string; sims: SimId[] }[] = [
   { title: "הסתברות", sims: ["trials", "bayes", "poisson", "normal", "sum", "bounds", "clt", "markov", "walk"] },
   { title: "סטטיסטיקה", sims: ["coverage", "power"] },
   { title: "וקטורים ולינארית", sims: ["projection", "det", "linear-map", "eigen"] },
-  { title: "גאומטריה וטריגונומטריה", sims: ["inscribed", "unit-wave"] },
+  { title: "גאומטריה במרחב", sims: ["body", "section", "lines", "uvw"] },
+  { title: "גאומטריה וטריגונומטריה", sims: ["inscribed", "unit-wave", "locus"] },
 ];
 
 /** Everything is revealed. Used where answers aren't covered. */
@@ -95,7 +109,22 @@ const FIGURES: Record<string, string> = {
   "geo.circle/two-tangents": "tangents", "geo.circle/tangent-chord": "tangent-chord", "geo.circle/intersecting-chords": "chords", "geo.circle/secants": "secants",
   "geo.circle/tangent-secant": "tangent-secant", "geo.circle/two-circles": "two-circles", "geo.circle/inradius": "incircle", "geo.circle/cyclic": "quadrilateral",
 };
+const lines = (what: string) => ({ sim: "lines" as const, state: { what, ...camFor({ ...linesSim.initial, what }) } });
+const solidFigure = (kind: Kind, state: Partial<BodyState>) => ({ sim: "body" as const, state: { kind, ...frontOf(kind), ...state } as SimState });
 export const CARD_SIMS: Record<string, { sim: SimId; state?: SimState }> = {
+  "space.angles/line-plane": { sim: "body" }, "space.angles/find": { sim: "body" }, "space.angles/perpendicular": solidFigure("pyramid4", { a: 6, b: 6, h: 4, show: "drop" }),
+  "space.angles/planes": solidFigure("pyramid4", { a: 6, b: 6, h: 4, pick: "plane" }), "space.solids/box": { sim: "body" }, "space.solids/cube": { sim: "section" },
+  "space.solids/prism": solidFigure("prism", { a: 4, b: 4, h: 5 }), "space.solids/pyramid": solidFigure("pyramid4", { a: 6, b: 6, h: 4 }), "space.solids/equal-edges": solidFigure("pyramid3", { a: 6, h: 5 }),
+  "space.round/cylinder": solidFigure("cylinder", { a: 3, h: 5, show: "net" }), "space.round/cone": solidFigure("cone", { a: 3, h: 4, show: "net" }),
+  "vec.basics/decompose": { sim: "uvw" }, "vec.basics/division": { sim: "uvw" }, "vec.basics/between": { sim: "uvw" },
+  "vec.lines/two-lines": lines("skew"), "vec.lines/angle": lines("skew"), "vec.lines/point-line": lines("off"), "vec.lines/point-line-f": lines("off"), "vec.lines/skew": lines("skew"), "vec.lines/skew-steps": lines("skew"), "space.angles/skew": lines("skew"),
+  "vec.planes/line-plane": lines("cut"), "vec.planes/line-plane-angle": lines("cut"), "vec.planes/planes-angle": lines("planes"), "vec.planes/intersection": lines("planes"), "vec.planes/point-plane": lines("point"), "vec.planes/foot": lines("point"),
+  "ana.locus/steps": { sim: "locus" }, "ana.locus/known": { sim: "locus" }, "ana.locus/midpoints": { sim: "locus", state: { kind: "chords", ax: 2, ay: 0, bx: 0, by: 0, k: 4, deg: 60 } },
+  "ana.parabola/definition": { sim: "locus", state: { kind: "directrix", ax: 1, ay: 0, k: -1, px: 3, py: 1 } }, "ana.ellipse/definition": { sim: "locus", state: { kind: "sum", ax: -3, ay: 0, bx: 3, by: 0, k: 10, px: 2, py: 2 } },
+  "cx.locus/steps": { sim: "locus", state: { kind: "z", cond: "|z-1|=|z+i|", px: 3, py: 2 } }, "cx.locus/bisector": { sim: "locus", state: { kind: "z", cond: "|z-1|=|z+i|", px: 3, py: 2 } }, "cx.locus/circle": { sim: "locus", state: { kind: "z", cond: "|z-3|=2|z|", px: 2, py: 3 } },
+  "calc.related/shift": { sim: "transform" }, "calc.related/scale": { sim: "transform", state: { latex: "f(x)=\\sin x", A: 2, B: 2, C: 0, D: 0 } }, "calc.related/negative": { sim: "transform", state: { A: -1, C: 0, D: 0 } },
+  "fs.fourier/series": { sim: "fourier" }, "fs.fourier/coefficients": { sim: "fourier" }, "fs.fourier/dirichlet": { sim: "fourier", state: { x: 0 } }, "fs.fourier/parseval": { sim: "fourier" }, "fs.fourier/example-x": { sim: "fourier", state: { rows: "x~-π~π", x: 2 } },
+  "fs.fourier/general-period": { sim: "fourier", state: { rows: "0~-2~0;1~0~1;0~1~2", n: 8, x: 0.5 } },
   "em.field/lines": { sim: "charges" }, "em.field/point": { sim: "charges", state: { charges: "3,0,0" } }, "em.field/sum": { sim: "charges", state: { charges: "3,-2,0;3,2,0" } },
   "em.potential/equipotential": { sim: "charges", state: { levels: true } }, "em.potential/many": { sim: "charges", state: { charges: "3,-2,0;3,2,0", px: 0, py: 0, levels: true } },
   "em.current/same": { sim: "circuit" }, "em.current/power-choice": { sim: "circuit", state: { R1: 6, R2: 12, R3: 4 } }, "em.circuits/emf": { sim: "circuit", state: { r: 2, R1: 4, R2: 6, R3: 3 } },

@@ -14,7 +14,7 @@ export type ToolId =
   | "trig" | "progression" | "spatial"
   | "rowreduce" | "matrix" | "space" | "linmap" | "eigen" | "gramschmidt"
   | "surface" | "double" | "fields"
-  | "ode" | "laplace" | "systems"
+  | "ode" | "laplace" | "systems" | "fourier" | "numeric"
   | "study" | "parameter" | "tangent" | "chance" | "plane"
   | "proofs" | "fprime" | "revolve"
   | "mechanics" | "electric" | "circuits";
@@ -124,9 +124,9 @@ export const PROFILES: Record<ProfileId, Profile> = {
       { id: "sequences", title: "סדרות", filters: ["calc", "infi"], topics: ["inf.sequences", "inf.cauchy"], tools: ["sims", "series", "epsilon"] },
       { id: "series", title: "טורים", filters: ["calc", "infi"], topics: ["inf.series", "inf.tests"], tools: ["sims", "series"] },
       { id: "limits", title: "גבולות ורציפות", filters: ["calc", "infi"], topics: ["inf.limits", "inf.continuity", "inf.uniform"], tools: ["steps", "sims", "epsilon", "study"] },
-      { id: "derivative", title: "נגזרות וערך ממוצע", filters: ["calc", "infi"], topics: ["inf.derivative", "inf.mvt", "inf.lhopital", "calc.derivative", "explog.derivative"], tools: ["steps", "sims", "study", "related"] },
+      { id: "derivative", title: "נגזרות וערך ממוצע", filters: ["calc", "infi"], topics: ["inf.derivative", "inf.mvt", "inf.lhopital", "calc.derivative", "explog.derivative"], tools: ["steps", "sims", "study", "numeric", "related"] },
       { id: "investigation", title: "טיילור וחקירה", filters: ["calc", "infi"], topics: ["inf.taylor", "calc.investigation", "calc.related", "calc.optimization"], tools: ["study", "sims", "taylor", "related", "optimum"] },
-      { id: "integral", title: "אינטגרלים", filters: ["calc", "infi"], topics: ["inf.integration", "inf.riemann", "inf.applications", "inf.improper", "calc.integral", "explog.integral", "calc.volume"], tools: ["sims", "integral", "riemann"] },
+      { id: "integral", title: "אינטגרלים", filters: ["calc", "infi"], topics: ["inf.integration", "inf.riemann", "inf.applications", "inf.improper", "calc.integral", "explog.integral", "calc.volume"], tools: ["sims", "integral", "riemann", "numeric"] },
       { id: "proofs", title: "תבניות הוכחה", filters: ["infi"], topics: ["inf.proofs", "seq.induction"], tools: ["induction", "proof"] },
       { id: "base", title: "בסיס", filters: ["calc"], topics: ["trig.identities", "exp.powers", "exp.logs", "alg.inequalities"], tools: ["steps", "trig", "sims", "unit-circle"] },
     ],
@@ -144,7 +144,7 @@ export const PROFILES: Record<ProfileId, Profile> = {
       { id: "triple", title: "משולש והחלפת משתנים", topics: ["mi.triple", "mi.jacobian"], tools: ["double", "solids", "matrix"] },
       { id: "line-integrals", title: "אינטגרל קווי וגרין", topics: ["vf.line", "vf.conservative", "vf.green"], tools: ["fields", "sims", "double"] },
       { id: "surface-integrals", title: "משטחים, גאוס וסטוקס", topics: ["vf.surface", "vf.gauss", "vf.stokes"], tools: ["fields", "sims", "double", "solids"] },
-      { id: "functions-series", title: "טורי פונקציות", topics: ["fs.uniform", "fs.power", "fs.fourier"], tools: ["series", "taylor", "sims"] },
+      { id: "functions-series", title: "טורי פונקציות", topics: ["fs.uniform", "fs.power", "fs.fourier"], tools: ["series", "fourier", "taylor", "sims"] },
       { id: "base", title: "בסיס", topics: ["inf.integration", "inf.improper", "inf.tests", "inf.taylor", "vec.basics", "vec.lines", "vec.planes"], tools: ["steps", "integral", "spatial"] },
     ],
   },
@@ -161,6 +161,7 @@ export const PROFILES: Record<ProfileId, Profile> = {
       { id: "particular", title: "פתרון פרטי", topics: ["de.guess", "de.variation"], tools: ["ode", "integral"] },
       { id: "euler", title: "אוילר ותנודות", topics: ["de.euler", "de.oscillations"], tools: ["ode", "sims"] },
       { id: "laplace", title: "התמרת לפלס", topics: ["de.laplace", "de.laplace-inverse", "de.laplace-ode", "de.convolution"], tools: ["laplace", "ode"] },
+      { id: "fourier", title: "טורי פורייה", topics: ["fs.fourier"], tools: ["fourier", "sims"] },
       { id: "systems", title: "מערכות", topics: ["de.systems", "de.systems-forced", "de.phase", "de.nonlinear"], tools: ["systems", "sims", "eigen"] },
       { id: "base", title: "בסיס", topics: ["inf.integration", "exp.logs", "mv.partial", "cx.polar"], tools: ["steps", "integral"] },
     ],

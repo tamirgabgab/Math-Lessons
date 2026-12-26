@@ -129,6 +129,12 @@ export const degreeOf = degree;
 export const samePoly = (p: Poly, q: Poly) => p.length === q.length && p.every((c, i) => Math.abs(c - q[i]) < 1e-9);
 export const writePoly = (p: Poly, v: string) => tex(fromPoly(p, v));
 
+/** Is there a + or − in this LaTeX that isn't inside braces or parentheses, after the first letter? */
+export function isSumTex(t: string): boolean {
+  let deep = 0;
+  for (let i = 0; i < t.length; i++) { if (/[{([]/.test(t[i])) deep++; else if (/[})\]]/.test(t[i])) deep--; else if (deep === 0 && i > 0 && /[+-]/.test(t[i])) return true; }
+  return false;
+}
 /** A sum in parentheses, as a factor. */
 export const wrapped = (e: Expr) => (isSum(e) || e.t === "neg" ? `\\left(${tex(e)}\\right)` : tex(e));
 
