@@ -32,6 +32,7 @@ import { trials } from "./trials";
 import { H, readState, W, type Sim, type SimId, type SimState } from "./types";
 import { uniform } from "./uniform";
 import { unitWave } from "./unitWave";
+import { flowSim, workSim } from "./vectorField";
 
 // each simulation knows its own state; the rest of the app only passes it around
 export const SIMS = {
@@ -43,7 +44,7 @@ export const SIMS = {
   bounds, poisson: poissonLimit, sum: sumSim,
   coverage, power: powerSim,
   projection, det: detSim, "linear-map": linearMap, eigen: eigenSim,
-  level: levelSim, lagrange: lagrangeSim, sweep,
+  level: levelSim, lagrange: lagrangeSim, sweep, work: workSim, flow: flowSim,
   slope, spring,
 } as unknown as Record<SimId, Sim<SimState>>;
 export const SIM_LIST = Object.values(SIMS);
@@ -54,6 +55,7 @@ export const SIM_GROUPS: { title: string; sims: SimId[] }[] = [
   { title: "אינטגרלים", sims: ["riemann", "ftc", "solid"] },
   { title: "סדרות וטורים", sims: ["sequence", "cobweb", "integral-test"] },
   { title: "שני משתנים", sims: ["level", "lagrange", "sweep"] },
+  { title: "שדות וקטוריים", sims: ["work", "flow"] },
   { title: "משוואות דיפרנציאליות", sims: ["slope", "spring"] },
   { title: "הסתברות", sims: ["trials", "bayes", "poisson", "normal", "sum", "bounds", "clt"] },
   { title: "סטטיסטיקה", sims: ["coverage", "power"] },
@@ -189,6 +191,14 @@ export const CARD_SIMS: Record<string, { sim: SimId; state?: SimState }> = {
   "mi.double/horizontal": { sim: "sweep", state: { order: "y" } },
   "mi.double/bounds": { sim: "sweep" },
   "mi.double/swap": { sim: "sweep", state: { order: "y" } },
+  "vf.line/work": { sim: "work" },
+  "vf.line/direction": { sim: "work", state: { two: false } },
+  "vf.conservative/theorem": { sim: "work" },
+  "vf.conservative/not-enough": { sim: "work", state: { p: "\\frac{-y}{x^2+y^2}", q: "\\frac{x}{x^2+y^2}", ax: 2, ay: 0, bx: -2, by: 0, mx: 0, my: 1.6, nx: 0, ny: -1.6 } },
+  "vf.gauss/div": { sim: "flow" },
+  "vf.gauss/meaning": { sim: "flow" },
+  "vf.stokes/rot": { sim: "flow", state: { show: "rot", p: "-y", q: "x" } },
+  "vf.stokes/meaning": { sim: "flow", state: { show: "rot", p: "y", q: "0", x: 0, y: 1 } },
   "de.basics/field": { sim: "slope" },
   "de.basics/general": { sim: "slope", state: { f: "2x", x: 1, y: 1.5, left: -3, right: 3, low: -2, high: 4 } },
   "de.basics/euler": { sim: "slope", state: { show: "euler" } },

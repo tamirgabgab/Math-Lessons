@@ -52,6 +52,8 @@ describe("built-in content", () => {
       for (const latex of fragments) {
         expect(latex, i.id).not.toMatch(/[֐-׿]/);
         expect(() => latexToSvg(latex, { fontSize: 20, color: "#000" }), `${i.id}: ${latex}`).not.toThrow();
+        // a command that MathJax doesn't know is drawn in red and not reported
+        expect(latexToSvg(latex, { fontSize: 20, color: "#000" }).svg, `${i.id}: ${latex}`).not.toMatch(/"red"/);
       }
       if (i.kind !== "formula") {
         const html = paragraphHtml(parseParagraph(i.body), { fontSize: 20, color: "#000" });

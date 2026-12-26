@@ -68,6 +68,46 @@ export default [
       ["ההפוכה", r`\frac{\partial(x,y)}{\partial(u,v)}=1\Big/\frac{\partial(u,v)}{\partial(x,y)}`],
     ]),
   ]),
+  sheet("line-integrals", "אינטגרל קווי ומשפט גרין", ["calc2"], "עבודה, שדה משמר, פוטנציאל, אורך עקומה, מסלול סגור, Green", [
+    group("אינטגרל קווי", [
+      ["סוג ראשון", r`\int_Cf\,ds=\int_a^bf(\underline r(t))|\underline r'(t)|\,dt`],
+      ["אורך", r`L=\int_a^b|\underline r'(t)|\,dt`],
+      ["סוג שני, עבודה", r`\int_C\underline F\cdot d\underline r=\int_a^b\underline F(\underline r(t))\cdot\underline r'(t)\,dt`],
+      ["היפוך הכיוון, בסוג שני", r`\int_{-C}=-\int_C`],
+    ]),
+    group("שדה משמר", [
+      ["פוטנציאל", r`\underline F=\nabla U`],
+      ["המשפט היסודי", r`\int_C\underline F\cdot d\underline r=U(B)-U(A)`],
+      ["מבחן במישור, בלי חורים", r`Q_x=P_y`],
+      ["מבחן במרחב, בלי חורים", r`\operatorname{rot}\underline F=\underline0`],
+    ]),
+    group("גרין, נגד כיוון השעון", [
+      r`\oint_CP\,dx+Q\,dy=\iint_D(Q_x-P_y)\,dA`,
+      ["שטח", r`S=\frac12\oint_Cx\,dy-y\,dx`],
+    ]),
+  ]),
+  sheet("surface-integrals", "משטחים, גאוס וסטוקס", ["calc2"], "שטף, דיברגנץ, רוטור, נורמל, שטח פנים, Gauss, Stokes", [
+    group("אלמנט השטח", [
+      ["גרף", r`dS=\sqrt{1+g_x^2+g_y^2}\,dA`],
+      ["ספירה", r`dS=R^2\sin\varphi\,d\varphi\,d\theta`],
+      ["גליל", r`dS=R\,d\theta\,dz`],
+    ]),
+    group("שטף", [
+      ["ההגדרה", r`\Phi=\iint_S\underline F\cdot\hat n\,dS`],
+      ["גרף, כלפי מעלה", r`\hat n\,dS=(-g_x,-g_y,1)\,dA`],
+      ["ספירה, החוצה", r`\hat n=\tfrac1R(x,y,z)`],
+      ["גליל, החוצה", r`\hat n=\tfrac1R(x,y,0)`],
+    ]),
+    group("דיברגנץ ורוטור", [
+      r`\operatorname{div}\underline F=P_x+Q_y+R_z`,
+      r`\operatorname{rot}\underline F=(R_y-Q_z,\ P_z-R_x,\ Q_x-P_y)`,
+      r`\operatorname{rot}(\nabla U)=\underline0,\quad \operatorname{div}(\operatorname{rot}\underline F)=0`,
+    ]),
+    group("המשפטים", [
+      ["גאוס, משטח סגור, החוצה", r`\oiint_{\partial V}\underline F\cdot\hat n\,dS=\iiint_V\operatorname{div}\underline F\,dV`],
+      ["סטוקס, כלל יד ימין", r`\oint_{\partial S}\underline F\cdot d\underline r=\iint_S\operatorname{rot}\underline F\cdot\hat n\,dS`],
+    ]),
+  ]),
   sheet("function-series", "טורי פונקציות וטורי חזקות", ["calc2"], "במידה שווה, רדיוס התכנסות, מבחן M, גזירה איבר איבר, סכום של טור", [
     group("התכנסות", [
       ["נקודתית", r`\forall x:\ \lim_{n\to\infty}f_n(x)=f(x)`],

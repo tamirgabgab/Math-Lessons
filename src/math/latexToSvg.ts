@@ -11,8 +11,11 @@ RegisterHTMLHandler(adaptor);
 // "autoload"/"require" try to fetch extensions at runtime, which a bundled app can't do.
 const packages = AllPackages.filter((p) => !["autoload", "require", "bussproofs"].includes(p));
 
+// the integral over a closed surface isn't in the TeX fonts: a wide ring over a double integral
+const macros = { oiint: String.raw`\mathop{\mathrlap{\mathchoice{\kern0.42em\bigcirc}{\kern0.38em\circ}{\circ}{\circ}}\iint}\nolimits` };
+
 const doc = mathjax.document("", {
-  InputJax: new TeX({ packages, formatError: (_jax: unknown, err: Error) => { throw err; } }),
+  InputJax: new TeX({ packages, macros, formatError: (_jax: unknown, err: Error) => { throw err; } }),
   // fontCache "none" makes every SVG self-contained (no references to a shared <defs>).
   OutputJax: new SVG({ fontCache: "none" }),
 });
