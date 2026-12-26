@@ -27,7 +27,7 @@ export function windowOf(s: Pick<Sketch, "curves" | "points" | "verticals" | "le
   [left, right] = [left - wide * 0.35, right + wide * 0.35];
   const known = [0, ...s.points.map((p) => p.y), ...(s.levels ?? [])].filter(Number.isFinite);
   const [low, high] = [Math.min(...known), Math.max(...known)];
-  const room = (high - low) * 0.8 || Infinity;
+  const room = high - low > 1e-6 ? (high - low) * 0.8 : Infinity; // sin(π) is not exactly 0
   const ys = [...known];
   for (const c of s.curves) {
     const [a, b] = [Math.max(left, c.from ?? -Infinity), Math.min(right, c.to ?? Infinity)];

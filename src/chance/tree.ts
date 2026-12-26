@@ -55,7 +55,7 @@ export function solveStages({ groups, event: B, goal, which, direction = "rtl" }
   } else {
     notes.tell(`$${D}$ יכול לקרות דרך כל אחת מהקבוצות. כופלים לאורך כל ענף, ומחברים את הענפים.`);
     const total = sum(leaf);
-    notes.aside("ההסתברות השלמה", `\\begin{aligned}P(${D})&=${names.map((n) => `P(${n})\\cdot P(${D}\\mid ${n})`).join("+")}\\\\ &=${p.map((x, i) => `${W(x)}\\cdot ${W(second[i])}`).join("+")}${equal(total, style)}\\end{aligned}`);
+    notes.aside("ההסתברות השלמה", `\\begin{aligned}P(${D})&=${names.map((n) => `P(${n})\\cdot P(${D}\\mid ${n})`).join(names.some((n) => /text/.test(n)) || names.length > 2 ? "\\\\ &\\quad+" : "+")}\\\\ &=${p.map((x, i) => `${W(x)}\\cdot ${W(second[i])}`).join("+")}${equal(total, style)}\\end{aligned}`);
     result = total;
     if (goal !== "total") {
       result = over(leaf[target], total);

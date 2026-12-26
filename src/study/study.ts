@@ -413,7 +413,7 @@ export function study(latex: string, range: { from: string; to: string; closed: 
   const given = `$${head}=${tex(f)}$${R ? ` בתחום $${tex(R.lo.expr)}${R.closed ? "\\le " : "<"}${v}${R.closed ? "\\le " : "<"}${tex(R.hi.expr)}$` : ""}`;
   return {
     fun,
-    question: `נתונה הפונקציה ${given}.\n${sections.filter((s) => s.id !== "symmetry").map((s, i) => `${i + 1}. ${s.question}.`).join("\n")}`,
+    question: `נתונה הפונקציה ${given}.\n${sections.filter((s) => s.id !== "symmetry").map((s, i) => `${i + 1}. ${s.question}${s.question.endsWith("?") ? "" : "."}`).join("\n")}`,
     sections,
     sketch: drawSketch(shape),
     seed: seedOf(fun, shape),

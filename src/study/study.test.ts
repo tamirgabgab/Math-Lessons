@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { windowOf } from "./sketch";
 import { study, type Section } from "./study";
 
 const r = String.raw;
@@ -53,5 +54,13 @@ describe("the investigation of a function", () => {
     expect(() => study(r`f(x)=\sin x`)).toThrow("תחום");
     expect(() => study(r`f(x)=ax^2`)).toThrow("אות נוספת");
     expect(() => study("f(x)=5")).toThrow("קבועה");
+  });
+});
+
+describe("the window of the drawing", () => {
+  it("isn't squeezed by a zero that is almost zero", () => {
+    const box = windowOf({ curves: [{ f: Math.sin }], points: [{ x: Math.PI, y: Math.sin(Math.PI) }] }, [0, 2 * Math.PI]);
+    expect(box.top).toBeGreaterThan(0.8);
+    expect(box.bottom).toBeLessThan(-0.8);
   });
 });

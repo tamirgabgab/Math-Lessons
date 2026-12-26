@@ -136,7 +136,20 @@ function draw(g: Fun, found: { x0: Root; y0: Root; line: Line }[], more: { x: nu
   return picture(g, {
     curves: [{ f: (x) => (g.defined(x) ? g.value(x) : NaN), color: COLORS.sets[0] }, ...found.map((x, i) => ({ f: x.line.at, color: COLORS.sets[1 + (i % 2)] }))],
     points: [...found.filter((x) => !seen.has(x.x0.value) && seen.add(x.x0.value)).map((x) => ({ x: x.x0.value, y: x.y0.value, label: label(x.x0, x.y0) })), ...more],
-  }, extra, found.length || more.length ? [] : [-3, 3]);
+  }, extra, found.length || more.length ? turning(g, found.map((x) => x.x0.value)) : [-3, 3]);
+}
+
+/** The turns of the graph near the points, so that the drawing shows its shape and not only the tangent. */
+function turning(g: Fun, near: number[]): number[] {
+  const out: number[] = [];
+  const [from, to] = [Math.min(...near, 0) - 3, Math.max(...near, 0) + 3];
+  if (!(to - from < 14)) return out;
+  const h = (to - from) / 300;
+  for (let x = from + h; x < to; x += h) {
+    const [a, b, c] = [g.value(x - h), g.value(x), g.value(x + h)];
+    if ([a, b, c].every((y) => Math.abs(y) < 60) && g.defined(x - h) && g.defined(x + h) && (b - a) * (c - b) < 0) out.push(x);
+  }
+  return out.length < 5 ? out : [];
 }
 
 /** The letters in f, from a tangent or an extremum that is given. */

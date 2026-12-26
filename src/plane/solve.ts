@@ -1,6 +1,6 @@
 import { angleMark, centroid, polygon, rightAngle, seg, sideLabel, vertexLabel, type P } from "../draw/figures";
 import { nice, readNumber } from "../draw/nice";
-import { COLORS, text, type Skeleton } from "../probability/shapes";
+import { circle, COLORS, text, type Skeleton } from "../probability/shapes";
 import { Notes, NoWay, type Solved } from "../steps/common";
 import type { Step } from "../linalg/answers";
 import { angle, inner, nameOf, points, quadrilateral, radius, readData, readKey, side, triangles, type Given, type Key, type Shape } from "./shape";
@@ -75,6 +75,12 @@ export function solvePlane(ask: PlaneAsk): Plane {
     note: fresh.some((t) => !e.exact(t)) ? "המספרים מעוגלים בתצוגה בלבד. החישוב נמשך עם הערך המלא." : undefined,
     sketch: at ? draw(shape, at, givens, fresh, e) : [],
   };
+}
+
+/** The law on one line and the result under it: together they are too wide for the panel. */
+function twoLines(step: Step): Step {
+  const [law, ...result] = step.latex?.split("\\ \\Rightarrow\\ ") ?? [];
+  return result.length ? { ...step, latex: `\\begin{aligned}&${law}\\\\[4pt] &${result.join("\\ \\Rightarrow\\ ")}\\end{aligned}` } : step;
 }
 
 class Engine {
@@ -328,7 +334,7 @@ class Engine {
     const need = new Set<Key>();
     const mark = (k: Key) => { if (need.has(k)) return; need.add(k); this.known.get(k)!.from.forEach(mark); };
     targets.forEach(mark);
-    return [...this.known].filter(([k]) => need.has(k)).flatMap(([, f]) => f.steps);
+    return [...this.known].filter(([k]) => need.has(k)).flatMap(([, f]) => f.steps.map(twoLines));
   }
 
   // ---------- the picture, and the check ----------
@@ -398,6 +404,14 @@ function draw(shape: Shape, at: Record<string, P>, givens: readonly Given[], tar
   const out: Skeleton[] = [polygon(outline.map((n) => Q[n]))];
   if (inner(shape)) out.push(seg(Q.A, Q.D));
   if (quadrilateral(shape)) out.push(seg(Q.A, Q.C));
+  // the circle, when the exercise is about it
+  if (shape === "cyclic" || [...givens.map((g) => g.key), ...targets].includes("R:ABC")) {
+    const R = e.measure(Q, "R:ABC");
+    const [[ax, ay], [bx, by], [cx, cy]] = [Q.A, Q.B, Q.C];
+    const d = 2 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by));
+    const [a2, b2, c2] = [Q.A, Q.B, Q.C].map(([x, y]) => x * x + y * y);
+    out.push(circle((a2 * (by - cy) + b2 * (cy - ay) + c2 * (ay - by)) / d, (a2 * (cx - bx) + b2 * (ax - cx) + c2 * (bx - ax)) / d, R, { stroke: COLORS.muted, strokeWidth: 1 }));
+  }
   for (const n of points(shape)) out.push(vertexLabel(Q[n], n, inner(shape) && n === "D" ? Q.A : middle));
   const plain = (v: number) => { const s = nice(v, 2).text; const u = e.N(1); return u === "1" ? s : s === "1" ? u : `${s}${u}`; };
   const labels = [...givens.map((g) => [g.key, g.key[0] === "a" ? `${Number(g.value.toFixed(2))}°` : plain(g.value)] as const), ...targets.filter((t) => t[0] === "s" || t[0] === "a").map((t) => [t, "?"] as const)];

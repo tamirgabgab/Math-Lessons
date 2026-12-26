@@ -263,7 +263,7 @@ class Solver {
     const { A, B, C, D } = this;
     notes.aside("המקדמים", `a=${this.w(A)},\\quad b=${this.w(B)},\\quad c=${this.w(C)}`);
     const inside = (p: Poly) => (p.filter(Boolean).length > 1 || p[p.length - 1] < 0 ? `\\left(${this.w(p)}\\right)` : this.w(p));
-    notes.aside("הדיסקרימיננטה", `\\Delta=b^2-4ac=${inside(B)}^2-4\\cdot ${inside(A)}\\cdot ${inside(C)}=${this.w(D)}${this.product(D)}`);
+    notes.aside("הדיסקרימיננטה", `\\begin{aligned}\\Delta&=b^2-4ac=${inside(B)}^2-4\\cdot ${inside(A)}\\cdot ${inside(C)}\\\\ &=${this.w(D)}${this.product(D)}\\end{aligned}`);
   }
   private product = (p: Poly) => {
     const f = tex(factored(p, this.g.m));
