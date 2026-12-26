@@ -244,6 +244,8 @@ export function solverFor(latex: string): ToolId | null {
       return null;
     }
   }
+  // a limit at a point of the plane, or a function that has a value of its own there
+  if (/\\lim[^a-zA-Z]*_[\s{]*(\\left)?\s*\(\s*x\s*,\s*y/.test(latex) || (/\\begin\{cases\}/.test(latex) && /\(\s*x\s*,\s*y\s*(\\right)?\s*\)\s*(\\neq?|=)/.test(latex))) return "approach";
   if (fromBoard(latex)) return "region";
   if (looksLikeSystem(latex)) return "systems";
   // y(t), and not y(x)

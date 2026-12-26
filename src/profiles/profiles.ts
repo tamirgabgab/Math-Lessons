@@ -17,7 +17,7 @@ export type ToolId =
   | "curves" | "implicit"
   | "ode" | "laplace" | "systems" | "fourier" | "numeric"
   | "study" | "parameter" | "tangent" | "chance" | "plane"
-  | "proofs" | "fprime" | "revolve" | "piecewise" | "properties" | "region"
+  | "proofs" | "fprime" | "revolve" | "piecewise" | "properties" | "region" | "approach"
   | "mechanics" | "electric" | "circuits"
   | "numberline" | "axes" | "calculator" | "compare";
 
@@ -139,7 +139,7 @@ export const PROFILES: Record<ProfileId, Profile> = {
     short: "חדו״א 2",
     filters: [],
     tabs: [
-      { id: "functions", title: "שני משתנים", topics: ["mv.functions", "mv.partial"], tools: ["surface", "implicit", "sims", "compare", "graph"] },
+      { id: "functions", title: "שני משתנים", topics: ["mv.functions", "mv.partial"], tools: ["approach", "surface", "implicit", "sims", "compare", "graph"] },
       { id: "gradient", title: "גרדיאנט", topics: ["mv.gradient"], tools: ["surface", "sims"] },
       { id: "extrema", title: "קיצון ולגרנז'", topics: ["mv.extrema", "mv.lagrange"], tools: ["surface", "sims"] },
       { id: "double", title: "אינטגרל כפול", topics: ["mi.double", "mi.polar"], tools: ["double", "region", "curves", "sims", "integral"] },
