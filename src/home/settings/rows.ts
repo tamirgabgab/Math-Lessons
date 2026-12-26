@@ -1,5 +1,6 @@
 import type { LIMITS, Settings } from "../../settings";
 import type { IconName } from "../../ui/icons";
+import { OWN_COUNT, OWN_LENGTH } from "../../board/stamps";
 
 /** What the settings tab shows, group by group. Pure: the drawing is in SettingsView. */
 
@@ -13,6 +14,7 @@ export type SettingRow = Base & (
   | { kind: "choice"; key: ChoiceKey; options: { value: string | number; label: string }[] }
   | { kind: "switch"; key: KeysOf<boolean> }
   | { kind: "color"; key: "equationColor" | "paragraphColor" | "markerColor" }
+  | { kind: "texts"; key: "stamps"; each: string; most: number; length: number }
   | { kind: "colors"; key: "penColors" | "graphColors"; each: string }
 );
 export interface SettingSection { title: string; rows: SettingRow[] }
@@ -51,6 +53,9 @@ export const GROUPS: SettingGroup[] = [
         { kind: "color", key: "paragraphColor", title: "צבע הטקסט" },
         { kind: "number", key: "paragraphWidth", title: "רוחב פסקה", hint: "איפה שורה נשברת" },
         { kind: "switch", key: "pageLegend", title: "הצג מקרא בדף המשוואות", hint: "רשימת הקיצורים שליד דף המשוואות" },
+      ] },
+      { title: "חותמות", rows: [
+        { kind: "texts", key: "stamps", title: "חותמות שלי", hint: "טקסט קצר, למשל \"כל הכבוד\" או \"חסר תחום הגדרה\". אפשר גם נוסחה בין סימני $", each: "חותמת", most: OWN_COUNT, length: OWN_LENGTH },
       ] },
       { title: "עטים ומרקר", rows: [
         { kind: "colors", key: "penColors", title: "צבעי העטים", each: "עט" },

@@ -13,7 +13,7 @@ type SvgData = { kind: string; baseWidth: number; lead?: number };
 /** Where new pictures go: the board, or a page that isn't on it now. */
 export type FileStore = Pick<ExcalidrawImperativeAPI, "addFiles">;
 
-function addFile(api: FileStore, svg: string): FileId {
+export function addFile(api: FileStore, svg: string): FileId {
   const file: BinaryFileData = { id: crypto.randomUUID() as FileId, dataURL: svgToDataURL(svg) as BinaryFileData["dataURL"], mimeType: "image/svg+xml", created: Date.now() };
   api.addFiles([file]);
   return file.id;

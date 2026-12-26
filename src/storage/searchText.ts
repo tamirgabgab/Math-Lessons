@@ -47,7 +47,7 @@ const plainParagraph = (source: string) =>
 function elementText(el: ElementLike): string {
   const data = el.customData;
   if (data?.kind === "math" && typeof data.latex === "string") return readable(data.latex);
-  if (data?.kind === "para" && typeof data.source === "string") return plainParagraph(data.source);
+  if ((data?.kind === "para" || data?.kind === "brace") && typeof data.source === "string") return plainParagraph(data.source);
   return el.type === "text" && el.text ? el.text : "";
 }
 

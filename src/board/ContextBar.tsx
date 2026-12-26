@@ -1,10 +1,11 @@
+import { keepFocus } from "./overlay";
 import { useEffect, useRef, useState } from "react";
 import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import { Icon, type IconName } from "../ui/icons";
 import { getCommonBounds } from "@excalidraw/excalidraw";
 import { selectedFigure } from "../probability/materialize";
-import { singleSelected } from "./sceneUtils";
+import { isNote, singleSelected } from "./sceneUtils";
 
 export interface ContextAction {
   id: string;
@@ -38,11 +39,14 @@ export function placeBar(s: AppState, [x1, y1, x2, y2]: readonly number[], width
 export function ContextBar({
   api,
   actionsFor,
+  actionsForMany,
 }: {
   api: ExcalidrawImperativeAPI;
   actionsFor: (el: ExcalidrawElement) => ContextAction[];
+  /** Several items that are selected together, and aren't one figure. */
+  actionsForMany: (items: ExcalidrawElement[]) => ContextAction[];
 }) {
-  const [target, setTarget] = useState<{ el: ExcalidrawElement; x: number; y: number } | null>(null);
+  const [target, setTarget] = useState<{ items: ExcalidrawElement[]; x: number; y: number } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -54,25 +58,27 @@ export function ContextBar({
       // a figure is selected as a group; its first element speaks for all of it
       const figure = busy || single ? null : selectedFigure(api);
       const el = single ?? figure?.elements.find((e) => e.customData) ?? null;
-      if (!el || !el.customData) {
+      const chosen = busy ? [] : api.getSceneElements().filter((e) => s.selectedElementIds[e.id]);
+      const items = el?.customData ? [el] : single || figure ? [] : chosen.filter((e) => !isNote(e));
+      if (!items.length) {
         setTarget((t) => (t === null ? t : null));
         return;
       }
-      const around = figure?.elements ?? api.getSceneElements().filter((e) => s.selectedElementIds[e.id]);
-      const place = placeBar(s, around.length > 1 ? getCommonBounds(around) : [el.x, el.y, el.x + el.width, el.y + el.height], ref.current?.offsetWidth ?? 320);
+      const around = figure?.elements ?? chosen;
+      const place = placeBar(s, getCommonBounds(around), ref.current?.offsetWidth ?? 320);
       if (!place) return setTarget(null);
       const { x, y } = place;
-      setTarget((t) => (t && t.el === el && t.x === x && t.y === y ? t : { el, x, y }));
+      setTarget((t) => (t && t.items.length === items.length && t.items.every((e, i) => e === items[i]) && t.x === x && t.y === y ? t : { items, x, y }));
     };
     read();
     const off = [api.onChange(read), api.onScrollChange(() => queueMicrotask(read))];
     return () => off.forEach((fn) => fn());
   }, [api]);
 
-  const actions = target ? actionsFor(target.el) : [];
+  const actions = !target ? [] : target.items.length === 1 ? actionsFor(target.items[0]) : actionsForMany(target.items);
   if (!target || actions.length === 0) return null;
   return (
-    <div ref={ref} className="context-bar" role="toolbar" aria-label="פעולות על הפריט המסומן" style={{ left: target.x, top: target.y }}>
+    <div ref={ref} className="context-bar" role="toolbar" aria-label="פעולות על הפריט המסומן" style={{ left: target.x, top: target.y }} onMouseDown={keepFocus}>
       {actions.map((a) => (
         <button key={a.id} className={a.small ? "small" : undefined} aria-label={a.small ? a.label : undefined} title={a.title ?? a.label} onClick={a.onSelect}>
           {a.icon && <Icon name={a.icon} size={16} />}

@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawElement, ExcalidrawImageElement } from "@excalidraw/excalidraw/element/types";
 import { dialogOpen, isEditable, isTypingTarget, latinKey } from "./boardItems";
+import { isBrace } from "./braceActions";
 import { actionOf, comboOf, isCanvasKey, isRetired, keysOf, type ActionId } from "./keys";
 import { singleSelected } from "./sceneUtils";
 
@@ -54,7 +55,7 @@ export function useShortcuts(api: ExcalidrawImperativeAPI | null, handlers: Hand
       else if (e.key === "Enter" && !e.ctrlKey && !e.metaKey) {
         // Excalidraw would start cropping the image
         const el = singleSelected(api);
-        if (!isEditable(el)) return;
+        if (!isEditable(el) && !isBrace(el)) return;
         handled();
         on.edit(el);
       }

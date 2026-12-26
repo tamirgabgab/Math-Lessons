@@ -1062,6 +1062,10 @@ button.sheet-row:hover { background: var(--primary-soft); }
 .setting-control { display: flex; align-items: center; gap: 6px; flex: none; }
 .setting-control input[type="color"], .setting-colors input { width: 36px; height: 30px; padding: 2px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); cursor: pointer; }
 .setting-colors { display: inline-flex; gap: 5px; }
+.setting-texts { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
+.setting-texts > span { display: flex; gap: 4px; }
+.setting-texts input { width: 210px; height: 34px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; }
+.setting-texts .btn { align-self: flex-start; }
 .setting-number { display: inline-flex; align-items: center; gap: 10px; }
 .setting-number input { width: 190px; accent-color: var(--primary); }
 .setting-number output { min-width: 72px; font-variant-numeric: tabular-nums; }
@@ -1095,6 +1099,18 @@ button.sheet-row:hover { background: var(--primary-soft); }
 .space-line span { position: absolute; top: 8px; right: 12px; padding: 3px 10px; border-radius: 8px; background: var(--primary); color: var(--on-primary); font-size: 13px; white-space: nowrap; }
 .space-gap { position: absolute; inset-inline: 0; background: color-mix(in srgb, var(--primary) 12%, transparent); pointer-events: none; }
 .space-hint { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); padding: 7px 14px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); font-size: 14px; pointer-events: none; max-width: calc(100% - 24px); }
+.hand-layer { position: absolute; inset: 0; z-index: 7; overflow: hidden; cursor: none; touch-action: none; user-select: none; direction: ltr; }
+.hand-layer.brush { cursor: crosshair; }
+.stamp-ghost { position: absolute; transform: translate(-50%, -50%); pointer-events: none; opacity: .75; }
+.stamp-ghost .math-img { display: block; max-width: none; }
+.brush-mark, .brush-area { position: absolute; pointer-events: none; border-radius: 6px; }
+.brush-mark { outline: 2px solid var(--primary); outline-offset: 4px; }
+.brush-area { border: 1px solid var(--primary); background: color-mix(in srgb, var(--primary) 12%, transparent); }
+.hand-bar { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 8; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px; width: max-content; max-width: calc(100% - 24px); padding: 5px 8px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); font-size: 14px; }
+.hand-bar .pen-dot { flex: none; margin-inline-end: 4px; }
+.hand-bar button { display: grid; place-items: center; min-width: 40px; height: 38px; padding: 0 8px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--text); font: inherit; cursor: pointer; }
+.hand-bar button:hover { background: var(--raised); }
+.hand-bar button.on { border-color: var(--primary); background: var(--primary-soft); }
 .letter-list { display: flex; flex-wrap: wrap; gap: 6px; }
 .letter-list button { min-width: 42px; height: 40px; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); cursor: pointer; }
 .letter-list button:hover { background: var(--raised); }

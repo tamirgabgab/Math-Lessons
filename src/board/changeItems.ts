@@ -7,6 +7,7 @@ import { getParaData, renderPara, type ParagraphValue } from "../para/insertPara
 import { formulaSpans } from "../para/parse";
 import { loadSetting } from "../settings";
 import type { Page } from "../storage/db";
+import { getBraceData, redrawBrace } from "./braceActions";
 import { pushDown } from "./space";
 import { redrawn, type FileStore } from "./svgElement";
 import { boxOf, unitsOf } from "./units";
@@ -20,8 +21,11 @@ function changed(store: FileStore, scene: Scene, change: { math?: (d: EquationVa
   const out = new Map<string, ExcalidrawElement>();
   for (const el of scene) {
     if (el.isDeleted) continue;
-    const [math, para] = [getMathData(el), getParaData(el)];
-    if (math && change.math) {
+    const [math, para, brace] = [getMathData(el), getParaData(el), getBraceData(el)];
+    if (brace && change.para) {
+      const next = change.para({ source: brace.source, fontSize: brace.fontSize, color: brace.color, width: loadSetting("paragraphWidth") });
+      if (next) out.set(el.id, redrawBrace(store, el as ExcalidrawImageElement, { source: next.source, fontSize: next.fontSize, color: next.color }));
+    } else if (math && change.math) {
       const next = change.math(math);
       if (next) out.set(el.id, redrawEquation(store, el as ExcalidrawImageElement, next));
     } else if (para && change.para) {
@@ -34,19 +38,36 @@ function changed(store: FileStore, scene: Scene, change: { math?: (d: EquationVa
   return out;
 }
 
+/** The scene with the items that changed. When one of them grew, what is under it moves down. */
+export function withRoom(scene: Scene, next: ReadonlyMap<string, ExcalidrawElement>): ExcalidrawElement[] {
+  const units = unitsOf(scene.filter((el) => !el.isDeleted));
+  const items = [...units].map(([id, els]) => {
+    const box = boxOf(els);
+    const after = boxOf(els.map((el) => next.get(el.id) ?? el));
+    return { id, box, grow: after.y + after.height - box.y - box.height };
+  });
+  const down = pushDown(items);
+  const home = new Map([...units].flatMap(([key, els]) => els.map((el) => [el.id, key] as const)));
+  return scene.map((old) => {
+    const el = next.get(old.id) ?? old;
+    const dy = down.get(home.get(old.id) ?? "") ?? 0;
+    return dy ? newElementWith(el, { y: el.y + dy }) : el;
+  });
+}
+
 // ---------- a letter ----------
 
 /** The LaTeX of every equation, and of every formula inside a paragraph. */
 const formulasOf = (el: ExcalidrawElement): string[] => {
   const math = getMathData(el);
   if (math) return [math.latex];
-  const para = getParaData(el);
-  return para ? formulaSpans(para.source, Boolean(para.page)).map((s) => para.source.slice(s.from, s.to)) : [];
+  const para = getParaData(el) ?? getBraceData(el);
+  return para ? formulaSpans(para.source, "page" in para && Boolean(para.page)).map((s) => para.source.slice(s.from, s.to)) : [];
 };
 
 /** What a change of a letter works on: the selected equations and paragraphs, or all those of the page. */
 export function letterItems(api: ExcalidrawImperativeAPI): { items: ExcalidrawElement[]; selected: boolean } {
-  const own = api.getSceneElements().filter((el) => getMathData(el) || getParaData(el));
+  const own = api.getSceneElements().filter((el) => getMathData(el) || getParaData(el) || getBraceData(el));
   const { selectedElementIds } = api.getAppState();
   const chosen = own.filter((el) => selectedElementIds[el.id]);
   return { items: chosen.length ? chosen : own, selected: chosen.length > 0 };
@@ -106,7 +127,12 @@ export function wouldChange(pages: readonly Page[]): Map<ApplyKey, number> {
     add("pageBackground", (page.background ?? "squares") !== loadSetting("pageBackground"));
     for (const el of page.elements) {
       if (el.isDeleted) continue;
-      const [math, para] = [getMathData(el), getParaData(el)];
+      const [math, para, brace] = [getMathData(el), getParaData(el), getBraceData(el)];
+      if (brace) {
+        add("paragraphSize", brace.fontSize !== loadSetting("paragraphSize"));
+        add("paragraphColor", brace.color !== loadSetting("paragraphColor"));
+        add("textFont", Boolean(brace.source.trim()));
+      }
       if (math) {
         add("equationSize", math.fontSize !== loadSetting("equationSize"));
         add("equationColor", math.color !== loadSetting("equationColor"));
@@ -137,19 +163,7 @@ export function restyle(page: Page, keys: ReadonlySet<ApplyKey>, files: BinaryFi
       return !has("textFont") && out.fontSize === d.fontSize && out.color === d.color && out.width === d.width ? null : out;
     },
   });
-  const units = unitsOf(page.elements.filter((el) => !el.isDeleted));
-  const items = [...units].map(([id, els]) => {
-    const box = boxOf(els);
-    const after = boxOf(els.map((el) => next.get(el.id) ?? el));
-    return { id, box, grow: after.y + after.height - box.y - box.height };
-  });
-  const down = pushDown(items);
-  const home = new Map([...units].flatMap(([key, els]) => els.map((el) => [el.id, key] as const)));
-  const elements = page.elements.map((old) => {
-    const el = next.get(old.id) ?? old;
-    const dy = down.get(home.get(old.id) ?? "") ?? 0;
-    return dy ? newElementWith(el, { y: el.y + dy }) : el;
-  });
+  const elements = withRoom(page.elements, next);
   const { background: before, ...rest } = page;
   const background = has("pageBackground") ? loadSetting("pageBackground") : before;
   return { ...rest, elements, ...(background && background !== "squares" ? { background } : {}) };

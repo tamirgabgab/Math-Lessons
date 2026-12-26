@@ -44,6 +44,8 @@ export interface Settings {
   markerWidth: number;
   markerOpacity: number;
   frameStyle: FrameStyle;
+  /** The teacher's own stamps, a short text each. */
+  stamps: string[];
 
   // ---------- the board ----------
   /** The background of the first page of a new lesson. */
@@ -118,6 +120,7 @@ export const DEFAULTS: Settings = {
   markerWidth: 4,
   markerOpacity: 40,
   frameStyle: "box",
+  stamps: [],
 
   pageBackground: "squares",
   gridSize: 20,
@@ -187,6 +190,7 @@ function fits<K extends keyof Settings>(key: K, value: unknown): value is Settin
   if (key === "penColors" || key === "graphColors") return (value as unknown[]).length === (wanted as unknown[]).length && (value as unknown[]).every((x) => typeof x === "string" && COLOR.test(x));
   if (key === "pageBackground") return ["squares", "lines", "dots", "plain"].includes(value as string);
   if (key === "frameStyle") return ["box", "color", "double"].includes(value as string);
+  if (key === "stamps") return (value as unknown[]).every((x) => typeof x === "string");
   return true;
 }
 

@@ -3,6 +3,7 @@ import { CaptureUpdateAction, newElementWith } from "@excalidraw/excalidraw";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import { loadSetting } from "../settings";
+import { passWheel } from "./overlay";
 import { reach, under } from "./space";
 import { boxOf, unitsOf } from "./units";
 
@@ -94,7 +95,7 @@ export function SpaceTool({ api, onClose }: { api: ExcalidrawImperativeAPI; onCl
       onPointerDown={press}
       onPointerUp={release}
       onPointerCancel={() => { cancel(); onClose(); }}
-      onWheel={(e) => { if (!drag.current) document.querySelector(".excalidraw canvas.interactive")?.dispatchEvent(new WheelEvent("wheel", e.nativeEvent)); }}
+      onWheel={(e) => { if (!drag.current) passWheel(e); }}
     >
       {line !== null && moved !== null && moved !== 0 && <div className="space-gap" style={{ top: Math.min(top, top + moved * zoom), height: Math.abs(moved * zoom) }} />}
       {line !== null && <div className="space-line" style={{ top: top + (moved ?? 0) * zoom }}>{moved !== null && <span>{drag.current?.ids.size === 0 ? "אין כלום מתחת לקו" : amount}</span>}</div>}

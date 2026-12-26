@@ -11,7 +11,7 @@ import { TOOLS } from "./tools";
 export type BoardAction =
   | "equation" | "equationWord" | "paragraph" | "writer" | "graph" | "graph3" | "graphBeside" | "import"
   | "addPage" | "duplicatePage" | "deletePage" | "nextPage" | "prevPage" | "squares" | "lines" | "dots" | "plain"
-  | "tidy" | "space" | "letter" | "frame" | "zoom"
+  | "tidy" | "space" | "letter" | "frame" | "brace" | "stamps" | "style" | "zoom"
   | "select" | "pen" | "marker" | "eraser" | "laser" | "text"
   | "present" | "fullscreen" | "knowledge" | "theme"
   | "search" | "tools" | "help" | "settings" | "pdf" | "word" | "template";
@@ -55,6 +55,9 @@ export const ACTIONS: Record<BoardAction, ActionInfo> = {
   space: { title: "הוסף רווח באמצע העמוד", about: "גוררים קו, וכל מה שמתחתיו זז", icon: "space", group: EDIT, keys: "Alt+J" },
   letter: { title: "החלף אות", about: "למשל x ב-t, בפריטים המסומנים או בכל העמוד", icon: "swap", group: EDIT, keys: "Alt+X" },
   frame: { title: "מסגרת לתשובה", about: "מסגרת סביב המשוואה המסומנת, ושוב כדי להוריד", icon: "frame", group: EDIT, keys: "Alt+B" },
+  brace: { title: "סוגר מסולסל עם הסבר", about: "סוגר אחד ליד כל הפריטים המסומנים, עם טקסט, למשל מערכת משוואות", icon: "brace", group: EDIT, keys: "Alt+N" },
+  stamps: { title: "חותמות", about: "נכון, לא נכון, שימו לב, טעות סימן: ליד השורה המסומנת, או בלחיצה בכל מקום", icon: "stamp", group: EDIT, keys: "Alt+V" },
+  style: { title: "העתק עיצוב", about: "גודל, צבע ומסגרת מהפריט המסומן לפריטים אחרים, מברשת", icon: "brush", group: EDIT, keys: "Alt+U" },
   zoom: { title: "התקרב לפריט המסומן", about: "הפריט ממלא את המסך, ושוב כדי לחזור", icon: "zoom", group: EDIT, keys: "Alt+Z" },
 
   select: { title: "בחירה והזזה", icon: "cursor", group: PENS, keys: "V" },

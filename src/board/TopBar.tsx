@@ -29,6 +29,8 @@ interface Props {
   onTidy: () => void;
   onSpace: () => void;
   onLetter: () => void;
+  onBrace: () => void;
+  onStyle: () => void;
   onWord: () => void;
   onImport: () => void;
   onTeacher: () => void;
@@ -41,7 +43,7 @@ interface Props {
 /** The bar above the board. It is hidden while presenting. */
 export function TopBar({
   meta, student, profileId, saveState, exporting, knowledgeOpen, graphItems, toolSections,
-  onExit, onRename, onProfile, onEquation, onParagraph, onWriter, onKnowledge, onPdf, onTidy, onSpace, onLetter, onWord, onImport, onTeacher, onTemplate, onSettings, onShortcuts, onPresent,
+  onExit, onRename, onProfile, onEquation, onParagraph, onWriter, onKnowledge, onPdf, onTidy, onSpace, onLetter, onBrace, onStyle, onWord, onImport, onTeacher, onTemplate, onSettings, onShortcuts, onPresent,
 }: Props) {
   return (
     <header className="topbar">
@@ -111,6 +113,8 @@ export function TopBar({
                 { id: "tidy", icon: "tidy", label: "סדר את העמוד", description: "טקסט לימין, רווחים שווים וסימני = זה מתחת לזה. ציורים ביד לא זזים", shortcut: keysOf("tidy"), onSelect: onTidy },
                 { id: "space", icon: "space", label: "הוסף רווח באמצע העמוד", description: "גוררים קו, וכל מה שמתחתיו זז יחד", shortcut: keysOf("space"), onSelect: onSpace },
                 { id: "letter", icon: "swap", label: "החלף אות", description: "למשל x ב-t, בפריטים המסומנים או בכל העמוד", shortcut: keysOf("letter"), onSelect: onLetter },
+                { id: "brace", icon: "brace", label: "סוגר עם הסבר", description: "סוגר אחד גדול ליד כל הפריטים המסומנים", shortcut: keysOf("brace"), onSelect: onBrace },
+                { id: "style", icon: "brush", label: "העתק עיצוב", description: "גודל, צבע ומסגרת מהפריט המסומן לפריטים אחרים", shortcut: keysOf("style"), onSelect: onStyle },
                 { id: "word", icon: "file", label: "הורד כקובץ Word", description: "הטקסט והמשוואות של כל העמודים, בלי ציורים", onSelect: onWord },
                 { id: "import", icon: "upload", label: "ייבא שאלה מ-PDF", description: "סימון שאלה מתוך קובץ במחשב", onSelect: onImport },
                 ...(loadSetting("teacherWindow") ? [{ id: "teacher", icon: "window" as const, label: "פתח חלון מורה", description: "פאנל, תשובות והערות. ב-Zoom משתפים רק את חלון הלוח", onSelect: onTeacher }] : []),

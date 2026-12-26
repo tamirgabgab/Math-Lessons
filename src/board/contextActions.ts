@@ -19,6 +19,7 @@ import { downloadDocx } from "../word/clipboard";
 import { textsOf } from "../word/fromBoard";
 import type { BoardActions, FigureSource } from "./boardActions";
 import { isEditable } from "./boardItems";
+import { isBrace } from "./braceActions";
 import type { ContextAction } from "./ContextBar";
 import { currentSource } from "./oldTools";
 import { getPhotoData, setPhotoColors } from "./photoActions";
@@ -45,6 +46,11 @@ interface Handlers {
   number: (el: ExcalidrawImageElement) => void;
   /** A frame around a final answer, or without it. */
   frame: (el: ExcalidrawImageElement) => void;
+  /** The text beside a brace, or its other side. */
+  brace: (el: ExcalidrawImageElement) => void;
+  flip: (el: ExcalidrawImageElement) => void;
+  /** Takes the style of the item, to give it to others. */
+  style: (el: ExcalidrawElement) => void;
   /** The item fills the screen, and the next click goes back. */
   zoom: (el: ExcalidrawElement) => void;
   /** The board is close to an item now. */
@@ -70,7 +76,8 @@ const onLine = (latex: string) => {
 /** Floating actions for the selected item. Every one of them can also be seen from close. */
 export function contextActions(api: ExcalidrawImperativeAPI, el: ExcalidrawElement, on: Handlers): ContextAction[] {
   const zoom: ContextAction = { id: "zoom", label: on.close ? "חזור לתצוגה הקודמת" : "התקרב", icon: "zoom", small: isEditable(el), title: withKeys(on.close ? "חזור לתצוגה הקודמת" : "הפריט ממלא את המסך, ואפשר להמשיך לכתוב. לחיצה נוספת או Esc מחזירים", "zoom"), onSelect: () => on.zoom(el) };
-  return [...actionsOf(api, el, on), zoom];
+  const style: ContextAction[] = isEditable(el) || isBrace(el) ? [{ id: "style", label: "העתק עיצוב", icon: "brush", small: isEditable(el), title: withKeys("העתק עיצוב: גודל, צבע ומסגרת לפריטים אחרים", "style"), onSelect: () => on.style(el) }] : [];
+  return [...actionsOf(api, el, on), ...style, zoom];
 }
 
 function actionsOf(api: ExcalidrawImperativeAPI, el: ExcalidrawElement, on: Handlers): ContextAction[] {
@@ -107,6 +114,11 @@ function actionsOf(api: ExcalidrawImperativeAPI, el: ExcalidrawElement, on: Hand
     actions.push({ id: "save", label: "שמור לספרייה", icon: "star", small: math !== null, title: "שומר לשימוש בשיעורים אחרים", onSelect: () => on.save(el) });
     return actions;
   }
+  if (isBrace(el))
+    return [
+      { id: "brace", label: "ערוך הסבר", icon: "edit", title: "עריכה (Enter או לחיצה כפולה)", onSelect: () => on.brace(el) },
+      { id: "flip", label: "העבר לצד השני", icon: "swap", title: "הסוגר וההסבר עוברים לצד השני של המשוואות", onSelect: () => on.flip(el) },
+    ];
   const figure = selectedFigure(api);
   const source = figure && currentSource(figure.data);
   if (figure && source && (source.tool === "prob" || hasPanel(source.tool))) {

@@ -1,5 +1,6 @@
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import { getMathData } from "../math/insertEquation";
+import { getBraceData } from "../board/braceActions";
 import { dressed } from "../board/numbers";
 import { getParaData } from "../para/insertParagraph";
 import type { WordText } from "./document";
@@ -11,13 +12,16 @@ export function textsOf(elements: readonly ExcalidrawElement[]): WordText[] {
   for (const el of elements.filter((x) => !x.isDeleted).sort((a, b) => a.y - b.y || b.x - a.x)) {
     const math = getMathData(el);
     const para = getParaData(el);
+    const brace = getBraceData(el);
     const text = math
       ? { source: `$$${dressed(math.frame ? String.raw`\boxed{${math.latex}}` : math.latex, math).full}$$`, color: math.color, page: { align: "center" as const } }
       : para
         ? { source: para.source, color: para.color, page: para.page }
-        : el.type === "text" && !el.containerId && !(el.customData as { note?: boolean; anchor?: unknown } | undefined)?.note && !el.groupIds.length
-          ? { source: el.text.replace(/\$/g, "\\$"), color: el.strokeColor, page: { align: "center" as const } }
-          : null;
+        : brace
+          ? { source: brace.source, color: brace.color }
+          : el.type === "text" && !el.containerId && !(el.customData as { note?: boolean; anchor?: unknown } | undefined)?.note && !el.groupIds.length
+            ? { source: el.text.replace(/\$/g, "\\$"), color: el.strokeColor, page: { align: "center" as const } }
+            : null;
     if (!text?.source.trim()) continue;
     const before = out[out.length - 1];
     // equations that were written as one under the other stay together, and meet at their =

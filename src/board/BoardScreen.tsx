@@ -93,7 +93,10 @@ import { canvasLook, isCanvasGrid } from "./background";
 import { CARRIED_KEYS, defaultAppState, marker } from "./boardDefaults";
 import { restyle, wouldChange, type ApplyKey } from "./changeItems";
 import { contentKey, customKind, isEditable, isKnownEmbed, isTypingTarget, renderEmbed, simTitle } from "./boardItems";
-import { ContextBar } from "./ContextBar";
+import { addBrace, bracedItems, changeBrace, getBraceData, isBrace, useBraces } from "./braceActions";
+import { BraceBar } from "./BraceBar";
+import { BrushTool } from "./BrushTool";
+import { ContextBar, type ContextAction } from "./ContextBar";
 import { contextActions } from "./contextActions";
 import { insertAxes } from "./axesActions";
 import { AxesBars } from "./AxesBars";
@@ -107,14 +110,19 @@ import { sheetItem } from "../library/sheets/types";
 import type { Hit } from "../search/find";
 import { take } from "../search/handoff";
 import type { Outcome } from "../both/operate";
-import { keysOf, type ActionId, type BoardAction } from "./keys";
+import { keysOf, withKeys, type ActionId, type BoardAction } from "./keys";
 import { LetterDialog } from "./LetterDialog";
+import type { Look } from "./look";
+import { lookOf } from "./lookActions";
 import { nextNumber, numberedIn } from "./numbers";
 import { OperateBar } from "./OperateBar";
 import { RefLinks } from "./RefLinks";
 import { SubstituteBar } from "./SubstituteBar";
 import { Instruments } from "../instruments/Instruments";
 import { SpaceTool } from "./SpaceTool";
+import { isStamp, stampSelected, stampTargets } from "./stampActions";
+import { allStamps, type Stamp } from "./stamps";
+import { StampTool } from "./StampTool";
 import { useCloseUp } from "./useCloseUp";
 import { tidyPage } from "./tidyPage";
 import { TopBar, type SaveState } from "./TopBar";
@@ -568,7 +576,15 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   const [substituting, setSubstituting] = useState<string | null>(null);
   /** The equation that an operation is being done on both of its sides. */
   const [operating, setOperating] = useState<string | null>(null);
-  const typing = substituting ?? operating;
+  /** The items that get a brace, or the brace whose text is being changed. */
+  const [bracing, setBracing] = useState<{ ids: string[]; id?: string } | null>(null);
+  /** The stamp that every click on the board puts. */
+  const [stamping, setStamping] = useState<Stamp | null>(null);
+  /** The style that every click on an item gives it. */
+  const [brush, setBrush] = useState<Look | null>(null);
+  const typing = substituting ?? operating ?? bracing?.ids.join() ?? null;
+  const inHand = stamping !== null || brush !== null;
+  useBraces(api);
   const openEquationEditor = useCallback((initial?: Partial<EquationValue>) => {
     setEditor({ key: Date.now(), kind: "math", initial });
   }, []);
@@ -576,6 +592,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     setEditor({ key: Date.now(), kind: "para", initial });
   }, []);
   const openEditorFor = useCallback((el: ExcalidrawImageElement) => {
+    if (isBrace(el)) return setBracing({ ids: [el.id], id: el.id });
     const math = getMathData(el);
     if (math) setEditor({ key: Date.now(), kind: "math", existing: el, initial: math });
     const para = getParaData(el);
@@ -626,6 +643,66 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     if (!math) return toast("מסמנים קודם את המשוואה של התשובה, ואז מוסיפים מסגרת.");
     insertSafely((api) => void upsertEquation(api, { ...math, frame: math.frame ? undefined : loadSetting("frameStyle") }, el as ExcalidrawImageElement));
   };
+  /** One layer over the board at a time. */
+  const emptyHands = () => {
+    setStamping(null);
+    setBrush(null);
+    setSpacing(false);
+    setBracing(null);
+    setColouring(null);
+    setSubstituting(null);
+    setOperating(null);
+  };
+  /** A brace beside the selected items. One that is selected with them grows over all of them. */
+  const braceSelected = () => {
+    if (!api) return;
+    const { items, brace } = bracedItems(api);
+    if (!items.length) return brace ? openEditorFor(brace) : toast("מסמנים קודם את המשוואות, בגרירה סביבן או בלחיצות עם Shift, ואז מוסיפים סוגר.");
+    if (brace) return insertSafely((a) => changeBrace(a, brace.id, {}, items));
+    emptyHands();
+    closeEditor();
+    setBracing({ ids: items.map((el) => el.id) });
+  };
+  const finishBrace = (source: string) => {
+    if (!bracing) return;
+    insertSafely((a) => {
+      if (bracing.id) changeBrace(a, bracing.id, { source });
+      else addBrace(a, a.getSceneElements().filter((el) => bracing.ids.includes(el.id)), source);
+      setBracing(null);
+    });
+  };
+  const chooseStamp = (stamp: Stamp) => {
+    if (!api) return;
+    if (stampTargets(api).length) insertSafely((a) => stampSelected(a, stamp));
+    else holdStamp(stamp);
+  };
+  const holdStamp = (stamp: Stamp) => {
+    emptyHands();
+    closeEditor();
+    setStamping(stamp);
+  };
+  const stampItems = allStamps(loadSetting("stamps"));
+  const stampSections: MenuSection[] = [
+    { title: "ליד השורה המסומנת, או בלחיצה על הלוח", items: stampItems.map((stamp) => ({ id: stamp.id, label: stamp.label, icon: stamp.mark ?? "stamp", onSelect: () => chooseStamp(stamp) })) },
+    { items: [{ id: "free", icon: "cursor", label: "הנח בלחיצות על הלוח", description: "גם כשמסומן פריט. Esc מסיים", onSelect: () => holdStamp(stampItems[0]) }] },
+  ];
+  const copyStyle = (el: ExcalidrawElement | null) => {
+    if (brush) return setBrush(null);
+    const look = lookOf(el);
+    if (!look) return toast(el ? "לפריט הזה אין עיצוב שאפשר להעתיק. אפשר ממשוואה, מפסקה, מטקסט ומציור." : "מסמנים קודם את הפריט שהעיצוב שלו טוב, ואז מעתיקים.");
+    emptyHands();
+    closeEditor();
+    setBrush(look);
+  };
+  const actionsForMany = (items: ExcalidrawElement[]): ContextAction[] =>
+    !items.some(isEditable)
+      ? []
+      : [
+          items.some(isBrace)
+            ? { id: "brace", label: "מתח את הסוגר על כולם", icon: "brace", title: "הסוגר המסומן נפתח על כל הפריטים המסומנים", onSelect: braceSelected }
+            : { id: "brace", label: "סוגר עם הסבר", icon: "brace", title: withKeys("סוגר אחד גדול ליד כל הפריטים המסומנים, עם טקסט", "brace"), onSelect: braceSelected },
+          { id: "tidy", label: "סדר", icon: "tidy", title: withKeys("רווחים שווים וסימני = זה מתחת לזה, רק בפריטים המסומנים", "tidy"), onSelect: tidyUp },
+        ];
   const toggleCloseUp = (el: ExcalidrawElement | null) => {
     if (close) back();
     else if (el) zoomTo(el);
@@ -907,11 +984,11 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   // double-click an equation → edit it (instead of Excalidraw's image crop)
   const onDoubleClickCapture = (e: React.MouseEvent) => {
     if (!api || isTypingTarget(e.target)) return;
-    const el = elementAtClientPoint(api, e.clientX, e.clientY, isEditable);
+    const el = elementAtClientPoint(api, e.clientX, e.clientY, (x): x is ExcalidrawImageElement => isEditable(x) || isBrace(x) || isStamp(x));
     if (!el) return;
     e.preventDefault();
     e.stopPropagation();
-    openEditorFor(el);
+    if (!isStamp(el)) openEditorFor(el);
   };
 
   useWordClipboard(api);
@@ -944,9 +1021,12 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     dots: () => setBackground("dots"),
     plain: () => setBackground("plain"),
     tidy: tidyUp,
-    space: () => { closeEditor(); setSpacing((on) => !on); },
+    space: () => { closeEditor(); const on = spacing; emptyHands(); setSpacing(!on); },
     letter: () => setLettersOpen(true),
     frame: () => toggleFrame(selectedNow()),
+    brace: braceSelected,
+    stamps: () => document.querySelector<HTMLElement>('button[data-menu="stamps"]')?.click(),
+    style: () => copyStyle(api ? singleSelected(api) : null),
     zoom: () => toggleCloseUp(selectedNow()),
     select: hold("selection"),
     pen: hold("freedraw"),
@@ -971,7 +1051,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     run: runAction,
     presenting,
     edit: openEditorFor,
-    escape: close && !editor && !colouring && !typing && !spacing ? back : null,
+    escape: close && !editor && !colouring && !typing && !spacing && !inHand ? back : null,
   });
 
   // ---------- meta ----------
@@ -1111,6 +1191,8 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           onTidy={tidyUp}
           onSpace={() => runAction("space")}
           onLetter={() => runAction("letter")}
+          onBrace={() => runAction("brace")}
+          onStyle={() => runAction("style")}
           onWord={() => void exportWord()}
           onPdf={() => void exportPdf()}
           onImport={() => setPdfOpen(true)}
@@ -1167,9 +1249,11 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           {api && substituting && !editor && !colouring && <SubstituteBar key={substituting} api={api} id={substituting} onAdd={(latex) => insertSafely((a) => upsertEquation(a, { ...equationDefaults(), ...styleOf(a, substituting), latex }))} onClose={() => setSubstituting(null)} />}
           {api && operating && !editor && !colouring && <OperateBar key={operating} api={api} id={operating} numbers={numbers()} onAdd={addOperation} onClear={(el) => insertSafely((a) => { upsertEquation(a, { ...getMathData(el)!, mark: undefined }, el); })} onClose={() => setOperating((now) => (now === operating ? null : now)) /* the bar may already be at the next line */} />}
           {api && <RefLinks api={api} known={numbers} onJump={(n) => void jumpTo(n)} />}
-          {api && ((!colouring && !typing) || editor) && (
+          {api && bracing && !editor && <BraceBar key={bracing.id ?? "new"} api={api} ids={bracing.ids} initial={bracing.id ? (getBraceData(api.getSceneElements().find((el) => el.id === bracing.id))?.source ?? "") : undefined} onDone={finishBrace} onClose={() => setBracing(null)} />}
+          {api && !inHand && ((!colouring && !typing) || editor) && (
             <ContextBar
               api={api}
+              actionsForMany={actionsForMany}
               actionsFor={(el) =>
                 contextActions(api, el, {
                   edit: openEditorFor,
@@ -1186,6 +1270,9 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
                   operate: (item) => setOperating(item.id),
                   number: toggleNumber,
                   frame: toggleFrame,
+                  brace: openEditorFor,
+                  flip: (item) => insertSafely((a) => changeBrace(a, item.id, { side: getBraceData(item)?.side === "right" ? "left" : "right" })),
+                  style: copyStyle,
                   zoom: toggleCloseUp,
                   close,
                 })
@@ -1197,7 +1284,10 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           {api && instruments && !colouring && <Instruments key={`instruments-${page.id}`} api={api} onClose={() => { setInstruments(false); document.querySelector<HTMLElement>(".excalidraw-container")?.focus(); }} />}
           {close && <button className="btn small close-up" onClick={back} title="חזרה בדיוק למקום שממנו התקרבת"><Icon name="zoom" size={16} /> חזור לתצוגה הקודמת (Esc)</button>}
           {api && spacing && <SpaceTool key={`space-${page.id}`} api={api} onClose={() => setSpacing(false)} />}
+          {api && stamping && !editor && <StampTool key={`stamp-${page.id}`} api={api} stamp={stamping} onStamp={setStamping} onClose={() => setStamping(null)} />}
+          {api && brush && !editor && <BrushTool key={`brush-${page.id}`} api={api} look={brush} onClose={() => setBrush(null)} />}
           <PenBar
+            stamps={stampSections}
             instruments={instruments}
             onInstruments={() => setInstruments((open) => !open)}
             api={api}

@@ -7,7 +7,9 @@ import { isParaElement } from "../para/insertParagraph";
 import { SIMS } from "../sim";
 import { getSimData, isSimLink, renderSim } from "../sim/simElement";
 import { getAxesData, isCurve } from "./axesActions";
+import { isBrace } from "./braceActions";
 import { getPhotoData } from "./photoActions";
+import { isStamp } from "./stampActions";
 
 export const isEditable = (el: ExcalidrawElement | null | undefined): el is ExcalidrawImageElement => isMathElement(el) || isParaElement(el);
 
@@ -36,7 +38,7 @@ export function customKind(el: ExcalidrawElement | null | undefined): "math" | "
   if (isParaElement(el)) return "para";
   if (getGraphData(el)) return "graph";
   if (getSimData(el)) return "sim";
-  if ((el?.customData as { kind?: string } | undefined)?.kind === "picture" || getAxesData(el) || (el && isCurve(el))) return "picture";
+  if ((el?.customData as { kind?: string } | undefined)?.kind === "picture" || isBrace(el) || isStamp(el) || getAxesData(el) || (el && isCurve(el))) return "picture";
   return getPhotoData(el) ? "photo" : null;
 }
 

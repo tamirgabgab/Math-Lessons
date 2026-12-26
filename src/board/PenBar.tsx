@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { loadSetting } from "../settings";
 import { Icon } from "../ui/icons";
+import { Menu, type MenuSection } from "../ui/Menu";
 import { withKeys } from "./keys";
 
 const NAMES: Record<string, string> = { "#1e1e1e": "שחור", "#1971c2": "כחול", "#e03131": "אדום", "#2f9e44": "ירוק" };
@@ -16,6 +17,7 @@ export function PenBar({
   onLaser,
   instruments,
   onInstruments,
+  stamps,
   children,
 }: {
   api: ExcalidrawImperativeAPI | null;
@@ -27,6 +29,7 @@ export function PenBar({
   /** The ruler, the compass and the protractor are out. */
   instruments: boolean;
   onInstruments: () => void;
+  stamps: MenuSection[];
   children?: ReactNode;
 }) {
   const [active, setActive] = useState("selection");
@@ -61,6 +64,7 @@ export function PenBar({
       {button("eraser", withKeys("מחק", "eraser"), onEraser, <Icon name="eraser" />)}
       {button("laser", withKeys("מצביע לייזר", "laser"), onLaser, <Icon name="laser" />)}
       <button className={`icon-btn ${instruments ? "on" : ""}`} aria-pressed={instruments} title={withKeys("סרגל, מחוגה ומד־זווית", "tool:instruments")} aria-label="מכשירי שרטוט" onClick={onInstruments}><Icon name="ruler" /></button>
+      <Menu name="stamps" title={withKeys("חותמות: ליד השורה המסומנת, או בלחיצה על הלוח", "stamps")} className="icon-btn" button={<Icon name="stamp" />} sections={stamps} />
       {children}
     </div>
   );

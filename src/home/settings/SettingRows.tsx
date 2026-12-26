@@ -37,6 +37,21 @@ function Control({ row }: { row: SettingRow }) {
       return <input type="checkbox" className="switch" aria-labelledby={name} checked={loadSetting(row.key)} onChange={(e) => saveSetting(row.key, e.target.checked)} />;
     case "color":
       return <input type="color" aria-labelledby={name} value={loadSetting(row.key)} onChange={(e) => saveSetting(row.key, e.target.value)} />;
+    case "texts": {
+      const list = loadSetting(row.key);
+      const put = (next: string[]) => saveSetting(row.key, next);
+      return (
+        <span className="setting-texts">
+          {list.map((text, i) => (
+            <span key={i}>
+              <input type="text" dir="auto" autoFocus={!text} maxLength={row.length} aria-label={`${row.each} ${i + 1}`} value={text} onChange={(e) => put(list.map((t, j) => (j === i ? e.target.value : t)))} />
+              <button type="button" className="icon-btn" aria-label={`מחק ${row.each} ${i + 1}`} title="מחק" onClick={() => put(list.filter((_, j) => j !== i))}><Icon name="close" size={16} /></button>
+            </span>
+          ))}
+          <button type="button" className="btn small" disabled={list.length >= row.most || list.includes("")} onClick={() => put([...list, ""])}><Icon name="plus" size={16} /> הוסף {row.each}</button>
+        </span>
+      );
+    }
     case "colors": {
       const list = loadSetting(row.key);
       return (

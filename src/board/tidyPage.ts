@@ -6,30 +6,13 @@ import { atRelation, withoutColors } from "../math/parts";
 import { loadSetting } from "../settings";
 import { isNote } from "./sceneUtils";
 import type { Box } from "./placement";
-import { boxOf, unitsOf } from "./units";
+import { isBrace } from "./braceActions";
+import { isStamp } from "./stampActions";
+import { boxOf, piecesOf, unitsOf } from "./units";
 import { tidy, type TidyItem } from "./tidy";
 
 const DRAWN = new Set(["freedraw", "line", "arrow", "rectangle", "ellipse", "diamond"]);
 
-/** A drawing in small pieces, so that a long line over the page doesn't count as everything under it. */
-function piecesOf(els: readonly ExcalidrawElement[]): Box[] {
-  return els.flatMap((el) => {
-    if (!("points" in el) || el.angle) return [boxOf([el])];
-    const out: Box[] = [];
-    const step = Math.max(1, Math.ceil(el.points.length / 40));
-    for (let i = 0; i < el.points.length - 1; i += step) {
-      const [a, b] = [el.points[i], el.points[Math.min(i + step, el.points.length - 1)]];
-      // a long straight line is cut too
-      const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 40));
-      for (let k = 0; k < n; k++) {
-        const at = (t: number) => [el.x + a[0] + (b[0] - a[0]) * t, el.y + a[1] + (b[1] - a[1]) * t];
-        const [[x1, y1], [x2, y2]] = [at(k / n), at((k + 1) / n)];
-        out.push({ x: Math.min(x1, x2) - 1, y: Math.min(y1, y2) - 1, width: Math.abs(x2 - x1) + 2, height: Math.abs(y2 - y1) + 2 });
-      }
-    }
-    return out.length ? out : [boxOf([el])];
-  });
-}
 const touch = (a: Box, b: Box) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height + 8;
 
 /**
@@ -37,9 +20,10 @@ const touch = (a: Box, b: Box) => a.x < b.x + b.width && b.x < a.x + a.width && 
  * and so does what was drawn on. Returns how many moved, and how many stayed because of a drawing.
  */
 export function tidyPage(api: ExcalidrawImperativeAPI): { moved: number; stayed: number } {
-  const scene = api.getSceneElements();
-  const units = unitsOf(scene);
-  const drawing = (els: readonly ExcalidrawElement[]) => els.some((el) => el.locked || el.angle) || els.every((el) => (DRAWN.has(el.type) && !el.customData) || el.type === "frame" || ("containerId" in el && el.containerId));
+  // a brace goes after its items by itself
+  const units = unitsOf(api.getSceneElements().filter((el) => !isBrace(el)));
+  // a stamp that is alone was put on something
+  const drawing = (els: readonly ExcalidrawElement[]) => els.every(isStamp) || els.some((el) => el.locked || el.angle) || els.every((el) => (DRAWN.has(el.type) && !el.customData) || el.type === "frame" || ("containerId" in el && el.containerId));
   const ink = [...units.values()].filter(drawing).map((els) => ({ els, pieces: piecesOf(els) }));
   const { selectedElementIds } = api.getAppState();
   const chosen = [...units].filter(([, els]) => !drawing(els) && els.some((el) => selectedElementIds[el.id]));
