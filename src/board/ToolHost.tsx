@@ -32,6 +32,7 @@ import { SystemsPanel } from "../systems/ui/SystemsPanel";
 import { SurfacePanel } from "../multi/ui/SurfacePanel";
 import { StepsPanel } from "../steps/ui/StepsPanel";
 import { CltPanel } from "../stats/ui/CltPanel";
+import { MarkovPanel } from "../markov/ui/MarkovPanel";
 import { CountingPanel } from "../stats/ui/CountingPanel";
 import { DataPanel } from "../stats/ui/DataPanel";
 import { DistributionPanel } from "../stats/ui/DistributionPanel";
@@ -91,7 +92,7 @@ const PANELS: Partial<Record<ToolId, ComponentType<ToolProps>>> = {
   counting: CountingPanel,
   transform: TransformPanel,
   joint: JointPanel,
-  clt: CltPanel,
+  clt: CltPanel, markov: MarkovPanel,
   interval: IntervalPanel,
   hypothesis: HypothesisPanel,
   data: DataPanel,

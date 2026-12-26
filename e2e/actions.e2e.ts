@@ -250,6 +250,30 @@ test("Laplace and systems: steps, the two ways and the phase plane", async ({ pa
   await expect(page.locator(".sim-body").first()).toBeVisible();
 });
 
+test("Markov chains: the stationary distribution, the classes, a random walk, the diagram and the simulation", async ({ page }) => {
+  await newLesson(page);
+  await pick(page, "כלים", "שרשראות מרקוב");
+  const panel = page.locator(".tool-panel");
+  await panel.getByRole("button", { name: "מזג אוויר" }).click();
+  await panel.getByRole("button", { name: "הצג כאן" }).click();
+  await expect(panel).toContainText("כותבים משוואה לכל מצב");
+  await panel.getByRole("button", { name: "איזון מפורט" }).click();
+  await panel.getByRole("button", { name: "הצג כאן" }).click();
+  await expect(panel).toContainText("עוברים רק בין שכנים");
+  await panel.getByRole("button", { name: "הוסף את דיאגרמת המעברים" }).click();
+  await expect.poll(async () => (await kinds(page)).length).toBeGreaterThan(8);
+  await panel.locator("select").first().selectOption("classes");
+  await panel.getByRole("button", { name: "שתי מחלקות סגורות" }).click();
+  await panel.getByRole("button", { name: "הצג כאן" }).click();
+  await expect(panel).toContainText("מצב סופג");
+  await panel.getByRole("button", { name: "הדמיה: השרשרת" }).click();
+  await expect(page.locator(".sim-body").first()).toBeVisible();
+  await panel.locator("select").first().selectOption("walk");
+  await panel.getByRole("button", { name: "על גרף" }).click();
+  await panel.getByRole("button", { name: "הצג כאן" }).click();
+  await expect(panel).toContainText("סכום הדרגות");
+});
+
 test("differential equations: steps, another way, the family of curves and the direction field", async ({ page }) => {
   await newLesson(page);
   await pick(page, "כלים", "מד״ר בצעדים");

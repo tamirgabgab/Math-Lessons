@@ -2,6 +2,8 @@ import { definitionParts, integralParts, latexToGgb, LatexConvertError } from ".
 import { hasVariable } from "../analysis/poly";
 import { parseExpr, type Expr } from "../investigate/expr";
 import { holdsMatrix } from "../linalg/input";
+import { gridsIn } from "../linalg/read";
+import { looksLikeChain } from "../markov/chain";
 import { complexKind } from "../complex/read";
 import { hasWave, readRelation } from "../trig/angles";
 import { looksLikeOde } from "../ode/read";
@@ -179,5 +181,6 @@ export function solverFor(latex: string): ToolId | null {
     // a system with three unknowns goes to the row reduction
   }
   if (/^\s*\\begin\{vmatrix\}/.test(latex)) return "matrix";
+  if (gridsIn(latex).some((g) => looksLikeChain(g.cells))) return "markov";
   return holdsMatrix(latex) ? "rowreduce" : null;
 }

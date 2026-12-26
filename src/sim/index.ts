@@ -12,6 +12,7 @@ import { inverse } from "./inverse";
 import { ivt } from "./ivt";
 import { limitSim } from "./limit";
 import { detSim, eigenSim, linearMap, projection } from "./linear";
+import { markovSim } from "./markov";
 import { meanValue } from "./meanValue";
 import { normalSim } from "./normalSim";
 import { optimumSim } from "./optimum";
@@ -33,6 +34,7 @@ import { trials } from "./trials";
 import { H, readState, W, type Sim, type SimId, type SimState } from "./types";
 import { uniform } from "./uniform";
 import { unitWave } from "./unitWave";
+import { walkSim } from "./walk";
 import { flowSim, workSim } from "./vectorField";
 
 // each simulation knows its own state; the rest of the app only passes it around
@@ -43,6 +45,7 @@ export const SIMS = {
   sequence, cobweb, "integral-test": integralTest,
   trials, bayes: bayesSim, normal: normalSim, clt: cltSim,
   bounds, poisson: poissonLimit, sum: sumSim,
+  markov: markovSim, walk: walkSim,
   coverage, power: powerSim,
   projection, det: detSim, "linear-map": linearMap, eigen: eigenSim,
   level: levelSim, lagrange: lagrangeSim, sweep, work: workSim, flow: flowSim,
@@ -58,7 +61,7 @@ export const SIM_GROUPS: { title: string; sims: SimId[] }[] = [
   { title: "שני משתנים", sims: ["level", "lagrange", "sweep"] },
   { title: "שדות וקטוריים", sims: ["work", "flow"] },
   { title: "משוואות דיפרנציאליות", sims: ["slope", "spring", "phase"] },
-  { title: "הסתברות", sims: ["trials", "bayes", "poisson", "normal", "sum", "bounds", "clt"] },
+  { title: "הסתברות", sims: ["trials", "bayes", "poisson", "normal", "sum", "bounds", "clt", "markov", "walk"] },
   { title: "סטטיסטיקה", sims: ["coverage", "power"] },
   { title: "וקטורים ולינארית", sims: ["projection", "det", "linear-map", "eigen"] },
   { title: "גאומטריה וטריגונומטריה", sims: ["inscribed", "unit-wave"] },
@@ -226,6 +229,16 @@ export const CARD_SIMS: Record<string, { sim: SimId; state?: SimState }> = {
   "de.nonlinear/integral": { sim: "phase", state: { f: "y", g: "-\\sin x", left: -6, right: 6, low: -4, high: 4, x: 1.4, y: 0 } },
   "de.nonlinear/predator": { sim: "phase", state: { f: "x(2-y)", g: "y(x-1)", left: -0.5, right: 5.5, low: -0.5, high: 5.5, x: 1, y: 1 } },
   "de.nonlinear/nullclines": { sim: "phase", state: { f: "x(3-x-2y)", g: "y(2-x-y)", left: -0.5, right: 4.5, low: -0.5, high: 4.5, x: 0.3, y: 0.4, show: "null" } },
+  "prob.markov/matrix": { sim: "markov", state: { P: "0.8 0.2; 0.4 0.6", names: "שמש, גשם" } },
+  "prob.markov/distribution": { sim: "markov", state: { mode: "law" } },
+  "prob.markov-states/recurrent": { sim: "markov", state: { P: "1/2 1/2 0 0; 1/4 1/4 1/2 0; 0 0 1/2 1/2; 0 0 1/4 3/4" } },
+  "prob.markov-states/period": { sim: "markov", state: { P: "0 1 0; 0 0 1; 1 0 0", mode: "law" } },
+  "prob.markov-limit/limit": { sim: "markov", state: { mode: "law" } },
+  "prob.markov-limit/ergodic": { sim: "markov", state: { mode: "walk" } },
+  "prob.random-walk/definition": { sim: "walk" },
+  "prob.random-walk/moments": { sim: "walk", state: { p: 0.6 } },
+  "prob.random-walk/recurrence": { sim: "walk", state: { n: 200 } },
+  "prob.random-walk/segment": { sim: "markov", state: { P: "2/3 1/3 0 0; 2/3 0 1/3 0; 0 2/3 0 1/3; 0 0 2/3 1/3", names: "0,1,2,3" } },
   "prob.limits/wlln": { sim: "trials", state: { mode: "share" } },
 };
 

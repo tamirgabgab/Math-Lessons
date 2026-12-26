@@ -6,7 +6,7 @@ export type ToolId =
   | "prob" | "investigate" | "related" | "geometry" | "proof" | "solids" | "unit-circle" | "triangle"
   | "gauss" | "complex" | "sequence" | "binomial" | "table" | "growth" | "graph" | "vectors"
   | "steps" | "series" | "epsilon" | "taylor" | "riemann" | "integral"
-  | "distribution" | "counting" | "transform" | "joint" | "clt"
+  | "distribution" | "counting" | "transform" | "joint" | "clt" | "markov"
   | "interval" | "hypothesis" | "data"
   | "sims" | "dynamic" | "graphs"
   | "induction" | "words" | "optimum" | "analytic"
@@ -70,7 +70,7 @@ export const PROFILES: Record<ProfileId, Profile> = {
       { id: "matrices", title: "מטריצות", topics: ["linalg.matrices", "linalg.det"], tools: ["matrix", "rowreduce", "sims"] },
       { id: "spaces", title: "מרחבים ובסיס", topics: ["linalg.spaces", "linalg.basis", "linalg.proofs"], tools: ["space", "rowreduce"] },
       { id: "maps", title: "העתקות", topics: ["linalg.maps"], tools: ["linmap", "space", "sims"] },
-      { id: "eigen", title: "ערכים עצמיים", topics: ["linalg.eigen"], tools: ["eigen", "sims"] },
+      { id: "eigen", title: "ערכים עצמיים", topics: ["linalg.eigen"], tools: ["eigen", "markov", "sims"] },
       { id: "inner", title: "מכפלה פנימית", topics: ["linalg.inner"], tools: ["gramschmidt", "eigen", "sims"] },
       { id: "jordan", title: "ז׳ורדן ותבניות", topics: ["linalg.jordan", "linalg.bilinear"], tools: ["eigen"] },
       { id: "geometry3", title: "וקטורים במרחב", topics: ["vec.basics", "vec.lines", "vec.planes"], tools: ["spatial", "sims", "vectors", "solids"] },
@@ -149,6 +149,7 @@ export const PROFILES: Record<ProfileId, Profile> = {
       { id: "variables", title: "תוחלת ומומנטים", filters: ["prob"], topics: ["prob.moments", "prob.mgf", "prob.variables"], tools: ["sims", "distribution"] },
       { id: "joint", title: "דו-ממדיים", filters: ["prob"], topics: ["prob.joint", "prob.condexp", "prob.sums"], tools: ["sims", "joint"] },
       { id: "limits", title: "משפטי גבול", filters: ["prob"], topics: ["prob.limits"], tools: ["sims", "clt", "distribution"] },
+      { id: "markov", title: "שרשראות מרקוב", filters: ["prob"], topics: ["prob.markov", "prob.markov-states", "prob.markov-limit", "prob.random-walk"], tools: ["markov", "sims"] },
       { id: "sampling", title: "מדגם וסטטיסטיקה תיאורית", filters: ["stat"], topics: ["stat.descriptive", "stat.sampling"], tools: ["data", "clt"] },
       { id: "estimation", title: "אמידה ורווח סמך", filters: ["stat"], topics: ["stat.estimation", "stat.intervals"], tools: ["interval", "sims"] },
       { id: "testing", title: "בדיקת השערות", filters: ["stat"], topics: ["stat.testing", "stat.tests"], tools: ["hypothesis", "sims"] },

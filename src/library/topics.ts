@@ -148,6 +148,10 @@ export const TOPICS: Record<TopicId, Topic> = {
   "prob.condexp": { title: "תוחלת מותנית" },
   "prob.sums": { title: "סכום של משתנים" },
   "prob.limits": { title: "משפטי גבול" },
+  "prob.markov": { title: "שרשראות מרקוב" },
+  "prob.markov-states": { title: "מיון המצבים" },
+  "prob.markov-limit": { title: "התפלגות סטציונרית וגבול" },
+  "prob.random-walk": { title: "הילוך מקרי" },
   // statistics
   "stat.descriptive": { title: "סטטיסטיקה תיאורית" },
   "stat.sampling": { title: "התפלגויות דגימה" },

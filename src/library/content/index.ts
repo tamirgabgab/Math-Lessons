@@ -26,6 +26,7 @@ import powers from "./powers";
 import probContinuous from "./prob/continuous";
 import probDiscrete from "./prob/discrete";
 import probJoint from "./prob/joint";
+import probMarkov from "./prob/markov";
 import probMoments from "./prob/moments";
 import probSpace from "./prob/space";
 import probability from "./probability";
@@ -45,6 +46,6 @@ export const BUILTIN: readonly LibraryItem[] = [
   reals, infiSequences, series, limits, derivatives, integrals, proofs,
   calc2Several, calc2Extrema, calc2Integrals, calc2Fields, calc2Series,
   odeFirst, odeSecond, odeLaplace, odeSystems,
-  probSpace, probDiscrete, probContinuous, probMoments, probJoint,
+  probSpace, probDiscrete, probContinuous, probMoments, probJoint, probMarkov,
   statSampling, statEstimation, statTesting, statRegression,
 ].flat();

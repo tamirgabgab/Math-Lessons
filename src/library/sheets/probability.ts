@@ -104,6 +104,28 @@ export default [
       ["ממוצע", r`\overline X\approx N\left(\mu,\ \frac{\sigma^2}n\right)`],
     ]),
   ]),
+  sheet("markov", "שרשראות מרקוב", ["prob"], "סטציונרית, מצבים, מחזור, הילוך מקרי, צ'פמן קולמוגורוב", [
+    group("מעברים", [
+      ["סכום כל שורה", r`\sum_jp_{ij}=1`],
+      ["אחרי n צעדים", r`p_{ij}^{(n)}=(P^n)_{ij},\quad\pi^{(n)}=\pi^{(0)}P^n`],
+      ["מסלול", r`\pi^{(0)}_{i_0}\,p_{i_0i_1}\,p_{i_1i_2}\cdots p_{i_{n-1}i_n}`],
+      ["מחזור", r`d(i)=\gcd\{n\ge1:\ p_{ii}^{(n)}>0\}`],
+      ["נשנה", r`\sum_{n=1}^\infty p_{ii}^{(n)}=\infty`],
+    ]),
+    group("הטווח הארוך", [
+      ["סטציונרית", r`\pi P=\pi,\quad\sum_i\pi_i=1`],
+      ["זמן חזרה ממוצע", r`E(T_i)=\frac1{\pi_i}`],
+      ["אי-פריקה ולא מחזורית", r`\lim_{n\to\infty}p_{ij}^{(n)}=\pi_j`],
+      ["איזון מפורט", r`\pi_i\,p_{ij}=\pi_j\,p_{ji}`],
+      ["שני מצבים, מעברים a ו-b", r`\pi=\left(\frac b{a+b},\ \frac a{a+b}\right)`],
+    ]),
+    group("הילוך מקרי", [
+      r`P(S_n=k)=\binom n{\frac{n+k}2}p^{\frac{n+k}2}q^{\frac{n-k}2}`,
+      r`E(S_n)=n(p-q),\quad V(S_n)=4npq`,
+      ["חזרה ל-0 אי פעם", r`1-|p-q|`],
+      ["על גרף עם m צלעות", r`\pi_i=\frac{\deg(i)}{2m}`],
+    ]),
+  ]),
   sheet("intervals", "אמידה ורווחי סמך", ["prob"], "רווח סמך, אמידה, גודל מדגם, פרופורציה, שונות מדגמית", [
     group("מדדי המדגם", [
       r`\overline x=\frac1n\sum_{i=1}^nx_i`,

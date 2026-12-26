@@ -10,6 +10,7 @@ export type SimId =
   | "clt" | "bayes" | "normal"
   | "bounds" | "poisson" | "sum"
   | "coverage" | "power"
+  | "markov" | "walk"
   | "linear-map" | "det" | "eigen" | "projection"
   | "level" | "lagrange" | "sweep" | "work" | "flow"
   | "slope" | "spring" | "phase" | "optimum";
