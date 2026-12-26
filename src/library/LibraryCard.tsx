@@ -5,7 +5,10 @@ import { parseParagraph } from "../para/parse";
 import { paragraphHtml } from "../para/renderParagraph";
 import { CARD_SIMS, SIMS } from "../sim";
 import { Icon } from "../ui/icons";
+import { LetterFormula } from "../meaning/LetterFormula";
 import type { PanelActions } from "./KnowledgePanel";
+import { ORIGIN_IDS } from "./origins/ids";
+import { OriginSteps } from "./OriginSteps";
 import { KIND_TITLE } from "./search";
 import type { LibraryItem } from "./types";
 
@@ -51,7 +54,11 @@ export function LibraryCard({
   const folds = item.kind === "method" || item.kind === "theorem";
   const [open, setOpen] = useState(!folds);
   const sim = CARD_SIMS[item.id];
-  const html = useMemo(() => (open ? itemHtml(item) : ""), [open, item]);
+  const formula = item.kind === "formula";
+  const html = useMemo(() => (open && !formula ? itemHtml(item) : ""), [open, formula, item]);
+  const [origin, setOrigin] = useState(false);
+  // the tooltip of the button would cover what the letter says
+  const [onLetter, setOnLetter] = useState(false);
 
   return (
     <article className={`lib-card ${item.kind}`}>
@@ -65,10 +72,11 @@ export function LibraryCard({
         )}
       </header>
       {open && (
-        <button className="lib-content" onClick={() => onInsert(item)} title="לחץ כדי להוסיף ללוח" aria-label={`הוסף ללוח: ${item.title}`}>
-          <span className={item.kind === "formula" ? "rich formula" : "rich"} dangerouslySetInnerHTML={{ __html: html }} />
+        <button className="lib-content" onClick={() => onInsert(item)} title={onLetter ? undefined : "לחץ כדי להוסיף ללוח"} aria-label={`הוסף ללוח: ${item.title}`}>
+          {formula ? <LetterFormula id={item.id} latex={item.body} onTip={setOnLetter} /> : <span className="rich" dangerouslySetInnerHTML={{ __html: html }} />}
         </button>
       )}
+      {origin && <OriginSteps item={item} onInsert={onInsert} />}
       <footer>
         <span className="muted small">
           {[item.kind !== "formula" && KIND_TITLE[item.kind], !item.builtin && "שלי", from].filter(Boolean).join(" · ")}
@@ -79,6 +87,9 @@ export function LibraryCard({
         )}
         {!item.builtin && onDeleteSnippet && (
           <button className="icon-btn small danger" onClick={() => onDeleteSnippet(item)} title="מחק מהספרייה" aria-label="מחק מהספרייה"><Icon name="trash" size={15} /></button>
+        )}
+        {ORIGIN_IDS.has(item.id) && (
+          <button className="chip-btn" aria-expanded={origin} onClick={() => setOrigin((v) => !v)} title="הדרך לנוסחה, שורה אחרי שורה. כל שורה מכוסה עד שלוחצים">מאיפה זה בא</button>
         )}
         {sim && onSimulate && (
           <button className="chip-btn" onClick={() => onSimulate(sim.sim, sim.state)} title={`מוסיף ללוח את ההדמיה: ${SIMS[sim.sim].title}`}><Icon name="play" size={13} /> הדמיה</button>

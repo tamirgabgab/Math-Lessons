@@ -3,6 +3,7 @@ import {
   CaptureUpdateAction,
   Excalidraw,
   MainMenu,
+  newElementWith,
 } from "@excalidraw/excalidraw";
 import type {
   AppState,
@@ -20,6 +21,7 @@ import {
   db,
   deleteSnippet,
   getBoard,
+  newId,
   newPage,
   saveAsTemplate,
   saveBoardContent,
@@ -43,6 +45,13 @@ import { currentSource } from "./oldTools";
 import { rememberTool, toggleFavourite, useToolMemory } from "./toolMemory";
 import { toolGroups, toolInfo } from "./tools";
 import { DeletedPages } from "./DeletedPages";
+import { keepFocus } from "./overlay";
+import { Flash, GotoMarks } from "./GotoMarks";
+import { LinkDialog } from "./LinkDialog";
+import { gotoOf, withGoto, type Goto } from "./links";
+import { duplicated, moved, pageTitle, removed, restored, shifted, stay, withBackground, withName, type Ids, type Taken } from "./pages";
+import { PagesOverview, type PagesActions } from "./PagesOverview";
+import { unitsOf } from "./units";
 import { PagesPanel } from "./PagesPanel";
 import { PartsColoring } from "./PartsColoring";
 import { elementAtClientPoint, ensureVisible, selectedOf, singleSelected } from "./sceneUtils";
@@ -150,6 +159,9 @@ const styleOf = (api: ExcalidrawImperativeAPI, id: string) => {
 };
 
 /** What the editor under the board is working on. A new `key` starts a fresh editor. */
+/** A place in the lesson that a link was followed from. */
+interface Stop { page: string; view: Pick<AppState, "scrollX" | "scrollY" | "zoom"> }
+
 type EditorState = { key: number; existing?: ExcalidrawImageElement } & (
   | { kind: "math"; initial?: Partial<EquationValue> }
   | { kind: "para"; initial?: Partial<ParagraphValue> }
@@ -207,6 +219,12 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   const [pages, setPages] = useState<Page[]>([]);
   const [pageIndex, setPageIndex] = useState(0);
   const [deletedOpen, setDeletedOpen] = useState(false);
+  const [overview, setOverview] = useState(false);
+  /** The item that a link is being chosen for. */
+  const [linking, setLinking] = useState<{ id: string; now: Goto | null } | null>(null);
+  /** The places that links were followed from. */
+  const [trail, setTrail] = useState<Stop[]>([]);
+  const [flash, setFlash] = useState<{ id: string; key: number } | null>(null);
   const pageIndexRef = useRef(0);
   pageIndexRef.current = pageIndex;
 
@@ -423,6 +441,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
       setEditor((ed) => (ed?.existing ? null : ed)); // the edited element is on the page we leave
       setTool((t) => (t?.replace ? null : t));
       setApi(null);
+      setTrail([]); // the way back is only for a jump
       setPageIndex(index);
     },
     [saveNow, forget],
@@ -455,46 +474,69 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
       pages.splice(cur + 1, 0, newPage(pages[cur]?.background));
       return cur + 1;
     });
-  const duplicatePage = () =>
+  /** Another list of pages. The page on the screen stays, or the one with the id `show` comes instead. */
+  const setAllPages = (next: (pages: readonly Page[]) => { pages: Page[]; show?: string }) =>
     mutatePages((pages, cur) => {
-      const src = pages[cur];
-      pages.splice(cur + 1, 0, { ...newPage(src.background), elements: src.elements, view: src.view, thumbnail: src.thumbnail });
-      return cur + 1;
+      const before = [...pages];
+      const after = next(before);
+      pages.splice(0, pages.length, ...after.pages);
+      const shown = after.show ? pages.findIndex((p) => p.id === after.show) : -1;
+      return shown < 0 ? stay(before, pages, cur) : shown;
     });
-  /** The page goes to the trash of the lesson, unless it's empty. */
-  const deletePage = async () => {
-    if (pages.length <= 1) return;
-    let deleted: Page | null = null;
-    await mutatePages((pages, cur) => {
-      const [page] = pages.splice(cur, 1);
+  const duplicatePages = async (ids: Ids, show = false): Promise<string[]> => {
+    let copies: string[] = [];
+    await setAllPages((pages) => {
+      const out = duplicated(pages, ids, newId);
+      copies = out.copies;
+      return { pages: out.pages, show: show ? copies[0] : undefined };
+    });
+    return copies;
+  };
+  const currentId = (): Ids => new Set([contentRef.current?.pages[pageIndexRef.current]?.id ?? ""]);
+  const duplicatePage = () => duplicatePages(currentId(), true);
+  /** The pages go to the trash of the lesson, except the empty ones. One page is always left. */
+  const deletePages = async (ids: Ids) => {
+    let deleted: Taken[] = [];
+    const here = ids.has(contentRef.current?.pages[pageIndexRef.current]?.id ?? "");
+    await setAllPages((pages) => {
+      const out = removed(pages, ids);
+      if (!out.pages.length) return { pages: [...pages] };
       const content = contentRef.current!;
-      if (page.elements.some((el) => !el.isDeleted)) {
-        deleted = page;
-        content.trash = [{ page, index: cur, deletedAt: Date.now() }, ...(content.trash ?? [])];
-      }
-      return Math.min(cur, pages.length - 1);
+      deleted = out.taken.filter(({ page }) => page.elements.some((el) => !el.isDeleted));
+      if (deleted.length) content.trash = [...deleted.map((t) => ({ ...t, deletedAt: Date.now() })), ...(content.trash ?? [])];
+      return { pages: out.pages };
     });
-    const id = (deleted as Page | null)?.id;
-    if (id) toast("העמוד נמחק.", "info", { label: "בטל", run: () => void restorePage(id) });
+    if (deleted.length) toast(deleted.length === 1 ? "העמוד נמחק." : `${deleted.length} עמודים נמחקו.`, "info", { label: "בטל", run: () => void restorePages(deleted.map((t) => t.page.id), here) });
   };
-  const restorePage = async (id: string) => {
+  const deletePage = () => deletePages(currentId());
+  /** `show`: the first of them comes on the screen. */
+  const restorePages = async (ids: string[], show = true) => {
     const content = contentRef.current;
-    const found = content?.trash?.find((t) => t.page.id === id);
-    if (!content || !found) return;
-    await mutatePages((pages) => {
-      content.trash = content.trash!.filter((t) => t !== found);
-      const index = Math.min(found.index, pages.length);
-      pages.splice(index, 0, found.page);
-      return index;
+    const found = content?.trash?.filter((t) => ids.includes(t.page.id)) ?? [];
+    if (!content || !found.length) return;
+    await setAllPages((pages) => {
+      content.trash = content.trash!.filter((t) => !found.includes(t));
+      return { pages: restored(pages, found), show: show ? found.reduce((a, b) => (b.index < a.index ? b : a)).page.id : undefined };
     });
   };
-  const movePage = (delta: -1 | 1) =>
-    mutatePages((pages, cur) => {
-      const to = cur + delta;
-      if (to < 0 || to >= pages.length) return cur;
-      [pages[cur], pages[to]] = [pages[to], pages[cur]];
-      return to;
-    });
+  const movePage = (delta: -1 | 1) => setAllPages((pages) => ({ pages: shifted(pages, currentId(), delta) }));
+  const setBackgrounds = async (ids: Ids, background: PageBackground) => {
+    await setAllPages((pages) => ({ pages: pages.map((p) => (ids.has(p.id) ? withBackground(p, background) : p)) }));
+    const page = contentRef.current?.pages[pageIndexRef.current];
+    if (page && ids.has(page.id)) showBackground(page);
+  };
+  const pagesActions: PagesActions = {
+    open: (index) => {
+      setOverview(false);
+      void switchToPage(index);
+    },
+    move: (ids, to) => void setAllPages((pages) => ({ pages: moved(pages, ids, to) })),
+    shift: (ids, by) => void setAllPages((pages) => ({ pages: shifted(pages, ids, by) })),
+    duplicate: (ids) => duplicatePages(ids),
+    remove: (ids) => void deletePages(ids),
+    background: (ids, background) => void setBackgrounds(ids, background),
+    rename: (id, name) => void setAllPages((pages) => ({ pages: pages.map((p) => (p.id === id ? withName(p, name) : p)) })),
+  };
 
   /** What is behind the page: it stays with the page. */
   const setBackground = (background: PageBackground) => {
@@ -622,6 +664,8 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     const live = apiRef.current?.getSceneElements();
     return numberedIn(pages.map((p, i) => (i === current && live ? { elements: live } : p)), current);
   }, []);
+  /** "עמוד 3" in a paragraph leads to a page that exists, and isn't this one. */
+  const isPage = useCallback((n: number) => n >= 1 && n <= pages.length && n - 1 !== pageIndexRef.current, [pages.length]);
   const toggleNumber = (el: ExcalidrawImageElement) =>
     insertSafely((api) => {
       const math = getMathData(el);
@@ -708,29 +752,85 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     else if (el) zoomTo(el);
     else toast("מסמנים קודם פריט, ואז מתקרבים אליו.");
   };
-  const jumpRef = useRef<string | null>(null);
-  const showItem = (api: ExcalidrawImperativeAPI, id: string) => {
+  const jumpRef = useRef<{ id: string; select: boolean } | null>(null);
+  /** An equation is selected, ready to be used. A link only shows where to look. */
+  const showItem = (api: ExcalidrawImperativeAPI, { id, select }: { id: string; select: boolean }) => {
     const el = api.getSceneElements().find((x) => x.id === id);
-    if (!el) return;
-    api.updateScene({ appState: { selectedElementIds: { [id]: true }, selectedGroupIds: {} } });
-    ensureVisible(api, [el]);
+    if (!el) return toast("הפריט שהקישור הוביל אליו כבר לא נמצא בעמוד.");
+    const unit = [...unitsOf(api.getSceneElements()).values()].find((els) => els.includes(el)) ?? [el];
+    api.updateScene({ appState: { selectedElementIds: select ? { [id]: true } : {}, selectedGroupIds: {} } });
+    ensureVisible(api, unit);
+    setFlash({ id, key: Date.now() });
+  };
+  /** Goes to a place in the lesson, and leaves a button that brings back to this one. */
+  const jump = async (index: number, item?: { id: string; select: boolean }) => {
+    const [api, content] = [apiRef.current, contentRef.current];
+    if (!api || !content) return;
+    const { scrollX, scrollY, zoom } = api.getAppState();
+    const from: Stop = { page: content.pages[pageIndexRef.current].id, view: { scrollX, scrollY, zoom } };
+    const before = trail;
+    if (index === pageIndexRef.current) {
+      if (item) showItem(api, item);
+    } else {
+      jumpRef.current = item ?? null;
+      await switchToPage(index);
+    }
+    setTrail([...before, from]);
+  };
+  const jumpBack = async () => {
+    const last = trail[trail.length - 1];
+    const index = pages.findIndex((p) => p.id === last?.page);
+    if (index === pageIndexRef.current) apiRef.current?.updateScene({ appState: last.view as AppState, captureUpdate: CaptureUpdateAction.NEVER });
+    else if (index >= 0) await switchToPage(index);
+    setTrail(trail.slice(0, -1));
+  };
+  /** The chosen item, also a figure or a shape. A link is on one item. */
+  const linkSelected = () => {
+    const live = apiRef.current;
+    if (!live) return;
+    const chosen = live.getAppState().selectedElementIds;
+    const units = [...unitsOf(live.getSceneElements()).values()].filter((els) => els.some((el) => chosen[el.id]));
+    if (units.length !== 1) return toast(units.length ? "קישור מוסיפים לפריט אחד. אפשר לקבץ כמה פריטים עם Ctrl+G." : "מסמנים קודם את הפריט שיהיה קישור.");
+    startLink(units[0].find(gotoOf) ?? units[0].find((el) => el.customData?.kind) ?? units[0][0]);
+  };
+  const startLink = (el: ExcalidrawElement) => {
+    captureCurrentPage(); // the pictures of the pages show what is on the board now
+    setPages([...contentRef.current!.pages]);
+    setLinking({ id: el.id, now: gotoOf(el) });
+  };
+  const setLink = (id: string, to: Goto | null) => {
+    setLinking(null);
+    insertSafely((a) => a.updateScene({
+      elements: a.getSceneElementsIncludingDeleted().map((el) => (el.id === id ? newElementWith(el, { customData: withGoto(el.customData, to) }) : el)),
+      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+    }));
   };
   const jumpTo = async (n: number) => {
     const target = numbers().get(n);
     if (!target || !apiRef.current) return;
-    const from = pageIndexRef.current;
-    if (target.page === from) return showItem(apiRef.current, target.id);
-    jumpRef.current = target.id;
-    await switchToPage(target.page);
-    toast(`משוואה (${n}) בעמוד ${target.page + 1}.`, "info", { label: "חזור", run: () => void switchToPage(from) });
+    const item = { id: target.id, select: true };
+    if (target.page === pageIndexRef.current) return showItem(apiRef.current, item);
+    await jump(target.page, item);
+    toast(`משוואה (${n}) בעמוד ${target.page + 1}.`);
   };
   useEffect(() => {
-    const id = jumpRef.current;
-    if (!api || !id) return;
+    const item = jumpRef.current;
+    if (!api || !item) return;
     jumpRef.current = null;
-    const wait = () => (apiRef.current !== api ? undefined : api.getAppState().isLoading ? void window.setTimeout(wait, 50) : showItem(api, id));
+    const wait = () => (apiRef.current !== api ? undefined : api.getAppState().isLoading ? void window.setTimeout(wait, 50) : showItem(api, item));
     window.setTimeout(wait, 60);
   }, [api]);
+
+  const describeLink = (to: Goto) => {
+    const index = pages.findIndex((p) => p.id === to.page);
+    return index < 0 ? null : { label: `עמוד ${index + 1}`, title: `קפיצה ל${pageTitle(pages[index], index)}` };
+  };
+  const follow = (to: Goto) => {
+    const index = pages.findIndex((p) => p.id === to.page);
+    if (index >= 0) void jump(index, to.item ? { id: to.item, select: false } : undefined);
+  };
+  const lastStop = trail.length ? pages.findIndex((p) => p.id === trail[trail.length - 1].page) : -1;
+  const backLabel = lastStop < 0 || lastStop === pageIndex ? "חזור" : `חזור לעמוד ${lastStop + 1}`;
 
   const activateHighlighter = () => {
     if (!api) return;
@@ -997,6 +1097,11 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     const live = apiRef.current;
     return live ? (singleSelected(live) ?? selectedFigure(live)?.elements.find((el) => el.customData) ?? null) : null;
   };
+  const openOverview = () => {
+    captureCurrentPage();
+    setPages([...contentRef.current!.pages]);
+    setOverview(true);
+  };
   const turnPage = (delta: number) => {
     const next = pageIndexRef.current + delta;
     if (next >= 0 && next < (contentRef.current?.pages.length ?? 0)) void switchToPage(next);
@@ -1016,6 +1121,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     deletePage: () => (pages.length > 1 ? void deletePage() : toast("זה העמוד היחיד בשיעור, ולכן אי אפשר למחוק אותו.")),
     nextPage: () => turnPage(1),
     prevPage: () => turnPage(-1),
+    overview: openOverview,
     squares: () => setBackground("squares"),
     lines: () => setBackground("lines"),
     dots: () => setBackground("dots"),
@@ -1026,6 +1132,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     frame: () => toggleFrame(selectedNow()),
     brace: braceSelected,
     stamps: () => document.querySelector<HTMLElement>('button[data-menu="stamps"]')?.click(),
+    link: linkSelected,
     style: () => copyStyle(api ? singleSelected(api) : null),
     zoom: () => toggleCloseUp(selectedNow()),
     select: hold("selection"),
@@ -1211,11 +1318,12 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
             current={pageIndex}
             onSelect={switchToPage}
             onAdd={addPage}
-            onDuplicate={duplicatePage}
+            onDuplicate={() => void duplicatePage()}
             onDelete={() => void deletePage()}
             deletedCount={contentRef.current?.trash?.length ?? 0}
             onDeleted={() => setDeletedOpen(true)}
-            onMove={movePage}
+            onOverview={openOverview}
+            onMove={(delta) => void movePage(delta)}
             onBackground={setBackground}
           />
         )}
@@ -1248,7 +1356,10 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           {api && colouring && !editor && <PartsColoring key={colouring} api={api} id={colouring} onClose={() => setColouring(null)} />}
           {api && substituting && !editor && !colouring && <SubstituteBar key={substituting} api={api} id={substituting} onAdd={(latex) => insertSafely((a) => upsertEquation(a, { ...equationDefaults(), ...styleOf(a, substituting), latex }))} onClose={() => setSubstituting(null)} />}
           {api && operating && !editor && !colouring && <OperateBar key={operating} api={api} id={operating} numbers={numbers()} onAdd={addOperation} onClear={(el) => insertSafely((a) => { upsertEquation(a, { ...getMathData(el)!, mark: undefined }, el); })} onClose={() => setOperating((now) => (now === operating ? null : now)) /* the bar may already be at the next line */} />}
-          {api && <RefLinks api={api} known={numbers} onJump={(n) => void jumpTo(n)} />}
+          {api && <RefLinks api={api} known={numbers} isPage={isPage} onJump={(n) => void jumpTo(n)} onPage={(n) => isPage(n) && void jump(n - 1)} />}
+          {api && !inHand && !colouring && !typing && <GotoMarks api={api} describe={describeLink} onGo={follow} />}
+          {api && flash && <Flash key={flash.key} api={api} id={flash.id} onDone={() => setFlash(null)} />}
+          {trail.length > 0 && !close && <button className="btn small close-up" onMouseDown={keepFocus} onClick={() => void jumpBack()}><Icon name="back" size={16} /> {backLabel}</button>}
           {api && bracing && !editor && <BraceBar key={bracing.id ?? "new"} api={api} ids={bracing.ids} initial={bracing.id ? (getBraceData(api.getSceneElements().find((el) => el.id === bracing.id))?.source ?? "") : undefined} onDone={finishBrace} onClose={() => setBracing(null)} />}
           {api && !inHand && ((!colouring && !typing) || editor) && (
             <ContextBar
@@ -1274,6 +1385,8 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
                   flip: (item) => insertSafely((a) => changeBrace(a, item.id, { side: getBraceData(item)?.side === "right" ? "left" : "right" })),
                   style: copyStyle,
                   zoom: toggleCloseUp,
+                  link: startLink,
+                  physics: profileId === "mech" || profileId === "elec",
                   close,
                 })
               }
@@ -1388,10 +1501,12 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           onClose={() => setDeletedOpen(false)}
           onRestore={(id) => {
             setDeletedOpen(false);
-            void restorePage(id);
+            void restorePages([id]);
           }}
         />
       )}
+      {overview && <PagesOverview pages={pages} current={pageIndex} files={contentRef.current?.files ?? {}} on={pagesActions} onClose={() => setOverview(false)} />}
+      {linking && <LinkDialog pages={pages} current={pageIndex} files={contentRef.current?.files ?? {}} now={linking.now} onChoose={(to) => setLink(linking.id, to)} onClose={() => setLinking(null)} />}
       {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} onChange={() => { setShortcutsOpen(false); setSettingsOpen("keys"); }} />}
       {searching && <Suspense fallback={null}><SearchWindow profile={profileId} studentId={meta?.studentId} boardId={boardId} onPick={openHit} onClose={() => setSearching(false)} /></Suspense>}
       {focusSim && <SimFocus id={focusSim} title={simTitle(api, focusSim)} onClose={() => setFocusSim(null)} />}

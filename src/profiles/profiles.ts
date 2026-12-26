@@ -18,7 +18,7 @@ export type ToolId =
   | "ode" | "laplace" | "systems" | "fourier" | "powers" | "numeric"
   | "study" | "parameter" | "tangent" | "chance" | "plane"
   | "proofs" | "fprime" | "revolve" | "piecewise" | "properties" | "region" | "approach"
-  | "mechanics" | "electric" | "circuits"
+  | "mechanics" | "electric" | "circuits" | "units"
   | "numberline" | "axes" | "calculator" | "compare" | "instruments";
 
 export interface TabDef {
@@ -201,16 +201,16 @@ export const PROFILES: Record<ProfileId, Profile> = {
       { id: "uni", title: "פיזיקה 1", hint: "הקורס הראשון באוניברסיטה: גם גוף קשיח, גרר ומערכות מאיצות" },
     ],
     tabs: [
-      { id: "kinematics", title: "קינמטיקה", filters: ["bagrut", "uni"], topics: ["me.vectors", "me.kinematics", "me.graphs"], tools: ["mechanics", "sims", "compare", "graphs", "axes"] },
-      { id: "throw", title: "זריקה", filters: ["bagrut", "uni"], topics: ["me.projectile"], tools: ["mechanics", "sims", "compare"] },
-      { id: "forces", title: "כוחות", filters: ["bagrut", "uni"], topics: ["me.newton", "me.friction"], tools: ["mechanics"] },
-      { id: "circular", title: "תנועה מעגלית", filters: ["bagrut", "uni"], topics: ["me.circular"], tools: ["mechanics"] },
-      { id: "energy", title: "אנרגיה", filters: ["bagrut", "uni"], topics: ["me.energy"], tools: ["mechanics", "sims"] },
-      { id: "momentum", title: "תנע", filters: ["bagrut", "uni"], topics: ["me.momentum"], tools: ["mechanics", "sims"] },
-      { id: "oscillation", title: "תנודות", filters: ["bagrut", "uni"], topics: ["me.oscillation"], tools: ["mechanics", "sims", "compare", "graphs"] },
-      { id: "gravity", title: "כבידה", filters: ["bagrut", "uni"], topics: ["me.gravitation"], tools: ["mechanics"] },
-      { id: "gas", title: "גז אידאלי", filters: ["bagrut"], topics: ["me.gas"], tools: [] },
-      { id: "rigid", title: "גוף קשיח ומערכות", filters: ["uni"], topics: ["me.system", "me.rotation"], tools: ["mechanics", "ode"] },
+      { id: "kinematics", title: "קינמטיקה", filters: ["bagrut", "uni"], topics: ["me.vectors", "me.kinematics", "me.graphs"], tools: ["mechanics", "sims", "compare", "graphs", "axes", "units"] },
+      { id: "throw", title: "זריקה", filters: ["bagrut", "uni"], topics: ["me.projectile"], tools: ["mechanics", "sims", "compare", "units"] },
+      { id: "forces", title: "כוחות", filters: ["bagrut", "uni"], topics: ["me.newton", "me.friction"], tools: ["mechanics", "units"] },
+      { id: "circular", title: "תנועה מעגלית", filters: ["bagrut", "uni"], topics: ["me.circular"], tools: ["mechanics", "units"] },
+      { id: "energy", title: "אנרגיה", filters: ["bagrut", "uni"], topics: ["me.energy"], tools: ["mechanics", "sims", "units"] },
+      { id: "momentum", title: "תנע", filters: ["bagrut", "uni"], topics: ["me.momentum"], tools: ["mechanics", "sims", "units"] },
+      { id: "oscillation", title: "תנודות", filters: ["bagrut", "uni"], topics: ["me.oscillation"], tools: ["mechanics", "sims", "compare", "graphs", "units"] },
+      { id: "gravity", title: "כבידה", filters: ["bagrut", "uni"], topics: ["me.gravitation"], tools: ["mechanics", "units"] },
+      { id: "gas", title: "גז אידאלי", filters: ["bagrut"], topics: ["me.gas"], tools: ["units"] },
+      { id: "rigid", title: "גוף קשיח ומערכות", filters: ["uni"], topics: ["me.system", "me.rotation"], tools: ["mechanics", "ode", "units"] },
     ],
   },
   elec: {
@@ -222,15 +222,15 @@ export const PROFILES: Record<ProfileId, Profile> = {
       { id: "uni", title: "פיזיקה 2 ומעגלים", hint: "הקורס באוניברסיטה ומעגלי חשמל להנדסה: תוונן, פאזורים, הספק ותופעות מעבר" },
     ],
     tabs: [
-      { id: "static", title: "אלקטרוסטטיקה", filters: ["bagrut", "uni"], topics: ["em.charge", "em.field", "em.potential"], tools: ["electric", "sims"] },
-      { id: "capacitor", title: "קבלים", filters: ["bagrut", "uni"], topics: ["em.capacitor", "em.rc"], tools: ["circuits", "sims", "compare", "graphs"] },
-      { id: "dc", title: "זרם ישר", filters: ["bagrut", "uni"], topics: ["em.current", "em.circuits"], tools: ["circuits", "sims"] },
-      { id: "magnetic", title: "מגנטיות", filters: ["bagrut", "uni"], topics: ["em.magnetic", "em.particles"], tools: ["electric", "sims"] },
-      { id: "induction", title: "השראה", filters: ["bagrut", "uni"], topics: ["em.induction", "em.ac"], tools: ["electric", "graphs"] },
-      { id: "methods", title: "שיטות במעגלים", filters: ["uni"], topics: ["em.methods"], tools: ["circuits", "rowreduce"] },
-      { id: "ac", title: "חילופין ופאזורים", filters: ["uni"], topics: ["em.phasors", "em.acpower"], tools: ["circuits", "sims", "complex", "gauss"] },
-      { id: "transient", title: "תופעות מעבר", filters: ["uni"], topics: ["em.transient"], tools: ["circuits", "sims", "ode", "laplace"] },
-      { id: "maxwell", title: "מקסוול", filters: ["uni"], topics: ["em.maxwell"], tools: ["fields"] },
+      { id: "static", title: "אלקטרוסטטיקה", filters: ["bagrut", "uni"], topics: ["em.charge", "em.field", "em.potential"], tools: ["electric", "sims", "units"] },
+      { id: "capacitor", title: "קבלים", filters: ["bagrut", "uni"], topics: ["em.capacitor", "em.rc"], tools: ["circuits", "sims", "compare", "graphs", "units"] },
+      { id: "dc", title: "זרם ישר", filters: ["bagrut", "uni"], topics: ["em.current", "em.circuits"], tools: ["circuits", "sims", "units"] },
+      { id: "magnetic", title: "מגנטיות", filters: ["bagrut", "uni"], topics: ["em.magnetic", "em.particles"], tools: ["electric", "sims", "units"] },
+      { id: "induction", title: "השראה", filters: ["bagrut", "uni"], topics: ["em.induction", "em.ac"], tools: ["electric", "graphs", "units"] },
+      { id: "methods", title: "שיטות במעגלים", filters: ["uni"], topics: ["em.methods"], tools: ["circuits", "rowreduce", "units"] },
+      { id: "ac", title: "חילופין ופאזורים", filters: ["uni"], topics: ["em.phasors", "em.acpower"], tools: ["circuits", "sims", "complex", "gauss", "units"] },
+      { id: "transient", title: "תופעות מעבר", filters: ["uni"], topics: ["em.transient"], tools: ["circuits", "sims", "ode", "laplace", "units"] },
+      { id: "maxwell", title: "מקסוול", filters: ["uni"], topics: ["em.maxwell"], tools: ["fields", "units"] },
     ],
   },
 };

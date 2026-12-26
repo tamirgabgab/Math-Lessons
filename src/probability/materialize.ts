@@ -10,6 +10,7 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { Anchor, Skeleton } from "./shapes";
 import type { FigureSource } from "../board/boardActions";
+import { keepGoto } from "../board/links";
 import { ensureVisible, placementCenter } from "../board/sceneUtils";
 
 /** Excalidraw's Nunito draws √ as Ã and lacks Hebrew and the geometry signs, so those texts use another font. */
@@ -80,7 +81,7 @@ export function insertDiagram(api: ExcalidrawImperativeAPI, skeletons: Skeleton[
   const center = before ? { x: (before[0] + before[2]) / 2, y: (before[1] + before[3]) / 2 } : placementCenter(api, maxX - minX, maxY - minY);
   const dx = center.x - (minX + maxX) / 2;
   const dy = center.y - (minY + maxY) / 2;
-  const data: FigureData | null = source ? { kind: "figure", ...source, baseWidth } : null;
+  const data: FigureData | null = source ? keepGoto<FigureData>(old?.elements.find((el) => el.customData), { kind: "figure", ...source, baseWidth }) : null;
   const placed = elements.map((el, i) => ({ ...el, x: el.x + dx, y: el.y + dy, groupIds: old?.groupIds ?? el.groupIds, ...(i === 0 && data ? { customData: data } : {}) }) as ExcalidrawElement);
   const scene = api.getSceneElementsIncludingDeleted();
   const gone = new Set(old?.elements.map((el) => el.id));

@@ -3,7 +3,8 @@ import { loadSetting, type PageBackground } from "../settings";
 import { Icon } from "../ui/icons";
 import { Menu } from "../ui/Menu";
 import { BACKGROUNDS, backgroundTitle } from "./background";
-import { actionInfo } from "./keys";
+import { actionInfo, withKeys } from "./keys";
+import { pageTitle } from "./pages";
 
 export function PagesPanel({
   pages,
@@ -15,6 +16,7 @@ export function PagesPanel({
   onMove,
   deletedCount,
   onDeleted,
+  onOverview,
   onBackground,
 }: {
   pages: Page[];
@@ -27,6 +29,8 @@ export function PagesPanel({
   /** Pages in the trash of the lesson. */
   deletedCount: number;
   onDeleted: () => void;
+  /** All the pages as big pictures. */
+  onOverview: () => void;
   /** Squares, lines, dots or nothing behind the current page. */
   onBackground: (background: PageBackground) => void;
 }) {
@@ -39,16 +43,19 @@ export function PagesPanel({
             key={page.id}
             className={`page-thumb ${i === current ? "active" : ""}`}
             onClick={() => onSelect(i)}
-            title={`עמוד ${i + 1}`}
+            title={pageTitle(page, i)}
           >
             {page.thumbnail ? <img src={page.thumbnail} alt="" /> : <span className="page-empty" />}
-            <span className="page-num">{i + 1}</span>
+            <span className="page-num"><bdi>{i + 1}</bdi>{page.name && ` · ${page.name}`}</span>
           </button>
         ))}
       </div>
       <div className="pages-actions">
         <button className="btn primary small" onClick={onAdd} title="עמוד חדש אחרי העמוד הנוכחי">
           <Icon name="plus" size={16} /> עמוד
+        </button>
+        <button className="btn small" onClick={onOverview} title={withKeys("כל העמודים בתמונות גדולות: סדר, שמות, שכפול ומחיקה של כמה יחד", "overview")}>
+          <Icon name="pages" size={16} /> כל העמודים
         </button>
         <div className="pages-actions-row">
           <button className="icon-btn" onClick={() => onMove(-1)} disabled={current === 0} title="הזז את העמוד למעלה" aria-label="הזז את העמוד למעלה"><Icon name="up" size={16} /></button>

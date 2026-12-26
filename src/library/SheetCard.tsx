@@ -1,9 +1,9 @@
 import { useMemo, useState } from "react";
 import { PROFILES, type ProfileId } from "../profiles/profiles";
+import { LetterFormula } from "../meaning/LetterFormula";
 import { ParaView } from "../para/ParaView";
 import { toast } from "../ui/dialogs";
 import { Icon } from "../ui/icons";
-import { itemHtml } from "./LibraryCard";
 import { sheetsOf } from "./sheets";
 import { rowItem, sheetItem, type Sheet, type SheetRow } from "./sheets/types";
 import type { LibraryItem } from "./types";
@@ -15,15 +15,16 @@ const opened = new Set<string>();
 
 function Row({ sheet, row, onInsert }: { sheet: Sheet; row: SheetRow; onInsert?: Insert }) {
   const item = useMemo(() => rowItem(sheet, row), [sheet, row]);
+  const [onLetter, setOnLetter] = useState(false);
   const line = (
     <span className="sheet-line">
       {row.label && <span className="muted"><ParaView source={row.label} fontSize={12.5} /></span>}
-      <span className="rich formula" dangerouslySetInnerHTML={{ __html: itemHtml(item) }} />
+      <LetterFormula id={item.id} latex={item.body} onTip={setOnLetter} />
     </span>
   );
   if (!onInsert) return <div className="sheet-row">{line}</div>;
   return (
-    <button className="sheet-row" onClick={() => onInsert(item)} title="הוסף את הנוסחה ללוח" aria-label={`הוסף ללוח: ${row.label ?? row.latex}`}>
+    <button className="sheet-row" onClick={() => onInsert(item)} title={onLetter ? undefined : "הוסף את הנוסחה ללוח"} aria-label={`הוסף ללוח: ${row.label ?? row.latex}`}>
       {line}
       <Icon name="plus" size={15} />
     </button>

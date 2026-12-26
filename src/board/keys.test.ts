@@ -38,10 +38,16 @@ describe("keys", () => {
     // back to the default: nothing is kept
     expect(withKeysOf("paragraph", "Alt+T", withKeysOf("tidy", "Alt+O", next))).toEqual({});
   });
+  it("the teacher's own keys win over the default of an action that was added later", () => {
+    const custom = { paragraph: "Alt+Y" };
+    expect(actionOf(press("KeyY", "a"), {})).toBe("link");
+    expect(actionOf(press("KeyY", "a"), custom)).toBe("paragraph");
+    expect(keysOf("link", custom)).toBe("");
+  });
   it("keys that can't be taken, and keys that do something else", () => {
     expect(problemWith("tidy", "Ctrl+Z", {})).toEqual({ kind: "taken" });
     expect(problemWith("tidy", "R", {})?.kind).toBe("covers");
-    expect(problemWith("tidy", "Alt+Y", {})).toBeNull();
+    expect(problemWith("tidy", "Alt+9", {})).toBeNull();
   });
   it("a pen with other keys: the old key stops, the new one works", () => {
     expect(isCanvasKey("pen", {})).toBe(true);

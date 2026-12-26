@@ -74,6 +74,7 @@ import { SimsPanel } from "../sim/SimsPanel";
 import { PanelNote } from "../ui/ToolPanel";
 import { CircuitsPanel, ElectricPanel } from "../electricity/panels";
 import { MechanicsPanel } from "../mechanics/MechanicsPanel";
+import { UnitsPanel } from "../units/ui/UnitsPanel";
 import type { BoardActions, ToolProps } from "./boardActions";
 
 /** Tools that open beside the board. */
@@ -152,6 +153,7 @@ const PANELS: Partial<Record<ToolId, ComponentType<ToolProps>>> = {
   mechanics: MechanicsPanel,
   electric: ElectricPanel,
   circuits: CircuitsPanel,
+  units: UnitsPanel,
 };
 
 export const hasPanel = (id: ToolId) => id in PANELS;

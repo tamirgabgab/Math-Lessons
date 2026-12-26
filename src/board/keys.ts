@@ -10,8 +10,8 @@ import { TOOLS } from "./tools";
 
 export type BoardAction =
   | "equation" | "equationWord" | "paragraph" | "writer" | "graph" | "graph3" | "graphBeside" | "import"
-  | "addPage" | "duplicatePage" | "deletePage" | "nextPage" | "prevPage" | "squares" | "lines" | "dots" | "plain"
-  | "tidy" | "space" | "letter" | "frame" | "brace" | "stamps" | "style" | "zoom"
+  | "addPage" | "duplicatePage" | "deletePage" | "nextPage" | "prevPage" | "overview" | "squares" | "lines" | "dots" | "plain"
+  | "tidy" | "space" | "letter" | "frame" | "brace" | "stamps" | "link" | "style" | "zoom"
   | "select" | "pen" | "marker" | "eraser" | "laser" | "text"
   | "present" | "fullscreen" | "knowledge" | "theme"
   | "search" | "tools" | "help" | "settings" | "pdf" | "word" | "template";
@@ -46,6 +46,7 @@ export const ACTIONS: Record<BoardAction, ActionInfo> = {
   deletePage: { title: "מחק עמוד", about: "העמוד עובר לסל של השיעור", icon: "trash", group: PAGES },
   nextPage: { title: "עמוד הבא", icon: "down", group: PAGES, keys: "PageDown" },
   prevPage: { title: "עמוד קודם", icon: "up", group: PAGES, keys: "PageUp" },
+  overview: { title: "כל העמודים", about: "תמונות גדולות: גרירה לשינוי הסדר, שם לעמוד, שכפול, מחיקה ורקע לכמה עמודים יחד", icon: "pages", group: PAGES, keys: "Alt+0" },
   squares: { title: "רקע משבצות", about: "הרקע של העמוד הזה, דף מתמטיקה", icon: "grid", group: PAGES },
   lines: { title: "רקע שורות", about: "הרקע של העמוד הזה, דף שורות", icon: "list", group: PAGES },
   dots: { title: "רקע נקודות", about: "הרקע של העמוד הזה", icon: "dots", group: PAGES },
@@ -57,6 +58,7 @@ export const ACTIONS: Record<BoardAction, ActionInfo> = {
   frame: { title: "מסגרת לתשובה", about: "מסגרת סביב המשוואה המסומנת, ושוב כדי להוריד", icon: "frame", group: EDIT, keys: "Alt+B" },
   brace: { title: "סוגר מסולסל עם הסבר", about: "סוגר אחד ליד כל הפריטים המסומנים, עם טקסט, למשל מערכת משוואות", icon: "brace", group: EDIT, keys: "Alt+N" },
   stamps: { title: "חותמות", about: "נכון, לא נכון, שימו לב, טעות סימן: ליד השורה המסומנת, או בלחיצה בכל מקום", icon: "stamp", group: EDIT, keys: "Alt+V" },
+  link: { title: "קישור לעמוד או לפריט", about: "לחיצה על הפריט המסומן קופצת לעמוד אחר, וכפתור מחזיר", icon: "link", group: EDIT, keys: "Alt+Y" },
   style: { title: "העתק עיצוב", about: "גודל, צבע ומסגרת מהפריט המסומן לפריטים אחרים, מברשת", icon: "brush", group: EDIT, keys: "Alt+U" },
   zoom: { title: "התקרב לפריט המסומן", about: "הפריט ממלא את המסך, ושוב כדי לחזור", icon: "zoom", group: EDIT, keys: "Alt+Z" },
 
@@ -95,8 +97,12 @@ export function actionInfo(id: ActionId): ActionInfo {
 
 type Custom = Record<string, string>;
 export const defaultKeys = (id: ActionId): string => actionInfo(id).keys ?? "";
-/** The keys of an action as they are now. "" when it has none. */
-export const keysOf = (id: ActionId, custom: Custom = loadSetting("shortcuts")): string => (typeof custom[id] === "string" ? custom[id] : defaultKeys(id));
+/** The keys of an action as they are now. "" when it has none, also when the teacher had already given them to something else before this action was added. */
+export const keysOf = (id: ActionId, custom: Custom = loadSetting("shortcuts")): string => {
+  if (typeof custom[id] === "string") return custom[id];
+  const keys = defaultKeys(id);
+  return keys && Object.values(custom).includes(keys) ? "" : keys;
+};
 /** "משוואה (M)", for the hint of a button. */
 export const withKeys = (title: string, id: ActionId): string => {
   const keys = keysOf(id);

@@ -12,6 +12,7 @@ export function DeletedPages({ pages, onRestore, onClose }: { pages: DeletedPage
           <article key={page.id} className="board-card">
             <span className="board-card-preview">{page.thumbnail ? <img src={page.thumbnail} alt="" /> : <span className="muted">בלי תמונה</span>}</span>
             <div className="board-card-body">
+              {page.name && <h3>{page.name}</h3>}
               <p className="muted small">{daysLeft(deletedAt)}</p>
               <button className="btn small primary" onClick={() => onRestore(page.id)}><Icon name="undo" size={16} /> החזר לשיעור</button>
             </div>

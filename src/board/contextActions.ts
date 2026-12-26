@@ -15,6 +15,7 @@ import { selectedFigure } from "../probability/materialize";
 import type { ToolId } from "../profiles/profiles";
 import { getSimData } from "../sim/simElement";
 import { solverFor } from "../steps/read";
+import { canCheckUnits } from "../units/check";
 import { downloadDocx } from "../word/clipboard";
 import { textsOf } from "../word/fromBoard";
 import type { BoardActions, FigureSource } from "./boardActions";
@@ -24,6 +25,7 @@ import type { ContextAction } from "./ContextBar";
 import { currentSource } from "./oldTools";
 import { getPhotoData, setPhotoColors } from "./photoActions";
 import { withKeys } from "./keys";
+import { gotoOf } from "./links";
 import { hasPanel } from "./ToolHost";
 
 /** What the board does when an action is chosen. */
@@ -53,6 +55,10 @@ interface Handlers {
   style: (el: ExcalidrawElement) => void;
   /** The item fills the screen, and the next click goes back. */
   zoom: (el: ExcalidrawElement) => void;
+  /** A click on the item leads to another page, or to an item in it. */
+  link: (el: ExcalidrawElement) => void;
+  /** The lesson is in physics, so a formula has units. */
+  physics: boolean;
   /** The board is close to an item now. */
   close: boolean;
 }
@@ -77,7 +83,8 @@ const onLine = (latex: string) => {
 export function contextActions(api: ExcalidrawImperativeAPI, el: ExcalidrawElement, on: Handlers): ContextAction[] {
   const zoom: ContextAction = { id: "zoom", label: on.close ? "חזור לתצוגה הקודמת" : "התקרב", icon: "zoom", small: isEditable(el), title: withKeys(on.close ? "חזור לתצוגה הקודמת" : "הפריט ממלא את המסך, ואפשר להמשיך לכתוב. לחיצה נוספת או Esc מחזירים", "zoom"), onSelect: () => on.zoom(el) };
   const style: ContextAction[] = isEditable(el) || isBrace(el) ? [{ id: "style", label: "העתק עיצוב", icon: "brush", small: isEditable(el), title: withKeys("העתק עיצוב: גודל, צבע ומסגרת לפריטים אחרים", "style"), onSelect: () => on.style(el) }] : [];
-  return [...actionsOf(api, el, on), ...style, zoom];
+  const link: ContextAction = { id: "link", label: gotoOf(el) ? "ערוך קישור" : "קישור", icon: "link", small: isEditable(el), title: withKeys(gotoOf(el) ? "לאן הקישור מוביל, או הסרה שלו" : "קישור לעמוד אחר, או לפריט מסוים בו", "link"), onSelect: () => on.link(el) };
+  return [...actionsOf(api, el, on), ...style, link, zoom];
 }
 
 function actionsOf(api: ExcalidrawImperativeAPI, el: ExcalidrawElement, on: Handlers): ContextAction[] {
@@ -93,6 +100,7 @@ function actionsOf(api: ExcalidrawImperativeAPI, el: ExcalidrawElement, on: Hand
       const solver = solverFor(latex);
       // a matrix has its own button
       if (solver && solver !== "rowreduce") actions.push({ id: "solve", label: "פתור בצעדים", icon: "list", title: "פותח את הכלי שפותר את התרגיל שלב אחרי שלב", onSelect: () => on.tool(solver) });
+      if (on.physics && canCheckUnits(latex)) actions.push({ id: "units", label: "בדוק יחידות", icon: "ruler", title: "היחידה של כל אות, והאם שני הצדדים נמדדים באותו דבר", onSelect: () => on.tool("units") });
       if (canSubstitute(latex)) actions.push({ id: "substitute", label: "הצב", icon: "solve", title: "מציב מספר במקום אות, והחישוב נכתב בשורה מתחת", onSelect: () => on.substitute(el) });
       if (canOperate(latex)) actions.push({ id: "operate", label: "פעולה על האגפים", icon: "both", title: "כותבים ‎+3 או ‎:2, והשורה הבאה מחושבת ונכתבת מתחת", onSelect: () => on.operate(el) });
       if (/[<>]|\\(?:le|ge|ne)/.test(latex) && onLine(latex)) actions.push({ id: "line", label: "על ציר", icon: "bars", title: "מצייר את התחום על ציר מספרים", onSelect: () => on.tool("numberline") });

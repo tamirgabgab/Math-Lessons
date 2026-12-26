@@ -2,6 +2,7 @@ import { CaptureUpdateAction, convertToExcalidrawElements, newElementWith } from
 import type { BinaryFileData, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawImageElement, FileId } from "@excalidraw/excalidraw/element/types";
 import { svgToDataURL } from "../math/latexToSvg";
+import { keepGoto } from "./links";
 import { ensureVisible, placeNewItem } from "./sceneUtils";
 
 /** Intrinsic SVG resolution multiplier, so pictures stay sharp when zoomed in. */
@@ -34,7 +35,7 @@ export function redrawn(api: FileStore, current: ExcalidrawImageElement, rendere
     y: current.y + down * userScale,
     width,
     height: rendered.height * userScale,
-    customData: data,
+    customData: keepGoto(current, data),
     status: "saved",
   });
 }

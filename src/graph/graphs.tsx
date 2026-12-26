@@ -17,6 +17,7 @@ import { Icon } from "../ui/icons";
 import { mergeExpressions, type GraphExpression } from "./fromLatex";
 import type { DesmosItem } from "./list";
 import type { GraphSeed } from "./seed";
+import { keepGoto } from "../board/links";
 import { ensureVisible, viewBox } from "../board/sceneUtils";
 import { findFreeSpot, overlaps, type Box } from "../board/placement";
 
@@ -284,7 +285,7 @@ export function linkGraph(api: ExcalidrawImperativeAPI, seed: GraphSeed, app: Gg
 
 function replaceData(api: ExcalidrawImperativeAPI, id: string, data: GraphData) {
   api.updateScene({
-    elements: api.getSceneElementsIncludingDeleted().map((e) => (e.id === id ? newElementWith(e, { customData: data }) : e)),
+    elements: api.getSceneElementsIncludingDeleted().map((e) => (e.id === id ? newElementWith(e, { customData: keepGoto(e, data) }) : e)),
     captureUpdate: CaptureUpdateAction.NEVER,
   });
 }
@@ -338,7 +339,7 @@ export async function freezeGraph(api: ExcalidrawImperativeAPI, id: string): Pro
     { type: "image", fileId, x: place.x, y: place.y + bar, width: place.width, height: place.height - bar, status: "saved" },
   ]);
   const { snapshot: _, ...graph } = data;
-  swapElement(api, id, { ...image, customData: { kind: "photo", colors: "board", graph, size: { width: place.width, height: place.height } } satisfies FrozenGraph }, false);
+  swapElement(api, id, { ...image, customData: keepGoto<FrozenGraph>(el, { kind: "photo", colors: "board", graph, size: { width: place.width, height: place.height } }) }, false);
 }
 
 /** The picture goes back to being a live graph. What was drawn on it stays on the board, under the graph. */
@@ -346,7 +347,7 @@ export function thawGraph(api: ExcalidrawImperativeAPI, el: ExcalidrawElement) {
   const frozen = getFrozenGraph(el);
   if (!frozen) return;
   const { width, height } = frozen.size;
-  swapElement(api, el.id, embedElement({ x: el.x + (el.width - width) / 2, y: el.y + el.height - height, width, height, link: LINKS.desmos, data: frozen.graph as unknown as Record<string, unknown> }), true);
+  swapElement(api, el.id, embedElement({ x: el.x + (el.width - width) / 2, y: el.y + el.height - height, width, height, link: LINKS.desmos, data: keepGoto(el, frozen.graph as unknown as Record<string, unknown>) }), true);
 }
 
 interface DesmosState {

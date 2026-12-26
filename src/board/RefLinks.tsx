@@ -2,10 +2,10 @@ import { useEffect, useState } from "react";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { getParaData } from "../para/insertParagraph";
 
-interface Spot { key: string; n: number; x: number; y: number; width: number; height: number }
+interface Spot { key: string; n: number; page?: true; x: number; y: number; width: number; height: number }
 
-/** Every (1) that is written in a paragraph is a link to the equation with this number. */
-export function RefLinks({ api, known, onJump }: { api: ExcalidrawImperativeAPI; known: () => ReadonlyMap<number, unknown>; onJump: (n: number) => void }) {
+/** Every (1) that is written in a paragraph is a link to the equation with this number, and "עמוד 3" to the page. `isPage`: a page that a link can lead to. */
+export function RefLinks({ api, known, isPage, onJump, onPage }: { api: ExcalidrawImperativeAPI; known: () => ReadonlyMap<number, unknown>; isPage: (n: number) => boolean; onJump: (n: number) => void; onPage: (n: number) => void }) {
   const [spots, setSpots] = useState<Spot[]>([]);
   useEffect(() => {
     const read = () => {
@@ -19,7 +19,7 @@ export function RefLinks({ api, known, onJump }: { api: ExcalidrawImperativeAPI;
         return refs.flatMap((r, i): Spot[] => {
           const [x, y] = [(el.x + r.x * scale + s.scrollX) * zoom, (el.y + r.y * scale + s.scrollY) * zoom];
           const [width, height] = [r.width * scale * zoom, r.height * scale * zoom];
-          return numbers.has(r.n) && x + width > 0 && y + height > 0 && x < s.width && y < s.height ? [{ key: `${el.id}-${i}`, n: r.n, x, y, width, height }] : [];
+          return (r.page ? isPage(r.n) : numbers.has(r.n)) && x + width > 0 && y + height > 0 && x < s.width && y < s.height ? [{ key: `${el.id}-${i}`, n: r.n, ...(r.page ? { page: true } : {}), x, y, width, height }] : [];
         });
       });
       setSpots((old) => (JSON.stringify(old) === JSON.stringify(next) ? old : next));
@@ -27,15 +27,15 @@ export function RefLinks({ api, known, onJump }: { api: ExcalidrawImperativeAPI;
     read();
     const off = [api.onChange(read), api.onScrollChange(() => queueMicrotask(read))];
     return () => off.forEach((f) => f());
-  }, [api, known]);
-  return spots.map(({ key, n, x, y, width, height }) => (
+  }, [api, known, isPage]);
+  return spots.map(({ key, n, page, x, y, width, height }) => (
     <button
       key={key}
       className="ref-link"
-      aria-label={`משוואה (${n})`}
-      title={`קפיצה למשוואה (${n})`}
+      aria-label={page ? `עמוד ${n}` : `משוואה (${n})`}
+      title={page ? `קפיצה לעמוד ${n}` : `קפיצה למשוואה (${n})`}
       style={{ left: x, top: y, width, height }}
-      onClick={() => onJump(n)}
+      onClick={() => (page ? onPage(n) : onJump(n))}
       onWheel={(e) => document.querySelector(".excalidraw canvas.interactive")?.dispatchEvent(new WheelEvent("wheel", e.nativeEvent))}
     />
   ));

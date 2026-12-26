@@ -39,6 +39,8 @@ const PATHS = {
   pin: "M9 4h6l-1 6 3 3H7l3-3zM12 13v7",
   solve: "M5 9h14M5 15h14",
   both: "M4 12h4M6 10v4M16 12h4M18 10v4M11 9h2M11 15h2",
+  link: "M10 14a4 4 0 0 0 6 .5l3-3a4 4 0 0 0-5.700-5.700L12 7.100M14 10a4 4 0 0 0-6-.5l-3 3a4 4 0 0 0 5.700 5.700l1.300-1.300",
+  pages: "M4 4h6v7H4zM14 4h6v7h-6zM4 14h6v6H4zM14 14h6v6h-6z",
   hash: "M9 4c-3 4-3 12 0 16M15 4c3 4 3 12 0 16M10.500 10l2-1.500V16",
   matrix: "M7 4H4v16h3M17 4h3v16h-3M9 9h.01M15 9h.01M9 15h.01M15 15h.01",
   window: "M3 5h12v9H3zM15 9h6v10H9v-5",

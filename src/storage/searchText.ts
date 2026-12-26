@@ -51,12 +51,12 @@ function elementText(el: ElementLike): string {
   return el.type === "text" && el.text ? el.text : "";
 }
 
-/** The text of one page, from top to bottom, a line for every line on the page. */
-export const pageText = (elements: readonly ElementLike[]): string =>
-  elements
+/** The name of a page and its text, from top to bottom, a line for every line on the page. */
+export const pageText = (elements: readonly ElementLike[], name = ""): string =>
+  [name, ...elements
     .filter((el) => !el.isDeleted)
     .sort((a, b) => (a.y ?? 0) - (b.y ?? 0))
-    .map(elementText)
+    .map(elementText)]
     .filter(Boolean)
     .join("\n");
 

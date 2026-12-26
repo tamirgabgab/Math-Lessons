@@ -77,7 +77,7 @@ test("back from a jump to another page", async ({ page }) => {
   const link = page.getByRole("button", { name: "משוואה (1)", exact: true });
   await link.click();
   await expect(link).toBeHidden();
-  await page.getByRole("button", { name: "חזור", exact: true }).click();
+  await page.getByRole("button", { name: "חזור לעמוד 2" }).click();
   await expect(link).toBeVisible();
 });
 

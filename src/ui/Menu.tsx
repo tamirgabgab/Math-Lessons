@@ -117,7 +117,7 @@ export function Menu({
 
   // keep the menu inside the window whichever side the button is on
   const place = (r: DOMRect) =>
-    r.right > 340 ? { right: window.innerWidth - r.right } : { left: Math.max(8, r.left) };
+    r.right > 340 ? { right: window.innerWidth - r.right } : { left: Math.max(8, r.left), right: "auto" };
 
   // a button at the bottom of the screen opens its menu upwards
   const vertical = (r: DOMRect) => (r.top > window.innerHeight / 2 ? { top: "auto", bottom: window.innerHeight - r.top + 6 } : { top: r.bottom + 6 });

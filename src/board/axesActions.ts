@@ -3,6 +3,7 @@ import type { BinaryFileData, ExcalidrawImperativeAPI } from "@excalidraw/excali
 import type { ExcalidrawElement, ExcalidrawImageElement, FileId } from "@excalidraw/excalidraw/element/types";
 import { axesPicture, curvePicture, readAxes, written, type AxesConfig, type Picture } from "../axes/axes";
 import { svgToDataURL } from "../math/latexToSvg";
+import { keepGoto } from "./links";
 import { ensureVisible, placementCenter } from "./sceneUtils";
 
 /**
@@ -52,7 +53,7 @@ export function insertAxes(api: ExcalidrawImperativeAPI, config: AxesConfig, rep
   const fileId = addFile(api, picture);
   if (old) {
     const k = old.width / (getAxesData(old)?.baseWidth ?? old.width);
-    const next = newElementWith(old, { fileId, width: picture.width * k, height: picture.height * k, customData: data, status: "saved" });
+    const next = newElementWith(old, { fileId, width: picture.width * k, height: picture.height * k, customData: keepGoto(old, data), status: "saved" });
     // what was revealed belongs to the axes as they were
     api.updateScene({ elements: scene.map((el) => (el === old ? next : curveData(el)?.of === old.id ? newElementWith(el, { isDeleted: true }) : el)), captureUpdate: CaptureUpdateAction.IMMEDIATELY });
     return;

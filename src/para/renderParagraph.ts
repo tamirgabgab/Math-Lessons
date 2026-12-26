@@ -1,11 +1,12 @@
 import { installFonts, textFont } from "../fonts/fonts";
 import { latexToSvg, type RenderedMath } from "../math/latexToSvg";
 import { evenLines, startOf } from "../writer/even";
+import { pageMentions } from "../board/links";
 import { mentions } from "../board/numbers";
 import type { Block, Inline } from "./parse";
 
-/** The number of an equation that the text mentions, and where it is in the picture. */
-export interface Mention { n: number; x: number; y: number; width: number; height: number }
+/** The number of an equation or of a page that the text mentions, and where it is in the picture. */
+export interface Mention { n: number; page?: true; x: number; y: number; width: number; height: number }
 
 export interface ParaRenderOptions {
   /** The paragraph wraps at this width; shorter text gives a narrower picture. */
@@ -108,12 +109,13 @@ export function renderParagraph(blocks: readonly (Block & { dir?: "ltr" })[], op
   const texts = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
   for (let node = texts.nextNode(); node; node = texts.nextNode()) {
     if (node.parentElement?.closest("svg")) continue;
-    for (const { n, from, to } of mentions(node.nodeValue ?? "")) {
+    const text = node.nodeValue ?? "";
+    for (const { from, to, ...found } of [...mentions(text), ...pageMentions(text).map((m) => ({ ...m, page: true as const }))]) {
       const range = document.createRange();
       range.setStart(node, from);
       range.setEnd(node, to);
       const r = range.getBoundingClientRect();
-      refs.push({ n, x: r.left - rect.left, y: r.top - rect.top, width: r.width, height: r.height });
+      refs.push({ ...found, x: r.left - rect.left, y: r.top - rect.top, width: r.width, height: r.height });
     }
   }
   host.remove();

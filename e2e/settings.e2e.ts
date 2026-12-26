@@ -54,13 +54,13 @@ test("a shortcut gets other keys, and the board listens to them", async ({ page 
   await page.locator(".key-row", { hasText: "פסקה עם נוסחאות" }).locator(".key-btn").click();
   await page.keyboard.press("Alt+g"); // belongs to the graph
   await expect(page.locator(".key-capture")).toContainText("גרף");
-  await page.keyboard.press("Alt+y");
-  await expect(page.locator(".key-row", { hasText: "פסקה עם נוסחאות" })).toContainText("Alt+Y");
+  await page.keyboard.press("Alt+9");
+  await expect(page.locator(".key-row", { hasText: "פסקה עם נוסחאות" })).toContainText("Alt+9");
   await newLesson(page);
   await page.keyboard.press("Alt+t");
   await page.waitForTimeout(300);
   await expect(page.locator(".canvas-column textarea")).toHaveCount(0);
-  await page.keyboard.press("Alt+y");
+  await page.keyboard.press("Alt+9");
   await expect(page.locator(".canvas-column textarea").last()).toBeVisible();
 });
 

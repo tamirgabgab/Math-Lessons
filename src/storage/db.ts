@@ -7,6 +7,7 @@ import type { LibraryItem, TopicId } from "../library/types";
 import { isDemo } from "../demos/list";
 import type { ProfileId } from "../profiles/profiles";
 import { loadSetting, type PageBackground } from "../settings";
+import { relinked } from "../board/links";
 import { pageText } from "./searchText";
 import { BACKUP_VERSION, compare, compareSnippets, type BackupFile, type Comparison } from "./backupFile";
 
@@ -25,6 +26,8 @@ export interface Page {
   thumbnail?: string;
   /** Missing: squares. */
   background?: PageBackground;
+  /** "שאלה 3, סעיף ב": shown beside the number, and found by the search. */
+  name?: string;
 }
 
 /** Light-weight record shown in the lesson library. */
@@ -234,7 +237,7 @@ export async function saveBoardContent(content: BoardContent, { changed = true }
     await db.boards.update(content.id, {
       pageCount: content.pages.length,
       thumbnail: content.pages[0]?.thumbnail,
-      text: content.pages.map((p) => pageText(p.elements)),
+      text: content.pages.map((p) => pageText(p.elements, p.name)),
       updatedAt: Date.now(),
     });
   });
@@ -247,7 +250,7 @@ export async function indexOldBoards(): Promise<number> {
     // one at a time, because a lesson with pictures is big. A lesson that is saved meanwhile has a newer text
     await db.transaction("rw", db.boards, db.contents, async () => {
       const content = await db.contents.get(id);
-      const text = content?.pages.map((p) => pageText(p.elements)) ?? [];
+      const text = content?.pages.map((p) => pageText(p.elements, p.name)) ?? [];
       await db.boards.where("id").equals(id).modify((b) => void (b.text ??= text));
     });
   }
@@ -270,10 +273,11 @@ export async function duplicateBoard(
     createdAt: now,
     updatedAt: now,
   };
+  const ids = new Map(source.content.pages.map((p) => [p.id, newId()]));
   const content: BoardContent = {
     id: meta.id,
     files: source.content.files,
-    pages: source.content.pages.map((p) => ({ ...p, id: newId() })),
+    pages: source.content.pages.map((p) => ({ ...p, id: ids.get(p.id)!, elements: relinked(p.elements, ids) })),
   };
   await db.transaction("rw", db.boards, db.contents, async () => {
     await db.boards.add(meta);

@@ -57,6 +57,7 @@ export const TOOLS: Partial<Record<ToolId, ToolInfo>> = {
   proofs: { title: "הוכחות וחישובים בגאומטריה", description: "הוכחות מוכנות שורה אחר שורה עם סימון בציור, וחישוב לפי תלס, דמיון ומעגל", icon: "shapes" },
   proof: { title: "טבלת הוכחה", description: "טענה ונימוק, עם השלמה מהמשפטים", icon: "list" },
   triangle: { title: "פותר משולשים", description: "סינוסים וקוסינוסים בצעדים, גם כשיש שני משולשים", icon: "shapes" },
+  units: { title: "בדיקת יחידות", description: "היחידה של כל אות בנוסחה של פיזיקה, והאם שני הצדדים נמדדים באותו דבר. מוצא טעויות כמו חזקה חסרה", icon: "ruler" },
   "unit-circle": { title: "מעגל היחידה", description: "זווית, ערכים ופתרון משוואות", icon: "circle" },
   solids: { title: "גופים במרחב", description: "תיבה, מנסרה, פירמידה ועוד", icon: "cube" },
   sequence: { title: "טבלת סדרה", description: "חשבונית, הנדסית, נוסחה או נסיגה", icon: "table" },
@@ -115,7 +116,7 @@ export const TOOL_GROUPS: { title: string; tools: ToolId[] }[] = [
   { title: "הסתברות", tools: ["chance", "prob", "distribution", "counting", "transform", "joint", "clt", "markov"] },
   { title: "סטטיסטיקה", tools: ["data", "interval", "hypothesis", "stats4"] },
   { title: "גאומטריה וטריגונומטריה", tools: ["geometry", "proofs", "proof", "analytic", "triangle", "plane", "trig", "unit-circle"] },
-  { title: "פיזיקה", tools: ["mechanics", "electric", "circuits"] },
+  { title: "פיזיקה", tools: ["mechanics", "electric", "circuits", "units"] },
   { title: "אלגברה לינארית", tools: ["rowreduce", "matrix", "space", "linmap", "eigen", "eigenq", "gramschmidt", "quadform", "svd"] },
   { title: "מרחב, וקטורים ומרוכבים", tools: ["spatial", "solids", "complex", "gauss"] },
 ];
