@@ -2,6 +2,7 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawElement, ExcalidrawImageElement } from "@excalidraw/excalidraw/element/types";
 import { PIXEL_SCALE, upsertSvg } from "../board/svgElement";
 import { latexToSvg } from "./latexToSvg";
+import { withoutColors } from "./parts";
 
 export interface EquationValue {
   latex: string;
@@ -20,6 +21,12 @@ export interface MathData extends EquationValue {
 export function getMathData(el: ExcalidrawElement | null | undefined): MathData | null {
   const data = el?.customData as MathData | undefined;
   return el?.type === "image" && data?.kind === "math" ? data : null;
+}
+
+/** The LaTeX of a selected equation, for the tools that read it. */
+export function plainLatex(el: ExcalidrawElement | null | undefined): string | null {
+  const math = getMathData(el);
+  return math && withoutColors(math.latex);
 }
 
 export function isMathElement(el: ExcalidrawElement | null | undefined): el is ExcalidrawImageElement {

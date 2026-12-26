@@ -17,7 +17,7 @@ const DROPPED = new Set(["left", "right", "quad", "qquad", "displaystyle", "text
 
 /** Turns LaTeX into one line that can be read and searched without rendering it: \frac{x^2-4}{x-1} → (x^2-4)/(x-1). */
 export function readable(latex: string): string {
-  let s = latex;
+  let s = latex.replace(/\\textcolor\s*\{[^{}]*\}/g, "");
   const fraction = /\\[dt]?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/;
   const inner = /\\(?:text|mathrm|mathbb|operatorname)\s*\{([^{}]*)\}|([_^])\{([^{}])\}/;
   const part = (x: string) => (x.trim().length > 1 ? `(${x.trim()})` : x.trim());

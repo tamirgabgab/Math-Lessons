@@ -1,5 +1,8 @@
 import { MathfieldElement } from "mathlive";
 import { assetUrl } from "../assetUrl";
+import { fillClipboard } from "../word/clipboard";
+import { pageFromHtml } from "../word/readHtml";
+import { evenLines, startOf } from "./even";
 import { directionOf, lineOf, runsOf, type Run } from "./source";
 import { latinOf, slashIsFraction, TYPED } from "./symbols";
 
@@ -43,6 +46,8 @@ export class PageField {
   private range: Range | null = null;
   private absOpen: Field | null = null;
   private off: (() => void)[] = [];
+  private even = false;
+  private frame = 0;
 
   constructor(private root: HTMLElement, source: string, private on: PageEvents) {
     this.write(source);
@@ -62,15 +67,26 @@ export class PageField {
       const line = this.lineAt(e.target as Node);
       if (!this.fieldAt(e.target) && line?.classList.contains("only") && getSelection()?.isCollapsed) this.enterLine(line);
     });
-    listen("copy", (e) => this.copy(e));
+    listen("copy", (e) => this.copy(e) || this.copyInside(e), true);
     listen("cut", (e) => {
       if (this.copy(e)) document.execCommand("delete");
-    });
+      else if (this.copyInside(e)) this.fieldAt(e.target)?.firstChild.executeCommand("deleteBackward");
+    }, true);
     listen("paste", (e) => {
-      if (this.fieldAt(e.target)) return;
+      const word = pageFromHtml(e.clipboardData?.getData("text/html") ?? "");
+      const field = this.fieldAt(e.target);
+      if (field) {
+        // MathLive reads the text by itself, but not Word's equations
+        const latex = word && runsOf(word.split("\n")[0]).find((x) => x.t === "math");
+        if (!latex) return;
+        e.preventDefault();
+        e.stopPropagation();
+        field.firstChild.insert((latex as { latex: string }).latex, { format: "latex" });
+        return this.changed();
+      }
       e.preventDefault();
-      this.paste(e.clipboardData?.getData("text/plain") ?? "");
-    });
+      this.paste(word ?? e.clipboardData?.getData("text/plain") ?? "");
+    }, true);
     listen("drop", (e) => e.preventDefault());
     const remember = () => {
       const r = this.caret();
@@ -78,6 +94,10 @@ export class PageField {
     };
     document.addEventListener("selectionchange", remember);
     this.off.push(() => document.removeEventListener("selectionchange", remember));
+    // also after the fonts load, and when the letters change their size
+    const sizes = new ResizeObserver(() => this.level());
+    sizes.observe(root);
+    this.off.push(() => sizes.disconnect(), () => cancelAnimationFrame(this.frame));
   }
 
   destroy() {
@@ -86,6 +106,12 @@ export class PageField {
 
   source() {
     return this.lines().map((l) => lineOf(this.runs(l))).join("\n");
+  }
+
+  /** Equations in lines one after the other meet at their relation sign. */
+  setEven(even: boolean) {
+    this.even = even;
+    this.level();
   }
 
   /** Puts another source in the page, and touches only the lines that are different. */
@@ -102,6 +128,7 @@ export class PageField {
     });
     old.slice(next.length).forEach((l) => l.remove());
     this.tidy();
+    this.level();
     return changed as HTMLElement | null;
   }
 
@@ -233,9 +260,34 @@ export class PageField {
     this.root.toggleAttribute("data-empty", this.lines().length === 1 && this.runs(first).every((x) => x.t === "text" && !x.v));
   }
 
+  /** Moves the equations that stand under each other, after they were drawn. */
+  private level() {
+    cancelAnimationFrame(this.frame);
+    this.frame = requestAnimationFrame(() => {
+      const lines = this.lines();
+      const fields = lines.map((l) => (l.classList.contains("only") ? ([...l.childNodes].find(isField) ?? null) : null));
+      const level = this.even ? evenLines(fields.map((f) => f && latexIn(f))) : [];
+      const size = parseFloat(getComputedStyle(this.root).fontSize);
+      // an empty place that is still waiting to be filled has a width too
+      const starts = level.map((x, i) => (x ? signAt(fields[i]!.firstChild, startOf({ ...x, left: x.left.replaceAll("{}", "{\\square}") }, size)) : 0));
+      const align = getComputedStyle(this.root).getPropertyValue("--align").trim();
+      lines.forEach((line, i) => {
+        const own = level[i];
+        line.classList.toggle("even", Boolean(own));
+        if (!own) return line.style.removeProperty("padding-left");
+        const group = lines.map((_, k) => k).filter((k) => level[k]?.group === own.group);
+        const before = Math.max(...group.map((k) => starts[k]));
+        const width = before + Math.max(...group.map((k) => fields[k]!.offsetWidth - starts[k]));
+        const room = Math.max(0, line.clientWidth - width);
+        line.style.paddingLeft = `${(align === "left" ? 0 : align === "right" ? room : room / 2) + before - starts[i]}px`;
+      });
+    });
+  }
+
   // ---------- history ----------
 
   private changed() {
+    this.level();
     const source = this.source();
     if (source !== this.history[this.at]) {
       const now = Date.now();
@@ -575,7 +627,18 @@ export class PageField {
       })),
     ).join("\n");
     e.preventDefault();
-    e.clipboardData?.setData("text/plain", text);
+    fillClipboard(e.clipboardData, [{ source: text, page: { align: "center", even: this.even } }]);
+    return true;
+  }
+
+  /** What is selected inside an equation. */
+  private copyInside(e: ClipboardEvent): boolean {
+    const mf = this.fieldAt(e.target)?.firstChild;
+    const latex = mf && !mf.selectionIsCollapsed ? mf.getValue(mf.selection, "latex-expanded").trim() : "";
+    if (!latex) return false;
+    e.preventDefault();
+    e.stopPropagation();
+    fillClipboard(e.clipboardData, [{ source: `$$${latex}$$`, page: { align: "center" } }], `$${latex}$`);
     return true;
   }
 
@@ -625,6 +688,14 @@ function around(mf: MathfieldElement): string {
     if ((next?.depth ?? 0) < depth) return next?.latex ?? "";
   }
   return "";
+}
+
+/** Where a relation sign that should be about here really is in the field: MathLive's spaces aren't exactly those of the board. */
+function signAt(mf: MathfieldElement, about: number): number {
+  const left = mf.getBoundingClientRect().left + 3; // the border and the padding
+  const signs = [...(mf.shadowRoot?.querySelectorAll("span") ?? [])].filter((x) => !x.children.length && /^[=<>≤≥≠≈∼≡∈→⇒⟹⇔⟺⊂⊆∝≅]$/.test(x.textContent ?? "")).map((x) => x.getBoundingClientRect().left - left);
+  const near = signs.sort((a, b) => Math.abs(a - about) - Math.abs(b - about))[0];
+  return near !== undefined && Math.abs(near - about) < 10 ? near : about;
 }
 
 function caretBox(mf: MathfieldElement): DOMRect {

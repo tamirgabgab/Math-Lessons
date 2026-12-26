@@ -70,3 +70,43 @@ export function lineBelow(
   const box = { x, y: prev.y + prev.height + gap, width, height };
   return content.some((b) => b !== prev && overlaps(box, b)) ? null : { x: box.x, y: box.y };
 }
+
+/** A note beside an equation: where its text goes, and the way of its arrow to the part that it explains. In the middle of several lines the arrow comes from the side. */
+export function notePlace(item: Box, part: Box, size: { width: number; height: number }, others: readonly Box[], lines = false): Point & { arrow: Point[] } {
+  const middle = part.x + part.width / 2;
+  const [over, under] = [part.y - item.y, item.y + item.height - part.y - part.height];
+  const near = lines ? Math.max(24, part.height * 1.2) : Infinity;
+  const free = (b: Box) => !others.some((o) => overlaps({ x: b.x - 6, y: b.y - 6, width: b.width + 12, height: b.height + 12 }, o));
+  const straight = (above: boolean) =>
+    [44, 84, 124].flatMap((far) =>
+      [0, 0.6, -0.6, 1.2, -1.2].map((shift) => {
+        const x = middle - size.width / 2 + shift * size.width;
+        const y = above ? item.y - far - size.height : item.y + item.height + far;
+        const from = Math.min(x + size.width - 8, Math.max(x + 8, middle));
+        return { x, y, arrow: [{ x: from, y: above ? y + size.height + 4 : y - 4 }, { x: middle, y: above ? part.y - 5 : part.y + part.height + 5 }] };
+      }),
+    );
+  const beside = (left: boolean) => {
+    // between the lines, and up to the part
+    const lane = part.y + part.height + 12;
+    const x = left ? item.x - 34 - size.width : item.x + item.width + 34;
+    return [0, 40, 80, 120].map((down) => ({
+      x,
+      y: lane - size.height / 2 + down,
+      arrow: [{ x: left ? x + size.width + 5 : x - 5, y: lane + down }, { x: middle + (left ? -14 : 14), y: lane }, { x: middle, y: part.y + part.height + 3 }],
+    }));
+  };
+  const [up, down] = [over < near, under < near];
+  const sides = up && down ? (over < under - 4 ? [true, false] : [false, true]) : up ? [true] : down ? [false] : [];
+  const left = middle - item.x < item.width / 2;
+  const all = [...sides.flatMap(straight).sort((a, b) => distance(a, part) - distance(b, part)), ...beside(left), ...beside(!left)];
+  const { width, height } = size;
+  const clear = (points: Point[]) => {
+    const [xs, ys] = [points.map((p) => p.x), points.map((p) => p.y)];
+    const line = { x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs) + 1, height: Math.max(...ys) - Math.min(...ys) + 1 };
+    return !others.some((o) => overlaps(line, o));
+  };
+  return all.find((c) => free({ x: c.x, y: c.y, width, height }) && clear(c.arrow)) ?? all.find((c) => free({ x: c.x, y: c.y, width, height })) ?? all[0];
+}
+
+const distance = (note: { arrow: Point[] }, part: Box) => Math.round(Math.hypot(note.arrow[0].x - part.x - part.width / 2, note.arrow[0].y - part.y - part.height / 2) / 30);

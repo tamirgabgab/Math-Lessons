@@ -42,9 +42,10 @@ import { rememberTool, toggleFavourite, useToolMemory } from "./toolMemory";
 import { toolGroups, toolInfo } from "./tools";
 import { DeletedPages } from "./DeletedPages";
 import { PagesPanel } from "./PagesPanel";
-import { elementAtClientPoint, singleSelected } from "./sceneUtils";
+import { PartsColoring } from "./PartsColoring";
+import { elementAtClientPoint, selectedOf, singleSelected } from "./sceneUtils";
 import { EquationEditor, type SubmitMode } from "../math/EquationEditor";
-import { EQUATION_DEFAULTS, getMathData, upsertEquation, type EquationValue } from "../math/insertEquation";
+import { EQUATION_DEFAULTS, getMathData, plainLatex, upsertEquation, type EquationValue } from "../math/insertEquation";
 import { getParaData, PARA_DEFAULTS, upsertParagraph, type ParagraphValue } from "../para/insertParagraph";
 import { ParagraphEditor } from "../para/ParagraphEditor";
 import { WriterPanel } from "../writer/WriterPanel";
@@ -77,6 +78,9 @@ import { getSimData, insertSim, installSims, SimFocus, updateSim } from "../sim/
 import { flushSims } from "../sim/store";
 import type { Skeleton } from "../probability/shapes";
 import { makeThumbnail } from "../export/snapshots";
+import { downloadDocx } from "../word/clipboard";
+import { textsOf } from "../word/fromBoard";
+import { useWordClipboard } from "../word/useWordClipboard";
 import { exportBoardPdf } from "../export/exportPdf";
 import { toggleTheme, useTheme } from "../theme/theme";
 import { askConfirm, askText, toast } from "../ui/dialogs";
@@ -330,10 +334,9 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
       const beside = dockedRef.current;
       if (beside && !elements.some((e) => e.id === beside && !e.isDeleted)) queueMicrotask(() => dockGraph(null));
 
-      const ids = Object.keys(appState.selectedElementIds);
-      const selected = ids.length === 1 ? elements.find((e) => e.id === ids[0]) : null;
+      const selected = selectedOf(elements, appState.selectedElementIds);
       setSelectedKind(customKind(selected));
-      setSelectedLatex(getMathData(selected)?.latex ?? null);
+      setSelectedLatex(plainLatex(selected));
 
       // a pasted picture follows the board's colours unless the teacher asked otherwise
       for (const el of newPhotos(elements, files)) {
@@ -437,6 +440,8 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     });
 
   // ---------- tools ----------
+  /** The equation whose parts are being coloured. */
+  const [colouring, setColouring] = useState<string | null>(null);
   const openEquationEditor = useCallback((initial?: Partial<EquationValue>) => {
     setEditor({ key: Date.now(), kind: "math", initial });
   }, []);
@@ -607,7 +612,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     else if (id === "graph") addGraph("graphing");
     else if (hasPanel(id)) {
       const el = apiRef.current ? singleSelected(apiRef.current) : null;
-      setTool({ id, key: Date.now(), selected: getMathData(el)?.latex });
+      setTool({ id, key: Date.now(), selected: plainLatex(el) ?? undefined });
     }
   };
 
@@ -695,6 +700,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     openEditorFor(el);
   };
 
+  useWordClipboard(api);
   useShortcuts(api, {
     search: () => {
       if (shownTool) setTool(null);
@@ -757,6 +763,15 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     } finally {
       setExporting(false);
     }
+  };
+
+  /** The text and the equations of all the pages. */
+  const exportWord = async () => {
+    if (!meta || !contentRef.current) return;
+    await saveNow();
+    const texts = contentRef.current.pages.flatMap((page) => textsOf(page.elements));
+    if (!texts.length) return toast("אין בשיעור טקסט או משוואות להעביר ל-Word", "error");
+    downloadDocx(texts, meta.title);
   };
 
   const saveTemplate = async () => {
@@ -844,6 +859,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           onParagraph={() => openParagraphEditor()}
           onWriter={openWriter}
           onKnowledge={toggleKnowledge}
+          onWord={() => void exportWord()}
           onPdf={() => void exportPdf()}
           onImport={() => setPdfOpen(true)}
           onTeacher={showTeacherWindow}
@@ -893,7 +909,8 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
               <MainMenu.Item onSelect={toggleTheme}>החלף בין כהה לבהיר</MainMenu.Item>
             </MainMenu>
           </Excalidraw>
-          {api && (
+          {api && colouring && !editor && <PartsColoring key={colouring} api={api} id={colouring} onClose={() => setColouring(null)} />}
+          {api && (!colouring || editor) && (
             <ContextBar
               api={api}
               actionsFor={(el) =>
@@ -907,6 +924,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
                   editFigure,
                   editGraph,
                   editSim,
+                  colour: (item) => setColouring(item.id),
                 })
               }
             />

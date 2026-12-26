@@ -1,5 +1,5 @@
 import { CaptureUpdateAction, getCommonBounds, viewportCoordsToSceneCoords } from "@excalidraw/excalidraw";
-import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import { findFreeSpot, lineBelow, type Box } from "./placement";
 
@@ -86,9 +86,15 @@ export function elementAtClientPoint<T extends ExcalidrawElement>(
   return null;
 }
 
-/** The single selected element, if exactly one is selected. */
-export function singleSelected(api: ExcalidrawImperativeAPI): ExcalidrawElement | null {
-  const ids = Object.keys(api.getAppState().selectedElementIds);
-  if (ids.length !== 1) return null;
-  return api.getSceneElements().find((el) => el.id === ids[0]) ?? null;
+/** The selected element, if exactly one is selected. An equation that is grouped with its notes counts as the equation. */
+export function selectedOf(elements: readonly ExcalidrawElement[], selected: AppState["selectedElementIds"]): ExcalidrawElement | null {
+  const ids = Object.keys(selected);
+  if (ids.length === 0) return null;
+  const chosen = elements.filter((el) => ids.includes(el.id) && (ids.length === 1 || !isNote(el)));
+  if (chosen.length !== 1) return null;
+  return ids.length === 1 || ["math", "para"].includes((chosen[0].customData as { kind?: string } | undefined)?.kind ?? "") ? chosen[0] : null;
 }
+export const singleSelected = (api: ExcalidrawImperativeAPI) => selectedOf(api.getSceneElements(), api.getAppState().selectedElementIds);
+
+/** An arrow or its text, which explains a part of an equation. */
+export const isNote = (el: ExcalidrawElement) => Boolean((el.customData as { note?: boolean } | undefined)?.note);
