@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { toolInfo, TOOLS } from "../board/tools";
 import { questionItem, searchExercises } from "../exercises/find";
 import { exerciseTabs, hasExercises } from "../exercises/topics";
@@ -14,6 +15,7 @@ import { LibraryCard } from "./LibraryCard";
 import { searchLibrary } from "./search";
 import { SheetCard, SheetList } from "./SheetCard";
 import { searchSheets } from "./sheets";
+import { TopicMap } from "./TopicMap";
 import { TOPICS, topicTitle } from "./topics";
 import type { LibraryItem, TopicId } from "./types";
 
@@ -67,6 +69,7 @@ export function KnowledgePanel({
   const [tabId, setTabId] = useState(lastTab.get(viewed) ?? profile.tabs[0].id);
   const [topicId, setTopicId] = useState<TopicId | null>(null);
   const [exerciseTopic, setExerciseTopic] = useState<TopicId | "" | null>(null);
+  const [mapOpen, setMapOpen] = useState(false);
   const [query, setQuery] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -208,7 +211,23 @@ export function KnowledgePanel({
             ))}
           </div>
         )}
+        <button className="chip-btn" title="איך הנושאים קשורים, ומה צריך לדעת לפני כל אחד" onClick={() => setMapOpen(true)}><Icon name="map" size={15} /> מפה</button>
       </div>
+      {mapOpen && createPortal(
+        <TopicMap
+          profile={profile}
+          filter={filter}
+          onFilter={setFilter}
+          current={!showSheets && !showExercises && !showPinned ? tab?.id : undefined}
+          onClose={() => setMapOpen(false)}
+          onOpen={(topic, id) => {
+            setMapOpen(false);
+            selectTab(id);
+            setTopicId(topic);
+          }}
+        />,
+        document.body,
+      )}
 
       <div className="lib-body">
         <nav className="lib-tabs" aria-label="לשוניות">

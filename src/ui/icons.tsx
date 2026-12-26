@@ -45,6 +45,7 @@ const PATHS = {
   list: "M9 6h11M9 12h11M9 18h11M5 6h.01M5 12h.01M5 18h.01",
   table: "M4 5h16v14H4zM4 10h16M4 14.500h16M10 5v14",
   bars: "M5 20V11M10 20V6M15 20v-7M20 20v-4M3 20h19",
+  map: "M4 4h6v5H4zM14 4h6v5h-6zM9 15h6v5H9zM7 9v3h10V9M12 12v3",
   file: "M6 3h8l4 4v14H6zM14 3v4h4",
   play: "M8 5l11 7-11 7z",
   columns: "M4 5h16v14H4zM12 5v14",
