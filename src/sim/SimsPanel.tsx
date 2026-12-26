@@ -9,11 +9,14 @@ import { answersHidden } from "../settings";
 import { ToolPanel } from "../ui/ToolPanel";
 import { ALL, SIM_GROUPS, SIMS, simPicture } from "./index";
 import { compile } from "./plane";
+import { ownParameters } from "./parameters";
 import type { SimId, SimState } from "./types";
 
 const EXAMPLES = [["פרבולה", "f(x)=x^2"], ["סינוס", "f(x)=\\sin x"], ["שורש", "f(x)=\\sqrt{x}"], ["ערך מוחלט", "f(x)=\\left|x\\right|"]] as const;
 const TERMS = [["חיובית", "a_n=\\frac{2n+1}{n+3}"], ["מתחלפת", "a_n=1+\\frac{(-1)^n}{n}"], ["בלי גבול", "a_n=\\sin n"]] as const;
+const WITH_LETTERS = [["פולינום", "f(x)=x^3-3ax"], ["רציונלית", "f(x)=\\frac{x^2+a}{x-b}"], ["מעריכית", "f(x)=axe^{-bx}"], ["ארבע אותיות", "f(x)=\\frac{ax+b}{cx+d}"]] as const;
 const reads = (latex: string) => void compile(latex);
+const readsLetters = (latex: string) => void ownParameters(latex);
 const readsTerm = (latex: string) => void readTerm(latex);
 const round = (v: number) => Number(v.toPrecision(3));
 /** How far apart the values of f are. */
@@ -23,7 +26,7 @@ const height = (latex: string, a: number, b: number) => {
 };
 
 /** The state of a simulation of a function on [a, b]. `p` is the point it looks at; `free`: it may be anywhere. */
-const ON_FUNCTION: Partial<Record<SimId, { range?: string; point?: string; free?: boolean; term?: boolean; make: (latex: string, a: number, b: number, p: number) => SimState }>> = {
+const ON_FUNCTION: Partial<Record<SimId, { range?: string; point?: string; free?: boolean; term?: boolean; letters?: boolean; make: (latex: string, a: number, b: number, p: number) => SimState }>> = {
   secant: { range: "ציר x, מ-", make: (latex, a, b) => ({ latex, x0: Number((a + (b - a) * 0.4).toPrecision(3)), h: Number(((b - a) * 0.3).toPrecision(3)), left: a, right: b }) },
   riemann: { range: "הקטע, מ-", make: (latex, a, b) => ({ latex, a, b, left: a - (b - a) / 4, right: b + (b - a) / 4 }) },
   limit: { range: "ציר x, מ-", point: "הנקודה a", make: (latex, left, right, a) => ({ latex, a, left, right, auto: true }) },
@@ -35,6 +38,7 @@ const ON_FUNCTION: Partial<Record<SimId, { range?: string; point?: string; free?
   uniform: { range: "התחום, מ-", make: (latex, left, right) => { const [low, high] = height(latex, left, right); return { latex, left, right, x: round((left + right) / 2), eps: round((high - low) / 5) || 0.5, delta: round((right - left) / 12) }; } },
   inverse: { range: "הקטע, מ-", make: (latex, a, b) => { const [low, high] = height(latex, a, b); const [l, r] = [Math.min(a, low), Math.max(b, high)]; const pad = (r - l) / 8; return { latex, a, b, x: round(a + (b - a) * 0.6), left: round(l - pad), right: round(r + pad) }; } },
   cobweb: { range: "ציר x, מ-", point: "האיבר הראשון", make: (latex, left, right, first) => ({ latex, left, right, first, n: 0 }) },
+  parameters: { letters: true, make: (latex) => ownParameters(latex) },
   sequence: { term: true, make: (latex) => ({ latex, pick: "all" }) },
   "integral-test": { make: (latex) => ({ latex }) },
 };
@@ -47,6 +51,7 @@ export function SimsPanel({ board, onClose, selected, editing }: ToolProps) {
   // an equation that was selected on the board is there to be used
   const [latex, field] = useFormula("sims.f", "f(x)=x^2", selected, reads);
   const [term, termField] = useFormula("sims.term", "a_n=\\frac{2n+1}{n+3}", selected, readsTerm);
+  const [lettered, letterField] = useFormula("sims.letters", "f(x)=x^3-3ax", selected, readsLetters);
   const [from, setFrom] = useKept("sims.from", "0");
   const [to, setTo] = useKept("sims.to", "2");
   const [point, setPoint] = useKept("sims.point", "1");
@@ -63,6 +68,7 @@ export function SimsPanel({ board, onClose, selected, editing }: ToolProps) {
     if (examples && chosen !== OWN) return examples.set(chosen);
     if (!onFunction) return undefined;
     if (onFunction.term) { readTerm(term); return onFunction.make(term, 0, 0, 0); }
+    if (onFunction.letters) return onFunction.make(lettered, 0, 0, 0);
     const c = compile(latex);
     if (!onFunction.range) return onFunction.make(latex, 0, 0, 0);
     const [a, b] = [need(from, "מ-"), need(to, "עד")];
@@ -71,7 +77,7 @@ export function SimsPanel({ board, onClose, selected, editing }: ToolProps) {
     const p = onFunction.point ? need(point, onFunction.point) : a;
     if (!onFunction.free && (p < a || p > b)) throw new Error(`${onFunction.point}: צריך ערך בין ${from} ל-${to}`);
     return onFunction.make(latex, a, b, p);
-  }), [examples, chosen, onFunction, latex, term, from, to, point]);
+  }), [examples, chosen, onFunction, latex, term, lettered, from, to, point]);
   const picture = useMemo(() => (error ? null : svgToDataURL(simPicture(id, value ?? undefined, answersHidden() ? [] : [ALL]).svg)), [id, value, error]);
   return (
     <ToolPanel
@@ -96,7 +102,7 @@ export function SimsPanel({ board, onClose, selected, editing }: ToolProps) {
       )}
       {onFunction && chosen === OWN && (
         <>
-          {onFunction.term ? termField("הסדרה", TERMS) : field(id === "cobweb" ? "הכלל f, כאשר x הוא האיבר הקודם" : "הפונקציה", EXAMPLES)}
+          {onFunction.letters ? letterField("הפונקציה, עם אות אחת עד ארבע", WITH_LETTERS) : onFunction.term ? termField("הסדרה", TERMS) : field(id === "cobweb" ? "הכלל f, כאשר x הוא האיבר הקודם" : "הפונקציה", EXAMPLES)}
           {onFunction.range && <div className="tool-row">
             <Field label={onFunction.range} value={from} onChange={setFrom} width={100} />
             <Field label="עד" value={to} onChange={setTo} width={100} />

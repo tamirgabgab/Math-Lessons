@@ -8,6 +8,7 @@ import { MathView } from "../../math/MathView";
 import { ParaView } from "../../para/ParaView";
 import type { Section } from "../../study/study";
 import { Covered } from "../../study/ui/Covered";
+import { ownParameters } from "../../sim/parameters";
 import { studyLetters } from "../study";
 
 /** The investigation of a function with letters: the cases, and the sections of the chosen one. */
@@ -50,6 +51,7 @@ export function LettersStudy({ board, latex, second }: { board: ToolProps["board
           <div className="tool-row">
             <button className="btn primary" onClick={() => void board.diagram(value.sketch)}>הוסף את הסקיצה</button>
             <GraphButton board={board} seed={value.seed} slot="study">הוסף גרף</GraphButton>
+            <button className="btn" title="הדמיה: מזיזים את הפרמטר ורואים איך הגרף והמקרה משתנים" onClick={() => board.simulation("parameters", ownParameters(latex))}>הוסף הדמיה</button>
           </div>
         </>
       )}

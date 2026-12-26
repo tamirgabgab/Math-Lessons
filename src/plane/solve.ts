@@ -12,12 +12,17 @@ export interface PlaneAsk {
   target: string;
   /** When the law of sines leaves two angles, take the obtuse one. */
   obtuse: boolean;
+  /** Steps that another way does without, by their key and their reason. */
+  without?: (key: Key, why: string) => boolean;
 }
 export interface Plane extends Solved {
   question: string;
   sketch: Skeleton[];
   /** There are two shapes with this data. */
   two: boolean;
+  /** The points that were measured (y goes down), and everything that was calculated on the way. */
+  at: Record<string, P> | null;
+  used: Key[];
 }
 interface Fact { v: number; steps: Step[]; from: Key[] }
 interface Found extends Fact { key: Key; /** The other angle with the same sine. */ other?: number }
@@ -39,7 +44,7 @@ export function solvePlane(ask: PlaneAsk): Plane {
   if (!fresh.length) throw new NoWay("מה שמחפשים כבר נתון");
   const attempt = (obtuse: boolean) => {
     try {
-      const e = new Engine(shape, givens, unit, obtuse);
+      const e = new Engine(shape, givens, unit, obtuse, ask.without);
       e.run(fresh);
       const at = e.place();
       return { e, at, ok: at !== null && e.fits(at, givens), error: null };
@@ -65,12 +70,13 @@ export function solvePlane(ask: PlaneAsk): Plane {
   const question = `${intro[shape]}.\nנתון: ${givens.map((g) => `$${nameOf(g.key)}=${L(g.key, g.value)}$`).join(", ")}.\nמצא את ${what}.`;
   const notes = new Notes();
   if (two) notes.tell(`לנתונים האלה מתאימות **שתי** צורות: עם זווית חדה ועם זווית קהה. כאן פותרים את המקרה ה${ask.obtuse ? "קהה" : "חד"}, ואת השני אפשר לבחור בכלי.`);
-  notes.steps.push(...e.way(fresh));
+  const way = e.way(fresh);
+  notes.steps.push(...way.steps);
   const answer = fresh.map((t) => `${nameOf(t)}${e.eq(t)}`).join(",\\quad ");
   notes.aside("התשובה", answer);
   const measured = at ? fresh.every((t) => near(e.measure(at, t), e.known.get(t)!.v, 1e-5)) : false;
   return {
-    question, steps: notes.steps, answer, two,
+    question, steps: notes.steps, answer, two, at, used: way.used,
     verified: best.ok && measured,
     note: fresh.some((t) => !e.exact(t)) ? "המספרים מעוגלים בתצוגה בלבד. החישוב נמשך עם הערך המלא." : undefined,
     sketch: at ? draw(shape, at, givens, fresh, e) : [],
@@ -87,7 +93,7 @@ class Engine {
   known = new Map<Key, Fact>();
   /** An angle was chosen from two. */
   doubt = false;
-  constructor(private shape: Shape, givens: Given[], private unit: string, private obtuse: boolean) {
+  constructor(private shape: Shape, givens: Given[], private unit: string, private obtuse: boolean, private without?: PlaneAsk["without"]) {
     for (const g of givens) this.known.set(g.key, { v: g.value, steps: [], from: [] });
   }
 
@@ -117,7 +123,7 @@ class Engine {
     for (let round = 0; round < 24; round++) {
       const done = targets.every((t) => this.known.has(t)) && this.place() !== null;
       if (done) return;
-      const all = this.candidates();
+      const all = this.candidates().filter((c) => !this.without?.(c.key, c.steps.map((s) => s.why ?? "").join()));
       const sure = all.filter((c) => c.other === undefined);
       const doubtful = all.filter((c) => c.other !== undefined);
       const next = sure.length ? sure : doubtful.slice(0, 1);
@@ -330,11 +336,12 @@ class Engine {
   }
 
   /** Only the steps that lead to what was asked, in order. */
-  way(targets: readonly Key[]): Step[] {
+  way(targets: readonly Key[]): { steps: Step[]; used: Key[] } {
     const need = new Set<Key>();
     const mark = (k: Key) => { if (need.has(k)) return; need.add(k); this.known.get(k)!.from.forEach(mark); };
     targets.forEach(mark);
-    return [...this.known].filter(([k]) => need.has(k)).flatMap(([, f]) => f.steps.map(twoLines));
+    const used = [...this.known].filter(([k]) => need.has(k));
+    return { steps: used.flatMap(([, f]) => f.steps.map(twoLines)), used: used.map(([k]) => k) };
   }
 
   // ---------- the picture, and the check ----------

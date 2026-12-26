@@ -13,7 +13,8 @@ export type SimId =
   | "markov" | "walk"
   | "linear-map" | "det" | "eigen" | "projection"
   | "level" | "lagrange" | "sweep" | "work" | "flow"
-  | "slope" | "spring" | "phase" | "optimum";
+  | "slope" | "spring" | "phase" | "optimum"
+  | "series-area" | "stairs" | "complex-product" | "complex-power" | "slope-graph" | "parameters";
 
 export type SimState = Record<string, string | number | boolean>;
 

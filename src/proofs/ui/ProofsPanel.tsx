@@ -5,6 +5,8 @@ import { attempt, Check, Choice, Field, Pick, Preview, Problem, useKept } from "
 import { answersHidden } from "../../settings";
 import { Examples, Solution } from "../../steps/ui/Solution";
 import { ToolPanel } from "../../ui/ToolPanel";
+import { calcWays } from "../../ways/geometry";
+import { OtherWay } from "../../ways/ui/OtherWay";
 import { CALCS, calculate, type CalcKind } from "../calc";
 import { drawScene } from "../figure";
 import { PROOFS, reasonOf, sceneOf, TOPICS, type Topic } from "../library";
@@ -94,6 +96,7 @@ function Calculation({ board }: { board: ToolProps["board"] }) {
   const [data, setData] = useKept("proofs.data", CALCS[0].examples[0][1]);
   const [target, setTarget] = useKept("proofs.target", CALCS[0].examples[0][2]);
   const { value, error } = useMemo(() => attempt(() => calculate(calc.id, data, target)), [calc, data, target]);
+  const ways = useMemo(() => (value ? calcWays(calc.id, data, target, value) : []), [value]);
   const use = (d: string, t: string) => { setData(d); setTarget(t); };
   return (
     <>
@@ -105,6 +108,7 @@ function Calculation({ board }: { board: ToolProps["board"] }) {
       {error && <Problem text={error} />}
       <Preview skeletons={value?.drawing ?? drawScene(calc.scene)} />
       {value && <Solution answer={value} board={board} />}
+      <OtherWay ways={ways} board={board} />
       {value && <button className="btn primary" onClick={() => board.diagram(value.drawing)}>הוסף את הציור</button>}
     </>
   );

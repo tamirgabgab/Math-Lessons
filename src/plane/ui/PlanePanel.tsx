@@ -3,6 +3,8 @@ import type { ToolProps } from "../../board/boardActions";
 import { attempt, Choice, Field, Pick, Preview, Problem, useKept } from "../../draw/ui";
 import { Examples, Solution } from "../../steps/ui/Solution";
 import { ToolPanel } from "../../ui/ToolPanel";
+import { planeWays } from "../../ways/geometry";
+import { OtherWay } from "../../ways/ui/OtherWay";
 import { SHAPES, type Shape } from "../shape";
 import { solvePlane } from "../solve";
 
@@ -25,6 +27,7 @@ export function PlanePanel({ board, onClose }: ToolProps) {
   const [target, setTarget] = useKept("plane.target", EXAMPLES.line[0][2]);
   const [obtuse, setObtuse] = useKept("plane.obtuse", false);
   const { value, error } = useMemo(() => attempt(() => solvePlane({ shape, data, target, obtuse })), [shape, data, target, obtuse]);
+  const ways = useMemo(() => (value ? planeWays({ shape, data, target, obtuse }, value) : []), [value]);
   const use = (d: string, t: string) => { setData(d); setTarget(t); };
   return (
     <ToolPanel
@@ -42,6 +45,7 @@ export function PlanePanel({ board, onClose }: ToolProps) {
       {error && <Problem text={error} />}
       {value && value.sketch.length > 0 && <Preview skeletons={value.sketch} />}
       {value && <Solution answer={value} board={board} />}
+      <OtherWay ways={ways} board={board} />
     </ToolPanel>
   );
 }

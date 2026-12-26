@@ -8,11 +8,16 @@ import { Examples, Solution } from "../../steps/ui/Solution";
 import { Covered } from "../../study/ui/Covered";
 import { ToolPanel } from "../../ui/ToolPanel";
 import { solveArea, type AreaKind } from "../area";
+import type { LetterAreaKind } from "../letterArea";
 import { solveTangent, type TangentKind } from "../tangent";
+import { LetterArea } from "./LetterArea";
 
 const r = String.raw;
 type Kind = TangentKind | AreaKind;
-const KINDS: [Kind, string][] = [
+/** The questions about areas with letters have a form of their own. */
+const LETTERS: readonly string[] = ["areaFind", "areaSplit", "areaBest"] satisfies LetterAreaKind[];
+const withLetters = (k: Kind | LetterAreaKind): k is LetterAreaKind => LETTERS.includes(k);
+const KINDS: [Kind | LetterAreaKind, string][] = [
   ["at", "משיק בנקודה"],
   ["slope", "משיק עם שיפוע נתון"],
   ["outer", "משיק מנקודה חיצונית"],
@@ -24,6 +29,9 @@ const KINDS: [Kind, string][] = [
   ["tangent", "שטח בין גרף למשיק"],
   ["tangentX", "שטח: גרף, משיק וציר x"],
   ["tangentY", "שטח: גרף, משיק וציר y"],
+  ["areaFind", "מציאת אות לפי שטח נתון"],
+  ["areaSplit", "ישר שמחלק שטח"],
+  ["areaBest", "שטח מינימלי או מקסימלי"],
 ];
 const AREAS: readonly Kind[] = ["graphs", "axis", "tangent", "tangentX", "tangentY"];
 /** The function and the other fields, in the order of `use`. */
@@ -43,8 +51,19 @@ const EXAMPLES: Record<Kind, [string, string, Partial<Fields>][]> = {
 interface Fields { x0: string; slope: string; p: string; q: string; line: string; g: string; from: string; to: string }
 const START: Fields = { x0: "2", slope: "9", p: "1", q: "-3", line: "y=5x-3", g: "g(x)=2x", from: "", to: "" };
 
-export function TangentPanel({ board, onClose, selected }: ToolProps) {
-  const [kind, setKind] = useKept<Kind>("tangent.kind", "at");
+export function TangentPanel(props: ToolProps) {
+  const { board, onClose, selected } = props;
+  const [kind, setKind] = useKept<Kind | LetterAreaKind>("tangent.kind", "at");
+  if (!withLetters(kind)) return <Plain {...props} kind={kind} setKind={setKind} />;
+  return (
+    <ToolPanel title="משיקים ושטחים" onClose={onClose}>
+      <Pick label="השאלה" value={kind} onChange={setKind} options={KINDS} />
+      <LetterArea key={kind} board={board} kind={kind} selected={selected} />
+    </ToolPanel>
+  );
+}
+
+function Plain({ board, onClose, selected, kind, setKind }: ToolProps & { kind: Kind; setKind: (k: Kind | LetterAreaKind) => void }) {
   const [f, field, setF] = useFormula("tangent.f", EXAMPLES.at[0][1], selected, (l) => void readFunction(l));
   const [g, second, setG] = useFormula("tangent.g", START.g, undefined, (l) => void readFunction(l));
   const [fields, setFields] = useKept<Fields>("tangent.fields", START);
@@ -59,8 +78,9 @@ export function TangentPanel({ board, onClose, selected }: ToolProps) {
     setFields({ ...fields, ...values });
     if (values.g) setG(values.g);
   };
-  const choose = (next: Kind) => {
+  const choose = (next: Kind | LetterAreaKind) => {
     setKind(next);
+    if (withLetters(next)) return;
     // an exercise of another kind seldom fits, so its own example comes instead
     const [, latex, values] = EXAMPLES[next][0];
     try {
@@ -82,7 +102,7 @@ export function TangentPanel({ board, onClose, selected }: ToolProps) {
         </>
       }
     >
-      <Pick label="השאלה" value={kind} onChange={choose} options={KINDS} />
+      <Pick<Kind | LetterAreaKind> label="השאלה" value={kind} onChange={choose} options={KINDS} />
       {field("הפונקציה")}
       {kind === "graphs" && second("הפונקציה השנייה")}
       <Examples list={EXAMPLES[kind]} use={(latex, values) => { setF(latex); fill(values); }} />

@@ -129,8 +129,10 @@ export interface Solved { question: string; steps: Step[]; answer: string; verif
 const nice = (name: string) => name.replace(/^([PS])(\d)$/, "$1_{$2}");
 const pretty = (t: string) => t.replace(/([PS])([12])(?!\d)/g, "$1_{$2}");
 
-export function calculate(id: CalcKind, data: string, target: string): Solved {
-  const calc = CALCS.find((c) => c.id === id)!;
+/** `without` leaves out some of the relations, by their place: another way does without them. */
+export function calculate(id: CalcKind, data: string, target: string, without: readonly number[] = []): Solved {
+  const all = CALCS.find((c) => c.id === id)!;
+  const calc = { ...all, relations: all.relations.filter((_, i) => !without.includes(i)) };
   const flip = (name: string) => calc.names.find((n) => n === name || [...n].reverse().join("") === name);
   const nameOf = (raw: string) => {
     const n = flip(raw.trim().replace(/[\s_{}\\]/g, ""));

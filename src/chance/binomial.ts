@@ -13,6 +13,8 @@ export interface BinomialAsk {
   j: string;
   /** The probability that is known, or how many times bigger. */
   q: string;
+  /** The longer way: through the complement when adding is shorter, and the other way around. */
+  other?: boolean;
 }
 const choose = (n: number, k: number) => { let c = 1; for (let i = 0; i < k; i++) c = (c * (n - i)) / (i + 1); return Math.round(c); };
 const count = (raw: string, name: string, from: number, to: number) => {
@@ -63,13 +65,14 @@ export function solveBinomial(ask: BinomialAsk): Chance {
     const outside = Array.from({ length: n + 1 }, (_, i) => i).filter((i) => i < from || i > to);
     const total = inside.reduce((s, i) => s + dist[i], 0);
     if (!outside.length) { notes.aside("זה קורה תמיד", `${name}=1`); return 1; }
-    const flip = outside.length < inside.length;
+    const flip = outside.length < inside.length !== !!ask.other;
+    const why = ask.other ? "מחשבים דרך המשלים" : "קצר יותר לחשב את המשלים";
     const list = flip ? outside : inside;
     if (list.length > 8) {
-      notes.aside(flip ? "קצר יותר לחשב את המשלים. מחברים את האיברים (במחשבון)" : "מחברים את האיברים (במחשבון)", `${name}=${flip ? "1-" : ""}\\sum_{k=${list[0]}}^{${list[list.length - 1]}}\\binom{${n}}{k}${bp}^k\\cdot ${bq}^{${n}-k}${equalNumber(total)}`);
+      notes.aside(flip ? `${why}. מחברים את האיברים (במחשבון)` : "מחברים את האיברים (במחשבון)", `${name}=${flip ? "1-" : ""}\\sum_{k=${list[0]}}^{${list[list.length - 1]}}\\binom{${n}}{k}${bp}^k\\cdot ${bq}^{${n}-k}${equalNumber(total)}`);
       return total;
     }
-    if (flip) notes.tell("קצר יותר לחשב את המשלים.");
+    if (flip) notes.tell(`${why}.`);
     if (list.length > 1 || flip) notes.aside(flip ? "המשלים" : "מחברים את כל האפשרויות", `${name}=${flip ? "1-" : ""}${flip && list.length > 1 ? "\\left(" : ""}${list.map((i) => `P(X=${i})`).join("+")}${flip && list.length > 1 ? "\\right)" : ""}`);
     list.forEach(show);
     const e = style === "fraction" ? list.map(exact) : [];
