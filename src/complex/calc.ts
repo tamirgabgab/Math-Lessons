@@ -1,3 +1,4 @@
+import type { Curve } from "../analytic/curve";
 import { buildGauss } from "../draw/complex";
 import type { Expr } from "../investigate/expr";
 import type { Step } from "../linalg/answers";
@@ -14,6 +15,8 @@ export interface Answer {
   steps: Step[];
   verified: boolean;
   drawing?: Skeleton[];
+  /** The curve of a locus. */
+  curve?: Curve;
 }
 const r = String.raw;
 /** A number, and the polar form when it is written or known. */

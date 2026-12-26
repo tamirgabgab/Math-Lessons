@@ -75,7 +75,7 @@ export function locus(L0: Expr, R0: Expr): Answer {
       if (!zero(d)) notes.say("אם שואלים על $|z|$: הישר מהראשית דרך המרכז נותן את הקטן ואת הגדול ביותר", r`|z|_{\min}=\left|${W(d)}-${W(c.r)}\right|${short(Math.abs(d - c.r))},\qquad |z|_{\max}=${W(d)}+${W(c.r)}${short(d + c.r)}`);
     }
     const figure: Figure | null = c && { curves: [{ curve: c }], points: [...points, ...lost.map((p) => ({ p, name: "✕" }))] };
-    return { question, steps: notes.steps, verified: ok ?? (c ? samples(c).every((p) => holds(cx(p.x, p.y))) : false), drawing: figure ? drawFigure(figure) : undefined };
+    return { question, steps: notes.steps, verified: ok ?? (c ? samples(c).every((p) => holds(cx(p.x, p.y))) : false), drawing: figure ? drawFigure(figure) : undefined, ...(c ? { curve: c } : {}) };
   };
 
   // |(z − 1)/(z + 1)| = 2

@@ -41,12 +41,15 @@ const ON_FUNCTION: Partial<Record<SimId, { range?: string; point?: string; free?
   cobweb: { range: "ציר x, מ-", point: "האיבר הראשון", make: (latex, left, right, first) => ({ latex, left, right, first, n: 0 }) },
   parameters: { letters: true, make: (latex) => ownParameters(latex) },
   sequence: { term: true, make: (latex) => ({ latex, pick: "all" }) },
+  roots: { range: "הקטע, מ-", point: "נקודת ההתחלה", make: (latex, a, b, x0) => ({ latex, a, b, x0, k: 0, method: "newton", left: a - (b - a) / 3, right: b + (b - a) / 3 }) },
+  "area-rules": { range: "הקטע, מ-", make: (latex, a, b) => ({ latex, a, b, left: a - (b - a) / 5, right: b + (b - a) / 5 }) },
+  transform: { make: (latex) => ({ latex, A: 1, B: 1, C: 0, D: 0 }) },
   "integral-test": { make: (latex) => ({ latex }) },
 };
 
 const OWN = "-1";
 /** What fits the program of 4 units. */
-const FOUR: readonly SimId[] = ["secant", "riemann", "optimum", "normal", "inscribed"];
+const FOUR: readonly SimId[] = ["transform", "secant", "riemann", "optimum", "normal", "inscribed"];
 
 /** Picks a simulation and, where it works on a function, the function and the part of the axis. */
 export function SimsPanel({ board, onClose, selected, editing }: ToolProps) {
