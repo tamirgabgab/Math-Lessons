@@ -710,6 +710,16 @@ button.sheet-row:hover { background: var(--primary-soft); }
 .dropdown.wide .dropdown-section { border-top: 0; margin-top: 0; padding-top: 0; }
 .dropdown.wide .dropdown-section.main { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; align-items: start; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
 .dropdown-section.main .dropdown-group { grid-column: 1 / -1; }
+.dropdown-section.chips-row { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.dropdown-section.chips-row .dropdown-group { min-width: 62px; padding: 0 10px; }
+.dropdown .chips-row button { padding: 4px 10px; border: 1px solid var(--border); border-radius: 999px; font-size: 13px; }
+.menu-row { display: flex; align-items: center; min-width: 0; }
+.menu-row > button:first-child { flex: 1; min-width: 0; }
+.dropdown .menu-star { flex: none; padding: 6px; color: var(--muted); opacity: 0; }
+.menu-row:hover .menu-star, .dropdown .menu-star:focus-visible, .menu-star.on { opacity: 1; }
+.menu-star.on { color: var(--primary); }
+.menu-star.on svg { fill: currentColor; }
+@media (hover: none) { .dropdown .menu-star { opacity: 0.6; } }
 .dropdown-search { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; padding: 0 10px; margin-bottom: 2px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--muted); }
 .dropdown-search:focus-within { border-color: var(--primary); }
 .dropdown-search input { flex: 1; min-width: 0; height: 34px; border: 0; outline: none; background: transparent; color: var(--text); font: inherit; }

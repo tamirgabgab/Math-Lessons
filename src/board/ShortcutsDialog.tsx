@@ -1,4 +1,5 @@
 import { Modal } from "../ui/Modal";
+import { TOOL_KEYS, TOOLS } from "./tools";
 
 const GROUPS: { title: string; items: [string, string][] }[] = [
   {
@@ -9,9 +10,11 @@ const GROUPS: { title: string; items: [string, string][] }[] = [
       ["Ctrl+K", "חיפוש נוסחה, משפט או שיטה"],
       ["Alt+G", "גרף"],
       ["Alt+3", "גרף תלת-ממדי"],
-      ["Alt+P", "ציור עץ, ון וטבלה"],
-      ["Alt+I", "חקירת פונקציה"],
     ],
+  },
+  {
+    title: "כלים",
+    items: [["Alt+K", "תפריט הכלים, עם חיפוש"], ...[...TOOL_KEYS.values()].map((id): [string, string] => [TOOLS[id]!.shortcut!, TOOLS[id]!.title])],
   },
   {
     title: "בזמן כתיבה",

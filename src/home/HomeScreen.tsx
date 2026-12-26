@@ -16,6 +16,7 @@ import { DEFAULT_PROFILE, PROFILES } from "../profiles/profiles";
 import { ThemeSwitch } from "../theme/ThemeSwitch";
 import { Icon } from "../ui/icons";
 import { BackupBanner } from "./BackupBanner";
+import { UpdateBanner } from "./UpdateBanner";
 import { BoardForm, defaultTitle, type BoardFormValues } from "./BoardForm";
 import { formatDate, LessonGrid } from "./LessonGrid";
 import { SettingsDialog } from "./SettingsDialog";
@@ -128,6 +129,7 @@ export function HomeScreen({ onOpen, onOpenStudent }: { onOpen: (id: string, pag
         </div>
       </header>
 
+      <UpdateBanner />
       <BackupBanner hasLessons={lessons.length > 0} />
 
       <div className="tabs" role="tablist">

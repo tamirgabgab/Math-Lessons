@@ -30,7 +30,9 @@ export default defineConfig({
     // Installable app ("Install" in Chrome/Edge) that keeps working offline for drawing and
     // equations. GeoGebra/Desmos graphs always need the internet.
     VitePWA({
-      registerType: "autoUpdate",
+      // a new version waits for the teacher; src/pwa.ts registers the worker and offers it
+      registerType: "prompt",
+      injectRegister: false,
       includeAssets: ["favicon.svg", "apple-touch-icon.png"],
       manifest: {
         name: "לוח שיעורים — מתמטיקה, פיזיקה והסתברות",
@@ -50,6 +52,7 @@ export default defineConfig({
         ],
       },
       workbox: {
+        clientsClaim: true, // the first visit already works offline
         // the board bundle is large (Excalidraw + MathJax)
         maximumFileSizeToCacheInBytes: 12 * 1024 * 1024,
         globPatterns: ["**/*.{js,mjs,css,html,svg,png,woff2,wasm}"],
@@ -74,6 +77,8 @@ export default defineConfig({
   server: { port: 5173, strictPort: true },
   test: {
     environment: "node",
+    // rendering hundreds of formulas takes seconds when the computer is busy
+    testTimeout: 30_000,
     // agent worktrees under .claude/ hold a second copy of the repo
     exclude: ["**/node_modules/**", "**/dist/**", ".claude/**"],
   },

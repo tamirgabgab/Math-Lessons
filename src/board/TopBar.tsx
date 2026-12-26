@@ -76,7 +76,7 @@ export function TopBar({
           sections={[{ items: graphItems }]}
         />
         <Menu
-          title="כלים"
+          name="tools" title="כלים"
           button={<><Icon name="tools" /> <span className="tool-label">כלים</span></>}
           wide
           search="חיפוש כלי"

@@ -38,6 +38,7 @@ import { SnippetDialog } from "../library/SnippetDialog";
 import type { LibraryItem } from "../library/types";
 import { loadSetting, saveSetting } from "../settings";
 import { currentSource } from "./oldTools";
+import { rememberTool, toggleFavourite, useToolMemory } from "./toolMemory";
 import { toolGroups, TOOLS } from "./tools";
 import { DeletedPages } from "./DeletedPages";
 import { PagesPanel } from "./PagesPanel";
@@ -598,6 +599,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   };
 
   const openTool = (id: ToolId) => {
+    rememberTool(id);
     if (id === "prob") setProbDialog({});
     else if (id === "graph") addGraph("graphing");
     else if (hasPanel(id)) {
@@ -706,8 +708,8 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
       : null,
     equation: () => openEquationEditor(),
     paragraph: () => openParagraphEditor(),
-    probability: () => setProbDialog({}),
-    investigate: () => openTool("study"),
+    tools: () => document.querySelector<HTMLElement>('button[data-menu="tools"]')?.click(),
+    tool: (id) => openTool(id),
     graph: addGraph,
     marker: activateHighlighter,
     edit: openEditorFor,
@@ -768,14 +770,16 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     { id: "ready", icon: "function", label: "פונקציות וגרפים מוכנים", description: "כמה פונקציות יחד, עם מחוונים", onSelect: () => openTool("graphs") },
     { id: "beside", icon: "columns", label: "גרף לצד הלוח", description: "חצי מסך לוח, חצי מסך Desmos", onSelect: graphBeside },
   ];
-  const toolSections: MenuSection[] = toolGroups(profileId).map((g) => ({
-    title: g.title,
-    main: g.main,
-    items: g.tools.map((id) => {
-      const t = TOOLS[id]!;
-      return { id, icon: t.icon, label: t.title, description: t.description, shortcut: t.shortcut, onSelect: () => openTool(id) };
-    }),
-  }));
+  const { recent, favourites } = useToolMemory();
+  const toolItem = (id: ToolId): MenuItem => {
+    const t = TOOLS[id]!;
+    return { id, icon: t.icon, label: t.title, description: t.description, shortcut: t.shortcut, onSelect: () => openTool(id), star: { on: favourites.includes(id), toggle: () => toggleFavourite(id) } };
+  };
+  const toolSections: MenuSection[] = [
+    { title: "מועדפים", chips: true, items: favourites.map(toolItem) },
+    { title: "אחרונים", chips: true, items: recent.map(toolItem) },
+    ...toolGroups(profileId).map((g) => ({ title: g.title, main: g.main, items: g.tools.map(toolItem) })),
+  ].filter((s) => s.items.length > 0);
   const toggleKnowledge = () => {
     if (shownTool) setTool(null);
     showPanel(shownTool ? true : !panelShown);

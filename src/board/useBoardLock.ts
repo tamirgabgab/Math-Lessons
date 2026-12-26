@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { OPEN_LESSON } from "../openLessons";
 
 /** How long the other tab gets to save and let go, before the lesson is taken from it. */
 const PATIENCE = 8000;
@@ -25,7 +26,7 @@ export function useBoardLock(boardId: string): BoardLock {
 
   useEffect(() => {
     if (!navigator.locks) return setState("mine"); // an old browser works as before
-    const name = `math-lessons:open:${boardId}`;
+    const name = OPEN_LESSON + boardId;
     const channel = new BroadcastChannel(name);
     let closed = false;
     let letGo: (() => void) | null = null;

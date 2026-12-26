@@ -410,6 +410,25 @@ test("the quick side of the probability tool and of the function tool", async ({
   await expect(panel.getByRole("button", { name: "טבלה ריקה" })).toBeVisible();
 });
 
+test("the menu of the tools remembers the last ones and the ones with a star", async ({ page }) => {
+  await newLesson(page);
+  await pick(page, "כלים", "טבלת סדרה");
+  await page.keyboard.press("Alt+k"); // also from a field of the tool
+  const menu = page.locator(".dropdown");
+  await expect(menu.locator(".chips-row", { hasText: "אחרונים" })).toContainText("טבלת סדרה");
+  await menu.locator(".menu-row", { hasText: "מעגל היחידה" }).hover();
+  await menu.getByRole("button", { name: "הוסף למועדפים: מעגל היחידה" }).click();
+  await expect(menu.locator(".chips-row", { hasText: "מועדפים" })).toContainText("מעגל היחידה");
+  await page.reload();
+  await boardReady(page);
+  await page.keyboard.press("Alt+k");
+  await menu.locator(".chips-row", { hasText: "מועדפים" }).getByRole("menuitem").click();
+  await expect(page.locator(".tool-panel")).toContainText("מעגל היחידה");
+  await page.locator(".tool-panel").getByRole("button", { name: "סגור את הכלי" }).click();
+  await page.keyboard.press("Alt+h");
+  await expect(page.locator(".tool-panel")).toContainText("הסתברות בצעדים");
+});
+
 test("an equation on the board opens in the tool for its subject", async ({ page }) => {
   await newLesson(page);
   const panel = page.locator(".tool-panel");

@@ -2,7 +2,9 @@ import { useEffect, useRef } from "react";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawImageElement } from "@excalidraw/excalidraw/element/types";
 import { dialogOpen, isEditable, isTypingTarget, latinKey } from "./boardItems";
+import type { ToolId } from "../profiles/profiles";
 import { singleSelected } from "./sceneUtils";
+import { TOOL_KEYS } from "./tools";
 
 interface Handlers {
   search: () => void;
@@ -12,8 +14,9 @@ interface Handlers {
   turnPage: ((delta: -1 | 1) => void) | null;
   equation: () => void;
   paragraph: () => void;
-  probability: () => void;
-  investigate: () => void;
+  /** Opens the menu of the tools, with its search. */
+  tools: () => void;
+  tool: (id: ToolId) => void;
   graph: (app: "graphing" | "3d") => void;
   marker: () => void;
   edit: (el: ExcalidrawImageElement) => void;
@@ -44,6 +47,11 @@ export function useShortcuts(api: ExcalidrawImperativeAPI | null, handlers: Hand
         on.present();
         return;
       }
+      if (e.altKey && !e.shiftKey && !e.ctrlKey && !e.metaKey && e.code === "KeyK") {
+        handled();
+        on.tools();
+        return;
+      }
       if (isTypingTarget(e.target)) return;
       const latin = e.altKey ? null : latinKey(e);
       if (latin) Object.defineProperty(e, "key", { value: latin }); // Excalidraw gets the same event after us
@@ -69,12 +77,9 @@ export function useShortcuts(api: ExcalidrawImperativeAPI | null, handlers: Hand
       } else if (e.altKey && (k === "t" || e.code === "KeyT")) {
         handled();
         on.paragraph();
-      } else if (e.altKey && (k === "p" || e.code === "KeyP")) {
+      } else if (e.altKey && !e.shiftKey && TOOL_KEYS.has(e.code)) {
         handled();
-        on.probability();
-      } else if (e.altKey && (k === "i" || e.code === "KeyI")) {
-        handled();
-        on.investigate();
+        on.tool(TOOL_KEYS.get(e.code)!);
       } else if (e.altKey && (e.key === "3" || e.code === "Digit3")) {
         handled();
         on.graph("3d");

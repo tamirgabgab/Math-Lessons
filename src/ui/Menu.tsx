@@ -9,6 +9,8 @@ export interface MenuItem {
   icon?: IconName;
   shortcut?: string;
   disabled?: boolean;
+  /** A star beside the item, for keeping it at the top. */
+  star?: { on: boolean; toggle: () => void };
   onSelect: () => void;
 }
 export interface MenuSection {
@@ -16,6 +18,8 @@ export interface MenuSection {
   items: MenuItem[];
   /** Takes the whole width of a wide menu, with descriptions. The other sections are then short lists. */
   main?: boolean;
+  /** A short row of names, of items that are also in another section. It isn't searched. */
+  chips?: boolean;
 }
 
 /**
@@ -29,6 +33,7 @@ export function filterSections(sections: MenuSection[], query: string): MenuSect
   const fits = (text: string) => words.every((w) => plain(text).includes(w));
   const named = (items: MenuSection["items"]) => items.filter((i) => fits(i.label));
   return sections
+    .filter((s) => !s.chips)
     .map((s) => ({ ...s, items: s.items.filter((i) => fits(`${i.label} ${i.description ?? ""} ${s.title ?? ""}`)) }))
     .filter((s) => s.items.length)
     .map((s) => ({ ...s, items: [...named(s.items), ...s.items.filter((i) => !fits(i.label))] }))
@@ -46,6 +51,7 @@ export function Menu({
   sections,
   wide = false,
   search,
+  name,
 }: {
   button: ReactNode;
   title: string;
@@ -55,6 +61,8 @@ export function Menu({
   wide?: boolean;
   /** Shows a search field with this label at the top. */
   search?: string;
+  /** For opening the menu from the keyboard. */
+  name?: string;
 }) {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -72,7 +80,7 @@ export function Menu({
   useEffect(() => {
     if (!open) return;
     setQuery("");
-    const items = () => [...(listRef.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? [])];
+    const items = () => [...(listRef.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled):not(.menu-star)") ?? [])];
     (listRef.current?.querySelector("input") ?? items()[0])?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -86,6 +94,11 @@ export function Menu({
         const i = all.indexOf(document.activeElement as HTMLButtonElement);
         if (i === -1) all[e.key === "ArrowDown" ? 0 : all.length - 1]?.focus();
         else all[(i + (e.key === "ArrowDown" ? 1 : -1) + all.length) % all.length].focus();
+      } else if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && document.activeElement?.closest(".menu-row")) {
+        e.preventDefault();
+        e.stopPropagation();
+        const row = document.activeElement.closest(".menu-row")!;
+        (row.querySelector<HTMLElement>(e.key === "ArrowLeft" ? ".menu-star" : "[role=menuitem]") ?? row.querySelector<HTMLElement>("button"))?.focus();
       } else if (e.key === "Enter" && document.activeElement instanceof HTMLInputElement) {
         e.preventDefault();
         e.stopPropagation();
@@ -113,6 +126,7 @@ export function Menu({
     <>
       <button
         ref={buttonRef}
+        data-menu={name}
         className={className}
         title={title}
         aria-label={title}
@@ -135,14 +149,15 @@ export function Menu({
               )}
               {shown.length === 0 && <div className="dropdown-group">לא נמצא "{query.trim()}". אפשר לנסות מילה אחרת.</div>}
               {shown.map((s, i) => (
-                <div key={s.title ?? i} className={`dropdown-section ${s.main ? "main" : ""}`}>
+                <div key={s.title ?? i} className={`dropdown-section ${s.main ? "main" : ""} ${s.chips ? "chips-row" : ""}`}>
                   {s.title && <div className="dropdown-group">{s.title}</div>}
-                  {s.items.map((item) => (
+                  {s.items.map((item) => {
+                    const button = (
                     <button
                       key={item.id}
                       role="menuitem"
                       disabled={item.disabled}
-                      title={hasMain && !s.main ? item.description : undefined}
+                      title={s.chips || (hasMain && !s.main) ? item.description : undefined}
                       onClick={() => {
                         close(false);
                         item.onSelect();
@@ -151,11 +166,21 @@ export function Menu({
                       {item.icon && <Icon name={item.icon} />}
                       <span className="dropdown-label">
                         {item.label}
-                        {item.description && (!hasMain || s.main) && <small>{item.description}</small>}
+                        {item.description && !s.chips && (!hasMain || s.main) && <small>{item.description}</small>}
                       </span>
-                      {item.shortcut && <kbd dir="ltr">{item.shortcut}</kbd>}
+                      {item.shortcut && !s.chips && <kbd dir="ltr">{item.shortcut}</kbd>}
                     </button>
-                  ))}
+                    );
+                    const { star } = item;
+                    if (!star || s.chips) return button;
+                    const label = `${star.on ? "הסר מהמועדפים" : "הוסף למועדפים"}: ${item.label}`;
+                    return (
+                      <div className="menu-row" key={item.id}>
+                        {button}
+                        <button className={`menu-star ${star.on ? "on" : ""}`} tabIndex={-1} aria-pressed={star.on} aria-label={label} title={label} onClick={star.toggle}><Icon name="star" size={16} /></button>
+                      </div>
+                    );
+                  })}
                 </div>
               ))}
             </div>

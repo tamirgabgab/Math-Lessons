@@ -13,6 +13,10 @@ export interface Settings {
   panelOpen: boolean;
   /** Shows the LaTeX code under the equation. */
   equationCode: boolean;
+  /** The last tools that were opened, the newest first. */
+  recentTools: string[];
+  /** The tools with a star. */
+  favouriteTools: string[];
 }
 
 const DEFAULTS: Settings = {
@@ -22,6 +26,8 @@ const DEFAULTS: Settings = {
   invertImages: true,
   panelOpen: true,
   equationCode: true,
+  recentTools: [],
+  favouriteTools: [],
 };
 
 const PREFIX = "math-lessons:";

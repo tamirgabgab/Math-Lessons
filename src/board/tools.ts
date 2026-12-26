@@ -3,17 +3,17 @@ import type { IconName } from "../ui/icons";
 
 /** The tools that add something to the board. Shown in the tools menu and in the knowledge panel. */
 export const TOOLS: Partial<Record<ToolId, { title: string; description: string; icon: IconName; shortcut?: string }>> = {
-  steps: { title: "משוואות, גבולות ונגזרות בצעדים", description: "פתרון של תרגיל אחד שלב אחרי שלב: משוואה, אי־שוויון, מערכת, גבול או נגזרת", icon: "list" },
+  steps: { title: "משוואות, גבולות ונגזרות בצעדים", description: "פתרון של תרגיל אחד שלב אחרי שלב: משוואה, אי־שוויון, מערכת, גבול או נגזרת", icon: "list", shortcut: "Alt+Q" },
   study: { title: "חקירת פונקציה", description: "תשובה מהירה עם טבלה וגרף, או הדרך המלאה כמו במחברת: תחום, אסימפטוטות, קיצון, פיתול וסקיצה", icon: "function", shortcut: "Alt+I" },
   parameter: { title: "חקירת פרמטר", description: "משוואה או אי־שוויון עם m: מתי יש פתרון, כמה, ומה סימן השורשים", icon: "list" },
   tangent: { title: "משיקים ושטחים", description: "משיק בנקודה, בשיפוע נתון ומנקודה חיצונית, ושטח בין גרפים, עם ציור", icon: "graph" },
-  chance: { title: "הסתברות בצעדים", description: "עץ ובייס, הוצאה מכד, טבלה שמשלימים והתפלגות בינומית: תשובה מהירה או כל הדרך", icon: "tree" },
+  chance: { title: "הסתברות בצעדים", description: "עץ ובייס, הוצאה מכד, טבלה שמשלימים והתפלגות בינומית: תשובה מהירה או כל הדרך", icon: "tree", shortcut: "Alt+H" },
   plane: { title: "מרובעים ומשולשים צמודים", description: "אלכסון, חוצה זווית, תיכון וגובה: משפט הסינוסים והקוסינוסים בצעדים", icon: "shapes" },
   related: { title: "פונקציות קשורות", description: "הנגזרת, ‎1/f, ערך מוחלט ועוד, עם כללי המעבר", icon: "graph" },
   optimum: { title: "בעיות קיצון", description: "מלבן, קופסה, גליל ומרחק: ציור שגוררים, גרף ופתרון בנגזרת", icon: "function" },
   words: { title: "בעיות תנועה והספק", description: "טבלה, שרטוט המסלול, המשוואה והפתרון", icon: "table" },
   induction: { title: "אינדוקציה", description: "סכום, אי־שוויון, התחלקות וכלל נסיגה, שלב אחרי שלב", icon: "list" },
-  analytic: { title: "גאומטריה אנליטית", description: "ישר, מעגל, פרבולה ואליפסה: חיתוך, משיק ומקום גאומטרי בצעדים", icon: "graph" },
+  analytic: { title: "גאומטריה אנליטית", description: "ישר, מעגל, פרבולה ואליפסה: חיתוך, משיק ומקום גאומטרי בצעדים", icon: "graph", shortcut: "Alt+A" },
   trig: { title: "משוואות וזהויות טריגונומטריות", description: "פתרון כללי ובתחום, והוכחת זהות, שלב אחרי שלב", icon: "circle" },
   progression: { title: "סדרות בצעדים", description: "חשבונית והנדסית לפי נתונים, סכום אינסופי וכלל נסיגה", icon: "list" },
   complex: { title: "מרוכבים בצעדים", description: "חישוב והצגה קוטבית, משוואות ושורשים, ומקום גאומטרי עם ציור", icon: "graph" },
@@ -33,7 +33,7 @@ export const TOOLS: Partial<Record<ToolId, { title: string; description: string;
   interval: { title: "אמידה ורווח סמך", description: "תוחלת, הפרש, פרופורציה, שונות, גודל מדגם ונראות מרבית", icon: "bars" },
   hypothesis: { title: "בדיקת השערות", description: "Z, ‏t וחי-בריבוע: אזור דחייה, p-value ומסקנה", icon: "bars" },
   data: { title: "ניתוח נתונים", description: "מדדים והיסטוגרמה, רגרסיה וניתוח שונות", icon: "table" },
-  sims: { title: "הדמיות", description: "הדמיות לחדו״א, הסתברות, סטטיסטיקה, וקטורים ולינארית", icon: "play" },
+  sims: { title: "הדמיות", description: "הדמיות לחדו״א, הסתברות, סטטיסטיקה, וקטורים ולינארית", icon: "play", shortcut: "Alt+L" },
   dynamic: { title: "גאומטריה דינמית", description: "סרטוט שגוררים את נקודותיו, מוכן או בבנייה חופשית", icon: "shapes" },
   graphs: { title: "פונקציות וגרפים מוכנים", description: "כמה פונקציות יחד ב-Desmos, עם מחוונים", icon: "graph" },
   geometry: { title: "סרטוטי גאומטריה", description: "משולשים, מרובעים ומעגלים מוכנים", icon: "shapes" },
@@ -58,6 +58,14 @@ export const TOOLS: Partial<Record<ToolId, { title: string; description: string;
   gauss: { title: "מישור גאוס", description: "ציור של מספרים מרוכבים, שורשים ומעגל", icon: "graph" },
   graph: { title: "גרף", description: "מערכת צירים אינטראקטיבית", icon: "graph", shortcut: "Alt+G" },
 };
+
+/** The tools that a key opens, by the code of the key: the shortcut is written once, in TOOLS. */
+export const TOOL_KEYS = new Map<string, ToolId>(
+  (Object.keys(TOOLS) as ToolId[]).flatMap((id) => {
+    const letter = /^Alt\+([A-Z])$/.exec(TOOLS[id]!.shortcut ?? "")?.[1];
+    return letter && id !== "graph" ? [[`Key${letter}`, id] as const] : [];
+  }),
+);
 
 /** All the tools by subject. The graph has its own button. */
 export const TOOL_GROUPS: { title: string; tools: ToolId[] }[] = [
