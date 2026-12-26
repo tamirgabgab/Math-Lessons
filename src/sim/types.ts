@@ -18,7 +18,7 @@ export type SimId =
   | "charges" | "circuit" | "rc" | "cyclotron" | "resonance"
   | "series-area" | "stairs" | "complex-product" | "complex-power" | "slope-graph" | "parameters"
   | "body" | "section" | "lines" | "uvw" | "locus" | "transform" | "fourier" | "roots" | "area-rules"
-  | "tracer" | "rates" | "triple" | "ellipse" | "power-steps" | "numberline" | "compare";
+  | "tracer" | "rates" | "triple" | "compose" | "objective" | "paths" | "ellipse" | "power-steps" | "numberline" | "compare";
 
 export type SimState = Record<string, string | number | boolean>;
 

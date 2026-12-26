@@ -25,7 +25,7 @@ export interface Piecewise {
 }
 
 type Bound = { x: Root; within: boolean } | null;
-interface Part { lo: Bound; hi: Bound; not: Root | null }
+export interface Part { lo: Bound; hi: Bound; not: Root | null }
 
 const lettersIn = (e: Expr): string[] => [...new Set(e.t === "var" ? [e.name] : e.t === "neg" ? lettersIn(e.a) : e.t === "bin" ? [...lettersIn(e.a), ...lettersIn(e.b)] : e.t === "call" ? e.args.flatMap(lettersIn) : [])];
 
@@ -50,7 +50,7 @@ const plain = (s: string) => s.replace(/\\(?:left|right)\b/g, "").replace(/\\leq
 /** A condition of an equation on the board, the way it is typed: 0≤x<π/2. */
 export const typed = (raw: string) => plain(raw).replace(/\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}/g, (_, a: string, b: string) => `${/[+-]/.test(a) ? `(${a})` : a}/${/[+\-\\]/.test(b) ? `(${b})` : b}`).replace(/\\pi\s*/g, "π").replace(/\\infty/g, "∞").replace(/\\sqrt\{([^{}]*)\}/g, "sqrt($1)").replace(/\\ln/g, "ln").replace(/\s+/g, " ").replace(/ ?([<>≤≥≠=]) ?/g, "$1").trim();
 
-function readCondition(raw: string, v: string): Part | "rest" {
+export function readCondition(raw: string, v: string): Part | "rest" {
   const s = plain(raw).replace(/^(?:אם|כאשר|עבור|if|for)\s*/, "");
   if (/אחרת|otherwise|else/.test(s)) return "rest";
   const parts = s.split(/([<>≤≥≠=])/).map((x) => x.trim());
@@ -81,7 +81,7 @@ function readCondition(raw: string, v: string): Part | "rest" {
   }
   throw wrong();
 }
-const inside = (p: Part, x: number) => {
+export const inside = (p: Part, x: number) => {
   const same = (r: Root) => Math.abs(r.value - x) < 1e-9 * (1 + Math.abs(x));
   if (p.not) return !same(p.not);
   return (!p.lo || x > p.lo.x.value || same(p.lo.x)) && (!p.lo || p.lo.within || !same(p.lo.x)) && (!p.hi || x < p.hi.x.value || same(p.hi.x)) && (!p.hi || p.hi.within || !same(p.hi.x));

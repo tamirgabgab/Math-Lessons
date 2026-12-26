@@ -698,3 +698,46 @@ test("a function by cases: from the board, the letters, and the whole investigat
   await panel.getByRole("button", { name: "הוסף את הסקיצה" }).click();
   await expect.poll(async () => (await kinds(page)).length).toBeGreaterThan(before + 5);
 });
+
+test("the tools of this round: properties, a region, two variables, and the new questions in steps", async ({ page }) => {
+  await newLesson(page);
+  const panel = page.locator(".tool-panel");
+  const example = (name: string) => panel.getByRole("button", { name, exact: true }).click();
+  const solved = async (text: string) => {
+    const show = panel.getByRole("button", { name: "הצג כאן" }).first();
+    if (await show.isVisible()) await show.click();
+    await expect(panel.locator(".lin-steps").first()).toContainText(text);
+    await expect(panel).not.toContainText("לא אומת");
+    await expect(panel.locator("[role=alert]")).toHaveCount(0);
+  };
+  const sims = async () => (await kinds(page)).filter((k) => k === "sim").length;
+
+  await pick(page, "כלים", "תכונות של פונקציה");
+  await example("הפוכה של שבר");
+  await solved("חד־חד־ערכית");
+  await example("הרכבה");
+  await panel.getByRole("button", { name: "הוסף הדמיה: עוקבים אחרי x" }).click();
+  await expect.poll(sims).toBe(1);
+
+  await pick(page, "כלים", "תחום במישור");
+  await example("מקסימום בפינה");
+  await solved("הישר");
+  await panel.getByRole("button", { name: "הוסף הדמיה: הישר זז מעל התחום" }).click();
+  await expect.poll(sims).toBe(2);
+
+  await addEquation(page, "\\lim_{(x,y)\\to(0,0)}\\frac{x^2y}{x^4+y^2}");
+  await action(page, "פתור בצעדים").click();
+  await expect(panel).toContainText("גבול ורציפות בשני משתנים");
+  await solved("אין גבול");
+  await example("דיפרנציאבילית");
+  await expect(panel.getByRole("combobox", { name: "השאלה" })).toHaveValue("differentiable");
+  await solved("הנגזרות החלקיות");
+  await panel.getByRole("button", { name: "הדמיה: מסלולים אל הנקודה" }).click();
+  await expect.poll(sims).toBe(3);
+
+  await pick(page, "כלים", "משוואות, גבולות ונגזרות");
+  for (const name of ["משוואה עם עצרת", "גבול עם אותיות", "חילוק פולינומים", "ערך מדויק", "סכום של arctan"]) {
+    await example(name);
+    await solved("");
+  }
+});

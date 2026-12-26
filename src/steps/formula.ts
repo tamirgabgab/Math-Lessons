@@ -27,7 +27,7 @@ export function candidates(L: Expr, R: Expr): string[] {
 const wrap = (e: Expr) => (isSum(e) || e.t === "neg" || (e.t === "num" && e.v < 0) ? `\\left(${tex(e)}\\right)` : tex(e));
 const wrapped = (e: Expr) => (e.t === "var" || (e.t === "num" && e.v >= 0) ? tex(e) : `\\left(${tex(e)}\\right)`);
 
-export function solveFormula(L0: Expr, R0: Expr, v: string, both = false): Solved & { squared: boolean } {
+export function solveFormula(L0: Expr, R0: Expr, v: string, both = false): Solved & { squared: boolean; found: Expr[] } {
   const letters = [...new Set([...namesOf(L0), ...namesOf(R0)])].filter((x) => x !== v).sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" }));
   if (!holds(L0, v) && !holds(R0, v)) throw new NoWay(`האות ${v} לא מופיעה בנוסחה`);
   if (letters.length > LETTERS) throw new NoWay(`יש בנוסחה יותר מ-${LETTERS} אותיות נוספות`);
@@ -174,9 +174,14 @@ export function solveFormula(L0: Expr, R0: Expr, v: string, both = false): Solve
         squared = true;
         return both ? [...undo(x, r), ...undo(x, neg(r))] : undo(x, r);
       }
+      if (/^a(sin|cos|tan)$/.test(l.fn)) {
+        const right = call(l.fn.slice(1), r);
+        notes.say(`מפעילים $\\${l.fn.slice(1)}$ על שני האגפים`, line(x, right));
+        return undo(x, right);
+      }
       if (/^(sin|cos|tan)$/.test(l.fn)) {
         const right = call(`a${l.fn}`, r);
-        notes.aside("מפעילים את הפונקציה ההפוכה (לזווית חדה)", line(x, right));
+        notes.aside(both ? "מפעילים את הפונקציה הטריגונומטרית ההפוכה" : "מפעילים את הפונקציה ההפוכה (לזווית חדה)", line(x, right));
         return undo(x, right);
       }
     }
@@ -265,5 +270,5 @@ export function solveFormula(L0: Expr, R0: Expr, v: string, both = false): Solve
     return checks.length > 0 && checks.every(Boolean);
   });
   const divided = found.some((e) => parts(e, (t) => t.t === "bin" && t.op === "/" && namesOf(t.b).length > 0).length);
-  return { steps: notes.steps, answer: latex, verified: fits.every(Boolean), squared, note: divided ? "הבידוד נכון כשהמכנה לא מתאפס." : undefined };
+  return { steps: notes.steps, answer: latex, verified: fits.every(Boolean), squared, found, note: divided ? "הבידוד נכון כשהמכנה לא מתאפס." : undefined };
 }
