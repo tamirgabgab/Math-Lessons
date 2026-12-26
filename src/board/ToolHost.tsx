@@ -52,6 +52,12 @@ import { GraphsPanel } from "../graph/GraphsPanel";
 import { GraphLinksContext, linksFrom } from "../graph/GraphButton";
 import { MapPanel } from "../linalg/ui/MapPanel";
 import { EigenPanel } from "../linalg/ui/EigenPanel";
+import { CurvesPanel } from "../curves/ui/CurvesPanel";
+import { ImplicitPanel } from "../implicit/ui/ImplicitPanel";
+import { TriplePanel } from "../triple/ui/TriplePanel";
+import { EigenQuestionsPanel } from "../linalg/ui/EigenQuestionsPanel";
+import { FormPanel } from "../linalg/ui/FormPanel";
+import { SvdPanel } from "../linalg/ui/SvdPanel";
 import { GramSchmidtPanel } from "../linalg/ui/GramSchmidtPanel";
 import { MatrixPanel } from "../linalg/ui/MatrixPanel";
 import { RowReducePanel } from "../linalg/ui/RowReducePanel";
@@ -112,7 +118,13 @@ const PANELS: Partial<Record<ToolId, ComponentType<ToolProps>>> = {
   space: SpacePanel,
   linmap: MapPanel,
   eigen: EigenPanel,
+  eigenq: EigenQuestionsPanel,
+  quadform: FormPanel,
+  svd: SvdPanel,
   gramschmidt: GramSchmidtPanel,
+  curves: CurvesPanel,
+  implicit: ImplicitPanel,
+  triple: TriplePanel,
   surface: SurfacePanel,
   ode: OdePanel,
   fourier: FourierPanel,

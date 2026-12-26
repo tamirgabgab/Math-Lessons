@@ -8,7 +8,7 @@ import { columnOf, name, power, shifted, spectrum, valueSteps, verdict, works, t
 type F_ = Field<El>;
 type V = El[];
 
-interface Part {
+export interface Part {
   x: El;
   times: number;
   /** rank N⁰, N¹, N², … until it stops going down, where N = A − λI. */

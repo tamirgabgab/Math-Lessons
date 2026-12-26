@@ -13,6 +13,7 @@ import { inverse } from "./inverse";
 import { ivt } from "./ivt";
 import { limitSim } from "./limit";
 import { detSim, eigenSim, linearMap, projection } from "./linear";
+import { ellipseSim, repeatSim } from "./linearMore";
 import { locusSim } from "./locus";
 import { markovSim } from "./markov";
 import { meanValue } from "./meanValue";
@@ -45,6 +46,9 @@ import { taylorSim } from "./taylorSim";
 import { areaRulesSim } from "./areaRules";
 import { rootsSim } from "./roots";
 import { fourierSim } from "./fourier";
+import { tracerSim } from "./tracer";
+import { ratesSim } from "./rates";
+import { tripleSim } from "./triple";
 import { transformSim } from "./transform";
 import { trials } from "./trials";
 import { H, readState, W, type Sim, type SimId, type SimState } from "./types";
@@ -64,7 +68,7 @@ export const SIMS = {
   bounds, poisson: poissonLimit, sum: sumSim,
   markov: markovSim, walk: walkSim,
   coverage, power: powerSim,
-  projection, det: detSim, "linear-map": linearMap, eigen: eigenSim,
+  projection, det: detSim, "linear-map": linearMap, eigen: eigenSim, ellipse: ellipseSim, "power-steps": repeatSim,
   level: levelSim, lagrange: lagrangeSim, sweep, work: workSim, flow: flowSim,
   slope, spring, phase,
   motion, projectile: projectileSim, pendulum, collision: collisionSim,
@@ -72,24 +76,25 @@ export const SIMS = {
   stairs, "series-area": seriesArea, "complex-product": complexProduct, "complex-power": complexPower, "slope-graph": slopeGraph, parameters: parametersSim,
   body: bodySim, section: sectionSim, lines: linesSim, uvw: uvwSim, locus: locusSim, transform: transformSim, fourier: fourierSim,
   roots: rootsSim, "area-rules": areaRulesSim,
+  tracer: tracerSim, rates: ratesSim, triple: tripleSim,
 } as unknown as Record<SimId, Sim<SimState>>;
 export const SIM_LIST = Object.values(SIMS);
 
 /** How the panel is divided. Dynamic geometry has a tool of its own. */
 export const SIM_GROUPS: { title: string; sims: SimId[] }[] = [
-  { title: "פונקציות וגרפים", sims: ["transform"] },
-  { title: "גבולות, רציפות ונגזרות", sims: ["limit", "ivt", "uniform", "inverse", "secant", "slope-graph", "mean-value", "taylor", "roots", "optimum", "parameters"] },
+  { title: "פונקציות וגרפים", sims: ["transform", "tracer"] },
+  { title: "גבולות, רציפות ונגזרות", sims: ["limit", "ivt", "uniform", "inverse", "secant", "slope-graph", "mean-value", "taylor", "roots", "optimum", "rates", "parameters"] },
   { title: "אינטגרלים", sims: ["riemann", "area-rules", "ftc", "solid"] },
   { title: "סדרות וטורים", sims: ["stairs", "series-area", "sequence", "cobweb", "integral-test", "fourier"] },
   { title: "מספרים מרוכבים", sims: ["complex-product", "complex-power"] },
-  { title: "שני משתנים", sims: ["level", "lagrange", "sweep"] },
+  { title: "שני משתנים", sims: ["level", "lagrange", "sweep", "triple"] },
   { title: "שדות וקטוריים", sims: ["work", "flow"] },
   { title: "משוואות דיפרנציאליות", sims: ["slope", "spring", "phase"] },
   { title: "מכניקה", sims: ["motion", "projectile", "pendulum", "collision"] },
   { title: "חשמל ומגנטיות", sims: ["charges", "circuit", "rc", "cyclotron", "resonance"] },
   { title: "הסתברות", sims: ["trials", "bayes", "poisson", "normal", "sum", "bounds", "clt", "markov", "walk"] },
   { title: "סטטיסטיקה", sims: ["coverage", "power"] },
-  { title: "וקטורים ולינארית", sims: ["projection", "det", "linear-map", "eigen"] },
+  { title: "וקטורים ולינארית", sims: ["projection", "det", "linear-map", "eigen", "power-steps", "ellipse"] },
   { title: "גאומטריה במרחב", sims: ["body", "section", "lines", "uvw"] },
   { title: "גאומטריה וטריגונומטריה", sims: ["inscribed", "unit-wave", "locus"] },
 ];
@@ -234,6 +239,17 @@ export const CARD_SIMS: Record<string, { sim: SimId; state?: SimState }> = {
   "vec.basics/perpendicular": { sim: "projection", state: { ux: -1, uy: 3, vx: 3, vy: 1 } },
   "vec.basics/angle": { sim: "projection" },
   "linalg.inner/projection": { sim: "projection" },
+  "linalg.eigen/eigenspace": { sim: "eigen", state: { deg: 45 } },
+  "linalg.eigen/powers": { sim: "power-steps", state: { a: 1, b: 1, c: 1, d: 0, x: 1, y: 0, unit: false } },
+  "linalg.bilinear/quadratic": { sim: "level", state: { f: "5x^2+4xy+2y^2", size: 3, x: 1, y: 0.5 } },
+  "linalg.bilinear/quadratic2": { sim: "level", state: { f: "x^2+4xy+y^2", size: 3, x: 1, y: 0.5 } },
+  "inf.derivative/parametric": { sim: "tracer" },
+  "inf.derivative/implicit": { sim: "rates" },
+  "mi.triple/triple": { sim: "triple", state: { kind: "tetra", sys: "cart" } },
+  "mi.triple/triple-bounds": { sim: "triple", state: { kind: "tetra", sys: "cart" } },
+  "mi.triple/cylindrical": { sim: "triple", state: { kind: "cone", sys: "cyl" } },
+  "mi.triple/spherical": { sim: "triple", state: { kind: "icecream", sys: "sph" } },
+  "mi.polar/polar-area": { sim: "tracer", state: { kind: "polar", latex: "1+\\cos\\theta", from: "0", to: "2π", t: 2, tangent: false, area: true, wheel: "none" } },
   "linalg.det/2x2": { sim: "det" },
   "linalg.maps/def": { sim: "linear-map" },
   "linalg.maps/repmatrix": { sim: "linear-map" },

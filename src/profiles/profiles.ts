@@ -12,8 +12,9 @@ export type ToolId =
   | "sims" | "dynamic" | "graphs"
   | "induction" | "words" | "optimum" | "analytic"
   | "trig" | "progression" | "spatial"
-  | "rowreduce" | "matrix" | "space" | "linmap" | "eigen" | "gramschmidt"
-  | "surface" | "double" | "fields"
+  | "rowreduce" | "matrix" | "space" | "linmap" | "eigen" | "eigenq" | "gramschmidt" | "quadform" | "svd"
+  | "surface" | "double" | "triple" | "fields"
+  | "curves" | "implicit"
   | "ode" | "laplace" | "systems" | "fourier" | "numeric"
   | "study" | "parameter" | "tangent" | "chance" | "plane"
   | "proofs" | "fprime" | "revolve"
@@ -103,9 +104,9 @@ export const PROFILES: Record<ProfileId, Profile> = {
       { id: "matrices", title: "מטריצות", topics: ["linalg.matrices", "linalg.det"], tools: ["matrix", "rowreduce", "sims"] },
       { id: "spaces", title: "מרחבים ובסיס", topics: ["linalg.spaces", "linalg.basis", "linalg.proofs"], tools: ["space", "rowreduce"] },
       { id: "maps", title: "העתקות", topics: ["linalg.maps"], tools: ["linmap", "space", "sims"] },
-      { id: "eigen", title: "ערכים עצמיים", topics: ["linalg.eigen"], tools: ["eigen", "markov", "sims"] },
-      { id: "inner", title: "מכפלה פנימית", topics: ["linalg.inner"], tools: ["gramschmidt", "eigen", "sims"] },
-      { id: "jordan", title: "ז׳ורדן ותבניות", topics: ["linalg.jordan", "linalg.bilinear"], tools: ["eigen"] },
+      { id: "eigen", title: "ערכים עצמיים", topics: ["linalg.eigen"], tools: ["eigen", "eigenq", "markov", "sims"] },
+      { id: "inner", title: "מכפלה פנימית", topics: ["linalg.inner"], tools: ["gramschmidt", "svd", "eigen", "sims"] },
+      { id: "jordan", title: "ז׳ורדן ותבניות", topics: ["linalg.jordan", "linalg.bilinear"], tools: ["quadform", "eigen", "eigenq", "svd", "sims"] },
       { id: "geometry3", title: "וקטורים במרחב", topics: ["vec.basics", "vec.lines", "vec.planes"], tools: ["spatial", "sims", "solids"] },
       { id: "complex", title: "מרוכבים ושדות", topics: ["linalg.complex", "linalg.fields", "cx.algebra", "cx.polar"], tools: ["complex", "gauss"] },
     ],
@@ -124,9 +125,9 @@ export const PROFILES: Record<ProfileId, Profile> = {
       { id: "sequences", title: "סדרות", filters: ["calc", "infi"], topics: ["inf.sequences", "inf.cauchy"], tools: ["sims", "series", "epsilon"] },
       { id: "series", title: "טורים", filters: ["calc", "infi"], topics: ["inf.series", "inf.tests"], tools: ["sims", "series"] },
       { id: "limits", title: "גבולות ורציפות", filters: ["calc", "infi"], topics: ["inf.limits", "inf.continuity", "inf.uniform"], tools: ["steps", "sims", "epsilon", "study"] },
-      { id: "derivative", title: "נגזרות וערך ממוצע", filters: ["calc", "infi"], topics: ["inf.derivative", "inf.mvt", "inf.lhopital", "calc.derivative", "explog.derivative"], tools: ["steps", "sims", "study", "numeric", "related"] },
+      { id: "derivative", title: "נגזרות וערך ממוצע", filters: ["calc", "infi"], topics: ["inf.derivative", "inf.mvt", "inf.lhopital", "calc.derivative", "explog.derivative"], tools: ["steps", "implicit", "curves", "sims", "study", "numeric", "related"] },
       { id: "investigation", title: "טיילור וחקירה", filters: ["calc", "infi"], topics: ["inf.taylor", "calc.investigation", "calc.related", "calc.optimization"], tools: ["study", "sims", "taylor", "related", "optimum"] },
-      { id: "integral", title: "אינטגרלים", filters: ["calc", "infi"], topics: ["inf.integration", "inf.riemann", "inf.applications", "inf.improper", "calc.integral", "explog.integral", "calc.volume"], tools: ["sims", "integral", "riemann", "numeric"] },
+      { id: "integral", title: "אינטגרלים", filters: ["calc", "infi"], topics: ["inf.integration", "inf.riemann", "inf.applications", "inf.improper", "calc.integral", "explog.integral", "calc.volume"], tools: ["sims", "integral", "riemann", "curves", "numeric"] },
       { id: "proofs", title: "תבניות הוכחה", filters: ["infi"], topics: ["inf.proofs", "seq.induction"], tools: ["induction", "proof"] },
       { id: "base", title: "בסיס", filters: ["calc"], topics: ["trig.identities", "exp.powers", "exp.logs", "alg.inequalities"], tools: ["steps", "trig", "sims", "unit-circle"] },
     ],
@@ -137,13 +138,13 @@ export const PROFILES: Record<ProfileId, Profile> = {
     short: "חדו״א 2",
     filters: [],
     tabs: [
-      { id: "functions", title: "שני משתנים", topics: ["mv.functions", "mv.partial"], tools: ["surface", "sims", "graph"] },
+      { id: "functions", title: "שני משתנים", topics: ["mv.functions", "mv.partial"], tools: ["surface", "implicit", "sims", "graph"] },
       { id: "gradient", title: "גרדיאנט", topics: ["mv.gradient"], tools: ["surface", "sims"] },
       { id: "extrema", title: "קיצון ולגרנז'", topics: ["mv.extrema", "mv.lagrange"], tools: ["surface", "sims"] },
-      { id: "double", title: "אינטגרל כפול", topics: ["mi.double", "mi.polar"], tools: ["double", "sims", "integral"] },
-      { id: "triple", title: "משולש והחלפת משתנים", topics: ["mi.triple", "mi.jacobian"], tools: ["double", "solids", "matrix"] },
-      { id: "line-integrals", title: "אינטגרל קווי וגרין", topics: ["vf.line", "vf.conservative", "vf.green"], tools: ["fields", "sims", "double"] },
-      { id: "surface-integrals", title: "משטחים, גאוס וסטוקס", topics: ["vf.surface", "vf.gauss", "vf.stokes"], tools: ["fields", "sims", "double", "solids"] },
+      { id: "double", title: "אינטגרל כפול", topics: ["mi.double", "mi.polar"], tools: ["double", "curves", "sims", "integral"] },
+      { id: "triple", title: "משולש והחלפת משתנים", topics: ["mi.triple", "mi.jacobian"], tools: ["triple", "double", "sims", "solids", "matrix"] },
+      { id: "line-integrals", title: "אינטגרל קווי וגרין", topics: ["vf.line", "vf.conservative", "vf.green"], tools: ["fields", "curves", "sims", "double"] },
+      { id: "surface-integrals", title: "משטחים, גאוס וסטוקס", topics: ["vf.surface", "vf.gauss", "vf.stokes"], tools: ["fields", "triple", "sims", "double", "solids"] },
       { id: "functions-series", title: "טורי פונקציות", topics: ["fs.uniform", "fs.power", "fs.fourier"], tools: ["series", "fourier", "taylor", "sims"] },
       { id: "base", title: "בסיס", topics: ["inf.integration", "inf.improper", "inf.tests", "inf.taylor", "vec.basics", "vec.lines", "vec.planes"], tools: ["steps", "integral", "spatial"] },
     ],

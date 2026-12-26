@@ -40,8 +40,8 @@ export function overRoot(x: Rat, N: Rat): string {
 }
 /** The same in any of our real fields. A number such as 5 + √5 stays inside the root. */
 const isRational = (F: F_, x: El): Rat | null => (F === (Q as F_) ? x : "a" in x && !x.b.n ? x.a : null);
-const normTex = (F: F_, N: El) => { const r = isRational(F, N); return r ? rootTex(r) : `\\sqrt{${F.tex(N)}}`; };
-function dividedTex(F: F_, x: El, N: El): string {
+export const normTex = (F: F_, N: El) => { const r = isRational(F, N); return r ? rootTex(r) : `\\sqrt{${F.tex(N)}}`; };
+export function dividedTex(F: F_, x: El, N: El): string {
   const [a, r] = [isRational(F, x), isRational(F, N)];
   if (a && r) return overRoot(a, r);
   if (F.isZero(x)) return "0";
@@ -129,7 +129,7 @@ export function gramSchmidt(F: F_, vs: readonly V[], inner: Inner, write: Write,
 /** −2(1,0) or +½(1,0), as a term that isn't the first. */
 const signed = (F: F_, k: El, t: string) => { const s = t === "1" ? F.tex(k) : times1(F.tex(k), t); return s.startsWith("-") ? s : `+${s}`; };
 
-const orthogonal = (F: F_, ws: readonly V[], inner: Inner) => ws.every((a, i) => !F.isZero(inner.of(a, a)) && ws.slice(0, i).every((b) => F.isZero(inner.of(a, b))));
+export const orthogonal = (F: F_, ws: readonly V[], inner: Inner) => ws.every((a, i) => !F.isZero(inner.of(a, a)) && ws.slice(0, i).every((b) => F.isZero(inner.of(a, b))));
 
 export function gramSchmidtAnswers(vs: readonly V[], inner: Inner, write: Write, integralOf: string | null): Worked {
   const F: F_ = Q;

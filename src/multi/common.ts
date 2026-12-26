@@ -157,7 +157,16 @@ const rational = (v: number) => {
 /** A number without letters as Σ c·(π, √2, ln 3, e²…), with a fraction c in every term. null when a decimal is left. */
 export function exactly(e: Expr): Expr | null {
   const sum = new Map<string, { c: number; rest: Expr[] }>();
-  const add = (c: number, given: Expr[]) => {
+  const add = (first: number, found: Expr[]) => {
+    // √2·√2 = 2
+    let c = first;
+    const given: Expr[] = [];
+    for (const x of found) {
+      const i = x.t === "call" && x.fn === "sqrt" ? given.findIndex((y) => JSON.stringify(y) === JSON.stringify(x)) : -1;
+      if (i < 0) given.push(x);
+      else { c *= evaluate(x, {}) ** 2; given.splice(i, 1); }
+    }
+    c = Math.abs(c - Math.round(c)) < 1e-12 * Math.abs(c) ? Math.round(c) : c;
     // e⁴·e⁻² is one power
     const powers = given.map(exponentOf);
     const joined = powers.reduce<number>((s, p) => s + (p ?? 0), 0);
