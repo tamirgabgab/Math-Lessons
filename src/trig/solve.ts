@@ -1,7 +1,7 @@
 import { factorsOf, product } from "../analysis/factors";
 import { constant, fromPoly, hasVariable, scaled, total, trim, type Poly } from "../analysis/poly";
 import { bin, num, variable, type Expr } from "../investigate/expr";
-import { list, Notes, NoWay, replacePart, tex, type Solved } from "../steps/common";
+import { isolate, list, Notes, NoWay, parts, replacePart, tex, type Solved } from "../steps/common";
 import { ALL as EVERY, solveIt } from "../steps/equation";
 import { written } from "../steps/radical";
 import { asNumber, content, degreeIn, divideRing, evenIn, fromRing, nothing, plus, ring, stretch, termsOfRing, toRing, type Ring } from "../steps/ring";
@@ -129,10 +129,38 @@ export class Solver {
       }
     }
     const D = bin("-", L, R);
+    const bars = parts(D, (x) => x.t === "call" && x.fn === "abs" && hasWave(x));
+    if (bars.length) return this.absolute(D, bars);
     const waves = [...wavesOf(D).values()];
     if (waves.length === 1) return this.single(waves[0], L, R);
     const far = this.spread(waves);
     return this.way(() => this.pair(D)) ?? this.way(() => this.squares(D)) ?? (far ? this.way(() => this.sums(D)) ?? this.way(() => this.lower(D)) : null) ?? this.way(() => this.oneAngle(L, R)) ?? (far ? null : this.way(() => this.lower(D))) ?? this.never();
+  }
+  /** |sin x| = 1/2 is sin x = 1/2 or sin x = −1/2. */
+  private absolute(D: Expr, bars: Expr[]): Found {
+    const { angles: A, notes } = this;
+    const inside = (e: Expr) => (e as Wave).args[0];
+    const both = (a: Expr, b: Expr): Found => {
+      notes.say("ערך מוחלט: מפרידים לשני מקרים", `${trigTex(a)}=${trigTex(b)}\\ \\lor\\ ${trigTex(a)}=${trigTex(turned(b))}`);
+      return this.union([b, turned(b)].map((x, i) => {
+        notes.say(i ? "המקרה השני" : "המקרה הראשון", `${trigTex(a)}=${trigTex(x)}`);
+        return this.solve(a, x);
+      }));
+    };
+    const [one, two] = bars.map((b) => isolate(D, b));
+    if (bars.length === 2 && one && two && near(one.c, -two.c) && one.rest.length === 1) return both(inside(bars[0]), inside(bars[1]));
+    if (bars.length > 1 || !one || one.rest.some(hasWave)) return this.never();
+    const c = -one.rest.reduce((s, x) => s + A.at(x, {}), 0) / one.c;
+    notes.say("מבודדים את הערך המוחלט", `${trigTex(bars[0])}${written(c).exact ? "=" : r`\approx `}${this.W(c)}`);
+    if (c < -1e-12) {
+      notes.tell("ערך מוחלט לא יכול להיות שלילי, ולכן **אין פתרון**.");
+      return [];
+    }
+    if (near(c)) {
+      notes.say("ערך מוחלט שווה לאפס כשמה שבתוכו שווה לאפס", `${trigTex(inside(bars[0]))}=0`);
+      return this.solve(inside(bars[0]), num(0));
+    }
+    return both(inside(bars[0]), written(c).expr);
   }
   /** Tries a way. One that gives up, also deep inside, is taken back. */
   private way(run: () => Found | null): Found | null {
@@ -482,6 +510,8 @@ const positive = (p: Ring): Ring => {
 };
 const PYTHAGORAS = r`משתמשים בזהות $\sin^2\alpha+\cos^2\alpha=1$`;
 
+const turned = (e: Expr): Expr => (e.t === "neg" ? e.a : e.t === "num" ? num(-e.v) : { t: "neg", a: e });
+
 /** The parts that can't be zero, from the denominators and from tan and cot. */
 export function conditions(e: Expr, A: Angles, out: Expr[] = []): Expr[] {
   const push = (x: Expr) => { if (hasWave(x) && !out.some((y) => JSON.stringify(y) === JSON.stringify(x))) out.push(x); };
@@ -494,7 +524,7 @@ export function conditions(e: Expr, A: Angles, out: Expr[] = []): Expr[] {
     conditions(e.a, A, out);
     conditions(e.b, A, out);
     if (e.op === "/" && hasVariable(e.b)) factorsOf(e.b).items.forEach((i) => push(i.base));
-  }
+  } else if (e.t === "call") e.args.forEach((x) => conditions(x, A, out));
   return out;
 }
 
@@ -522,6 +552,7 @@ export function mergeFamilies(all: readonly Family[]): Family[] {
 export function solveTrig(latex: string, chosen: Unit = "deg", range: ((unit: Unit) => Range) | null = null): TrigSolved {
   const unit = unitOf(latex, chosen);
   const A = new Angles(unit);
+  A.absolute = true;
   const [L0, R0] = readSides(latex);
   if (!hasWave(L0) && !hasWave(R0)) throw new NoWay("אין כאן פונקציה טריגונומטרית");
   const letters = [...new Set([...lettersOf(L0), ...lettersOf(R0)])];

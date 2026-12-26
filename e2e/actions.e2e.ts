@@ -678,3 +678,23 @@ test("eigenvalue questions, quadratic forms and the SVD", async ({ page }) => {
   await panel.getByRole("button", { name: "הוסף הדמיה: מעיגול לאליפסה" }).click();
   await expect.poll(async () => (await kinds(page)).filter((k) => k === "sim").length).toBe(3);
 });
+
+test("a function by cases: from the board, the letters, and the whole investigation", async ({ page }) => {
+  await newLesson(page);
+  const panel = page.locator(".tool-panel");
+  await addEquation(page, "f(x)=\\begin{cases}x^2&x<1\\\\2x-1&x\\ge 1\\end{cases}");
+  await action(page, "פתור בצעדים").click();
+  await expect(panel).toContainText("פונקציה מפוצלת");
+  await expect(panel.locator(".piece-row input").first()).toHaveValue("x<1");
+  await panel.getByRole("button", { name: "הצג כאן" }).first().click();
+  await expect(panel).toContainText("רציפה");
+
+  await panel.getByRole("button", { name: "a ו-b", exact: true }).click();
+  await expect(panel).not.toContainText("לא אומת");
+  await panel.getByRole("button", { name: "חקור את הפונקציה שהתקבלה" }).click();
+  await expect(panel.getByRole("combobox", { name: "השאלה" })).toHaveValue("investigate");
+  await expect(panel).not.toContainText("לא אומת");
+  const before = (await kinds(page)).length;
+  await panel.getByRole("button", { name: "הוסף את הסקיצה" }).click();
+  await expect.poll(async () => (await kinds(page)).length).toBeGreaterThan(before + 5);
+});

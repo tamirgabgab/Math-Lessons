@@ -18,7 +18,7 @@ export const SHAPES: Record<Shape, string> = {
 export const inner = (s: Shape) => s === "line" || s === "bisector" || s === "median" || s === "altitude";
 export const quadrilateral = (s: Shape) => !inner(s) && s !== "triangle";
 export const points = (s: Shape): string[] => (s === "triangle" ? ["A", "B", "C"] : ["A", "B", "C", "D"]);
-export const triangles = (s: Shape): string[] => (s === "triangle" ? ["ABC"] : inner(s) ? ["ABD", "ACD", "ABC"] : ["ABC", "ACD"]);
+export const triangles = (s: Shape): string[] => (s === "triangle" ? ["ABC"] : inner(s) ? ["ABD", "ACD", "ABC"] : ["ABC", "ACD", "ABD", "BCD"]);
 
 /** Keys: s:AB is a length, a:ABC an angle, R:ABC the radius of the circle around a triangle, S:ABC an area. */
 export type Key = string;
@@ -54,12 +54,8 @@ export function readKey(raw: string, shape: Shape): Key {
     return `S:${t}`;
   }
   if (!/^[A-D]{1,3}$/.test(s) || new Set(s).size < s.length || [...s].some((c) => !ps.includes(c))) throw bad();
-  if (s.length === 2) {
-    if (quadrilateral(shape) && sorted(s) === "BD") throw new NoWay("הכלי עובד עם האלכסון AC. אפשר לשנות את שמות הקודקודים כך שהאלכסון הנתון יהיה AC");
-    return side(s[0], s[1]);
-  }
+  if (s.length === 2) return side(s[0], s[1]);
   if (s.length === 3) {
-    if (quadrilateral(shape) && (sorted(s) === "ABD" || sorted(s) === "BCD") && !["BAD", "DAB", "BCD", "DCB"].includes(s)) throw new NoWay("הכלי עובד עם האלכסון AC, ולכן הזוויות הן של המשולשים ABC ו-ACD");
     if (inner(shape) && ["BDC", "CDB", "DBC", "CBD", "BCD", "DCB"].includes(s)) throw bad();
     return angle(s[0], s[1], s[2], shape);
   }
@@ -90,7 +86,14 @@ export function readData(raw: string, shape: Shape, number: (s: string) => numbe
         unit = letter;
         if (letter) text = m![1] || "1";
       }
-      if (key[0] === "S") throw new NoWay("שטח אפשר לחפש, אבל לא לתת כנתון");
+      if (key[0] === "S") {
+        // 12a², when the lengths are 3a and 5a
+        const m = /^(.*?)\s*\*?\s*([a-z])\s*(?:\^\{?2\}?|²)$/.exec(text.replace(/(sqrt|√)/g, "√"));
+        const letter = m ? m[2] : "";
+        if (unit !== null && unit !== letter) throw new NoWay("כשהאורכים הם כפולות של אות, גם השטח צריך להיות כזה: 12a^2");
+        unit = letter;
+        if (m) text = m[1] || "1";
+      }
       const v = number(text);
       if (v === null) throw new NoWay(`לא הצלחתי לקרוא את "${value}"`);
       if (v <= 0 || (key[0] === "a" && v >= 180)) throw new NoWay(`${name}: ${key[0] === "a" ? "זווית צריכה להיות בין 0° ל-180°" : "אורך צריך להיות חיובי"}`);

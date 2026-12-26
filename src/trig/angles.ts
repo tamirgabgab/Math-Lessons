@@ -22,6 +22,8 @@ export const unitOf = (latex: string, chosen: Unit): Unit => (/\\circ|°/.test(l
 export class Angles {
   private known = new Map<string, Arg>();
   readonly turn: number;
+  /** Only an equation can hold |sin x|: it's divided into two. */
+  absolute = false;
   constructor(readonly unit: Unit) {
     this.turn = unit === "deg" ? 360 : 2 * Math.PI;
   }
@@ -85,6 +87,7 @@ export class Angles {
     if (e.t === "var") throw new NoWay(`האות ${e.name} מופיעה מחוץ לפונקציה הטריגונומטרית. משוואה כזאת לא נפתרת בצעדים`);
     if (e.t === "neg") return { t: "neg", a: this.read(e.a) };
     if (e.t === "bin") return { ...e, a: this.read(e.a), b: this.read(e.b) };
+    if (e.t === "call" && e.fn === "abs" && this.absolute && hasVariable(e)) return call("abs", this.read(e.args[0]));
     if (e.t !== "call" || !hasVariable(e)) return !hasVariable(e) && e.t === "call" && /^(sin|cos|tan|cot)$/.test(e.fn) ? this.number(e) : e;
     if (!/^(sin|cos|tan|cot)$/.test(e.fn)) throw new NoWay("הכלי עובד עם סינוס, קוסינוס, טנגנס וקוטנגנס בלבד");
     const a = linear(e.args[0]);

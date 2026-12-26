@@ -15,7 +15,7 @@ const root = (expr: Expr): Root => {
   return isLong(tex(expr)) ? { expr: num(Number(value.toFixed(4))), value, approx: true } : { expr, value };
 };
 /** A tidy constant: whole numbers and roots are calculated, ln 3/ln 2 stays as it is. */
-function tidyConstant(e: Expr): Expr {
+export function tidyConstant(e: Expr): Expr {
   const c = evaluate(e, {});
   const f = fraction(c, 400);
   if (f) return ratio(f[0], f[1]);
@@ -168,14 +168,14 @@ function back(g: Expr, ts: readonly Root[], v: string, notes: Notes, letter = le
 // ---------- everything else ----------
 
 const isRootNode = (x: Expr) => x.t === "call" && (x.fn === "sqrt" || x.fn === "cbrt" || x.fn === "nroot") && hasVariable(x);
-const isLog = (x: Expr) => x.t === "call" && /^(ln|lg|log)$/.test(x.fn) && hasVariable(x);
-const isPower = (x: Expr) => (x.t === "bin" && x.op === "^" && !hasVariable(x.a) && hasVariable(x.b)) || (x.t === "call" && x.fn === "exp" && hasVariable(x));
+export const isLog = (x: Expr) => x.t === "call" && /^(ln|lg|log)$/.test(x.fn) && hasVariable(x);
+export const isPower = (x: Expr) => (x.t === "bin" && x.op === "^" && !hasVariable(x.a) && hasVariable(x.b)) || (x.t === "call" && x.fn === "exp" && hasVariable(x));
 const isAbs = (x: Expr) => x.t === "call" && x.fn === "abs" && hasVariable(x);
 const isWave = (x: Expr) => x.t === "call" && /^(a?(sin|cos|tan)|cot|sinh|cosh|tanh)$/.test(x.fn) && hasVariable(x);
-const baseOf = (x: Expr): Expr => (isExp(x) ? { t: "const", name: "e" } : (x as Extract<Expr, { t: "bin" }>).a);
-const exponentOf = (x: Expr): Expr => isExp(x) ?? (x as Extract<Expr, { t: "bin" }>).b;
-const logBase = (x: Expr): Expr => { const c = x as Extract<Expr, { t: "call" }>; return c.fn === "lg" ? num(10) : c.fn === "log" && c.args[1] ? c.args[0] : { t: "const", name: "e" }; };
-const logInside = (x: Expr): Expr => { const c = x as Extract<Expr, { t: "call" }>; return c.args[1] ?? c.args[0]; };
+export const baseOf = (x: Expr): Expr => (isExp(x) ? { t: "const", name: "e" } : (x as Extract<Expr, { t: "bin" }>).a);
+export const exponentOf = (x: Expr): Expr => isExp(x) ?? (x as Extract<Expr, { t: "bin" }>).b;
+export const logBase = (x: Expr): Expr => { const c = x as Extract<Expr, { t: "call" }>; return c.fn === "lg" ? num(10) : c.fn === "log" && c.args[1] ? c.args[0] : { t: "const", name: "e" }; };
+export const logInside = (x: Expr): Expr => { const c = x as Extract<Expr, { t: "call" }>; return c.args[1] ?? c.args[0]; };
 
 /** L = R. The equation itself is already written. The result may hold numbers that don't fit, which are checked at the end. */
 export function solveIt(L: Expr, R: Expr, v: string, notes: Notes): Found {
@@ -220,6 +220,8 @@ export function solveIt(L: Expr, R: Expr, v: string, notes: Notes): Found {
   }
   if (l && r && degree(l) === 1 && !hasVariable(R) && !fraction(evaluate(R, {}))) return linearIn(l, R, v, notes);
   if (l && r) {
+    const exact = notes.attempt(() => constantQuadratic(L, R, v, notes));
+    if (exact) return exact;
     const open = /\\left\(/.test(tex(L) + tex(R));
     return polynomials(l, r, v, notes, open);
   }
@@ -262,6 +264,58 @@ function linearIn(l: Poly, c: Expr, v: string, notes: Notes): Found {
   const x = a === 1 ? right : a === -1 ? tidySum(neg(right), v) : a < 0 ? scaled(1 / a, right) : Number.isInteger(a) ? bin("/", right, num(a)) : scaled(1 / a, right);
   notes.say("מבודדים את הנעלם", `${v}=${tex(x)}`);
   return [root(x)];
+}
+
+/** Constants added up: the fractions become one number, and e² or ln 2 stay as they are. */
+function constants(list: readonly Expr[]): Expr {
+  const all = list.flatMap((x) => termsOf(x));
+  const plain = (x: Expr) => !!fraction(evaluate(x, {}), 400);
+  const sum = all.filter(plain).reduce((s, x) => s + evaluate(x, {}), 0);
+  const rest = [...all.filter((x) => !plain(x)), constant(sum)];
+  // 36 − 4e² and not −4e² + 36
+  return total([...rest.filter((x) => evaluate(x, {}) > 0), ...rest.filter((x) => evaluate(x, {}) < 0)]);
+}
+
+/** x² + x = e²: a constant that isn't a fraction stays inside the root as it is. */
+function constantQuadratic(L: Expr, R: Expr, v: string, notes: Notes): Root[] | null {
+  const of: Expr[][] = [[], [], []];
+  for (const t of expand(bin("-", L, R))) {
+    const f = factorsOf(t);
+    const own = f.items.find((i) => hasVariable(i.base));
+    if (own && (own.base.t !== "var" || ![1, 2].includes(own.power) || f.items.some((i) => i !== own && hasVariable(i.base)))) return null;
+    of[own?.power ?? 0].push(build(f.c, f.items.filter((i) => i !== own)));
+  }
+  const [c, b, a] = of.map(constants);
+  const values = [c, b, a].map((x) => evaluate(x, {}));
+  const known = (x: number) => fraction(x, 400);
+  if (!known(values[2]) || !values[2] || values.slice(0, 2).every((x) => known(x) || known(x * x))) return null;
+  if (values[2] < 0) return constantQuadratic(R, L, v, notes);
+  if ([c, b].some((x) => isLong(tex(x)))) return null;
+  const [k, kb] = [ratio(...known(values[2])!), known(values[1])];
+  const x = variable(v);
+  const line = total([scaled(values[2], bin("^", x, num(2))), ...(values[1] ? [kb ? scaled(values[1], x) : bin("*", b, x)] : []), c]);
+  notes.say("מעבירים את הכול לאגף אחד", `${tex(line)}=0`);
+  const inside = constants([kb ? constant(values[1] ** 2) : bin("^", b.t === "neg" ? b.a : b, num(2)), ...termsOf(c).map((t) => scaled(-4 * values[2], t))]);
+  const d = evaluate(inside, {});
+  const w = (e: Expr) => (e.t === "neg" || isSum(e) || (e.t === "num" && e.v < 0) ? `\\left(${tex(e)}\\right)` : tex(e));
+  if (d < -1e-12) {
+    notes.say("הדיסקרימיננטה שלילית, ולכן אין פתרון ממשי", `\\Delta=${tex(inside)}<0`);
+    return [];
+  }
+  const start = constants(termsOf(neg(b)));
+  const low = scaled(2, k);
+  const over = (top: Expr): Expr => (evaluate(low, {}) === 1 ? top : bin("/", top, low));
+  if (d < 1e-12) {
+    const e = over(start);
+    notes.say("הדיסקרימיננטה היא אפס, ולכן יש פתרון אחד", `${v}=${tex(e)}`);
+    return [{ expr: e, value: evaluate(e, {}) }];
+  }
+  const S = call("sqrt", inside);
+  const both = (s: number) => over(isZero(start) ? scaled(s, S) : bin(s > 0 ? "+" : "-", start, S));
+  notes.say("נוסחת השורשים", `${v}_{1,2}=\\frac{-${w(b)}\\pm\\sqrt{${w(b)}^2-4\\cdot ${w(k)}\\cdot ${w(c)}}}{2\\cdot ${w(k)}}`);
+  const roots = sortRoots([-1, 1].map((s) => ({ expr: both(s), value: evaluate(both(s), {}) })));
+  notes.say("הפתרונות", rootsTex(roots, v));
+  return roots;
 }
 
 function polynomials(l0: Poly, r0: Poly, v: string, notes: Notes, open = false): Found {
@@ -432,18 +486,18 @@ const tidySum = (e: Expr, v: string): Expr => {
 // ---------- powers and logarithms ----------
 
 /** log of a to the base b, when it is a simple fraction: 8 = 2³. */
-function powerIn(a: number, b: number): [number, number] | null {
+export function powerIn(a: number, b: number): [number, number] | null {
   if (a <= 0 || b <= 0 || b === 1) return null;
   return fraction(Math.log(a) / Math.log(b), 12);
 }
-const simplestBase = (values: number[]): number | null => {
+export const simplestBase = (values: number[]): number | null => {
   const wide = values.filter((x) => x > 0 && Math.abs(x - 1) > 1e-12);
   if (!wide.length) return null;
   if (wide.some((x) => Math.abs(x - Math.E) < 1e-12)) return wide.every((x) => powerIn(x, Math.E)) ? Math.E : null;
   for (let b = 2; b <= 100; b++) if (wide.every((x) => powerIn(x, b))) return b;
   return null;
 };
-const constantBase = (b: number): Expr => (Math.abs(b - Math.E) < 1e-12 ? { t: "const", name: "e" } : constant(b));
+export const constantBase = (b: number): Expr => (Math.abs(b - Math.E) < 1e-12 ? { t: "const", name: "e" } : constant(b));
 
 function exponential(L: Expr, R: Expr, powers: Expr[], v: string, notes: Notes): Found | null {
   const D = bin("-", L, R);

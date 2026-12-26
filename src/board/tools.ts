@@ -4,7 +4,7 @@ import type { IconName } from "../ui/icons";
 /** The tools that add something to the board. Shown in the tools menu and in the knowledge panel. */
 export interface ToolInfo { title: string; description: string; icon: IconName; shortcut?: string }
 export const TOOLS: Partial<Record<ToolId, ToolInfo>> = {
-  steps: { title: "משוואות, גבולות ונגזרות בצעדים", description: "פתרון של תרגיל אחד שלב אחרי שלב: משוואה, אי־שוויון, מערכת, גבול או נגזרת", icon: "list", shortcut: "Alt+Q" },
+  steps: { title: "משוואות, גבולות ונגזרות בצעדים", description: "פתרון של תרגיל אחד שלב אחרי שלב: משוואה, אי־שוויון, מערכת, גבול, נגזרת, פישוט ביטוי או בידוד משתנה", icon: "list", shortcut: "Alt+Q" },
   study: { title: "חקירת פונקציה", description: "תשובה מהירה עם טבלה וגרף, או הדרך המלאה כמו במחברת: תחום, אסימפטוטות, קיצון, פיתול וסקיצה", icon: "function", shortcut: "Alt+I" },
   numberline: { title: "ציר מספרים", description: "תחומים של אי־שוויונות זה מעל זה, עם החיתוך או האיחוד: תחום הגדרה, מערכות וערך מוחלט", icon: "bars" },
   calculator: { title: "מחשבון מדעי", description: "חלון קטן מעל הלוח: שברים, שורשים, מעלות ורדיאנים. התשובה נכנסת ללוח בלחיצה", icon: "calculator", shortcut: "Alt+M" },
@@ -12,10 +12,11 @@ export const TOOLS: Partial<Record<ToolId, ToolInfo>> = {
   axes: { title: "מערכת צירים ריקה", description: "צירים לשרטוט ביד, עם טווח ושנתות. הגרף המדויק מוסתר ומופיע מעל השרטוט בלחיצה", icon: "axes" },
   parameter: { title: "חקירת פרמטר", description: "משוואה או אי־שוויון עם m: מתי יש פתרון, כמה, ומה סימן השורשים", icon: "list" },
   tangent: { title: "משיקים ושטחים", description: "משיק בנקודה, בשיפוע נתון ומנקודה חיצונית, ושטח בין גרפים, עם ציור", icon: "graph" },
+  piecewise: { title: "פונקציה מפוצלת", description: "רציפות וגזירות בנקודת התפר, מציאת a ו-b, וחקירה מלאה עם סקיצה", icon: "graph" },
   fprime: { title: "גרף הנגזרת והקשר ל-f", description: "מהגרף של f′ לתכונות של f, שטחים וערכים, והזזה ומתיחה של גרף", icon: "graph" },
   revolve: { title: "גופי סיבוב", description: "נפח הגוף שנוצר בסיבוב סביב ציר x, של גרף אחד או בין שניים, עם ציור", icon: "cube" },
   chance: { title: "הסתברות בצעדים", description: "עץ ובייס, הוצאה מכד, טבלה שמשלימים והתפלגות בינומית: תשובה מהירה או כל הדרך", icon: "tree", shortcut: "Alt+H" },
-  plane: { title: "מרובעים ומשולשים צמודים", description: "אלכסון, חוצה זווית, תיכון וגובה: משפט הסינוסים והקוסינוסים בצעדים", icon: "shapes" },
+  plane: { title: "מרובעים ומשולשים צמודים", description: "אלכסון, חוצה זווית, תיכון וגובה: סינוסים, קוסינוסים, שטח ונעלם בצעדים", icon: "shapes" },
   related: { title: "פונקציות קשורות", description: "הנגזרת, ‎1/f, ערך מוחלט ועוד, עם כללי המעבר", icon: "graph" },
   optimum: { title: "בעיות קיצון", description: "מלבן, קופסה, גליל ומרחק: ציור שגוררים, גרף ופתרון בנגזרת", icon: "function" },
   words: { title: "בעיות מילוליות", description: "תנועה, הספק, אחוזים, קנייה ומכירה, תערובות וגאומטריה: טבלה, שרטוט, משוואה ופתרון", icon: "table" },
@@ -81,7 +82,7 @@ export const TOOLS: Partial<Record<ToolId, ToolInfo>> = {
 
 /** The same tools in the words of 4 units, without the parts that are hidden there. */
 const FOUR: Partial<Record<ToolId, Partial<ToolInfo>>> = {
-  steps: { title: "משוואות ונגזרות בצעדים", description: "פתרון של תרגיל אחד שלב אחרי שלב: משוואה, אי־שוויון, מערכת או נגזרת" },
+  steps: { title: "משוואות ונגזרות בצעדים", description: "פתרון של תרגיל אחד שלב אחרי שלב: משוואה, אי־שוויון, מערכת, נגזרת, פישוט ביטוי או בידוד משתנה" },
   study: { description: "תשובה מהירה עם טבלה וגרף, או הדרך המלאה כמו במחברת: תחום, אסימפטוטות, קיצון וסקיצה" },
   chance: { description: "עץ והסתברות מותנית, הוצאה מכד וטבלה שמשלימים: תשובה מהירה או כל הדרך" },
   plane: { description: "אלכסון, חוצה זווית, תיכון וגובה: משפט הסינוסים בצעדים" },
@@ -105,7 +106,7 @@ export const TOOL_KEYS = new Map<string, ToolId>(
 /** All the tools by subject. The graph has its own button. */
 export const TOOL_GROUPS: { title: string; tools: ToolId[] }[] = [
   { title: "המחשה", tools: ["sims", "compare", "dynamic", "graphs", "axes", "calculator"] },
-  { title: "פונקציות וסדרות", tools: ["steps", "numberline", "parameter", "study", "fprime", "tangent", "revolve", "related", "optimum", "words", "progression", "sequence", "induction", "growth"] },
+  { title: "פונקציות וסדרות", tools: ["steps", "numberline", "parameter", "study", "piecewise", "fprime", "tangent", "revolve", "related", "optimum", "words", "progression", "sequence", "induction", "growth"] },
   { title: "חדו״א 1", tools: ["implicit", "curves", "series", "epsilon", "taylor", "integral", "riemann", "numeric"] },
   { title: "חדו״א 2", tools: ["surface", "double", "triple", "fields", "fourier"] },
   { title: "משוואות דיפרנציאליות", tools: ["ode", "laplace", "systems"] },

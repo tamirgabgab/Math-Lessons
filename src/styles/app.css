@@ -767,6 +767,8 @@ button.sheet-row:hover { background: var(--primary-soft); }
 .tool-form { display: flex; flex-direction: column; gap: 10px; }
 .tool-form > .btn { align-self: flex-start; }
 .tool-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+/* a rule of a function by cases: the formula and where it holds, in one line */
+.piece-row { display: grid; grid-template-columns: minmax(0, 1fr) 96px auto; align-items: end; gap: 6px 8px; }
 .tool-section { display: flex; flex-direction: column; gap: 8px; }
 .tool-section h3, .tool-section h4 { margin: 0; font-weight: 500; }
 .tool-section h3 { font-size: 14px; }

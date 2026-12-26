@@ -18,6 +18,13 @@ describe("the investigation of a function", () => {
     expect(JSON.stringify(s.sketch)).not.toContain("null");
   });
 
+  it.each([r`f(x)=\frac{\sqrt{x-1}}{x}`, r`f(x)=\frac{\sqrt{x}}{x+1}`, r`f(x)=\frac{\sqrt{x^2-1}}{x}`, r`f(x)=\sqrt{\ln x}`, r`f(x)=\frac{\ln x}{x+2}`, r`f(x)=\frac{\sqrt{4-x}}{x-5}`, r`f(x)=\frac{\sqrt{x-1}}{\sqrt{x+3}}`])("%s: a zero of the denominator that is outside the domain is not a hole", (latex) => {
+    const s = study(latex);
+    expect(s.sections.filter((x) => !x.verified).map((x) => x.title)).toEqual([]);
+    expect(text(s, "asymptotes")).not.toContain("חור");
+    expect(s.fun.cuts.every((c) => [-1e-6, 0, 1e-6].some((h) => s.fun.defined(c.value + h * (1 + Math.abs(c.value)))))).toBe(true);
+  });
+
   it("finds the asymptotes, a slanted one too, and a hole", () => {
     const a = text(study(r`f(x)=\frac{x^2}{x-1}`), "asymptotes");
     expect(a).toContain("x=1");
