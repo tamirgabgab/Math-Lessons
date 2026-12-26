@@ -1,6 +1,6 @@
 import { arrow, mid, seg, type P } from "../draw/figures";
 import { COLORS, dot, line, rect, text, type Skeleton } from "../probability/shapes";
-import type { Problem } from "./model";
+import { LETTERS, type Problem } from "./model";
 
 /**
  * The drawing of the problem. It shows what is given and isn't drawn to scale, so that it doesn't give the answer away.
@@ -18,6 +18,54 @@ export function drawProblem(p: Problem): Skeleton[] {
     out.push(text(at[0], at[1] + (above ? -16 : 42), facts(r), { size: 16, color: r.color }));
   };
   const W = 640;
+  const own = LETTERS[p.subject];
+  if (p.drawing === "percent" || p.drawing === "trade") {
+    // one line for each row: two boxes and what is done between them
+    rows.forEach((r, i) => {
+      const y = i * 92;
+      const box = (x: number, wide: number, letter: string, value: string) => out.push(rect(x, y, wide, 48, { stroke: r.color, strokeWidth: 2 }), text(x + wide / 2, y + 24, value ? `${letter} = ${value}` : letter, { size: 17, color: r.color }));
+      out.push(text(W / 2, y - 16, r.name, { size: 18, color: r.color }));
+      if (p.drawing === "percent") {
+        box(0, 200, own.rate, r.rate);
+        out.push(arrow([208, y + 24], [432, y + 24], { color: r.color, width: 2 }), text(320, y + 8, `× ${r.time || own.time}`, { size: 17, color: r.color }));
+        box(440, 200, own.amount, r.amount);
+      } else {
+        box(0, 180, own.rate, r.rate);
+        out.push(text(205, y + 24, "×", { size: 22, color: r.color }), text(435, y + 24, "=", { size: 22, color: r.color }));
+        box(230, 180, own.time, r.time);
+        box(460, 180, own.amount, r.amount);
+      }
+    });
+    return out;
+  }
+  if (p.drawing === "jars") {
+    const step = 200;
+    rows.forEach((r, i) => {
+      const x = i * step;
+      const last = i === rows.length - 1 && rows.length > 1;
+      out.push({ ...rect(x, 90, 110, 70, { stroke: "transparent", strokeWidth: 1 }), backgroundColor: "#d0ebff", fillStyle: "solid", opacity: r.rate === "0" ? 25 : 70 } as Skeleton);
+      out.push(line(x, 50, x, 160, { color: r.color }), line(x + 110, 50, x + 110, 160, { color: r.color }), line(x, 160, x + 110, 160, { color: r.color }), line(x, 90, x + 110, 90, { color: r.color, width: 1 }));
+      out.push(text(x + 55, 26, r.name, { size: 18, color: r.color }));
+      out.push(text(x + 55, 125, r.time ? `${own.time} = ${r.time}` : own.time, { size: 17, color: COLORS.ink }));
+      out.push(text(x + 55, 182, r.rate ? `${own.rate} = ${r.rate}` : own.rate, { size: 17, color: r.color }));
+      if (r.amount) out.push(text(x + 55, 206, `${own.amount} = ${r.amount}`, { size: 17, color: r.color }));
+      if (i) out.push(last ? arrow([x - 70, 110], [x - 22, 110], { color: COLORS.muted, width: 2 }) : text(x - 45, 110, "+", { size: 28, color: COLORS.muted }));
+    });
+    return out;
+  }
+  if (p.drawing === "rects") {
+    let x = 0;
+    rows.forEach((r, i) => {
+      const [w, h] = [190 + (i % 2) * 40, 110 + (i % 2) * 24];
+      out.push(rect(x, 40, w, h, { stroke: r.color, strokeWidth: 2 }));
+      out.push(text(x + w / 2, 18, r.name, { size: 18, color: r.color }));
+      out.push(text(x + w / 2, 40 + h + 18, r.rate || own.rate, { size: 17, color: r.color }));
+      out.push(text(x + w + 12, 40 + h / 2, r.time || own.time, { size: 17, color: r.color, anchor: "left" }));
+      if (r.amount) out.push(text(x + w / 2, 40 + h / 2, `S = ${r.amount}`, { size: 17, color: r.color }));
+      x += w + 100;
+    });
+    return out;
+  }
   if (p.drawing === "job") {
     // one bar for the whole job, a part for each row
     const part = W / rows.length;

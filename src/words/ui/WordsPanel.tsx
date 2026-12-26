@@ -11,6 +11,18 @@ import { drawProblem } from "../track";
 const DRAWINGS: Record<Subject, [Drawing, string][]> = {
   motion: [["toward", "זה לקראת זה"], ["same", "אותו כיוון"], ["back", "הלוך וחזור"], ["chain", "קטעים אחד אחרי השני"], ["corner", "כיוונים מאונכים"]],
   work: [["job", "חלקי העבודה"]],
+  percent: [["percent", "לפני ואחרי"]],
+  trade: [["trade", "מחיר, כמות וסכום"]],
+  mixture: [["jars", "כלים"]],
+  area: [["rects", "מלבנים"]],
+};
+const TIPS: Record<Subject, string> = {
+  motion: "זמן אפשר לכתוב גם כך: 1:20.",
+  work: "זמן אפשר לכתוב גם כך: 1:20.",
+  percent: "המקדם של עלייה ב-20% הוא 1.2, של ירידה ב-20% הוא 0.8, ושל עלייה ב-x אחוזים 1+x/100.",
+  trade: "מחיר אחרי רווח של 20% הוא 1.2x.",
+  mixture: "ריכוז כותבים 0.3 או 30%. למים הריכוז הוא 0. השורה האחרונה היא התערובת.",
+  area: "אורך כפול רוחב הוא השטח. היקף או אלכסון כותבים במשוואה.",
 };
 const COLUMNS = ["rate", "time", "amount"] as const;
 const fresh = ({ subject, rows, relations, x, y, drawing }: Problem): Problem => ({ subject, rows, relations, x, y, drawing });
@@ -28,11 +40,11 @@ export function WordsPanel({ board, onClose, editing }: ToolProps) {
   const two = [...p.rows.flatMap((r) => [r.rate, r.time, r.amount]), ...p.relations].some((s) => s.includes("y"));
   return (
     <ToolPanel
-      title="בעיות תנועה והספק"
+      title="בעיות מילוליות"
       onClose={onClose}
       footer={<button className="btn primary" onClick={() => board.diagram(figure)}>{editing ? "עדכן את הסרטוט" : "הוסף את הסרטוט"}</button>}
     >
-      <Choice label="הנושא" value={p.subject} onChange={(subject) => { if (subject !== p.subject) setP(fresh(TEMPLATES.find((t) => t.subject === subject)!)); }} options={[["motion", "תנועה"], ["work", "הספק"]]} />
+      <Choice label="הנושא" value={p.subject} onChange={(subject) => { if (subject !== p.subject) setP(fresh(TEMPLATES.find((t) => t.subject === subject)!)); }} options={[["motion", "תנועה"], ["work", "הספק"], ["percent", "אחוזים"], ["trade", "קנייה ומכירה"], ["mixture", "תערובות"], ["area", "גאומטריה"]]} />
       <div className="tool-row">
         <span className="muted small">מתחילים מ:</span>
         {TEMPLATES.filter((t) => t.subject === p.subject).map((t) => <button key={t.id} type="button" className={`chip-btn ${t === template ? "on" : ""}`} aria-pressed={t === template} onClick={() => setP(fresh(t))}>{t.title}</button>)}
@@ -45,7 +57,7 @@ export function WordsPanel({ board, onClose, editing }: ToolProps) {
       )}
       <section className="tool-section" aria-label="הטבלה">
         <h3>הטבלה</h3>
-        <p className="tool-hint">בכל שורה ממלאים שניים מתוך שלושה, ומסמנים ב-x את מה שמחפשים. התא הריק מחושב לבד. זמן אפשר לכתוב גם כך: 1:20.</p>
+        <p className="tool-hint">בכל שורה ממלאים שניים מתוך שלושה, ומסמנים ב-x את מה שמחפשים. התא הריק מחושב לבד. {TIPS[p.subject]}</p>
         <table className="table-editor">
           <thead><tr><th></th>{COLUMNS.map((c) => <th key={c}>{names[c]} <bdi>{own[c]}</bdi></th>)}<th></th></tr></thead>
           <tbody>
@@ -62,7 +74,7 @@ export function WordsPanel({ board, onClose, editing }: ToolProps) {
       </section>
       <section className="tool-section" aria-label="המשוואה">
         <h3>המשוואה</h3>
-        <p className="tool-hint">המשפט בשאלה שעוד לא השתמשנו בו. המספר הוא מספר השורה: <bdi>{own.amount}1</bdi> היא ה{names.amount} בשורה הראשונה.</p>
+        <p className="tool-hint">המשפט בשאלה שעוד לא השתמשנו בו. המספר הוא מספר השורה: <bdi>{own.amount}1</bdi> הוא התא של {names.amount} בשורה הראשונה.</p>
         <Field label={two ? "משוואה ראשונה" : "משוואה"} value={p.relations[0] ?? ""} onChange={(s) => change({ relations: [s, ...p.relations.slice(1)] })} width="100%" />
         {(two || p.relations.length > 1) && <Field label="משוואה שנייה" value={p.relations[1] ?? ""} onChange={(s) => change({ relations: s.trim() || two ? [p.relations[0] ?? "", s] : [p.relations[0] ?? ""] })} width="100%" />}
         <div className="chips">{COMMON[p.subject].map(([name, relation]) => <button key={name} type="button" className="chip-btn" onClick={() => change({ relations: [relation, ...p.relations.slice(1)] })}>{name}</button>)}</div>

@@ -27,6 +27,22 @@ const ANSWERS: Record<string, number[][]> = {
   late: [[1 / 12, 6, 0.5], [1 / 8, 4, 0.5]],
   drain: [[1 / 4, 12, 3], [-1 / 6, 12, -2]],
   rate: [[30, 8, 240], [40, 6, 240]],
+  discount: [[300, 0.85, 255]],
+  updown: [[200, 1.2, 240], [240, 0.8, 192]],
+  years: [[5000, 1.1, 5500], [5500, 1.1, 6050]],
+  goods: [[100, 0.9, 90], [200, 0.8, 160]],
+  sold: [[10, 60, 600], [15, 50, 750]],
+  cheaper: [[8, 15, 120], [6, 20, 120]],
+  profit: [[60, 40, 2400], [90, 30, 2700], [48, 10, 480]],
+  tickets: [[30, 120, 3600], [50, 80, 4000]],
+  coffee: [[60, 6, 360], [90, 4, 360], [72, 10, 720]],
+  water: [[0.3, 20, 6], [0, 30, 0], [0.12, 50, 6]],
+  blend: [[0.1, 8, 0.8], [0.4, 4, 1.6], [0.2, 12, 2.4]],
+  strength: [[0.3, 3, 0.9], [0.4, 2, 0.8], [0.34, 5, 1.7]],
+  sides: [[8, 6, 48]],
+  diagonal: [[12, 5, 60]],
+  frame: [[10, 6, 60], [12, 8, 96]],
+  square: [[10, 10, 100], [13, 8, 104]],
 };
 const template = (id: string): Problem => TEMPLATES.find((t) => t.id === id)!;
 
@@ -56,6 +72,10 @@ describe("word problems", () => {
     expect(() => solveProblem({ ...p, rows: [{ ...p.rows[0], time: "z" }, p.rows[1]] })).toThrow("x ו-y");
     expect(() => solveProblem({ ...template("late"), relations: ["A+A2=1"] })).toThrow("מספר השורה");
   });
+  it("reads a concentration as a percent", () => {
+    const { values } = valid(solveProblem({ ...template("water"), rows: [{ name: "תמיסה", rate: "30%", time: "20", amount: "" }, ...template("water").rows.slice(1)] }));
+    expect(values![1].time).toBeCloseTo(30);
+  });
   it("tells when no solution fits", () => {
     const s = solveProblem({ ...template("round"), relations: ["t1+t2=-4"] });
     expect(s.values).toBeNull();
@@ -68,7 +88,7 @@ describe("word problems", () => {
     expect(clock(1 / 7)).toBeNull();
   });
   it("offers equations that can be read", () => {
-    for (const [subject, id] of [["motion", "faster"], ["work", "rate"]] as const) for (const [, relation] of COMMON[subject]) expect(() => solveProblem({ ...template(id), relations: [relation] })).not.toThrow(/לקרוא|לא מוכרת|אין כאן/);
+    for (const [subject, id] of [["motion", "faster"], ["work", "rate"], ["percent", "goods"], ["trade", "tickets"], ["mixture", "blend"], ["area", "square"]] as const) for (const [, relation] of COMMON[subject]) expect(() => solveProblem({ ...template(id), relations: [relation] })).not.toThrow(/לקרוא|לא מוכרת|אין כאן/);
   });
   it("draws every kind of track without giving the answer away", () => {
     for (const t of TEMPLATES) {
@@ -76,6 +96,6 @@ describe("word problems", () => {
       expect(all).not.toMatch(/NaN|[\[,]null/);
       for (const row of t.rows) expect(all).toContain(row.name);
     }
-    for (const drawing of ["toward", "same", "back", "corner", "chain", "job"] as const) for (const n of [1, 2, 3, 4]) expect(JSON.stringify(drawProblem({ ...template("meeting"), drawing, rows: Array.from({ length: n }, () => template("meeting").rows[0]) }))).not.toMatch(/NaN|[\[,]null/);
+    for (const drawing of ["toward", "same", "back", "corner", "chain", "job", "percent", "trade", "jars", "rects"] as const) for (const n of [1, 2, 3, 4]) expect(JSON.stringify(drawProblem({ ...template("meeting"), drawing, rows: Array.from({ length: n }, () => template("meeting").rows[0]) }))).not.toMatch(/NaN|[\[,]null/);
   });
 });
