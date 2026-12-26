@@ -11,12 +11,15 @@ import { looksLikeOde } from "../ode/read";
 import { looksLikeSystem } from "../systems/read";
 import type { ToolId } from "../profiles/profiles";
 import { NoWay, type Solved } from "./common";
+import { solveDefinition, type Definition } from "./definition";
 import { solveDerivative } from "./derivative";
 import { solveEquation } from "./equation";
+import { holdsFactorial, solveFactorial } from "./factorial";
 import { candidates, solveFormula } from "./formula";
 import { solveInequality, solveTogether, type Part, type Relation } from "./inequality";
 import { simplifySteps, worthSimplifying } from "./reduce";
 import { solveLeibniz, type Accumulated } from "./leibniz";
+import { solveLetterLimit } from "./letterLimit";
 import { solveLimit, type LimitInput } from "./limit";
 import { solveSystem, type Pair } from "./system";
 
@@ -31,6 +34,7 @@ export type Exercise =
   /** Several letters: one of them is isolated. `all` lists them, the likely one first. */
   | { kind: "formula"; L: Expr; R: Expr; v: string; all: string[]; both?: boolean }
   | { kind: "simplify"; f: Expr; positive?: boolean }
+  | ({ kind: "definition" } & Definition)
   | { kind: "function"; f: Expr; v: string; name: string; asked: boolean };
 
 const RELATIONS: Record<string, Relation> = { "<": "<", ">": ">", "<=": "\\le ", ">=": "\\ge ", "≤": "\\le ", "≥": "\\ge " };
@@ -139,10 +143,9 @@ export function readExercise(source: string): Exercise {
     const point = inside.pop()!.trim();
     const v = inside.pop()!.trim();
     const f = parseExpr(inside.join(","));
-    if ([...lettersOf(f)].some((x) => x !== v)) throw new NoWay("יש בגבול אות נוספת. צריך להציב בה מספר");
     const far = /^\(?([+-]?)\(?(∞|infinity|Infinity)\)?\)?$/.exec(point);
     const to = far ? (far[1] === "-" ? -1 : Infinity) : parseExpr(point);
-    if (typeof to !== "number" && hasVariable(to)) throw new NoWay("הנקודה שאליה שואפים צריכה להיות מספר");
+    if (typeof to !== "number" && lettersOf(to).has(v)) throw new NoWay("המשתנה לא יכול להופיע גם בנקודה שאליה הוא שואף");
     return { kind: "limit", f, v, to, side: limit[1] === "Above" ? 1 : limit[1] === "Below" ? -1 : null };
   }
   if (/Limit/.test(parsed.ggb)) throw new NoWay("הכלי פותר גבול אחד בכל פעם, בלי ביטוי לפניו");
@@ -178,17 +181,18 @@ export function readExercise(source: string): Exercise {
   return { kind: "function", f, v, name: def ? (/^[a-zA-Z]/.exec(def.lhs)?.[0] ?? "f") : "f", asked: false };
 }
 
-export const TITLES: Record<Exercise["kind"], string> = { equation: "משוואה", inequality: "אי־שוויון", together: "אי־שוויונות", system: "מערכת משוואות", limit: "גבול", accumulated: "נגזרת של אינטגרל", formula: "בידוד", simplify: "פישוט", function: "נגזרת" };
+export const TITLES: Record<Exercise["kind"], string> = { equation: "משוואה", inequality: "אי־שוויון", together: "אי־שוויונות", system: "מערכת משוואות", limit: "גבול", accumulated: "נגזרת של אינטגרל", formula: "בידוד", simplify: "פישוט", definition: "נגזרת לפי ההגדרה", function: "נגזרת" };
 
 export function solveExercise(e: Exercise, hopital = false): Solved & { usedRule?: boolean } {
   switch (e.kind) {
-    case "equation": return solveEquation(e.L, e.R, e.v);
-    case "inequality": return solveInequality(e.L, e.rel, e.R, e.v);
+    case "equation": return holdsFactorial(e.L, e.R) ? solveFactorial(e.L, "=", e.R, e.v) : solveEquation(e.L, e.R, e.v);
+    case "inequality": return holdsFactorial(e.L, e.R) ? solveFactorial(e.L, e.rel, e.R, e.v) : solveInequality(e.L, e.rel, e.R, e.v);
     case "together": return solveTogether(e.list, e.v, e.chain);
     case "system": return solveSystem(e.pairs);
-    case "limit": return solveLimit(e, hopital);
+    case "limit": return [...lettersOf(e.f), ...(typeof e.to === "number" ? [] : lettersOf(e.to))].some((x) => x !== e.v) ? solveLetterLimit(e) : solveLimit(e, hopital);
     case "accumulated": return solveLeibniz(e);
     case "formula": return solveFormula(e.L, e.R, e.v, e.both);
+    case "definition": return solveDefinition(e);
     case "simplify": return simplifySteps(e.f, e.positive);
     case "function": return solveDerivative(e.f, e.v, e.name);
   }
