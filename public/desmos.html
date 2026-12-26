@@ -162,7 +162,7 @@
 
           // ---------- sliders under the graph ----------
           var NUMBER = /^((?:[a-zA-Z]|\\[a-z]+)(?:_\{?\w+\}?)?)\s*=\s*(-?\d*\.?\d+)$/;
-          var GREEK = { alpha: "α", beta: "β", gamma: "γ", delta: "δ", epsilon: "ε", theta: "θ", lambda: "λ", mu: "μ", rho: "ρ", sigma: "σ", phi: "φ", omega: "ω" };
+          var GREEK = { alpha: "α", beta: "β", gamma: "γ", delta: "δ", epsilon: "ε", varepsilon: "ε", varphi: "φ", theta: "θ", lambda: "λ", mu: "μ", rho: "ρ", sigma: "σ", phi: "φ", omega: "ω" };
           var pretty = function (name) {
             return name.replace(/\\([a-z]+)/, function (m, g) { return GREEK[g] || g; }).replace(/_\{?(\w+)\}?/, "$1");
           };

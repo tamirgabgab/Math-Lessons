@@ -1,6 +1,7 @@
+import { CaptureUpdateAction } from "@excalidraw/excalidraw";
 import { useEffect, useRef } from "react";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
-import type { ExcalidrawImageElement } from "@excalidraw/excalidraw/element/types";
+import type { ExcalidrawElement, ExcalidrawImageElement } from "@excalidraw/excalidraw/element/types";
 import { dialogOpen, isEditable, isTypingTarget, latinKey } from "./boardItems";
 import type { ToolId } from "../profiles/profiles";
 import { singleSelected } from "./sceneUtils";
@@ -21,6 +22,7 @@ interface Handlers {
   tool: (id: ToolId) => void;
   graph: (app: "graphing" | "3d") => void;
   marker: () => void;
+  tidy: () => void;
   edit: (el: ExcalidrawImageElement) => void;
 }
 
@@ -82,6 +84,9 @@ export function useShortcuts(api: ExcalidrawImperativeAPI | null, handlers: Hand
       } else if (e.altKey && !e.shiftKey && (k === "w" || e.code === "KeyW")) {
         handled();
         on.writer();
+      } else if (e.altKey && !e.shiftKey && e.code === "KeyO") {
+        handled();
+        on.tidy();
       } else if (e.altKey && !e.shiftKey && TOOL_KEYS.has(e.code)) {
         handled();
         on.tool(TOOL_KEYS.get(e.code)!);
@@ -105,7 +110,33 @@ export function useShortcuts(api: ExcalidrawImperativeAPI | null, handlers: Hand
         on.edit(el);
       }
     };
+    // Excalidraw moves with the arrow keys without a step of undo, and then Ctrl+Z took away the item itself.
+    // When the key is up, the old places come back for a moment and the move is written as one step
+    let before: Map<string, ExcalidrawElement> | null = null;
+    const onArrowDown = (e: KeyboardEvent) => {
+      const { api } = latest.current;
+      if (before || !api || !/^Arrow/.test(e.key) || isTypingTarget(e.target) || dialogOpen()) return;
+      const s = api.getAppState();
+      if (!s.editingTextElement && Object.values(s.selectedElementIds).some(Boolean)) before = new Map(api.getSceneElementsIncludingDeleted().map((el) => [el.id, { ...el }]));
+    };
+    const onArrowUp = (e: KeyboardEvent) => {
+      if (!before || !/^Arrow/.test(e.key)) return;
+      const { api } = latest.current;
+      const old = before;
+      before = null;
+      const now = api?.getSceneElementsIncludingDeleted() ?? [];
+      if (!api || !now.some((el) => old.has(el.id) && old.get(el.id)!.version !== el.version)) return;
+      const moved = now.map((el) => (old.has(el.id) && old.get(el.id)!.version !== el.version ? { ...el } : el));
+      api.updateScene({ elements: now.map((el) => old.get(el.id) ?? el) });
+      api.updateScene({ elements: moved, captureUpdate: CaptureUpdateAction.IMMEDIATELY });
+    };
+    window.addEventListener("keydown", onArrowDown, true);
+    window.addEventListener("keyup", onArrowUp);
     window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
+    return () => {
+      window.removeEventListener("keydown", onArrowDown, true);
+      window.removeEventListener("keyup", onArrowUp);
+      window.removeEventListener("keydown", onKey, true);
+    };
   }, []);
 }

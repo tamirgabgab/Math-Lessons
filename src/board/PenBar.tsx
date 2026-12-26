@@ -9,7 +9,7 @@ export const PEN_COLORS = [
   { value: "#2f9e44", name: "ירוק" },
 ];
 
-/** Pens, marker, eraser and laser in one click. Always in the same place, also while presenting. */
+/** Pens, marker, eraser, laser and the drawing instruments in one click. Always in the same place, also while presenting. */
 export function PenBar({
   api,
   onSelect,
@@ -17,6 +17,8 @@ export function PenBar({
   onMarker,
   onEraser,
   onLaser,
+  instruments,
+  onInstruments,
   children,
 }: {
   api: ExcalidrawImperativeAPI | null;
@@ -25,6 +27,9 @@ export function PenBar({
   onMarker: () => void;
   onEraser: () => void;
   onLaser: () => void;
+  /** The ruler, the compass and the protractor are out. */
+  instruments: boolean;
+  onInstruments: () => void;
   children?: ReactNode;
 }) {
   const [active, setActive] = useState("selection");
@@ -58,6 +63,7 @@ export function PenBar({
       {button("marker", "מרקר (U)", onMarker, <Icon name="marker" />)}
       {button("eraser", "מחק (E)", onEraser, <Icon name="eraser" />)}
       {button("laser", "מצביע לייזר (K)", onLaser, <Icon name="laser" />)}
+      <button className={`icon-btn ${instruments ? "on" : ""}`} aria-pressed={instruments} title="סרגל, מחוגה ומד־זווית (Alt+R)" aria-label="מכשירי שרטוט" onClick={onInstruments}><Icon name="ruler" /></button>
       {children}
     </div>
   );

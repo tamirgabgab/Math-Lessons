@@ -8,6 +8,7 @@ export const TOOLS: Partial<Record<ToolId, ToolInfo>> = {
   study: { title: "חקירת פונקציה", description: "תשובה מהירה עם טבלה וגרף, או הדרך המלאה כמו במחברת: תחום, אסימפטוטות, קיצון, פיתול וסקיצה", icon: "function", shortcut: "Alt+I" },
   numberline: { title: "ציר מספרים", description: "תחומים של אי־שוויונות זה מעל זה, עם החיתוך או האיחוד: תחום הגדרה, מערכות וערך מוחלט", icon: "bars" },
   calculator: { title: "מחשבון מדעי", description: "חלון קטן מעל הלוח: שברים, שורשים, מעלות ורדיאנים. התשובה נכנסת ללוח בלחיצה", icon: "calculator", shortcut: "Alt+M" },
+  instruments: { title: "סרגל, מחוגה ומד־זווית", description: "מכשירים שגוררים על הלוח ומשרטטים איתם: בניות, מדידת אורך ומדידת זווית", icon: "ruler", shortcut: "Alt+R" },
   compare: { title: "השוואה זה מול זה", description: "שני גרפים או שתי התפלגויות זה מול זה, עם מחוון אחד: פונקציה והנגזרת, מדגם קטן וגדול, מעט והרבה מלבנים", icon: "versus" },
   axes: { title: "מערכת צירים ריקה", description: "צירים לשרטוט ביד, עם טווח ושנתות. הגרף המדויק מוסתר ומופיע מעל השרטוט בלחיצה", icon: "axes" },
   parameter: { title: "חקירת פרמטר", description: "משוואה או אי־שוויון עם m: מתי יש פתרון, כמה, ומה סימן השורשים", icon: "list" },
@@ -72,6 +73,7 @@ export const TOOLS: Partial<Record<ToolId, ToolInfo>> = {
   implicit: { title: "גזירה סתומה וקצבים קשורים", description: "y′ ו-y″ מתוך משוואה, משיק לעקומה, וסולם, מכל, צל ושאלות קצב עם ציור שזז", icon: "function" },
   fields: { title: "אינטגרלים קוויים ומשטחיים", description: "עבודה, שדה משמר ופוטנציאל, גרין, שטף, גאוס וסטוקס, בצעדים", icon: "function" },
   ode: { title: "מד״ר בצעדים", description: "משוואות דיפרנציאליות מסדר ראשון ושני: הפתרון בצעדים, הגרף ושדה הכיוונים", icon: "function" },
+  powers: { title: "טורי חזקות וטורי פונקציות", description: "רדיוס ותחום התכנסות עם הקצוות, גזירה ואינטגרציה איבר־איבר, סכום של טור, פיתוח של פונקציה לטור, ומבחן ה-M להתכנסות במידה שווה", icon: "function" },
   fourier: { title: "טורי פורייה", description: "המקדמים והטור בצעדים, גם במחזור כלשהו, סכומים של טורים בהצבה ולפי פרסבל, והצורה המרוכבת", icon: "function" },
   numeric: { title: "שיטות נומריות", description: "פתרון משוואה בחצייה, ניוטון-רפסון, מיתר ונקודת שבת, ואינטגרל במלבנים, טרפזים וסימפסון, עם טבלה וחסם לשגיאה", icon: "graph" },
   laplace: { title: "התמרת לפלס", description: "התמרה והתמרה הפוכה, פתרון מד״ר עם תנאי התחלה, קונבולוציה ומשוואה אינטגרלית, הכול בצעדים", icon: "function" },
@@ -105,10 +107,10 @@ export const TOOL_KEYS = new Map<string, ToolId>(
 
 /** All the tools by subject. The graph has its own button. */
 export const TOOL_GROUPS: { title: string; tools: ToolId[] }[] = [
-  { title: "המחשה", tools: ["sims", "compare", "dynamic", "graphs", "axes", "calculator"] },
+  { title: "המחשה", tools: ["sims", "compare", "dynamic", "graphs", "axes", "instruments", "calculator"] },
   { title: "פונקציות וסדרות", tools: ["steps", "numberline", "parameter", "study", "piecewise", "fprime", "tangent", "revolve", "related", "optimum", "words", "progression", "sequence", "induction", "growth"] },
   { title: "חדו״א 1", tools: ["implicit", "curves", "series", "epsilon", "taylor", "integral", "riemann", "numeric"] },
-  { title: "חדו״א 2", tools: ["surface", "double", "triple", "fields", "fourier"] },
+  { title: "חדו״א 2", tools: ["surface", "double", "triple", "fields", "powers", "fourier"] },
   { title: "משוואות דיפרנציאליות", tools: ["ode", "laplace", "systems"] },
   { title: "הסתברות", tools: ["chance", "prob", "distribution", "counting", "transform", "joint", "clt", "markov"] },
   { title: "סטטיסטיקה", tools: ["data", "interval", "hypothesis", "stats4"] },

@@ -64,9 +64,9 @@ export function lineBelow(
   content: readonly Box[],
   width: number,
   height: number,
-  { align = "left", gap = 18 }: { align?: "left" | "right"; gap?: number } = {},
+  { align = "left", gap = 18, x: start }: { align?: "left" | "right"; gap?: number; x?: number } = {},
 ): Point | null {
-  const x = align === "right" ? prev.x + prev.width - width : prev.x;
+  const x = start ?? (align === "right" ? prev.x + prev.width - width : prev.x);
   const box = { x, y: prev.y + prev.height + gap, width, height };
   return content.some((b) => b !== prev && overlaps(box, b)) ? null : { x: box.x, y: box.y };
 }
