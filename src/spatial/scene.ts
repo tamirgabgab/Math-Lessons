@@ -1,5 +1,5 @@
 import { along, angleMark, arc, arrow, centroid, polygon, rightAngle, seg, sideLabel, type P } from "../draw/figures";
-import { cross, dot, minus, norm, type Plane, type V3 } from "../vectors/common";
+import { cross, dot, minus, norm, type Plane, type V3 } from "./common";
 import { COLORS, dot as spot, text, type Skeleton } from "../probability/shapes";
 
 const [BLUE, RED, GREEN] = COLORS.sets;
@@ -87,14 +87,15 @@ export function drawScene(s: Scene): Skeleton[] {
     const e = to(a);
     out.push(text(e[0] + [-12, 14, 0][i], e[1] + [10, 0, -14][i], "xyz"[i], { size: 18, color: COLORS.muted }));
   });
-  for (const x of planes) {
+  planes.forEach((x, i) => {
     const ps = x.corners.map(to);
     const color = x.color ?? GREEN;
     out.push(polygon(ps, { color, width: 1 }));
-    const corner = ps.reduce((a, b) => (b[1] < a[1] ? b : a));
+    // the name of the first plane is at its top, and of the second at its bottom: two that cross share the middle
+    const corner = ps.reduce((a, b) => ((i ? b[1] > a[1] : b[1] < a[1]) ? b : a));
     const inside = along(corner, centroid(ps), 0.16);
     out.push(text(inside[0], inside[1], x.name, { size: 20, color }));
-  }
+  });
   for (const l of lines) {
     const [a, b] = [to(l.a), to(l.b)];
     out.push(seg(a, b, { color: l.color ?? BLUE }));

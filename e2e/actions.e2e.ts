@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import type { Download, Page } from "@playwright/test";
-import { addPage, addParagraph, elementsOf, expect, newLesson, pick, test } from "./app";
+import { boardReady, addPage, addParagraph, elementsOf, expect, newLesson, pick, test } from "./app";
 
 const TITLE = "שיעור בדיקה";
 const editor = (page: Page) => page.locator(".canvas-column textarea").last();
@@ -77,6 +77,41 @@ test("a figure opens again in its tool and is replaced in place", async ({ page 
   await page.locator(".tool-panel .btn.primary").first().click();
   await page.waitForTimeout(1500);
   expect((await elementsOf(page, TITLE)).length).toBe(before);
+});
+
+test("a figure of a tool that was replaced opens in the new one", async ({ page }) => {
+  await newLesson(page);
+  await pick(page, "כלים", "וקטורים ומרחב בצעדים");
+  await page.locator(".tool-panel").getByRole("button", { name: "הוסף את הציור" }).click();
+  await expect.poll(async () => (await elementsOf(page, TITLE)).length).toBeGreaterThan(5);
+  const lesson = page.url();
+  await page.goto("/");
+  // the figure as the old tool saved it
+  await page.evaluate(async () => {
+    const open = indexedDB.open("math-lessons");
+    const db = await new Promise<IDBDatabase>((ok) => (open.onsuccess = () => ok(open.result)));
+    const table = db.transaction("contents", "readwrite").objectStore("contents");
+    const q = table.getAll();
+    await new Promise((ok) => (q.onsuccess = ok));
+    const content = q.result[0];
+    const holder = content.pages[0].elements.find((e: { customData?: { kind?: string } }) => e.customData?.kind === "figure");
+    holder.customData.tool = "vectors";
+    holder.customData.config = { "vec.task": "solid", "vec.typed": {}, "vec.solid.task": "cross-plane", "vec.solid": { kind: "box", letters: "", lengths: ["4", "4", "4"], angles: ["90", "90", "90"], points: [["M", "BB'", "1", "1"], ["", "", "1", "1"]], one: "AC'", two: "A'BD" } };
+    const done = table.put(content);
+    await new Promise((ok) => (done.onsuccess = ok));
+    db.close();
+  });
+  await page.goto(lesson);
+  await page.reload();
+  await boardReady(page);
+  await page.waitForTimeout(500);
+  await page.locator(".canvas-wrap").click({ position: { x: 80, y: 700 } });
+  await page.keyboard.press("Control+a");
+  await action(page, "ערוך ציור").click();
+  const panel = page.locator(".tool-panel");
+  await expect(panel.getByLabel("הישר")).toHaveValue("AC'");
+  await expect(panel.getByLabel("המישור")).toHaveValue("A'BD");
+  await expect(panel.getByLabel("נקודות נוספות")).toHaveValue("M=BB' 1:1");
 });
 
 test("page keys work while presenting, and equations can still be added", async ({ page }) => {
@@ -314,7 +349,7 @@ test("analytic geometry and a maximum problem: the drawing, the steps and the si
 test("trigonometry, sequences, complex numbers and space: a solution on the screen and a drawing on the board", async ({ page }) => {
   await newLesson(page);
   const panel = page.locator(".tool-panel");
-  for (const [tool, answer, drawing] of [["משוואות וזהויות טריגונומטריות", "הפתרון", false], ["סדרות בצעדים", "הפתרון", false], ["מרוכבים בצעדים", "הפתרון", true], ["מרחב בצעדים", "הגובה", true]] as const) {
+  for (const [tool, answer, drawing] of [["משוואות וזהויות טריגונומטריות", "הפתרון", false], ["סדרות בצעדים", "הפתרון", false], ["מרוכבים בצעדים", "הפתרון", true], ["וקטורים ומרחב בצעדים", "המכפלה הסקלרית", true]] as const) {
     await pick(page, "כלים", tool);
     await panel.getByRole("button", { name: "הצג כאן" }).click();
     await expect(panel).toContainText(answer);
@@ -378,10 +413,15 @@ test("a motion problem and an induction: the table and the proof go to the board
 
 test("vectors, complex numbers and triangles in steps", async ({ page }) => {
   await newLesson(page);
-  await pick(page, "כלים", "וקטורים בצעדים");
+  await pick(page, "כלים", "וקטורים ומרחב בצעדים");
   const panel = page.locator(".tool-panel");
   await panel.getByLabel("הנושא").selectOption("solid");
-  await panel.getByRole("button", { name: "פירמידה משולשת: חיתוך תיכונים" }).click();
+  await panel.getByRole("button", { name: "הצג כאן" }).click();
+  await expect(panel).toContainText("הגובה");
+  await panel.getByLabel("הנושא").selectOption("basis");
+  await panel.getByRole("button", { name: "חיתוך תיכונים" }).click();
+  await panel.getByRole("button", { name: "הצג כאן" }).click();
+  await expect(panel).toContainText("היחס על");
   await panel.getByRole("button", { name: "הוסף את הציור" }).click();
   await expect.poll(async () => (await kinds(page)).length).toBeGreaterThan(8);
 

@@ -22,14 +22,12 @@ export interface SolidConfig {
   height: boolean;
   /** Width, depth, height in drawing units (100 = medium). */
   size: { w: number; d: number; h: number };
-  /** Drawn over the solid, from the vertex A and the ends of u, v and w. */
-  extra?: (o: P, ends: P[]) => Skeleton[];
 }
 
 /** Depth goes up and to the right, so the hidden vertex is the back-left one at the bottom. */
 const project = (x: number, y: number, z: number): P => [x + 0.5 * y, -z - 0.38 * y];
 
-export function buildSolid({ kind, letters: input, vectors, height, size, extra }: SolidConfig): Skeleton[] {
+export function buildSolid({ kind, letters: input, vectors, height, size }: SolidConfig): Skeleton[] {
   const { w, d, h } = { w: size.w * 2.4, d: size.d * 1.8, h: size.h * 2 };
   const names = letters(input, SOLIDS.find((s) => s.kind === kind)!.letters);
   const out: Skeleton[] = [];
@@ -42,7 +40,6 @@ export function buildSolid({ kind, letters: input, vectors, height, size, extra 
     ps.forEach((p, i) => out.push(moved[i] ? text(p[0] + moved[i][0], p[1] + moved[i][1], names[i], { size: 22 }) : vertexLabel(p, names[i], c)));
   };
   const uvw = (o: P, ends: P[]) => {
-    if (extra) out.push(...extra(o, ends));
     if (!vectors) return;
     ends.forEach((e, i) => {
       out.push(arrow(o, e, { color: COLORS.sets[i] }));

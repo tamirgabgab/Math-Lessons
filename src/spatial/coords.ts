@@ -1,11 +1,11 @@
 import { constant, scaled, total } from "../analysis/poly";
 import { bin, num, variable, type Expr } from "../investigate/expr";
-import { pointPlane } from "../vectors/common";
+import { normalOf, pointPlane } from "./common";
 import { Notes, NoWay, tex } from "../steps/common";
 import { ALL, solveIt } from "../steps/equation";
 import { solveSystem, type Pair } from "../steps/system";
 import { PENS, type Scene } from "./scene";
-import { at, cross, D, degrees, direction, dot, dotTex, eqD, eqW, lineTex, minus, near0, norm, normTex, onPlane, parallel, planeExpr, planeTex, plus, readLine, readPlane, readPoint, same, simplest, V, value, W, type Line, type Plane, type SpaceAnswer, type V3 } from "./space";
+import { at, cross, D, degrees, direction, dot, dotTex, eqD, eqW, lineTex, minus, near0, norm, normTex, onPlane, parallel, planeExpr, planeTex, plus, readLine, readPlane, readPoint, same, simplest, spanOf, V, value, W, type Line, type Plane, type Span, type SpaceAnswer, type V3 } from "./space";
 
 const r = String.raw;
 const t = variable("t");
@@ -124,10 +124,12 @@ export function triangle(aText: string, bText: string, cText: string): SpaceAnsw
 
 // ---------- planes ----------
 
-/** The normal from two perpendicularity conditions, and the equation. */
-function findPlane(a: V3, b: V3, c: V3, notes: Notes, names = ["A", "B", "C"]): Plane {
-  const [u, v] = [minus(b, a), minus(c, a)];
-  notes.aside("שני וקטורים במישור", `${vector(names[0] + names[1])}=${V(u)},\\quad ${vector(names[0] + names[2])}=${V(v)}`);
+/** How a normal is found: two scalar products that are zero (as in the 5-unit course), or a vector product. */
+export type Way = "equations" | "product";
+/** The normal, and the equation. */
+function findPlane({ a, u, v, names, parametric }: Span, notes: Notes, way: Way): Plane {
+  notes.aside(parametric ? "נקודה במישור ושני הכיוונים שבהצגה הפרמטרית" : "שני וקטורים במישור", `${parametric ? `${names[0]}${V(a)},\\quad ` : ""}${names[1]}=${V(u)},\\quad ${names[2]}=${V(v)}`);
+  if (way === "product") return withPoint(normalOf(names[1], names[2], u, v, notes), a, names[0], notes);
   const X = ["a", "b", "c"].map(variable);
   const row = (w: V3) => `${tex(planeExpr({ n: w, d: 0 }))}=0`.replace(/x/g, "a").replace(/y/g, "b").replace(/z/g, "c");
   notes.say("הנורמל $\\underline{n}=(a,b,c)$ מאונך לשניהם, ולכן שתי המכפלות הסקלריות הן אפס", `\\begin{cases} ${row(u)} \\\\ ${row(v)} \\end{cases}`);
@@ -135,7 +137,7 @@ function findPlane(a: V3, b: V3, c: V3, notes: Notes, names = ["A", "B", "C"]): 
   // one letter is chosen, and the other two follow
   const i = [2, 1, 0].find((j) => !near0(n[j]))!;
   notes.aside(`שתי משוואות עם שלושה נעלמים: יש אינסוף נורמלים, כולם מקבילים. בוחרים $${tex(X[i])}=${W(n[i])}$ ופותרים`, `${under("n")}=${V(n)}`);
-  notes.aside("בדיקה", `${under("n")}\\cdot${vector(names[0] + names[1])}=${dotTex(n, u)}=0,\\quad ${under("n")}\\cdot${vector(names[0] + names[2])}=${dotTex(n, v)}=0`);
+  notes.aside("בדיקה", `${under("n")}\\cdot${names[1]}=${dotTex(n, u)}=0,\\quad ${under("n")}\\cdot${names[2]}=${dotTex(n, v)}=0`);
   return withPoint(n, a, names[0], notes);
 }
 function withPoint(n: V3, a: V3, name: string, notes: Notes): Plane {
@@ -145,13 +147,23 @@ function withPoint(n: V3, a: V3, name: string, notes: Notes): Plane {
   notes.say("משוואת המישור", planeTex(p));
   return p;
 }
-export function planeOfPoints(aText: string, bText: string, cText: string): SpaceAnswer {
+export function planeOfPoints(aText: string, bText: string, cText: string, way: Way = "equations"): SpaceAnswer {
   const [a, b, c] = [readPoint(aText, "הנקודה A"), readPoint(bText, "הנקודה B"), readPoint(cText, "הנקודה C")];
   if (parallel(minus(b, a), minus(c, a))) throw new NoWay("שלוש הנקודות על ישר אחד, ולכן הן לא קובעות מישור");
   const notes = new Notes();
-  const p = findPlane(a, b, c, notes);
+  const p = findPlane(spanOf(a, b, c), notes, way);
   notes.aside("אפשר לכתוב גם הצגה פרמטרית", `\\underline{x}=${V(a)}+t${V(minus(b, a))}+s${V(minus(c, a))}`);
   return finish(`מצא את משוואת המישור שעובר דרך $A${V(a)}$, $B${V(b)}$, $C${V(c)}$.`, notes, planeTex(p), [a, b, c].every((x) => onPlane(p, x)), { points: [{ p: a, name: "A" }, { p: b, name: "B" }, { p: c, name: "C" }], segments: [{ a, b, color: PENS.first, arrow: true }, { a, b: c, color: PENS.first, arrow: true }], planes: [{ plane: p, name: "π", marks: [a, b, c] }] });
+}
+/** From x = P + t·u + s·v to an equation. */
+export function planeOfSpan(text: string, way: Way = "equations"): SpaceAnswer {
+  const { span } = readPlane(text, "המישור");
+  if (!span?.parametric) throw new NoWay("כותבים הצגה פרמטרית: נקודה ושני כיוונים, למשל (1,0,2)+t(1,1,0)+s(0,1,1)");
+  const { a, u, v } = span;
+  const notes = new Notes();
+  const p = findPlane(span, notes, way);
+  const [b, c] = [plus(a, u), plus(a, v)];
+  return finish(`מצא את משוואת המישור $\\underline{x}=${V(a)}+t${V(u)}+s${V(v)}$.`, notes, planeTex(p), [a, b, c, plus(b, v, -2)].every((x) => onPlane(p, x)), { points: [{ p: a, name: "P" }], segments: [{ a, b, color: PENS.first, arrow: true, label: "u\u0332" }, { a, b: c, color: PENS.first, arrow: true, label: "v\u0332" }], planes: [{ plane: p, name: "π", marks: [a, b, c] }] });
 }
 /** Through P, perpendicular to a line or parallel to a plane. */
 export function planeOfNormal(pText: string, given: "line" | "plane", text: string): SpaceAnswer {
@@ -179,15 +191,15 @@ function distanceToPlane(a: V3, name: string, p: Plane, notes: Notes, why = `ה�
   notes.say(why, `d=\\frac{\\left|ax_{0}+by_{0}+cz_{0}+d\\right|}{\\sqrt{a^{2}+b^{2}+c^{2}}}=${absTex(p, a)}${W(d) === last ? "" : eqW(d)}`);
   return d;
 }
-const readPlaneWith = (text: string, notes: Notes, name = "המישור") => {
+const readPlaneWith = (text: string, notes: Notes, way: Way, name = "המישור") => {
   const p = readPlane(text, name);
-  if (p.points) { notes.tell(`תחילה מוצאים את משוואת ${name}.`); return findPlane(...p.points, notes); }
+  if (p.span) { notes.tell(`תחילה מוצאים את משוואת ${name}.`); return findPlane(p.span, notes, way); }
   return p;
 };
-export function pointToPlane(pText: string, planeText: string): SpaceAnswer {
+export function pointToPlane(pText: string, planeText: string, way: Way = "equations"): SpaceAnswer {
   const p = readPoint(pText, "הנקודה P");
   const notes = new Notes();
-  const plane = readPlaneWith(planeText, notes);
+  const plane = readPlaneWith(planeText, notes, way);
   const q = `מצא את המרחק של $P${V(p)}$ מהמישור $${planeTex(plane)}$, את היטל $P$ על המישור ואת הנקודה הסימטרית לה.`;
   const d = distanceToPlane(p, "P", plane, notes);
   if (near0(d)) { notes.tell("המרחק הוא אפס: **הנקודה נמצאת במישור**."); return finish(q, notes, "d=0", onPlane(plane, p), { points: [{ p, name: "P" }], planes: [{ plane, name: "π", marks: [p] }] }); }
@@ -218,7 +230,7 @@ function angleBetween(u: V3, v: V3, names: [string, string], notes: Notes, fn: "
   notes.aside(why, `\\${fn}\\alpha=\\frac{\\left|${under(names[0])}\\cdot${under(names[1])}\\right|}{\\left|${under(names[0])}\\right|\\left|${under(names[1])}\\right|}=\\frac{\\left|${dotTex(u, v)}\\right|}{${W(norm(u))}\\cdot ${W(norm(v))}}${eqW(c)}\\ \\Rightarrow\\ \\alpha${eqD(a)}${D(a)}`);
   return a;
 }
-export function twoLines(aText: string, bText: string): SpaceAnswer {
+export function twoLines(aText: string, bText: string, way: Way = "equations"): SpaceAnswer {
   const [l, m] = [readLine(aText, "הישר הראשון"), readLine(bText, "הישר השני")];
   const notes = new Notes();
   const s = variable("s");
@@ -261,7 +273,10 @@ export function twoLines(aText: string, bText: string): SpaceAnswer {
   notes.tell("המשוואה לא מתקיימת, ולכן אין נקודה משותפת. **הישרים מצטלבים.**");
   const a = angleBetween(l.u, m.u, ["u", "v"], notes, "cos", "הזווית בין הישרים היא הזווית החדה בין וקטורי הכיוון");
   const nn = simplest(n);
-  notes.say("המרחק: בונים מישור שמכיל את $\\ell_1$ ומקביל ל-$\\ell_2$. הנורמל שלו מאונך לשני וקטורי הכיוון", `${under("n")}\\cdot${under("u")}=0,\\ ${under("n")}\\cdot${under("v")}=0\\ \\Rightarrow\\ ${under("n")}=${V(nn)}`);
+  if (way === "product") {
+    notes.tell("המרחק: בונים מישור שמכיל את $\\ell_1$ ומקביל ל-$\\ell_2$. הנורמל שלו מאונך לשני וקטורי הכיוון.");
+    normalOf(under("u"), under("v"), l.u, m.u, notes);
+  } else notes.say("המרחק: בונים מישור שמכיל את $\\ell_1$ ומקביל ל-$\\ell_2$. הנורמל שלו מאונך לשני וקטורי הכיוון", `${under("n")}\\cdot${under("u")}=0,\\ ${under("n")}\\cdot${under("v")}=0\\ \\Rightarrow\\ ${under("n")}=${V(nn)}`);
   const plane = withPoint(nn, l.p, "P_1", notes);
   const d = distanceToPlane(m.p, "P_2", plane, notes, "המרחק בין הישרים הוא המרחק של נקודה מ-$\\ell_2$ מהמישור הזה");
   // the common perpendicular
@@ -271,10 +286,10 @@ export function twoLines(aText: string, bText: string): SpaceAnswer {
   return finish(q, notes, `\\text{מצטלבים},\\ \\alpha${eqD(a)}${D(a)},\\ d${eqW(d)}`, Math.abs(norm(minus(e, f)) - d) < 1e-8 * (1 + d), scene([[e, l.p], [f, m.p]], { segments: [{ a: e, b: f, dashed: true, label: "d", color: PENS.third }] }));
 }
 
-export function lineAndPlane(lText: string, pText: string): SpaceAnswer {
+export function lineAndPlane(lText: string, pText: string, way: Way = "equations"): SpaceAnswer {
   const l = readLine(lText, "הישר");
   const notes = new Notes();
-  const plane = readPlaneWith(pText, notes);
+  const plane = readPlaneWith(pText, notes, way);
   const q = `קבע את המצב ההדדי בין הישר $\\ell:\\ ${lineTex(l)}$ למישור $\\pi:\\ ${planeTex(plane)}$, ומצא את הזווית ביניהם.`;
   const s = dot(l.u, plane.n);
   notes.aside("המכפלה הסקלרית של וקטור הכיוון עם הנורמל", `${under("u")}\\cdot${under("n")}=${dotTex(l.u, plane.n)}=${W(s)}`);
@@ -298,10 +313,10 @@ export function lineAndPlane(lText: string, pText: string): SpaceAnswer {
   return finish(q, notes, `P=${V(x)},\\ \\alpha${eqD(a)}${D(a)}`, onPlane(plane, x) && parallel(minus(x, l.p), l.u), { points: [{ p: x, name: "P" }], planes: [{ plane, name: "π", marks: [x, foot] }], lines: [{ ...l, name: "ℓ", marks: [x, l.p] }] });
 }
 
-export function twoPlanes(aText: string, bText: string): SpaceAnswer {
+export function twoPlanes(aText: string, bText: string, way: Way = "equations"): SpaceAnswer {
   const notes = new Notes();
-  const p = readPlaneWith(aText, notes, "המישור הראשון");
-  const o = readPlaneWith(bText, notes, "המישור השני");
+  const p = readPlaneWith(aText, notes, way, "המישור הראשון");
+  const o = readPlaneWith(bText, notes, way, "המישור השני");
   const q = `קבע את המצב ההדדי בין המישורים $\\pi_{1}:\\ ${planeTex(p)}$ ו-$\\pi_{2}:\\ ${planeTex(o)}$, ומצא את הזווית ביניהם.`;
   notes.aside("הנורמלים", `${under("n_{1}")}=${V(p.n)},\\quad ${under("n_{2}")}=${V(o.n)}`);
   const i = [2, 1, 0].find((j) => !near0(p.n[j]))!;
@@ -321,7 +336,7 @@ export function twoPlanes(aText: string, bText: string): SpaceAnswer {
   notes.tell("הנורמלים לא מקבילים, ולכן **המישורים נחתכים בישר**.");
   const a = angleBetween(p.n, o.n, ["n_{1}", "n_{2}"], notes, "cos", "הזווית בין המישורים היא הזווית החדה בין הנורמלים");
   if (near0(dot(p.n, o.n))) notes.tell("**המישורים מאונכים.**");
-  // two points of the common line, each with a chosen value for one letter
+  // two points of the common line, each with a chosen value for one letter; or one point and the vector product
   const n = cross(p.n, o.n);
   const j = [2, 1, 0].find((x) => !near0(n[x]))!;
   const name = "xyz"[j];
@@ -335,8 +350,18 @@ export function twoPlanes(aText: string, bText: string): SpaceAnswer {
     notes.aside("הנקודה", V(at0));
     return at0;
   };
-  const [A, B] = [pick(0), pick(1)];
-  const l = { p: A, u: direction(minus(B, A)) };
-  notes.aside("ישר החיתוך עובר דרך שתי הנקודות", lineTex(l));
+  let l: Line;
+  if (way === "product") {
+    notes.tell("ישר החיתוך נמצא בשני המישורים, ולכן הוא מאונך לשני הנורמלים. הכיוון שלו הוא המכפלה הווקטורית שלהם.");
+    const u = simplest(n);
+    notes.say("הכיוון של ישר החיתוך", `${under("n_{1}")}\\times ${under("n_{2}")}=${V(n)}${same(u, n) ? "" : `\\ \\Rightarrow\\ ${under("u")}=${V(u)}`}`);
+    l = { p: pick(0), u };
+    notes.aside("ישר החיתוך עובר דרך הנקודה, בכיוון שמצאנו", lineTex(l));
+  } else {
+    const A = pick(0);
+    l = { p: A, u: direction(minus(pick(1), A)) };
+    notes.aside("ישר החיתוך עובר דרך שתי הנקודות", lineTex(l));
+  }
+  const [A, B] = [l.p, at(l, 1)];
   return finish(q, notes, `\\alpha${eqD(a)}${D(a)},\\ ${lineTex(l)}`, [0, 1.3, -4].every((x) => onPlane(p, at(l, x)) && onPlane(o, at(l, x))), { points: [], planes: [{ plane: p, name: "π₁", marks: [A, B] }, { plane: o, name: "π₂", marks: [A, B], color: PENS.first }], lines: [{ ...l, name: "ℓ", marks: [A, B], color: PENS.second }] });
 }

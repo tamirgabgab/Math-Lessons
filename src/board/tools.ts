@@ -18,7 +18,7 @@ export const TOOLS: Partial<Record<ToolId, { title: string; description: string;
   trig: { title: "משוואות וזהויות טריגונומטריות", description: "פתרון כללי ובתחום, והוכחת זהות, שלב אחרי שלב", icon: "circle" },
   progression: { title: "סדרות בצעדים", description: "חשבונית והנדסית לפי נתונים, סכום אינסופי וכלל נסיגה", icon: "list" },
   complex: { title: "מרוכבים בצעדים", description: "חישוב והצגה קוטבית, משוואות ושורשים, ומקום גאומטרי עם ציור", icon: "graph" },
-  spatial: { title: "מרחב בצעדים", description: "וקטורים, ישרים ומישורים, תיבה ופירמידה: זוויות, מרחקים ונפח, עם ציור", icon: "cube" },
+  spatial: { title: "וקטורים ומרחב בצעדים", description: "מכפלות והיטל, ישרים ומישורים, u, v, w בתוך גוף, תיבה ופירמידה: זוויות, מרחקים ונפח, עם ציור", icon: "cube" },
   prob: { title: "הסתברות", description: "עץ, דיאגרמת ון וטבלה דו-ממדית", icon: "tree", shortcut: "Alt+P" },
   table: { title: "טבלה משלימה", description: "משלימה טבלת הסתברות, גם עם נעלם", icon: "table" },
   binomial: { title: "התפלגות בינומית", description: "ההסתברות ל-k הצלחות, עמודות ותנאי", icon: "bars" },
@@ -46,7 +46,6 @@ export const TOOLS: Partial<Record<ToolId, { title: string; description: string;
   solids: { title: "גופים במרחב", description: "תיבה, מנסרה, פירמידה ועוד", icon: "cube" },
   sequence: { title: "טבלת סדרה", description: "חשבונית, הנדסית, נוסחה או נסיגה", icon: "table" },
   growth: { title: "גדילה ודעיכה", description: "מוצא כמות, קצב, זמן ומחצית חיים", icon: "function" },
-  vectors: { title: "וקטורים בצעדים", description: "מכפלות, מישורים, ישרים ומרחקים בקואורדינטות, ובתוך גוף לפי u, v, w", icon: "matrix" },
   rowreduce: { title: "דירוג מטריצות ומערכות", description: "פעולות שורה צעד-צעד, פתרון מערכת וחקירת פרמטר", icon: "matrix" },
   matrix: { title: "דטרמיננטה, הופכית וכפל", description: "החישוב המלא בצעדים, עד 5×5", icon: "matrix" },
   space: { title: "תלות, בסיס וחיתוך", description: "וקטורים, פולינומים ומטריצות: פרישה, שייכות, חיתוך וסכום", icon: "list" },
@@ -74,7 +73,7 @@ export const TOOL_GROUPS: { title: string; tools: ToolId[] }[] = [
   { title: "סטטיסטיקה", tools: ["data", "interval", "hypothesis"] },
   { title: "גאומטריה וטריגונומטריה", tools: ["geometry", "proof", "analytic", "triangle", "plane", "trig", "unit-circle"] },
   { title: "אלגברה לינארית", tools: ["rowreduce", "matrix", "space", "linmap", "eigen", "gramschmidt"] },
-  { title: "מרחב, וקטורים ומרוכבים", tools: ["spatial", "solids", "vectors", "complex", "gauss"] },
+  { title: "מרחב, וקטורים ומרוכבים", tools: ["spatial", "solids", "complex", "gauss"] },
 ];
 
 /** The tools menu: first what this lesson's profile uses, in the order of its tabs, and then the rest by subject. */

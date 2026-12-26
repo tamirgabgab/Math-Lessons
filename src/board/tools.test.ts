@@ -22,9 +22,9 @@ describe("the tools menu", () => {
     const find = (q: string) => filterSections(sections, q).flatMap((s) => s.items.map((i) => i.id));
     expect(find("טיילור")).toEqual(["taylor"]);
     expect(find("רימן")[0]).toBe("riemann");
-    expect(find("וקטור")[0]).toBe("vectors");
+    expect(find("וקטור")[0]).toBe("spatial");
     expect(find("לגרנז׳")).toEqual(find("לגרנז'"));
-    expect(find("וקטור מכפלות")).toEqual(["vectors"]);
+    expect(find("וקטור מכפלות")).toEqual(["spatial"]);
     expect(find("  ")).toHaveLength(all.length);
     expect(find("קקטוס")).toEqual([]);
   });

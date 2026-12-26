@@ -4,31 +4,63 @@ import { attempt, Check, Choice, Field, Pick, Preview, Problem, useKept } from "
 import { need } from "../../draw/nice";
 import { Examples, Solution } from "../../steps/ui/Solution";
 import { ToolPanel } from "../../ui/ToolPanel";
-import { FRAMES, solveBasis, type Frame } from "../basis";
+import { bodyOf, FRAMES, lettersOf, solveBasis, type Frame, type Three } from "../basis";
 import * as coords from "../coords";
+import { crossLines, crossPlane, normalTo } from "../crossing";
 import { drawScene } from "../scene";
 import { isAngle, solveSolid, THIRDS, type SolidKind, type Third } from "../solid";
+import type { SpaceAnswer } from "../space";
+import * as vectors from "../vectors";
 
-type Group = "solid" | "basis" | "lines" | "planes" | "position";
-type Task = "through" | "pointLine" | "triangle" | "plane3" | "planeLine" | "planePlane" | "pointPlane" | "twoLines" | "linePlane" | "twoPlanes";
-type Data = Record<"A" | "B" | "C" | "P" | "l" | "m" | "p" | "q", string>;
-const START: Data = { A: "1, 0, 0", B: "0, 2, 0", C: "0, 0, 3", P: "3, 1, 5", l: "(1,0,2)+t(2,1,-1)", m: "(3,1,1)+s(1,-1,2)", p: "2x-y+2z=6", q: "x+y+z=6" };
+type Group = "vectors" | "lines" | "planes" | "position" | "basis" | "solid";
+type CoordGroup = Exclude<Group, "basis" | "solid">;
+type Task = "two" | "normal" | "projection" | "division" | "through" | "pointLine" | "triangle" | "volume" | "plane3" | "planeSpan" | "planeLine" | "planePlane" | "pointPlane" | "twoLines" | "linePlane" | "twoPlanes";
+type Data = Record<"u" | "v" | "A" | "B" | "C" | "S" | "P" | "ratio" | "l" | "m" | "p" | "q" | "span", string>;
+const START: Data = { u: "1, 2, 2", v: "2, 0, 1", A: "1, 0, 0", B: "0, 2, 0", C: "0, 0, 3", S: "4, 4, 4", P: "3, 1, 5", ratio: "1:3", l: "(1,0,2)+t(2,1,-1)", m: "(3,1,1)+s(1,-1,2)", p: "2x-y+2z=6", q: "x+y+z=6", span: "(1,0,2)+t(1,1,0)+s(0,1,1)" };
 type Key = keyof Data;
-const LABELS: Record<Key, string> = { A: "A", B: "B", C: "C", P: "P", l: "הישר", m: "הישר השני", p: "המישור", q: "המישור השני" };
-interface TaskInfo { title: string; needs: readonly Key[]; run: (d: Data) => ReturnType<typeof coords.triangle>; examples?: readonly (readonly [string, Partial<Data>])[] }
+const LABELS: Record<Key, string> = { u: "הווקטור u", v: "הווקטור v", A: "A", B: "B", C: "C", S: "S", P: "P", ratio: "היחס AP:PB", l: "הישר", m: "הישר השני", p: "המישור", q: "המישור השני", span: "המישור" };
+interface TaskInfo { title: string; needs: readonly Key[]; run: (d: Data, way: coords.Way) => SpaceAnswer; examples?: readonly (readonly [string, Partial<Data>])[]; /** The answer depends on how a normal is found. */ normal?: (d: Data) => boolean }
+const always = () => true;
+const unwritten = (...keys: Key[]) => (d: Data) => keys.some((k) => !d[k].includes("="));
 const TASKS: Record<Task, TaskInfo> = {
+  two: { title: "אורך, מכפלה סקלרית וזווית", needs: ["u", "v"], run: (d) => vectors.twoVectors(d.u, d.v), examples: [["זווית חדה", { u: "1, 2, 2", v: "2, 0, 1" }], ["מאונכים", { u: "1, 1, 0", v: "1, -1, 5" }], ["מקבילים", { u: "1, -2, 3", v: "-2, 4, -6" }]] },
+  normal: { title: "וקטור מאונך ושטח (מכפלה וקטורית)", needs: ["u", "v"], run: (d) => vectors.perpendicular(d.u, d.v) },
+  projection: { title: "היטל של u על v", needs: ["u", "v"], run: (d) => vectors.projection(d.u, d.v) },
+  division: { title: "נקודה שמחלקת קטע ביחס", needs: ["A", "B", "ratio"], run: (d) => vectors.division(d.A, d.B, d.ratio), examples: [["רבע הדרך", { A: "1, 2, 3", B: "5, -2, 7", ratio: "1:3" }], ["אמצע", { A: "1, 2, 3", B: "5, -2, 7", ratio: "1:1" }]] },
   through: { title: "ישר דרך שתי נקודות", needs: ["A", "B", "C"], run: (d) => coords.lineThrough(d.A, d.B, d.C) },
   pointLine: { title: "מרחק נקודה מישר", needs: ["P", "l"], run: (d) => coords.pointLine(d.P, d.l) },
   triangle: { title: "משולש: צלעות, זווית ושטח", needs: ["A", "B", "C"], run: (d) => coords.triangle(d.A, d.B, d.C) },
-  plane3: { title: "מישור דרך שלוש נקודות", needs: ["A", "B", "C"], run: (d) => coords.planeOfPoints(d.A, d.B, d.C) },
+  volume: { title: "פירמידה: שטח, נפח וגובה", needs: ["A", "B", "C", "S"], run: (d) => vectors.volume(d.A, d.B, d.C, d.S) },
+  plane3: { title: "מישור דרך שלוש נקודות", needs: ["A", "B", "C"], run: (d, way) => coords.planeOfPoints(d.A, d.B, d.C, way), normal: always },
+  planeSpan: { title: "מהצגה פרמטרית למשוואה", needs: ["span"], run: (d, way) => coords.planeOfSpan(d.span, way), normal: always },
   planeLine: { title: "מישור שמאונך לישר", needs: ["P", "l"], run: (d) => coords.planeOfNormal(d.P, "line", d.l) },
   planePlane: { title: "מישור שמקביל למישור", needs: ["P", "p"], run: (d) => coords.planeOfNormal(d.P, "plane", d.p) },
-  pointPlane: { title: "מרחק נקודה ממישור, היטל ושיקוף", needs: ["P", "p"], run: (d) => coords.pointToPlane(d.P, d.p) },
-  twoLines: { title: "שני ישרים", needs: ["l", "m"], run: (d) => coords.twoLines(d.l, d.m), examples: [["נחתכים", { l: "(1,0,2)+t(2,1,-1)", m: "(3,1,1)+s(1,-1,2)" }], ["מצטלבים", { l: "(1,0,2)+t(2,1,-1)", m: "(0,1,1)+s(1,-1,2)" }], ["מקבילים", { l: "(1,0,2)+t(2,1,-1)", m: "(3,1,5)+s(-4,-2,2)" }]] },
-  linePlane: { title: "ישר ומישור", needs: ["l", "p"], run: (d) => coords.lineAndPlane(d.l, d.p), examples: [["נחתכים", { l: "(1,0,2)+t(2,1,-1)", p: "x+y+2z=9" }], ["מקבילים", { l: "(1,0,2)+t(2,1,-1)", p: "x-y+z=9" }], ["מישור בשלוש נקודות", { l: "(0,0,0)+t(1,1,1)", p: "(1,0,0) (0,2,0) (0,0,3)" }]] },
-  twoPlanes: { title: "שני מישורים", needs: ["p", "q"], run: (d) => coords.twoPlanes(d.p, d.q), examples: [["נחתכים", { p: "2x-y+2z=3", q: "x+y+z=6" }], ["מקבילים", { p: "x-2y+2z=6", q: "2x-4y+4z=3" }]] },
+  pointPlane: { title: "מרחק נקודה ממישור, היטל ושיקוף", needs: ["P", "p"], run: (d, way) => coords.pointToPlane(d.P, d.p, way), normal: unwritten("p") },
+  twoLines: { title: "שני ישרים", needs: ["l", "m"], run: (d, way) => coords.twoLines(d.l, d.m, way), normal: always, examples: [["נחתכים", { l: "(1,0,2)+t(2,1,-1)", m: "(3,1,1)+s(1,-1,2)" }], ["מצטלבים", { l: "(1,0,2)+t(2,1,-1)", m: "(0,1,1)+s(1,-1,2)" }], ["מקבילים", { l: "(1,0,2)+t(2,1,-1)", m: "(3,1,5)+s(-4,-2,2)" }]] },
+  linePlane: { title: "ישר ומישור", needs: ["l", "p"], run: (d, way) => coords.lineAndPlane(d.l, d.p, way), normal: unwritten("p"), examples: [["נחתכים", { l: "(1,0,2)+t(2,1,-1)", p: "x+y+2z=9" }], ["מקבילים", { l: "(1,0,2)+t(2,1,-1)", p: "x-y+z=9" }], ["מישור בשלוש נקודות", { l: "(0,0,0)+t(1,1,1)", p: "(1,0,0) (0,2,0) (0,0,3)" }]] },
+  twoPlanes: { title: "שני מישורים", needs: ["p", "q"], run: (d, way) => coords.twoPlanes(d.p, d.q, way), normal: always, examples: [["נחתכים", { p: "2x-y+2z=3", q: "x+y+z=6" }], ["מקבילים", { p: "x-2y+2z=6", q: "2x-4y+4z=3" }]] },
 };
-const GROUPS: Record<"lines" | "planes" | "position", readonly Task[]> = { lines: ["through", "pointLine", "triangle"], planes: ["plane3", "planeLine", "planePlane", "pointPlane"], position: ["twoLines", "linePlane", "twoPlanes"] };
+const GROUPS: Record<CoordGroup, readonly Task[]> = { vectors: ["two", "normal", "projection", "division"], lines: ["through", "pointLine", "triangle", "volume"], planes: ["plane3", "planeSpan", "planeLine", "planePlane", "pointPlane"], position: ["twoLines", "linePlane", "twoPlanes"] };
+
+/** The questions in a solid by u, v, w. */
+type Ask = "express" | "lines" | "plane" | "normal";
+type Couple = readonly [string, string];
+const ASKS: Record<Ask, { title: string; labels: Couple; start: Couple; hint: string }> = {
+  express: { title: "הבעה, אורך וזווית", labels: ["הווקטור", "וקטור שני"], start: ["MN", "AC'"], hint: "" },
+  lines: { title: "חיתוך של שני ישרים", labels: ["הישר", "הישר השני"], start: ["AC'", "BD'"], hint: "" },
+  plane: { title: "חיתוך של ישר ומישור", labels: ["הישר", "המישור"], start: ["AC'", "A'BD"], hint: "מישור כותבים בשלוש נקודות." },
+  normal: { title: "האם ישר מאונך למישור", labels: ["הישר", "המישור"], start: ["AC'", "A'BD"], hint: "מישור כותבים בשלוש נקודות." },
+};
+interface Example { ask: Ask; frame: Frame; points: string; pair: Couple; sizes: string | null }
+const EXAMPLES: readonly (readonly [string, Example])[] = [
+  ["תיבה", { ask: "express", frame: "box", points: "M=BC 1:2; N=C'D'", pair: ["MN", "AC'"], sizes: "2,3,4,90,90,90" }],
+  ["פירמידה", { ask: "express", frame: "pyramid", points: "M=SC; G=SAB", pair: ["BM", "AG"], sizes: "2,2,2,90,60,60" }],
+  ["מוצאים t", { ask: "express", frame: "tetra", points: "M=BC t", pair: ["AM", "BC"], sizes: "2,3,4,60,90,90" }],
+  ["רק להביע", { ask: "express", frame: "prism", points: "M=BC; N=B'C'", pair: ["MN", "AA'"], sizes: null }],
+  ["חיתוך תיכונים", { ask: "lines", frame: "tetra", points: "G=ABC; H=SBC", pair: ["SG", "AH"], sizes: null }],
+  ["אלכסון ומישור", { ask: "plane", frame: "box", points: "", pair: ["AC'", "A'BD"], sizes: null }],
+  ["ניצב למישור", { ask: "normal", frame: "box", points: "", pair: ["AC'", "A'BD"], sizes: "4,4,4,90,90,90" }],
+];
 
 interface SolidData { base: readonly string[]; third: Third; value: string }
 const SOLIDS: Record<SolidKind, { title: string; base: readonly string[]; start: SolidData }> = {
@@ -40,41 +72,56 @@ const SOLIDS: Record<SolidKind, { title: string; base: readonly string[]; start:
 };
 
 export function SpatialPanel({ board, onClose }: ToolProps) {
-  const [group, setGroup] = useKept<Group>("sp.group", "solid");
-  const [chosen, setChosen] = useKept<Record<"lines" | "planes" | "position", Task>>("sp.task", { lines: "through", planes: "plane3", position: "twoLines" });
-  const [data, setData] = useKept<Data>("sp.data", START);
+  const [group, setGroup] = useKept<Group>("sp.group", "vectors");
+  const [chosen, setChosen] = useKept<Partial<Record<CoordGroup, Task>>>("sp.task", {});
+  // a figure of an older version may have fewer fields
+  const [typed, setTyped] = useKept<Partial<Data>>("sp.data", {});
+  const [way, setWay] = useKept<coords.Way>("sp.way", "equations");
   const [kind, setKind] = useKept<SolidKind>("sp.kind", "pyramid4");
   const [solids, setSolids] = useKept<Partial<Record<SolidKind, SolidData>>>("sp.solids", {});
   const [inA, setInA] = useKept("sp.inA", false);
   const [show, setShow] = useKept("sp.show", { angles: true, areas: false, volume: true });
+  const [ask, setAsk] = useKept<Ask>("sp.ask", "express");
   const [frame, setFrame] = useKept<Frame>("sp.frame", "box");
+  const [letters, setLetters] = useKept("sp.letters", "");
   const [points, setPoints] = useKept("sp.points", "M=BC 1:2; N=C'D'");
-  const [pair, setPair] = useKept<readonly [string, string]>("sp.pair", ["MN", "AC'"]);
+  const [pair, setPair] = useKept<Couple>("sp.pair", ASKS.express.start);
+  // each of the other questions remembers its own line and plane
+  const [others, setOthers] = useKept<Partial<Record<Ask, Couple>>>("sp.others", {});
   const [numbers, setNumbers] = useKept("sp.numbers", true);
   const [sizes, setSizes] = useKept<readonly string[]>("sp.sizes", ["2", "3", "4", "90", "90", "90"]);
 
+  const data = useMemo<Data>(() => ({ ...START, ...typed }), [typed]);
+  const setData = (next: Partial<Data>) => setTyped({ ...typed, ...next });
   const solid = solids[kind] ?? SOLIDS[kind].start;
   const setSolid = (next: Partial<SolidData>) => setSolids({ ...solids, [kind]: { ...solid, ...next } });
-  const task = group === "solid" || group === "basis" ? null : chosen[group];
+  const task = group === "solid" || group === "basis" ? null : (chosen[group] ?? GROUPS[group][0]);
+  const [one, two] = ask === "express" ? pair : (others[ask] ?? ASKS[ask].start);
+  const setCouple = (next: Couple, to = ask) => (to === "express" ? setPair(next) : setOthers({ ...others, [to]: next }));
   const { value, error } = useMemo(() => attempt(() => {
-    if (task) { const a = TASKS[task].run(data); return { ...a, drawing: drawScene(a.scene) }; }
+    if (task) { const a = TASKS[task].run(data, way); return { ...a, drawing: drawScene(a.scene) }; }
     if (group === "solid") return solveSolid({ kind, base: solid.base.map((x, i) => need(x, SOLIDS[kind].base[i])), third: solid.third, value: need(solid.value, "הנתון השלישי"), unit: inA ? "a" : "", ...show });
     const n = numbers ? sizes.map((x, i) => need(x, i < 3 ? "האורך" : "הזווית")) : null;
-    return solveBasis({ frame, points, first: pair[0], second: pair[1], lengths: n && [n[0], n[1], n[2]], angles: n ? [n[3], n[4], n[5]] : [90, 90, 90] });
-  }), [task, group, data, kind, solid, inA, show, frame, points, pair, numbers, sizes]);
+    const setup = { frame, letters, points, lengths: n && ([n[0], n[1], n[2]] as Three), angles: (n ? [n[3], n[4], n[5]] : [90, 90, 90]) as Three };
+    if (ask === "express") return solveBasis({ ...setup, first: one, second: two });
+    return { lines: crossLines, plane: crossPlane, normal: normalTo }[ask](setup, one, two);
+  }), [task, group, data, way, kind, solid, inA, show, ask, frame, letters, points, one, two, numbers, sizes]);
 
+  const names = useMemo(() => attempt(() => bodyOf(frame, letters)).value?.names ?? lettersOf(frame), [frame, letters]);
+  const info = task && TASKS[task];
   return (
-    <ToolPanel title="מרחב בצעדים" onClose={onClose} footer={value && <button className="btn primary" onClick={() => board.diagram(value.drawing)}>הוסף את הציור</button>}>
-      <Pick label="הנושא" value={group} onChange={setGroup} options={[["solid", "גוף עם מידות (טריגו במרחב)"], ["basis", "וקטורים u, v, w בתוך גוף"], ["lines", "נקודות וישרים"], ["planes", "מישורים"], ["position", "מצב הדדי וזוויות"]]} />
-      {task && group !== "solid" && group !== "basis" && (
+    <ToolPanel title="וקטורים ומרחב בצעדים" onClose={onClose} footer={value && <button className="btn primary" onClick={() => board.diagram(value.drawing)}>הוסף את הציור</button>}>
+      <Pick label="הנושא" value={group} onChange={setGroup} options={[["vectors", "וקטורים: אורך, זווית, היטל"], ["lines", "נקודות וישרים"], ["planes", "מישורים"], ["position", "מצב הדדי וזוויות"], ["basis", "וקטורים u, v, w בתוך גוף"], ["solid", "גוף עם מידות (טריגו במרחב)"]]} />
+      {task && info && group !== "solid" && group !== "basis" && (
         <>
           <Pick label="השאלה" value={task} onChange={(t) => setChosen({ ...chosen, [group]: t })} options={GROUPS[group].map((t) => [t, TASKS[t].title] as const)} />
           <div className="tool-row">
-            {TASKS[task].needs.map((k) => <Field key={k} label={k === "C" && task === "through" ? "C (לא חובה)" : LABELS[k]} value={data[k]} onChange={(v) => setData({ ...data, [k]: v })} width={k.length === 1 && /[A-Z]/.test(k) ? 105 : "100%"} />)}
+            {info.needs.map((k) => <Field key={k} label={k === "C" && task === "through" ? "C (לא חובה)" : LABELS[k]} value={data[k]} onChange={(v) => setData({ [k]: v })} width={/^[A-Zuv]$|ratio/.test(k) ? 105 : "100%"} />)}
           </div>
-          {TASKS[task].examples && <Examples<readonly [Partial<Data>]> list={TASKS[task].examples!} use={(d) => setData({ ...data, ...d })} />}
-          {TASKS[task].needs.some((k) => k === "l" || k === "m") && <p className="tool-hint">ישר: <bdi dir="ltr">(1,0,2)+t(2,1,-1)</bdi>, או שתי נקודות עליו.</p>}
-          {TASKS[task].needs.some((k) => k === "p" || k === "q") && <p className="tool-hint">מישור: משוואה, או שלוש נקודות: <bdi dir="ltr">(1,0,0) (0,2,0) (0,0,3)</bdi></p>}
+          {info.examples && <Examples<readonly [Partial<Data>]> list={info.examples} use={setData} />}
+          {info.needs.some((k) => k === "l" || k === "m") && <p className="tool-hint">ישר: <bdi dir="ltr">(1,0,2)+t(2,1,-1)</bdi>, או שתי נקודות עליו.</p>}
+          {info.needs.some((k) => k === "p" || k === "q") && <p className="tool-hint">מישור: משוואה, שלוש נקודות <bdi dir="ltr">(1,0,0) (0,2,0) (0,0,3)</bdi>, או הצגה פרמטרית <bdi dir="ltr">(1,0,2)+t(1,1,0)+s(0,1,1)</bdi></p>}
+          {info.normal?.(data) && <Choice label="איך מוצאים וקטור מאונך" value={way} onChange={setWay} options={[["equations", "שתי משוואות"], ["product", "מכפלה וקטורית"]]} />}
         </>
       )}
       {group === "solid" && (
@@ -93,16 +140,19 @@ export function SpatialPanel({ board, onClose }: ToolProps) {
       )}
       {group === "basis" && (
         <>
-          <Pick label="הגוף" value={frame} onChange={setFrame} options={FRAMES} />
-          <Field label="נקודות נוספות" value={points} onChange={setPoints} width="100%" />
-          <p className="tool-hint"><bdi dir="ltr">M=BC 1:2</bdi> נקודה שמחלקת קטע, <bdi dir="ltr">N=SC</bdi> אמצע, <bdi dir="ltr">G=SAB</bdi> מפגש תיכונים, <bdi dir="ltr">M=BC t</bdi> יחס לא ידוע שמוצאים מניצבות.</p>
+          <Pick label="השאלה" value={ask} onChange={setAsk} options={(Object.keys(ASKS) as Ask[]).map((k) => [k, ASKS[k].title] as const)} />
+          <Pick label="הגוף" value={frame} onChange={(f) => { setFrame(f); setLetters(""); }} options={FRAMES} />
           <div className="tool-row">
-            <Field label="הווקטור" value={pair[0]} onChange={(v) => setPair([v, pair[1]])} width={95} />
-            <Field label="וקטור שני" value={pair[1]} onChange={(v) => setPair([pair[0], v])} width={95} />
+            {ASKS[ask].labels.map((label, i) => <Field key={label} label={label} value={[one, two][i]} onChange={(v) => setCouple(i ? [one, v] : [v, two])} width={95} />)}
           </div>
-          <Choice label="אורכים וזוויות" value={numbers ? "yes" : "no"} onChange={(v) => setNumbers(v === "yes")} options={[["yes", "נתונים"], ["no", "רק להביע"]]} />
+          {ASKS[ask].hint && <p className="tool-hint">{ASKS[ask].hint}</p>}
+          <Field label="נקודות נוספות" value={points} onChange={setPoints} width="100%" />
+          <p className="tool-hint"><bdi dir="ltr">M=BC 1:2</bdi> נקודה שמחלקת קטע, <bdi dir="ltr">N=SC</bdi> אמצע, <bdi dir="ltr">G=SAB</bdi> מפגש תיכונים{ask === "express" && <>, <bdi dir="ltr">M=BC t</bdi> יחס לא ידוע שמוצאים מניצבות</>}.</p>
+          <Choice label="אורכים וזוויות" value={numbers ? "yes" : "no"} onChange={(v) => setNumbers(v === "yes")} options={[["yes", "נתונים"], ["no", ask === "express" ? "רק להביע" : "לא נתונים"]]} />
           {numbers && <div className="tool-row">{["|u|", "|v|", "|w|", "∠(u,v)", "∠(u,w)", "∠(v,w)"].map((label, i) => <Field key={label} label={<bdi dir="ltr">{label}</bdi>} value={sizes[i]} onChange={(v) => setSizes(sizes.map((x, j) => (i === j ? v : x)))} width={95} />)}</div>}
-          <Examples<readonly [Frame, string, string, string, string | null]> list={[["תיבה", "box", "M=BC 1:2; N=C'D'", "MN", "AC'", "2,3,4,90,90,90"], ["פירמידה", "pyramid", "M=SC; G=SAB", "BM", "AG", "2,2,2,90,60,60"], ["מוצאים t", "tetra", "M=BC t", "AM", "BC", "2,3,4,60,90,90"], ["רק להביע", "prism", "M=BC; N=B'C'", "MN", "AA'", null]]} use={(f, ps, a, b, s) => { setFrame(f); setPoints(ps); setPair([a, b]); setNumbers(!!s); if (s) setSizes(s.split(",")); }} />
+          <Field label="אותיות אחרות לקודקודים (לא חובה)" value={letters} onChange={setLetters} hint={lettersOf(frame).join("")} width="100%" />
+          <p className="tool-hint">לפי הסדר: <bdi dir="ltr">{names.join(", ")}</bdi>. הווקטורים u, v, w יוצאים מ-<bdi dir="ltr">{names[0]}</bdi>.</p>
+          <Examples<readonly [Example]> list={EXAMPLES} use={(e) => { setAsk(e.ask); setFrame(e.frame); setLetters(""); setPoints(e.points); setCouple(e.pair, e.ask); setNumbers(!!e.sizes); if (e.sizes) setSizes(e.sizes.split(",")); }} />
         </>
       )}
       {error && <Problem text={error} />}
