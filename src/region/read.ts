@@ -31,7 +31,7 @@ const asLatex = (s: string) => s.replace(/√\(([^()]*)\)/g, "\\sqrt{$1}").repla
 const signs = (s: string) => s.replace(/\\(?:left|right)\b/g, "").replace(/\\leqslant|\\leq|\\le(?![a-z])|<=|=</g, "≤").replace(/\\geqslant|\\geq|\\ge(?![a-z])|>=/g, "≥").replace(/\\lt(?![a-z])/g, "<").replace(/\\gt(?![a-z])/g, ">").replace(/\\[,;: ]|\\q?quad/g, " ").trim();
 const REL = { "<": "<", ">": ">", "≤": "\\le ", "≥": "\\ge " } as const;
 
-function make(L: Expr, rel: Constraint["rel"], R: Expr): Constraint {
+export function relate(L: Expr, rel: Constraint["rel"], R: Expr): Constraint {
   const less = rel === "<" || rel === "\\le ";
   const g = bin("-", L, R);
   const value = (x: number, y: number) => { const [l, r] = [evaluate(L, { x, y }), evaluate(R, { x, y })]; return less ? r - l : l - r; };
@@ -40,7 +40,7 @@ function make(L: Expr, rel: Constraint["rel"], R: Expr): Constraint {
   try { curve = quad && curveOf(quad); } catch { /* a hyperbola, or two lines: only its points are needed */ }
   const alone = (a: Expr, b: Expr) => (a.t === "var" && a.name === "y" && isConstant(b, "y") ? b : null);
   const h = alone(L, R) ?? alone(R, L);
-  return { L, R, rel, strict: rel === "<" || rel === ">", latex: `${tex(L)}${rel}${tex(R)}`, edge: `${tex(L)}=${tex(R)}`, g, value, quad, curve, h };
+  return { L, R, rel, strict: rel === "<" || rel === ">", latex: `${tex(L)}${rel}${tex(R)}`, edge: hasVariable(L) ? `${tex(L)}=${tex(R)}` : `${tex(R)}=${tex(L)}`, g, value, quad, curve, h };
 }
 
 /** The inequalities, one or more in every row: "x+2y≤4", "0≤x≤3", "y≥x², x≥0". */
@@ -55,7 +55,7 @@ export function readRegion(rows: readonly string[]): Constraint[] {
     });
     for (let i = 0; i + 1 < sides.length; i++) {
       if (!hasVariable(sides[i]) && !hasVariable(sides[i + 1])) throw new NoWay(`ב-"${row}" אין x ואין y`);
-      out.push(make(sides[i], REL[parts[2 * i + 1] as keyof typeof REL], sides[i + 1]));
+      out.push(relate(sides[i], REL[parts[2 * i + 1] as keyof typeof REL], sides[i + 1]));
     }
   }
   if (!out.length) throw new NoWay("כותבים לפחות אי־שוויון אחד, למשל x+2y≤4");
@@ -63,7 +63,7 @@ export function readRegion(rows: readonly string[]): Constraint[] {
   // √x is only there for x ≥ 0
   for (const c of [...out]) for (const d of conditions(c.g)) {
     if (d.rel === "\\ne ") continue;
-    const more = make(d.e, d.rel, { t: "num", v: 0 });
+    const more = relate(d.e, d.rel, { t: "num", v: 0 });
     if (!out.some((o) => same(o, more))) out.push({ ...more, hidden: true });
   }
   return out;

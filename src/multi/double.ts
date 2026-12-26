@@ -14,7 +14,7 @@ import { path } from "../stats/chart";
 import { between, checkRegion, innerOf, partialIntegral, primitive, sideAt, swap, type Region, type Side, type Zone } from "../stats/region";
 import { fraction, isLong, Notes, rounded } from "../steps/common";
 import { written } from "../steps/radical";
-import { exactly, tex, tidy } from "./common";
+import { exactly, isNothing, tex, tidy } from "./common";
 
 /** Double integrals as they are written on a board: the region, the bounds, the inner integral, the outer one. */
 
@@ -90,7 +90,9 @@ function run(f: Expr, plan: Plan, notes: Notes): { value: number; form: Expr | n
         throw new Stuck(`ל-$\\int ${inBrackets(f)}${d(w)}$ ${never ? "**אין קדומה אלמנטרית**" : "לא מצאתי קדומה"}`);
       }
       const p0 = toPoly(g, u);
-      let nice = p0 ? fromPoly(p0, u) : tidy(g);
+      const F0 = primitive(f, w, point);
+      const raw = F0 && typeof p.low !== "number" && typeof p.high !== "number" ? bin("-", substitute(F0, w, p.high), substitute(F0, w, p.low)) : g;
+      let nice = isNothing(g) ? num(0) : (p0 && oneTerm(raw, p0, u)) ?? (p0 ? fromPoly(p0, u) : tidy(upright(g)));
       if (!hasVariable(nice) && isLong(tex(nice)) && typeof p.low !== "number") {
         // (1 − 1/e)/2 and not 0.3161
         const F = primitive(f, w, point);
@@ -106,7 +108,8 @@ function run(f: Expr, plan: Plan, notes: Notes): { value: number; form: Expr | n
     const g = gs.length > 1 ? tidy(total(gs)) : gs[0];
     const n = quad((x) => evaluate(g, { [u]: x }), z.from, z.to);
     const poly = toPoly(g, u);
-    const found = !hasVariable(g) && !fraction(evaluate(g, {})) ? bin("*", g, variable(u)) : poly ? fromPoly([0, ...poly.map((c, i) => c / (i + 1))], u) : integrate(g, u)?.F ?? null;
+    const alone = poly && oneTerm(g, poly, u, 1);
+    const found = alone ? alone : !hasVariable(g) && !fraction(evaluate(g, {})) ? bin("*", g, variable(u)) : poly ? fromPoly([0, ...poly.map((c, i) => c / (i + 1))], u) : integrate(g, u)?.F ?? null;
     const end = (v: number, side: 1 | -1) => {
       if (!found) return NaN;
       const direct = Number.isFinite(v) ? evaluate(found, { [u]: v }) : NaN;
@@ -130,6 +133,24 @@ function run(f: Expr, plan: Plan, notes: Notes): { value: number; form: Expr | n
   });
   if (zones.length > 1) notes.say("מחברים", `${names.join("+")}${writes(sum, forms.every(Boolean) ? total(forms as Expr[]) : null)}`);
   return { value: sum, form: forms.every(Boolean) ? exactly(total(forms as Expr[])) : null };
+}
+/** cos(−v) = cos v */
+const upright = (e: Expr): Expr => {
+  if (e.t === "neg") return { t: "neg", a: upright(e.a) };
+  if (e.t === "bin") return bin(e.op, upright(e.a), upright(e.b));
+  if (e.t !== "call") return e;
+  const [a] = e.args;
+  return e.fn === "cos" && a.t === "neg" ? upright(call("cos", a.a)) : { ...e, args: e.args.map(upright) };
+};
+/** C·uᵏ with an exact C, (e − 1/e)/2 for one, when the usual form has a long decimal. `more` 1: its antiderivative. */
+function oneTerm(g: Expr, p: readonly number[], u: string, more: 0 | 1 = 0): Expr | null {
+  const ks = p.flatMap((c, k) => (Math.abs(c) > 1e-12 ? [k] : []));
+  if (ks.length !== 1 || !ks[0] || !isLong(tex(constant(p[ks[0]] / (ks[0] * more + 1))))) return null;
+  const C = exactly(substitute(g, u, num(1)));
+  if (!C || isLong(tex(C)) || Math.abs(evaluate(C, {}) - p[ks[0]]) > 1e-9) return null;
+  const k = ks[0] + more;
+  const power = k === 1 ? variable(u) : bin("^", variable(u), num(k));
+  return bin("*", (more && exactly(bin("/", C, num(k)))) || C, power);
 }
 const tidyIn = (F: Expr, point: Env) => {
   const s = simplify(F, point);

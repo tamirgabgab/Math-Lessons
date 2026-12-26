@@ -13,6 +13,7 @@ import { looksLikeOde } from "../ode/read";
 import { looksLikeSystem } from "../systems/read";
 import type { ToolId } from "../profiles/profiles";
 import { NoWay, type Solved } from "./common";
+import { binomialOf, solveBinomial, type Asked } from "./binomial";
 import { quotientOf, solveDivision, solveFractions, type Division } from "./division";
 import { solveDefinition, type Definition } from "./definition";
 import { solveDerivative } from "./derivative";
@@ -40,6 +41,7 @@ export type Exercise =
   | { kind: "simplify"; f: Expr; positive?: boolean; /** The angles are in degrees. */ degrees?: boolean }
   | ({ kind: "definition" } & Definition)
   | ({ kind: "division" } & Division)
+  | { kind: "binomial"; f: Expr; v: string; asked: Asked }
   | { kind: "fractions"; f: Expr; v: string }
   | { kind: "function"; f: Expr; v: string; name: string; asked: boolean };
 
@@ -202,7 +204,7 @@ export function readExercise(source: string): Exercise {
   return { kind: "function", f, v, name: def ? (/^[a-zA-Z]/.exec(def.lhs)?.[0] ?? "f") : "f", asked: false };
 }
 
-export const TITLES: Record<Exercise["kind"], string> = { equation: "משוואה", inequality: "אי־שוויון", together: "אי־שוויונות", system: "מערכת משוואות", limit: "גבול", accumulated: "נגזרת של אינטגרל", formula: "בידוד", simplify: "פישוט", definition: "נגזרת לפי ההגדרה", division: "חילוק פולינומים", fractions: "שברים חלקיים", function: "נגזרת" };
+export const TITLES: Record<Exercise["kind"], string> = { equation: "משוואה", inequality: "אי־שוויון", together: "אי־שוויונות", system: "מערכת משוואות", limit: "גבול", accumulated: "נגזרת של אינטגרל", formula: "בידוד", simplify: "פישוט", definition: "נגזרת לפי ההגדרה", division: "חילוק פולינומים", binomial: "הבינום של ניוטון", fractions: "שברים חלקיים", function: "נגזרת" };
 
 export function solveExercise(e: Exercise, hopital = false): Solved & { usedRule?: boolean } {
   switch (e.kind) {
@@ -214,6 +216,11 @@ export function solveExercise(e: Exercise, hopital = false): Solved & { usedRule
     case "accumulated": return solveLeibniz(e);
     case "formula": return solveFormula(e.L, e.R, e.v, e.both);
     case "division": return solveDivision(e);
+    case "binomial": {
+      const B = binomialOf(e.f);
+      if (!B) throw new NoWay("זאת לא חזקה של סכום של שני איברים");
+      return solveBinomial(B, e.asked, e.v);
+    }
     case "fractions": return solveFractions(e.f, e.v);
     case "definition": return solveDefinition(e);
     case "simplify": if (wantsExact(e.f)) return exactSteps(e.f, { degrees: e.degrees });

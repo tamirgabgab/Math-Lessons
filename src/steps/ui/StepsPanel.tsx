@@ -8,8 +8,11 @@ import { StepList } from "../../linalg/ui/parts";
 import { ToolPanel } from "../../ui/ToolPanel";
 import { exerciseWays } from "../../ways/algebra";
 import { OtherWay } from "../../ways/ui/OtherWay";
+import { binomialOf } from "../binomial";
 import { canDivide, canSplit, type Layout } from "../division";
 import type { Form } from "../definition";
+import { namesOf } from "../formula";
+import { need } from "../../draw/nice";
 import { latexToGgb } from "../../solve/latexToGgb";
 import { readExercise, solveExercise, TITLES, type Exercise } from "../read";
 
@@ -33,20 +36,34 @@ const EXAMPLES: [string, string][] = [
   ["גבול עם אותיות", r`\lim_{x\to a}\frac{x^3-a^3}{x-a}`],
   ["חילוק פולינומים", r`(x^3-2x^2-5x+6):(x-3)`],
   ["שברים חלקיים", r`\frac{5x+1}{(x-1)(x+2)}`],
+  ["הבינום של ניוטון", r`(1+2x)^5`],
   ["ערך מדויק", r`\sin 15^{\circ}`],
   ["פונקציות הפוכות", r`\tan\left(\arcsin\frac{3}{5}\right)`],
   ["סכום של arctan", r`\arctan 2+\arctan 3`],
   ["משוואה עם arcsin", r`\arcsin x=\arccos x`],
   ["גבול משתנה באינטגרל", r`F(x)=\int_0^{x^2}e^{t^2}\,dt`],
 ];
-type Task = "derivative" | "definition" | "division" | "fractions" | "zeros" | "limit" | "simplify" | "isolate";
-interface Options { task: Task; point: string; at: string; form: Form; layout: Layout; letter: string; both: boolean; positive: boolean }
+type Task = "derivative" | "definition" | "division" | "fractions" | "zeros" | "limit" | "simplify" | "isolate" | "binomial";
+type How = "expand" | "power" | "place";
+const BINOMIALS: [string, string, How, string][] = [
+  ["פיתוח מלא", "(2x-1)^5", "expand", ""],
+  ["מקדם", "(1+2x)^8", "power", "3"],
+  ["איבר חופשי", r`\left(x^2+\frac{1}{x}\right)^6`, "power", "0"],
+  ["עם גורם נוסף", "(2-x)(1+3x)^6", "power", "2"],
+  ["שתי אותיות", "(2x-3y)^4", "expand", ""],
+  ["האיבר האמצעי", r`\left(x+\frac{2}{\sqrt{x}}\right)^8`, "place", "5"],
+];
+interface Options { task: Task; point: string; at: string; form: Form; layout: Layout; letter: string; both: boolean; positive: boolean; how: How; power: string; place: string }
 
 /** What the 4 unit profile doesn't have. */
-const FIVE: readonly Task[] = ["definition", "division", "fractions", "limit"];
+const FIVE: readonly Task[] = ["definition", "division", "fractions", "limit", "binomial"];
 
 /** A plain function can be differentiated, set equal to zero, or taken to a limit. */
-function asked(e: Exercise, { task, point, at, form, layout, letter, both, positive }: Options): Exercise {
+function asked(e: Exercise, { task, point, at, form, layout, letter, both, positive, how, power, place }: Options): Exercise {
+  if (task === "binomial" && ((e.kind === "function" && !e.asked) || e.kind === "simplify") && binomialOf(e.f)) {
+    const v = e.kind === "function" ? e.v : mainLetter(e.f);
+    return { kind: "binomial", f: e.f, v, asked: how === "expand" ? { how } : how === "power" ? { how, power: need(power, `החזקה של ${v}`) } : { how, place: need(place, "המקום של האיבר") } };
+  }
   if (e.kind === "formula") return { ...e, v: e.all.includes(letter) ? letter : e.v, both };
   if (e.kind === "division") return { ...e, layout };
   if (e.kind === "simplify") return { ...e, positive };
@@ -69,37 +86,54 @@ function asked(e: Exercise, { task, point, at, form, layout, letter, both, posit
   return limit.kind === "limit" ? { ...limit, f: e.f } : e;
 }
 
+const mainLetter = (e: Expr) => { const all = namesOf(e); return all.includes("x") ? "x" : all[0]; };
 const holdsLetter = (e: Expr): boolean => e.t === "var" || (e.t === "neg" ? holdsLetter(e.a) : e.t === "bin" ? holdsLetter(e.a) || holdsLetter(e.b) : e.t === "call" && e.args.some(holdsLetter));
 
 export function StepsPanel({ board, onClose, selected }: ToolProps) {
-  const [latex, field] = useFormula("steps.exercise", "x^2-5x+6=0", selected, readExercise);
+  const [latex, field, setLatex] = useFormula("steps.exercise", "x^2-5x+6=0", selected, readExercise);
   const four = useFourUnits();
   const [task, setTask] = useKept<Task>("steps.task", "derivative");
   const [point, setPoint] = useKept("steps.point", "0");
   const [at, setAt] = useKept("steps.at", "");
   const [form, setForm] = useKept<Form>("steps.form", "h");
   const [layout, setLayout] = useKept<Layout>("steps.layout", "top");
+  const [how, setHow] = useKept<How>("steps.how", "expand");
+  const [power, setPower] = useKept("steps.power", "3");
+  const [place, setPlace] = useKept("steps.place", "3");
   // the letter belongs to this formula, so it isn't kept
   const [letter, setLetter] = useState("");
   const [both, setBoth] = useKept("steps.both", false);
   const [positive, setPositive] = useKept("steps.positive", false);
   const { value, error } = useMemo(() => attempt(() => {
     const read = readExercise(latex);
-    const exercise = asked(read, { task: four && FIVE.includes(task) ? "derivative" : task, point, at, form, layout, letter, both, positive });
+    const exercise = asked(read, { task: four && FIVE.includes(task) ? "derivative" : task, point, at, form, layout, letter, both, positive, how, power, place });
     const shown = solveExercise(exercise);
     return { read, exercise, shown, ways: exerciseWays(exercise, shown) };
-  }), [latex, four, task, point, at, form, layout, letter, both, positive]);
+  }), [latex, four, task, point, at, form, layout, letter, both, positive, how, power, place]);
   // the choices stay when the solution fails, so that it's possible to choose something else
   const read = useMemo(() => value?.read ?? attempt(() => readExercise(latex)).value, [value, latex]);
   const shown = value?.shown;
   const plain = read?.kind === "function" && !read.asked ? read : null;
+  const power2 = !four && (plain || read?.kind === "simplify") ? binomialOf((plain ?? read as Extract<Exercise, { kind: "simplify" }>).f) : null;
   const squared = !!shown && "squared" in shown && shown.squared === true;
   const signs = !!shown && "signs" in shown && shown.signs === true;
   return (
     <ToolPanel title={four ? "משוואות ונגזרות בצעדים" : "משוואות, גבולות ונגזרות בצעדים"} onClose={onClose}>
-      {field("התרגיל", four ? EXAMPLES.filter(([name]) => !/^גבול|חילוק|חלקיים|עצרת|בינום|מדויק|הפוכות|arc/.test(name)) : EXAMPLES)}
+      {field("התרגיל", four ? EXAMPLES.filter(([name]) => !/^גבול|חילוק|חלקיים|עצרת|בינום|מדויק|הפוכות|arc/.test(name)) : EXAMPLES, (name) => { if (name === "הבינום של ניוטון") { setTask("binomial"); setHow("expand"); } })}
       {plain && (
-        <Choice label="מה עושים" value={task} onChange={setTask} options={[["derivative", "גוזרים"], ...(four ? [] : [["definition", "גוזרים לפי ההגדרה"] as const]), ["simplify", "מפשטים"], ["zeros", "מתי זה אפס"], ...(plain.name === "y" ? [["isolate", `מבודדים את ${plain.v}`] as const] : []), ...(four ? [] : [["limit", "גבול"] as const]), ...(!four && canDivide(plain.f, plain.v) ? [["division", "מחלקים"] as const] : []), ...(!four && canSplit(plain.f, plain.v) ? [["fractions", "מפרקים לשברים חלקיים"] as const] : [])]} />
+        <Choice label="מה עושים" value={task} onChange={setTask} options={[["derivative", "גוזרים"], ...(four ? [] : [["definition", "גוזרים לפי ההגדרה"] as const]), ["simplify", "מפשטים"], ["zeros", "מתי זה אפס"], ...(plain.name === "y" ? [["isolate", `מבודדים את ${plain.v}`] as const] : []), ...(four ? [] : [["limit", "גבול"] as const]), ...(!four && canDivide(plain.f, plain.v) ? [["division", "מחלקים"] as const] : []), ...(!four && canSplit(plain.f, plain.v) ? [["fractions", "מפרקים לשברים חלקיים"] as const] : []), ...(power2 ? [["binomial", "פותחים לפי הבינום"] as const] : [])]} />
+      )}
+      {read?.kind === "simplify" && power2 && <Choice label="מה עושים" value={task === "binomial" ? "binomial" : "simplify"} onChange={setTask} options={[["simplify", "מפשטים"], ["binomial", "פותחים לפי הבינום"]]} />}
+      {power2 && task === "binomial" && (
+        <>
+          <Choice label="מה מבקשים" value={how} onChange={setHow} options={[["expand", "פיתוח מלא"], ["power", "מקדם של חזקה"], ["place", "איבר לפי המקום"]]} />
+          {how === "power" && <Field label={`החזקה של ${plain?.v ?? (read?.kind === "simplify" ? mainLetter(read.f) : "x")} (0: האיבר החופשי)`} value={power} onChange={setPower} width={210} />}
+          {how === "place" && <Field label="המקום של האיבר" value={place} onChange={setPlace} width={210} />}
+          <div className="tool-row">
+            <span className="muted small">דוגמאות לבינום:</span>
+            {BINOMIALS.map(([name, f, h, k]) => <button key={name} type="button" className="chip-btn" onClick={() => { setLatex(f); setHow(h); if (h === "power") setPower(k); if (h === "place") setPlace(k); }}>{name}</button>)}
+          </div>
+        </>
       )}
       {plain && !four && task === "definition" && <Field label={`הנגזרת בנקודה ${plain.v} = (ריק: בכל נקודה)`} value={at} onChange={setAt} width={210} />}
       {value?.exercise.kind === "definition" && value.exercise.at && <Choice label="הכתיבה" value={form} onChange={setForm} options={[["h", "h שואף ל-0"], ["x", `${value.exercise.v} שואף לנקודה`]]} />}

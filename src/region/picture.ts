@@ -20,7 +20,7 @@ export function edgeOf(c: Constraint, { left, right, bottom, top }: Region["box"
 /** The equation as it is written in a drawing, when it needs no fractions or roots. */
 const plain = (c: Constraint) => { const s = c.edge.replace(/\^\{2\}/g, "²").replace(/\^\{3\}/g, "³").replace(/\s/g, "").replace(/-/g, "−"); return /\\|\{/.test(s) || s.length > 14 ? undefined : s; };
 
-export function drawRegion(r: Region, answer: Pick<Answer, "points">, goal?: { a: number; b: number; c: number; levels: number[] }): Skeleton[] {
+export function drawRegion(r: Region, answer: Pick<Answer, "points">, goal?: { a: number; b: number; c: number; levels: number[] }, more: { ps: { x: number; y: number }[]; color?: string; dashed?: boolean }[] = []): Skeleton[] {
   const pt = ([x, y]: readonly [number, number]) => ({ x, y });
   const b = r.box;
   const cross = (k: number) => {
@@ -35,7 +35,7 @@ export function drawRegion(r: Region, answer: Pick<Answer, "points">, goal?: { a
     curves: [],
     box: b,
     areas: polygons(r).map((ps) => ({ ps: ps.map(pt) })),
-    traces: r.list.flatMap((c, i) => (c.hidden ? [] : edgeOf(c, b).map((ps, k) => ({ ps: ps.map(pt), color: colorOf(i), dashed: c.strict, name: k ? undefined : plain(c) })))),
+    traces: [...more, ...r.list.flatMap((c, i) => (c.hidden ? [] : edgeOf(c, b).map((ps, k) => ({ ps: ps.map(pt), color: colorOf(i), dashed: c.strict, name: k ? undefined : plain(c) }))))],
     segments: goal ? goal.levels.flatMap(cross) : [],
     points: answer.points.map((n) => ({ p: { x: n.p.x.value, y: n.p.y.value }, name: n.name, color: n.color ? "#e8590c" : undefined })),
   });
