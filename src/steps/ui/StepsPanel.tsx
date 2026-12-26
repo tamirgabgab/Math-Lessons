@@ -5,6 +5,8 @@ import { useFormula } from "../../analysis/ui/useFormula";
 import { num } from "../../investigate/expr";
 import { StepList } from "../../linalg/ui/parts";
 import { ToolPanel } from "../../ui/ToolPanel";
+import { exerciseWays } from "../../ways/algebra";
+import { OtherWay } from "../../ways/ui/OtherWay";
 import { readExercise, solveExercise, TITLES, type Exercise } from "../read";
 
 const r = String.raw;
@@ -36,17 +38,13 @@ export function StepsPanel({ board, onClose, selected }: ToolProps) {
   const [latex, field] = useFormula("steps.exercise", "x^2-5x+6=0", selected, readExercise);
   const [task, setTask] = useKept<Task>("steps.task", "derivative");
   const [point, setPoint] = useKept("steps.point", "0");
-  const [hopital, setHopital] = useKept("steps.hopital", false);
   const { value, error } = useMemo(() => attempt(() => {
     const read = readExercise(latex);
     const exercise = asked(read, task, point);
-    // the button is offered only where the other way really uses the rule
-    const other = exercise.kind === "limit" ? solveExercise(exercise, true) : null;
-    const short = solveExercise(exercise);
-    const offer = !!other?.usedRule && other.steps.some((s, i) => s.latex !== short.steps[i]?.latex);
-    return { plain: read.kind === "function" && !read.asked, kind: exercise.kind, offer, short, other };
+    const shown = solveExercise(exercise);
+    return { plain: read.kind === "function" && !read.asked, kind: exercise.kind, shown, ways: exerciseWays(exercise, shown) };
   }), [latex, task, point]);
-  const shown = value && (hopital && value.offer ? value.other! : value.short);
+  const shown = value?.shown;
   return (
     <ToolPanel title="פתרון בצעדים" onClose={onClose}>
       {field("התרגיל", EXAMPLES)}
@@ -58,9 +56,9 @@ export function StepsPanel({ board, onClose, selected }: ToolProps) {
       {value && shown && (
         <>
           {!shown.verified && <Problem text="הבדיקה המספרית לא אישרה את התוצאה. לא אומת, בדוק ידנית." />}
-          {value.offer && <Choice label="הדרך" value={hopital ? "rule" : "short"} onChange={(x) => setHopital(x === "rule")} options={[["short", "הדרך הקצרה"], ["rule", "פתור בלופיטל"]]} />}
           <StepList title={`${TITLES[value.kind]}: הפתרון`} steps={shown.steps} board={board} explained />
           {shown.note && <p className="tool-hint">{shown.note}</p>}
+          <OtherWay ways={value.ways} board={board} />
         </>
       )}
     </ToolPanel>

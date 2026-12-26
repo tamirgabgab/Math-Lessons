@@ -14,11 +14,17 @@ import { tex } from "../../steps/common";
 import { ToolPanel } from "../../ui/ToolPanel";
 import { SITUATIONS, situation, type SituationId } from "../situations";
 import { findOptimum, show, solveSituation, type Goal } from "../solve";
+import { LettersOptimum } from "./LettersOptimum";
 
 const r = String.raw;
 const EXAMPLES: [string, string][] = [["פולינום", "f(x)=x^3-3x"], ["שורש", r`f(x)=x\sqrt{6-x}`], ["מעריכית", "f(x)=xe^{-x}"]];
 
-export function OptimumPanel({ board, onClose, selected }: ToolProps) {
+export function OptimumPanel(props: ToolProps) {
+  const [letters, setLetters] = useKept("optimum.withLetters", false);
+  const choice = <Choice label="המספרים בשאלה" value={letters ? "letters" : "numbers"} onChange={(v) => setLetters(v === "letters")} options={[["numbers", "ידועים"], ["letters", "עם פרמטרים"]]} />;
+  return letters ? <ToolPanel title="בעיות קיצון" onClose={props.onClose}>{choice}<LettersOptimum board={props.board} /></ToolPanel> : <Numbers {...props} choice={choice} />;
+}
+function Numbers({ board, onClose, selected, choice }: ToolProps & { choice: React.ReactNode }) {
   const [kind, setKind] = useKept<SituationId | "own">("optimum.kind", selected ? "own" : "parabola");
   // each situation remembers its own numbers
   const [numbers, setNumbers] = useKept<Record<string, string[]>>("optimum.numbers", {});
@@ -66,6 +72,7 @@ export function OptimumPanel({ board, onClose, selected }: ToolProps) {
       onClose={onClose}
       footer={own ? <button className="btn primary" disabled={!value?.state} onClick={() => value?.state && board.simulation("optimum", value.state)}>הוסף את ההדמיה</button> : undefined}
     >
+      {choice}
       <Choice label="המצב" value={kind} onChange={setKind} options={[...SITUATIONS.map((s) => [s.id, s.title] as const), ["own", "פונקציה משלי"] as const]} />
       {own ? (
         <div className="tool-row">{own.params.map((p, i) => <Field key={`${own.id}${i}`} label={p.label} value={typed[i]} onChange={(t) => set(i, t)} width={150} />)}</div>

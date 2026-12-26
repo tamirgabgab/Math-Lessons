@@ -4,12 +4,15 @@ import type { ToolProps } from "../../board/boardActions";
 import { attempt, Choice, Field, Pick, Problem, useKept } from "../../draw/ui";
 import { Examples, Solution } from "../../steps/ui/Solution";
 import { ToolPanel } from "../../ui/ToolPanel";
+import { progressionWays } from "../../ways/progression";
+import { OtherWay } from "../../ways/ui/OtherWay";
 import type { Kind } from "../givens";
 import { fromRule, fromSum, fromTerm, threeTerms } from "../kinds";
 import { solveProgression } from "../solve";
+import { LettersProgression } from "./LettersProgression";
 
 const r = String.raw;
-type Mode = "givens" | "three" | "term" | "sum" | "rule";
+type Mode = "givens" | "letters" | "three" | "term" | "sum" | "rule";
 type Data = readonly [givens: string, asks: string];
 const GIVENS: Record<Kind, readonly (readonly [string, ...Data])[]> = {
   arith: [
@@ -48,16 +51,18 @@ export function ProgressionPanel({ board, onClose, selected }: ToolProps) {
   const [first, setFirst] = useKept("prog.first", "1");
   const finite = kind === "inf" ? "geo" : kind;
   const { value, error } = useMemo(() => attempt(() => {
+    if (mode === "letters") return null;
     if (mode === "givens") return solveProgression(kind, ...data[kind]);
     if (mode === "three") return threeTerms(finite, three);
     if (mode === "term") return fromTerm(term);
     if (mode === "sum") return fromSum(sum);
     return fromRule(rule, first);
   }), [mode, kind, finite, data, three, term, sum, rule, first]);
+  const ways = useMemo(() => (value && mode === "givens" ? progressionWays(kind, ...data[kind]) : []), [value]);
   const [givens, asks] = data[kind];
   return (
     <ToolPanel title="סדרות בצעדים" onClose={onClose}>
-      <Pick label="מה נתון" value={mode} onChange={setMode} options={[["givens", "איברים וסכומים"], ["three", "שלושה איברים עוקבים עם נעלם"], ["term", "נוסחה לאיבר ה-n"], ["sum", "נוסחה לסכום של n איברים"], ["rule", "כלל נסיגה וסדרת עזר"]]} />
+      <Pick label="מה נתון" value={mode} onChange={setMode} options={[["givens", "איברים וסכומים"], ["letters", "נתונים עם פרמטרים"], ["three", "שלושה איברים עוקבים עם נעלם"], ["term", "נוסחה לאיבר ה-n"], ["sum", "נוסחה לסכום של n איברים"], ["rule", "כלל נסיגה וסדרת עזר"]]} />
       {mode === "givens" && (
         <>
           <Choice label="הסדרה" value={kind} onChange={setKind} options={[["arith", "חשבונית"], ["geo", "הנדסית"], ["inf", "הנדסית אינסופית"]]} />
@@ -85,8 +90,10 @@ export function ProgressionPanel({ board, onClose, selected }: ToolProps) {
           <Examples<Data> list={[["עם סדרת עזר", "2a_n+3", "1"], ["מנה שהיא שבר", r`\frac{1}{2}a_n+3`, "10"], ["ההופכי", r`\frac{a_n}{1+2a_n}`, "1"]]} use={(f, a) => { setRule(f); setFirst(a); }} />
         </>
       )}
+      {mode === "letters" && <LettersProgression board={board} />}
       {error && <Problem text={error} />}
       {value && <Solution answer={value} board={board} />}
+      <OtherWay ways={ways} board={board} />
     </ToolPanel>
   );
 }

@@ -9,6 +9,8 @@ import { LettersStudy } from "../../letters/ui/LettersStudy";
 import { StepList } from "../../linalg/ui/parts";
 import { ParaView } from "../../para/ParaView";
 import { ToolPanel } from "../../ui/ToolPanel";
+import { extremumWays } from "../../ways/extremum";
+import { OtherWay } from "../../ways/ui/OtherWay";
 import { study, type Section } from "../study";
 import { Covered } from "./Covered";
 
@@ -39,6 +41,7 @@ export function StudyPanel({ board, onClose, selected }: ToolProps) {
   const [aim, setAim] = useKept<"study" | "find">("letters.aim", "study");
   const within = ranged || wave;
   const { value, error } = useMemo(() => attempt(() => (letters.length ? null : study(latex, within ? { from, to, closed } : null, second))), [letters, latex, within, from, to, closed, second]);
+  const ways = useMemo(() => (value ? extremumWays(latex, within ? { from, to, closed } : null) : []), [value]);
   const shown = value?.sections.find((s) => s.id === part) ?? value?.sections[0];
   if (letters.length) return (
     <ToolPanel title="חקירת פונקציה בצעדים" onClose={onClose}>
@@ -83,6 +86,7 @@ export function StudyPanel({ board, onClose, selected }: ToolProps) {
           <Pick label="הסעיף" value={shown.id} onChange={setPart} options={value.sections.map((s) => [s.id, s.title] as [Section["id"], string])} />
           {!shown.verified && <Problem text="הבדיקה המספרית לא אישרה את הסעיף הזה. לא אומת, בדוק ידנית." />}
           <StepList key={shown.id} title={shown.title} steps={shown.steps} board={board} explained />
+          {shown.id === "extrema" && <OtherWay ways={ways} board={board} />}
           <Covered title="הסקיצה" skeletons={value.sketch} />
         </>
       )}

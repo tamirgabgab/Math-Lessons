@@ -8,8 +8,10 @@ import { asNumber, degreeIn, divideRing, nothing, plus, power, replaceSquare, ri
  * An expression is a fraction of two polynomials with whole coefficients in the variable, in the letters and in
  * "atoms" such as √(a² − x²), e^{ax} or ln x, which are added as they are met.
  */
-export const LETTERS = 4;
-const SIZE = 24;
+/** Slots for letters: four of the teacher, and two unknowns of the solution itself, such as a₁ and d. */
+export const LETTERS = 6;
+export const MOST = 4;
+const SIZE = 26;
 const R = ring(SIZE);
 export const ONE = R.constant(1);
 export const NIL: Ring = new Map();
@@ -179,8 +181,10 @@ export class World {
   atoms: Atom[] = [];
   /** Values of the letters that are allowed. They decide signs: √(a²) is a when a is always positive. */
   samples: Env[] = [];
-  constructor(public v: string, public letters: string[]) {
-    if (letters.length > LETTERS) throw new NoWay(`אפשר לעבוד עם עד ${LETTERS} פרמטרים, וכאן יש ${letters.length}: ${letters.join(", ")}`);
+  /** `unknowns`: how many of the letters belong to the solution and not to the teacher. */
+  constructor(public v: string, public letters: string[], unknowns = 0) {
+    if (letters.length - unknowns > MOST) throw new NoWay(`אפשר לעבוד עם עד ${MOST} פרמטרים, וכאן יש ${letters.length - unknowns}: ${letters.slice(unknowns).join(", ")}`);
+    if (letters.length > LETTERS) throw new NoWay("יש כאן יותר מדי נעלמים");
   }
 
   readonly zero: Frac = { n: NIL, d: ONE };
@@ -546,7 +550,7 @@ export class World {
     return p ? counted(c, p) : constant(c);
   }
   /** Numbers such as e first, then the letters, x, and the rest. */
-  private rank = (i: number) => (i === 0 ? 10 : i <= LETTERS ? i : this.uses(slotRing(i), 0) ? 20 + i : [1, 2, 3, 4].some((l) => this.depends(i, l)) ? 5 + i / 100 : -30 + i);
+  private rank = (i: number) => (i === 0 ? 10 : i <= LETTERS ? i : this.uses(slotRing(i), 0) ? 20 + i : this.letters.some((_, l) => this.depends(i, l + 1)) ? 5 + i / 100 : -30 + i);
   /** As a product, when that's shorter: 3(x − a)(x + a). */
   writeFactored(r: Ring): Expr {
     const { c, factors } = factorRing(r);
