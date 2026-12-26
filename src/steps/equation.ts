@@ -230,7 +230,7 @@ export function solveIt(L: Expr, R: Expr, v: string, notes: Notes): Found {
   if (parts(D, isWave).length) {
     const t = substitution(D, v, notes);
     if (t) return t;
-    throw new NoWay("משוואה טריגונומטרית לא נפתרת כאן. לפתרון של sin x = a יש את הכלי \"מעגל היחידה\"");
+    throw new NoWay("למשוואה טריגונומטרית יש כלי משלה: \"משוואות וזהויות טריגונומטריות\"");
   }
   if (abs.length) return absolute(L, R, abs, v, notes);
   const found =

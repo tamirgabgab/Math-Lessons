@@ -122,6 +122,8 @@ const SYSTEMS: [string, string][] = [
   [r`\begin{cases}x^2+y^2=25 \\ x-y=1\end{cases}`, r`(x,y)=\left(-3,\ -4\right),\quad \left(4,\ 3\right)`],
   [r`\begin{cases}x^2+y^2=5 \\ x^2-y^2=3\end{cases}`, r`(x,y)=\left(-2,\ -1\right),\quad \left(-2,\ 1\right),\quad \left(2,\ -1\right),\quad \left(2,\ 1\right)`],
   [r`\begin{cases}xy=12 \\ x^2+y^2=25\end{cases}`, r`(x,y)=\left(-4,\ -3\right),\quad \left(-3,\ -4\right),\quad \left(3,\ 4\right),\quad \left(4,\ 3\right)`],
+  // dividing by 2x + 1 must not lose x = −1/2
+  [r`\begin{cases}2xy=-y \\ x^2-y^2=x\end{cases}`, r`(x,y)=\left(-\frac{1}{2},\ -\frac{\sqrt{3}}{2}\right),\quad \left(-\frac{1}{2},\ \frac{\sqrt{3}}{2}\right),\quad \left(0,\ 0\right),\quad \left(1,\ 0\right)`],
   [r`\begin{cases}y=x^2 \\ y=x+2\end{cases}`, r`(x,y)=\left(-1,\ 1\right),\quad \left(2,\ 4\right)`],
   [r`\begin{cases}\frac{x}{2}+y=4 \\ x-y=2\end{cases}`, r`(x,y)=\left(4,\ 2\right)`],
   [r`\begin{cases}3x=6 \\ x+2y=8\end{cases}`, r`(x,y)=\left(2,\ 3\right)`],
@@ -362,7 +364,7 @@ describe("reading the exercise", () => {
 
   it.each([
     ["ax^2+bx=0", "כמה אותיות"], [r`\int x\,dx`, "אינטגרלים"], [r`\sum_{n=1}^{\infty}\frac{1}{n}`, "סדרות וטורים"], [r`\begin{pmatrix}1&2\\3&4\end{pmatrix}`, "דירוג מטריצות"], ["1<x<3", "כפול"], ["2+3=5", "אין כאן נעלם"],
-    [r`\sin x=\frac{1}{2}`, "מעגל היחידה"],
+    [r`\sin x=\frac{1}{2}`, "טריגונומטריות"],
   ])("explains why it doesn't solve %s", (latex, message) => {
     expect(() => solve(latex)).toThrow(message);
   });
@@ -376,6 +378,9 @@ describe("reading the exercise", () => {
     expect(solverFor(r`\begin{cases}x+y+z=5\\x-y=1\\x+z=2\end{cases}`)).toBe("rowreduce");
     expect(solverFor("a^2+b^2=c^2")).toBeNull();
     expect(solverFor("5")).toBeNull();
+    for (const latex of [r`2\sin x=1`, r`\sin^2\alpha+\cos^2\beta=1+\sin^2\alpha-\sin^2\beta`, r`\frac{1-\cos 2x}{\sin 2x}=\tan x`]) expect(solverFor(latex), latex).toBe("trig");
+    for (const latex of ["z^2+2z+5=0", r`2z+3\overline{z}=5+4i`, r`\left|z-2i\right|=3`, "(1+i)^{8}", r`z_1=\frac{3+i}{1-2i}`]) expect(solverFor(latex), latex).toBe("complex");
+    for (const latex of [r`f(x)=\sin x`, r`y=\sin x`]) expect(solverFor(latex), latex).toBe("steps");
     expect(solverFor(r`\vec{a}\cdot\vec{b}`)).toBeNull();
   });
 });
