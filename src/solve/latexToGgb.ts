@@ -252,7 +252,8 @@ function convert(latex: string): string {
       // transpose / inverse written as a power of a matrix literal
       const matrixFn = exp === "T" || exp === "t" || exp === "\\top" ? "Transpose" : exp === "-1" ? "Invert" : null;
       const wrapped = matrixFn && wrapLastMatrix(out.text, matrixFn);
-      if (wrapped) out.text = wrapped;
+      if (/^\\circ$/.test(exp)) out.suffix("°");
+      else if (wrapped) out.text = wrapped;
       else out.suffix(`^(${convert(exp)})`);
     } else if (c === "_") {
       r.i++;

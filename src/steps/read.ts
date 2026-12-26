@@ -1,3 +1,4 @@
+import { readSum } from "../progression/sigma";
 import { looksPiecewise, readPiecewise } from "../piecewise/read";
 import { definitionParts, integralParts, latexToGgb, LatexConvertError } from "../solve/latexToGgb";
 import { hasVariable } from "../analysis/poly";
@@ -11,9 +12,11 @@ import { looksLikeOde } from "../ode/read";
 import { looksLikeSystem } from "../systems/read";
 import type { ToolId } from "../profiles/profiles";
 import { NoWay, type Solved } from "./common";
+import { quotientOf, solveDivision, solveFractions, type Division } from "./division";
 import { solveDefinition, type Definition } from "./definition";
 import { solveDerivative } from "./derivative";
 import { solveEquation } from "./equation";
+import { exactSteps, wantsExact } from "./exact";
 import { holdsFactorial, solveFactorial } from "./factorial";
 import { candidates, solveFormula } from "./formula";
 import { solveInequality, solveTogether, type Part, type Relation } from "./inequality";
@@ -33,8 +36,10 @@ export type Exercise =
   | ({ kind: "accumulated" } & Accumulated)
   /** Several letters: one of them is isolated. `all` lists them, the likely one first. */
   | { kind: "formula"; L: Expr; R: Expr; v: string; all: string[]; both?: boolean }
-  | { kind: "simplify"; f: Expr; positive?: boolean }
+  | { kind: "simplify"; f: Expr; positive?: boolean; /** The angles are in degrees. */ degrees?: boolean }
   | ({ kind: "definition" } & Definition)
+  | ({ kind: "division" } & Division)
+  | { kind: "fractions"; f: Expr; v: string }
   | { kind: "function"; f: Expr; v: string; name: string; asked: boolean };
 
 const RELATIONS: Record<string, Relation> = { "<": "<", ">": ">", "<=": "\\le ", ">=": "\\ge ", "≤": "\\le ", "≥": "\\ge " };
@@ -102,15 +107,29 @@ function accumulated(latex: string): Exercise | null {
   return { kind: "accumulated", f, t: whole.variable, a, b, v: letters[0], name: named?.[1] ?? "F" };
 }
 
+const DEGREE = /\^\s*(\{\s*\\circ\s*\}|\\circ)|°/;
+
 /** Reads the exercise. Throws a message in Hebrew when it isn't one of those that this tool solves. */
 export function readExercise(source: string): Exercise {
-  const latex = source.trim().replace(/[.,;]\s*$/, "");
+  const typed = source.trim().replace(/[.,;]\s*$/, "");
+  // sin 15°: without letters, so it's a value and not an equation
+  const degrees = DEGREE.test(typed) && !/[=<>≤≥]|\\(le|ge|lt|gt)(?!ft)/.test(typed);
+  const latex = degrees ? typed.replace(new RegExp(DEGREE, "g"), " ") : typed;
   if (!latex) throw new LatexConvertError("מקלידים כאן תרגיל");
   const sum = accumulated(latex);
   if (sum) return sum;
   if (integralParts(latex) || /^\\(int|iint|oint)/.test(latex)) throw new NoWay("לאינטגרל יש כלי משלו: \"אינטגרלים\"");
   if (/\\sum/.test(latex)) throw new NoWay("לטור יש כלי משלו: \"מעבדת סדרות וטורים\"");
   if (/\\begin\{[pbvV]?matrix\}/.test(latex)) throw new NoWay("למטריצה יש כלי משלו: \"דירוג מטריצות ומערכות\"");
+
+  // (x³ − 1) : (x − 1)
+  const colon = /^([^:=]+):([^:=]+)$/.exec(latex.replace(/\\colon/g, ":").replace(/\\:/g, " "));
+  if (colon) {
+    const [a, b] = [colon[1], colon[2]].map((s) => parseExpr(latexToGgb(s.trim()).ggb));
+    const v = unknown(a, b);
+    const f: Expr = { t: "bin", op: "/", a, b };
+    if (quotientOf(f, v)) return { kind: "division", f, v, layout: "top" };
+  }
 
   // d/dx (…), (…)'
   const asked = /^\\[dt]?frac\s*(?:\{\s*d\s*\}|d)\s*\{\s*d\s*([a-zA-Z])\s*\}([\s\S]+)$/.exec(latex);
@@ -168,6 +187,7 @@ export function readExercise(source: string): Exercise {
     return { kind: "equation", L, R, v: unknown(L, R) };
   }
   const f = parseExpr(parsed.ggb);
+  if (degrees && !lettersOf(f).size) return { kind: "simplify", f, degrees };
   const named = def ? /\(\s*([a-zA-Z])/.exec(def.lhs)?.[1] : undefined;
   const letters = [...lettersOf(f)];
   const v = named ?? (letters.length ? (letters.includes("x") ? "x" : letters[0]) : "x");
@@ -181,7 +201,7 @@ export function readExercise(source: string): Exercise {
   return { kind: "function", f, v, name: def ? (/^[a-zA-Z]/.exec(def.lhs)?.[0] ?? "f") : "f", asked: false };
 }
 
-export const TITLES: Record<Exercise["kind"], string> = { equation: "משוואה", inequality: "אי־שוויון", together: "אי־שוויונות", system: "מערכת משוואות", limit: "גבול", accumulated: "נגזרת של אינטגרל", formula: "בידוד", simplify: "פישוט", definition: "נגזרת לפי ההגדרה", function: "נגזרת" };
+export const TITLES: Record<Exercise["kind"], string> = { equation: "משוואה", inequality: "אי־שוויון", together: "אי־שוויונות", system: "מערכת משוואות", limit: "גבול", accumulated: "נגזרת של אינטגרל", formula: "בידוד", simplify: "פישוט", definition: "נגזרת לפי ההגדרה", division: "חילוק פולינומים", fractions: "שברים חלקיים", function: "נגזרת" };
 
 export function solveExercise(e: Exercise, hopital = false): Solved & { usedRule?: boolean } {
   switch (e.kind) {
@@ -192,8 +212,11 @@ export function solveExercise(e: Exercise, hopital = false): Solved & { usedRule
     case "limit": return [...lettersOf(e.f), ...(typeof e.to === "number" ? [] : lettersOf(e.to))].some((x) => x !== e.v) ? solveLetterLimit(e) : solveLimit(e, hopital);
     case "accumulated": return solveLeibniz(e);
     case "formula": return solveFormula(e.L, e.R, e.v, e.both);
+    case "division": return solveDivision(e);
+    case "fractions": return solveFractions(e.f, e.v);
     case "definition": return solveDefinition(e);
-    case "simplify": return simplifySteps(e.f, e.positive);
+    case "simplify": if (wantsExact(e.f)) return exactSteps(e.f, { degrees: e.degrees });
+      return simplifySteps(e.f, e.positive);
     case "function": return solveDerivative(e.f, e.v, e.name);
   }
 }
@@ -231,7 +254,13 @@ export function solverFor(latex: string): ToolId | null {
       return "integral";
     }
   }
-  if (/^\s*\\sum/.test(latex)) return "series";
+  if (/^\s*\\sum/.test(latex)) {
+    try {
+      return readSum(latex) ? "progression" : "series";
+    } catch {
+      return "series";
+    }
+  }
   if (isTrig(latex)) return "trig";
   if (/[zi]/.test(latex) && complexKind(latex)) return "complex";
   try {

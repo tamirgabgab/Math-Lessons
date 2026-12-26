@@ -2,12 +2,15 @@ import { useMemo, useState } from "react";
 import type { ToolProps } from "../../board/boardActions";
 import { attempt, Check, Choice, Field, Pick, Problem, useKept } from "../../draw/ui";
 import { useFormula } from "../../analysis/ui/useFormula";
-import { num, variable } from "../../investigate/expr";
+import { num, parseExpr, variable, type Expr } from "../../investigate/expr";
 import { useFourUnits } from "../../profiles/scope";
 import { StepList } from "../../linalg/ui/parts";
 import { ToolPanel } from "../../ui/ToolPanel";
 import { exerciseWays } from "../../ways/algebra";
 import { OtherWay } from "../../ways/ui/OtherWay";
+import { canDivide, canSplit, type Layout } from "../division";
+import type { Form } from "../definition";
+import { latexToGgb } from "../../solve/latexToGgb";
 import { readExercise, solveExercise, TITLES, type Exercise } from "../read";
 
 const r = String.raw;
@@ -25,16 +28,37 @@ const EXAMPLES: [string, string][] = [
   ["פישוט עם שורשים", r`\sqrt{50}-\sqrt{8}+\frac{6}{\sqrt{2}}`],
   ["פישוט חזקות", r`\frac{(a^2b)^3}{a^4b}`],
   ["בידוד מנוסחה", r`V=\frac{1}{3}\pi r^2h`],
+  ["משוואה עם עצרת", r`\frac{(n+1)!}{(n-1)!}=30`],
+  ["משוואה עם בינום", r`\binom{n}{2}=\binom{n}{3}`],
+  ["גבול עם אותיות", r`\lim_{x\to a}\frac{x^3-a^3}{x-a}`],
+  ["חילוק פולינומים", r`(x^3-2x^2-5x+6):(x-3)`],
+  ["שברים חלקיים", r`\frac{5x+1}{(x-1)(x+2)}`],
+  ["ערך מדויק", r`\sin 15^{\circ}`],
+  ["פונקציות הפוכות", r`\tan\left(\arcsin\frac{3}{5}\right)`],
+  ["סכום של arctan", r`\arctan 2+\arctan 3`],
+  ["משוואה עם arcsin", r`\arcsin x=\arccos x`],
   ["גבול משתנה באינטגרל", r`F(x)=\int_0^{x^2}e^{t^2}\,dt`],
 ];
-type Task = "derivative" | "zeros" | "limit" | "simplify" | "isolate";
-interface Options { task: Task; point: string; letter: string; both: boolean; positive: boolean }
+type Task = "derivative" | "definition" | "division" | "fractions" | "zeros" | "limit" | "simplify" | "isolate";
+interface Options { task: Task; point: string; at: string; form: Form; layout: Layout; letter: string; both: boolean; positive: boolean }
+
+/** What the 4 unit profile doesn't have. */
+const FIVE: readonly Task[] = ["definition", "division", "fractions", "limit"];
 
 /** A plain function can be differentiated, set equal to zero, or taken to a limit. */
-function asked(e: Exercise, { task, point, letter, both, positive }: Options): Exercise {
+function asked(e: Exercise, { task, point, at, form, layout, letter, both, positive }: Options): Exercise {
   if (e.kind === "formula") return { ...e, v: e.all.includes(letter) ? letter : e.v, both };
+  if (e.kind === "division") return { ...e, layout };
   if (e.kind === "simplify") return { ...e, positive };
   if (e.kind !== "function" || e.asked || task === "derivative") return e;
+  if (task === "definition") {
+    const place = at.trim();
+    const x0 = place ? parseExpr(latexToGgb(place).ggb) : null;
+    if (x0 && holdsLetter(x0)) throw new Error("הנקודה צריכה להיות מספר. כדי לקבל את הנגזרת בכל נקודה משאירים את השדה ריק");
+    return { kind: "definition", f: e.f, v: e.v, name: e.name, at: x0, form };
+  }
+  if (task === "division") return canDivide(e.f, e.v) ? { kind: "division", f: e.f, v: e.v, layout } : e;
+  if (task === "fractions") return canSplit(e.f, e.v) ? { kind: "fractions", f: e.f, v: e.v } : e;
   if (task === "simplify") return { kind: "simplify", f: e.f, positive };
   // f(x) = 2x + 3 has no letter to isolate from
   if (task === "isolate") return e.name === "y" ? { kind: "formula", L: variable("y"), R: e.f, v: e.v, all: [e.v], both } : e;
@@ -45,21 +69,26 @@ function asked(e: Exercise, { task, point, letter, both, positive }: Options): E
   return limit.kind === "limit" ? { ...limit, f: e.f } : e;
 }
 
+const holdsLetter = (e: Expr): boolean => e.t === "var" || (e.t === "neg" ? holdsLetter(e.a) : e.t === "bin" ? holdsLetter(e.a) || holdsLetter(e.b) : e.t === "call" && e.args.some(holdsLetter));
+
 export function StepsPanel({ board, onClose, selected }: ToolProps) {
   const [latex, field] = useFormula("steps.exercise", "x^2-5x+6=0", selected, readExercise);
   const four = useFourUnits();
   const [task, setTask] = useKept<Task>("steps.task", "derivative");
   const [point, setPoint] = useKept("steps.point", "0");
+  const [at, setAt] = useKept("steps.at", "");
+  const [form, setForm] = useKept<Form>("steps.form", "h");
+  const [layout, setLayout] = useKept<Layout>("steps.layout", "top");
   // the letter belongs to this formula, so it isn't kept
   const [letter, setLetter] = useState("");
   const [both, setBoth] = useKept("steps.both", false);
   const [positive, setPositive] = useKept("steps.positive", false);
   const { value, error } = useMemo(() => attempt(() => {
     const read = readExercise(latex);
-    const exercise = asked(read, { task, point, letter, both, positive });
+    const exercise = asked(read, { task: four && FIVE.includes(task) ? "derivative" : task, point, at, form, layout, letter, both, positive });
     const shown = solveExercise(exercise);
     return { read, exercise, shown, ways: exerciseWays(exercise, shown) };
-  }), [latex, task, point, letter, both, positive]);
+  }), [latex, four, task, point, at, form, layout, letter, both, positive]);
   // the choices stay when the solution fails, so that it's possible to choose something else
   const read = useMemo(() => value?.read ?? attempt(() => readExercise(latex)).value, [value, latex]);
   const shown = value?.shown;
@@ -68,10 +97,13 @@ export function StepsPanel({ board, onClose, selected }: ToolProps) {
   const signs = !!shown && "signs" in shown && shown.signs === true;
   return (
     <ToolPanel title={four ? "משוואות ונגזרות בצעדים" : "משוואות, גבולות ונגזרות בצעדים"} onClose={onClose}>
-      {field("התרגיל", four ? EXAMPLES.filter(([name]) => name !== "גבול") : EXAMPLES)}
+      {field("התרגיל", four ? EXAMPLES.filter(([name]) => !/^גבול|חילוק|חלקיים|עצרת|בינום|מדויק|הפוכות|arc/.test(name)) : EXAMPLES)}
       {plain && (
-        <Choice label="מה עושים" value={task} onChange={setTask} options={[["derivative", "גוזרים"], ["simplify", "מפשטים"], ["zeros", "מתי זה אפס"], ...(plain.name === "y" ? [["isolate", `מבודדים את ${plain.v}`] as const] : []), ...(four ? [] : [["limit", "גבול"] as const])]} />
+        <Choice label="מה עושים" value={task} onChange={setTask} options={[["derivative", "גוזרים"], ...(four ? [] : [["definition", "גוזרים לפי ההגדרה"] as const]), ["simplify", "מפשטים"], ["zeros", "מתי זה אפס"], ...(plain.name === "y" ? [["isolate", `מבודדים את ${plain.v}`] as const] : []), ...(four ? [] : [["limit", "גבול"] as const]), ...(!four && canDivide(plain.f, plain.v) ? [["division", "מחלקים"] as const] : []), ...(!four && canSplit(plain.f, plain.v) ? [["fractions", "מפרקים לשברים חלקיים"] as const] : [])]} />
       )}
+      {plain && !four && task === "definition" && <Field label={`הנגזרת בנקודה ${plain.v} = (ריק: בכל נקודה)`} value={at} onChange={setAt} width={210} />}
+      {value?.exercise.kind === "definition" && value.exercise.at && <Choice label="הכתיבה" value={form} onChange={setForm} options={[["h", "h שואף ל-0"], ["x", `${value.exercise.v} שואף לנקודה`]]} />}
+      {(value?.exercise.kind === "division" || read?.kind === "division") && <Choice label="איך כותבים את החילוק" value={layout} onChange={setLayout} options={[["top", "המנה למעלה"], ["side", "המנה אחרי ="]]} />}
       {read?.kind === "formula" && read.all.length > 1 && <Pick label="איזו אות מבודדים" value={read.all.includes(letter) ? letter : read.v} onChange={setLetter} options={read.all.map((x) => [x, x] as [string, string])} />}
       {(squared || (both && value?.exercise.kind === "formula")) && <Choice label="כשמוציאים שורש" value={both ? "both" : "positive"} onChange={(x) => setBoth(x === "both")} options={[["positive", "רק החיובי"], ["both", "גם השלילי (±)"]]} />}
       {signs && <Check label="כל האותיות חיוביות (בלי ערך מוחלט)" value={positive} onChange={setPositive} />}

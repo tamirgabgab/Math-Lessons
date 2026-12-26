@@ -1,5 +1,5 @@
 import { limitOf } from "../analysis/asymptotic";
-import { fromPoly, hasVariable, toPoly } from "../analysis/poly";
+import { total, hasVariable, toPoly } from "../analysis/poly";
 import type { GraphSeed } from "../graph/seed";
 import { bin, neg, num, substitute, toLatex, variable, type Expr } from "../investigate/expr";
 import { checkLimit, guessLimit } from "../investigate/numeric";
@@ -147,7 +147,7 @@ export function study(latex: string, range: { from: string; to: string; closed: 
   const verticals: Root[] = [];
   const levels: Root[] = [];
   const holes: { x: Root; y: Root }[] = [];
-  let slanted: { a: Root; b: Root } | null = null;
+  const slanted: { a: Root; b: Root; side: number }[] = [];
   /** What the function goes to beside a point, or far away. */
   const toward = (p: Root | null, side: 1 | -1): number | null => {
     const x = p ? p.value : side * Infinity;
@@ -219,16 +219,22 @@ export function study(latex: string, range: { from: string; to: string; closed: 
       if (levels.length) notes.aside("אסימפטוטה אופקית", levels.map((l) => `y=${tex(l.expr)}`).join(",\\quad "));
       else if (far.length) notes.tell("הפונקציה לא שואפת למספר, ולכן **אין אסימפטוטה אופקית**.");
       // y = ax + b
-      if (far.length && !levels.length) {
-        const slope = safeLimit(bin("/", f, variable(v)), v, far[0]);
+      if (!levels.length) for (const end of far) {
+        const slope = safeLimit(bin("/", f, variable(v)), v, end);
         if (slope !== null && Number.isFinite(slope) && Math.abs(slope) > 1e-9) {
           const a = rootAt(slope);
-          const b0 = safeLimit(bin("-", f, bin("*", a.expr, variable(v))), v, far[0]);
+          const b0 = safeLimit(bin("-", f, bin("*", a.expr, variable(v))), v, end);
           if (b0 !== null && Number.isFinite(b0)) {
-            slanted = { a, b: rootAt(b0) };
-            notes.aside("אסימפטוטה משופעת $y=ax+b$: השיפוע", `a=\\lim_{${v}\\to ${far[0] > 0 ? "" : "-"}\\infty}\\frac{${head}}{${v}}=${tex(a.expr)}`);
-            notes.aside("והמספר החופשי", `b=\\lim_{${v}\\to ${far[0] > 0 ? "" : "-"}\\infty}\\left(${head}-a${v}\\right)=${tex(slanted.b.expr)}`);
-            notes.aside("המשוואה", `y=${tex(fromPoly([slanted.b.value, a.value], v))}`);
+            const b = rootAt(b0);
+            if (slanted.some((s) => close(s.a.value, a.value) && close(s.b.value, b0))) {
+              notes.tell(`כאשר $${v}\\to ${end > 0 ? "" : "-"}\\infty$ מתקבל אותו ישר.`);
+              slanted.push({ a, b, side: end });
+              continue;
+            }
+            slanted.push({ a, b, side: end });
+            notes.aside("אסימפטוטה משופעת $y=ax+b$: השיפוע", `a=\\lim_{${v}\\to ${end > 0 ? "" : "-"}\\infty}\\frac{${head}}{${v}}=${tex(a.expr)}`);
+            notes.aside("והמספר החופשי", `b=\\lim_{${v}\\to ${end > 0 ? "" : "-"}\\infty}\\left(${head}-a${v}\\right)=${tex(b.expr)}`);
+            notes.aside("המשוואה", `y=${tex(total([a.value === 1 ? variable(v) : a.value === -1 ? neg(variable(v)) : a.expr.t === "neg" ? neg(bin("*", a.expr.a, variable(v))) : bin("*", a.expr, variable(v)), b.expr]))}`);
           }
         }
       }
@@ -394,7 +400,7 @@ export function study(latex: string, range: { from: string; to: string; closed: 
   const shape: Sketch = {
     curves: [
       { f: (x) => (fun.defined(x) ? value(x) : NaN), color: COLORS.sets[0], ...(R ? { from: R.lo.value, to: R.hi.value } : {}) },
-      ...(slanted ? [{ f: (x: number) => (slanted as { a: Root; b: Root }).a.value * x + (slanted as { a: Root; b: Root }).b.value, color: COLORS.grid, dashed: true }] : []),
+      ...slanted.map((s) => ({ f: (x: number) => s.a.value * x + s.b.value, color: COLORS.grid, dashed: true, ...(slanted.length > 1 ? (s.side > 0 ? { from: 0 } : { to: 0 }) : {}) })),
     ],
     points: [
       ...holes.map((h) => ({ x: h.x.value, y: h.y.value, open: true })),

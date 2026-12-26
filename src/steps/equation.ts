@@ -1,3 +1,4 @@
+import { isArc, solveArcs } from "./arcs";
 import { expand } from "../analysis/simplify";
 import { build, collect, factorsOf, isExp, itemExpr } from "../analysis/factors";
 import { constant, degree, fromPoly, hasVariable, polyAt, polyDivide, polyMul, scaled, termsOf, toPoly, toRational, total, trim, type Poly } from "../analysis/poly";
@@ -230,6 +231,8 @@ export function solveIt(L: Expr, R: Expr, v: string, notes: Notes): Found {
 
   const [abs, roots, logs, powers] = [isAbs, isRootNode, isLog, isPower].map((test) => parts(D, test));
   if (parts(D, isWave).length) {
+    const arcs = parts(D, isWave).every(isArc) ? notes.attempt(() => solveArcs(L, R, v, notes, solveIt)) : null;
+    if (arcs) return arcs;
     const t = substitution(D, v, notes);
     if (t) return t;
     throw new NoWay("למשוואה טריגונומטרית יש כלי משלה: \"משוואות וזהויות טריגונומטריות\"");
@@ -776,6 +779,11 @@ export function conditions(e: Expr): Condition[] {
           add(bin("-", logBase(x), num(1)), "\\ne ");
         }
       }
+      // arcsin u needs −1 ≤ u ≤ 1. A sine is always there
+      if ((x.fn === "asin" || x.fn === "acos") && !(x.args[0].t === "call" && /^(sin|cos)$/.test(x.args[0].fn))) {
+        add(bin("+", num(1), x.args[0]), "\\ge ");
+        add(bin("-", num(1), x.args[0]), "\\ge ");
+      }
       if (x.fn === "tan") add(call("cos", x.args[0]), "\\ne ");
     }
   };
@@ -807,10 +815,16 @@ export function domainStep(e: Expr, v: string, notes: Notes): { holds: (x: numbe
   const all = conditions(e);
   const holds = (x: number) => all.every((c) => satisfied(c, at(c.e, v, x)));
   if (!all.length) return { holds, set: `${v}\\in\\mathbb{R}` };
-  const shown = all.map((c) => `${tex(c.e)}${c.rel}0`).join(",\\quad ");
+  const shown = all.flatMap((c) => {
+    // 1 + u ≥ 0 and 1 − u ≥ 0 come from arcsin u: −1 ≤ u ≤ 1
+    const u = c.rel === "\\ge " && c.e.t === "bin" && c.e.a.t === "num" && c.e.a.v === 1 ? c.e : null;
+    const twin = u && all.some((d) => d.rel === c.rel && d.e.t === "bin" && d.e.op !== u.op && JSON.stringify([d.e.a, d.e.b]) === JSON.stringify([u.a, u.b]));
+    if (u && twin) return u.op === "+" ? [`-1\\le ${tex(u.b)}\\le 1`] : [];
+    return [`${tex(c.e)}${c.rel}0`];
+  }).join(",\\quad ");
   const points = edges(all, v);
   const set = points && !points.some((p) => p.approx) ? writeSet(points, holds, v) : null;
-  notes.aside("תחום ההגדרה", !set || set === shown.replace(/0$/, "0") && all[0].e.t === "var" ? shown : `${shown}\\ \\Rightarrow\\ ${set}`);
+  notes.aside("תחום ההגדרה", !set || set === shown.replace(/0$/, "0") && all[0].e.t === "var" || set === shown ? shown : `${shown}\\ \\Rightarrow\\ ${set}`);
   return { holds, set: set ?? shown };
 }
 

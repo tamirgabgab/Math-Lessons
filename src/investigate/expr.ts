@@ -108,6 +108,10 @@ export function parseExpr(source: string): Expr {
       i++;
       base = call("fact", base);
     }
+    if (isOp("°")) {
+      i++;
+      base = bin("/", bin("*", base, { t: "const", name: "pi" }), num(180));
+    }
     if (tokens[i]?.t === "sup") return bin("^", base, num(Number(tokens[i++].v)));
     if (isOp("^")) {
       i++;
