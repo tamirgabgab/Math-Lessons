@@ -1,6 +1,6 @@
 import Dexie, { type Table } from "dexie";
 import { useSyncExternalStore } from "react";
-import { db, exportBackup } from "../storage/db";
+import { db, exportBackup, listForBackup } from "../storage/db";
 import { fileDate, markBackup } from "./backup";
 import { autoBackupName, backupProblem, oldBackups } from "./backupFiles";
 
@@ -65,7 +65,7 @@ export const useAutoBackup = () =>
 
 /** Changes whenever something that a backup holds changes. */
 async function fingerprint(): Promise<string> {
-  const [boards, students, snippets] = await Promise.all([db.boards.filter((b) => !b.deletedAt).toArray(), db.students.toArray(), db.snippets.toArray()]);
+  const [boards, students, snippets] = await Promise.all([listForBackup(), db.students.toArray(), db.snippets.toArray()]);
   const newest = (list: { updatedAt: number }[]) => `${list.length}/${Math.max(0, ...list.map((x) => x.updatedAt))}`;
   let hash = 0;
   for (const c of JSON.stringify(snippets)) hash = (hash * 31 + c.codePointAt(0)!) | 0;

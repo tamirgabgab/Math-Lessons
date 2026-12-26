@@ -26,10 +26,15 @@ export function isMathElement(el: ExcalidrawElement | null | undefined): el is E
   return getMathData(el) !== null;
 }
 
-/** Adds a new equation (under the selected element, or on free space), or re-renders an existing one. */
-export function upsertEquation(api: ExcalidrawImperativeAPI, input: EquationValue, existing?: ExcalidrawImageElement) {
-  const { latex, fontSize, color } = input;
+/** The picture of an equation, and what its element remembers. */
+export function renderEquation({ latex, fontSize, color }: EquationValue) {
   const rendered = latexToSvg(latex, { fontSize, color, pixelScale: PIXEL_SCALE });
   const data: MathData = { kind: "math", latex, fontSize, color, baseWidth: rendered.width };
+  return { rendered, data };
+}
+
+/** Adds a new equation (under the selected element, or on free space), or re-renders an existing one. */
+export function upsertEquation(api: ExcalidrawImperativeAPI, input: EquationValue, existing?: ExcalidrawImageElement) {
+  const { rendered, data } = renderEquation(input);
   upsertSvg(api, rendered, data, existing);
 }

@@ -51,14 +51,19 @@ export function installSims(getApi: () => ExcalidrawImperativeAPI | null, onFocu
   };
 }
 
+/** What the element of a new simulation holds. */
+export function simEmbed(sim: SimId, state?: SimState) {
+  const data: SimData = { kind: "sim", sim, state: readState(SIMS[sim].initial, state), shown: answersHidden() ? [] : [ALL] };
+  return { link: LINK, data: data as unknown as Record<string, unknown> };
+}
+
 export function insertSim(api: ExcalidrawImperativeAPI, sim: SimId, state?: SimState) {
   const s = api.getAppState();
   const empty = api.getSceneElements().length === 0;
   // room for the bar, the values and the controls around the picture
   const around = 150;
   const width = Math.min(s.width - 40, (s.width - 40) * (empty ? 0.8 : 0.6), ((s.height - 60 - around) * W) / H);
-  const data: SimData = { kind: "sim", sim, state: readState(SIMS[sim].initial, state), shown: answersHidden() ? [] : [ALL] };
-  insertEmbed(api, { width: Math.max(420, width) / s.zoom.value, height: ((Math.max(420, width) * H) / W + around) / s.zoom.value, link: LINK, data: data as unknown as Record<string, unknown> });
+  insertEmbed(api, { width: Math.max(420, width) / s.zoom.value, height: ((Math.max(420, width) * H) / W + around) / s.zoom.value, ...simEmbed(sim, state) });
 }
 
 /** Gives a simulation on the board another function, without touching its size or place. */

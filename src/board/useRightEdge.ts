@@ -12,15 +12,26 @@ export function useRightEdge(api: ExcalidrawImperativeAPI | null, canvasRef: Ref
     const canvas = canvasRef.current;
     if (!api || !canvas) return;
     let width = savedWidth() ?? canvas.clientWidth;
-    const observer = new ResizeObserver(() => {
+    let waiting = 0;
+    const follow = () => {
+      cancelAnimationFrame(waiting);
       const delta = canvas.clientWidth - width;
       if (!delta || !canvas.clientWidth) return;
-      width = canvas.clientWidth;
       const s = api.getAppState();
+      // until the page has loaded, the state doesn't have the saved scroll yet, and moving it now would lose it
+      if (s.isLoading) {
+        waiting = requestAnimationFrame(follow);
+        return;
+      }
+      width = canvas.clientWidth;
       api.updateScene({ appState: { scrollX: s.scrollX + delta / s.zoom.value }, captureUpdate: CaptureUpdateAction.NEVER });
-    });
+    };
+    const observer = new ResizeObserver(follow);
     observer.observe(canvas);
-    return () => observer.disconnect();
+    return () => {
+      cancelAnimationFrame(waiting);
+      observer.disconnect();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api]);
 }

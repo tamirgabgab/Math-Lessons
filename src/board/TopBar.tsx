@@ -1,3 +1,4 @@
+import { isDemo } from "../demos/list";
 import { PROFILE_LIST, PROFILES, type ProfileId } from "../profiles/profiles";
 import { loadSetting } from "../settings";
 import type { BoardMeta, Student } from "../storage/db";
@@ -60,6 +61,7 @@ export function TopBar({
           ]}
         />
         {meta.isTemplate && <span className="template-badge">תבנית</span>}
+        {isDemo(meta) && <span className="template-badge" title="לא מופיע ברשימת השיעורים ולא נכנס לגיבוי. כדי לשמור עותק: ⋯ ואז שמור כתבנית">דוגמה</span>}
         <SaveIndicator state={saveState} />
       </div>
 

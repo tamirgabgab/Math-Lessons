@@ -827,3 +827,13 @@ button.sheet-row:hover { background: var(--primary-soft); }
 .proof-rows button { width: 100%; min-height: 34px; padding: 4px 6px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
 .proof-rows button:hover { background: var(--hover, rgba(128, 128, 128, 0.15)); }
 .proof-rows tr.active { background: color-mix(in srgb, var(--primary) 16%, transparent); }
+
+/* ---------- demo lessons ---------- */
+.demos-dialog { width: min(720px, 94vw); }
+.demo-list { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.demo-list li { display: flex; align-items: center; gap: 10px; padding-inline-end: 12px; border: 1px solid var(--border); border-radius: 10px; }
+.demo-list li:hover { border-color: var(--primary); }
+.demo-open { flex: 1; min-width: 0; display: grid; grid-template-columns: 190px 1fr; gap: 2px 14px; align-items: center; padding: 10px 12px; border: 0; background: none; text-align: start; cursor: pointer; }
+.demo-open .chip { grid-row: span 2; justify-self: start; }
+.demo-open b { font-weight: 500; }
+@media (max-width: 620px) { .demo-open { grid-template-columns: 1fr; } .demo-open .chip { grid-row: auto; } }

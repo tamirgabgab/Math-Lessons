@@ -28,9 +28,14 @@ export function isParaElement(el: ExcalidrawElement | null | undefined): el is E
   return getParaData(el) !== null;
 }
 
-export function upsertParagraph(api: ExcalidrawImperativeAPI, input: ParagraphValue, existing?: ExcalidrawImageElement) {
-  const { source, fontSize, color, width } = input;
+/** The picture of a paragraph, and what its element remembers. */
+export function renderPara({ source, fontSize, color, width }: ParagraphValue) {
   const rendered = renderParagraph(parseParagraph(source), { fontSize, color, width, pixelScale: PIXEL_SCALE });
   const data: ParaData = { kind: "para", source, fontSize, color, width, baseWidth: rendered.width };
+  return { rendered, data };
+}
+
+export function upsertParagraph(api: ExcalidrawImperativeAPI, input: ParagraphValue, existing?: ExcalidrawImageElement) {
+  const { rendered, data } = renderPara(input);
   upsertSvg(api, rendered, data, existing, "right");
 }

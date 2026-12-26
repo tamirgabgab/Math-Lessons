@@ -22,7 +22,9 @@ import {
   getBoard,
   listBoards,
   listStudents,
+  openedDemos,
   planRestore,
+  putDemo,
   restoreBackup,
   saveAsTemplate,
   saveBoardContent,
@@ -141,6 +143,18 @@ describe("students", () => {
     expect(await importBackup(JSON.stringify(file))).toBe(2);
     expect((await listStudents()).map((s) => s.name)).toEqual(["דני", "רוני"]);
     expect((await listBoards()).find((b) => b.id === "a")!.studentId).toBe(existing.id);
+  });
+
+  it("a demo lesson isn't in the lists and not in a backup, and its copy is a normal template", async () => {
+    const page: Page = { id: "p", elements: [] };
+    await putDemo({ id: "demo-u5", title: "שיעור דוגמה", profile: "u5" }, { id: "demo-u5", pages: [page], files: {} });
+    await putDemo({ id: "demo-u5", title: "שיעור דוגמה", profile: "u5" }, { id: "demo-u5", pages: [page, page], files: {} });
+    expect(await openedDemos()).toEqual(["demo-u5"]);
+    expect(await listBoards()).toEqual([]);
+    expect((await getBoard("demo-u5"))!.content.pages).toHaveLength(2);
+    expect(JSON.parse(await (await exportBackup()).text())).toMatchObject({ boards: [], contents: [] });
+    const copy = await saveAsTemplate("demo-u5", "שלי");
+    expect((await listBoards()).map((b) => [b.id, b.isTemplate])).toEqual([[copy!.id, true]]);
   });
 
   it("a new backup carries students and snippets", async () => {

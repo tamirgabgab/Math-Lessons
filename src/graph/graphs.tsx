@@ -248,6 +248,12 @@ export function renderEmbeddable(el: NonDeleted<ExcalidrawEmbeddableElement>, ap
   );
 }
 
+/** What the element of a new graph holds. */
+export function graphEmbed(app: GgbApp, seed?: GraphSeed, extra?: Pick<GraphData, "link" | "source">) {
+  const data: GraphData = { kind: "ggb", engine: "desmos", app, uiScale: preferredScale(), ...(seed ? { seed } : {}), ...extra };
+  return { link: LINKS.desmos, data: data as unknown as Record<string, unknown> };
+}
+
 export function insertGraph(api: ExcalidrawImperativeAPI, app: GgbApp = "graphing", seed?: GraphSeed, extra?: Pick<GraphData, "link" | "source">, beside = docked !== null): string {
   const s = api.getAppState();
   const zoom = s.zoom.value;
@@ -255,8 +261,7 @@ export function insertGraph(api: ExcalidrawImperativeAPI, app: GgbApp = "graphin
   const empty = api.getSceneElements().length === 0;
   const width = beside ? 420 / zoom : ((s.width - 40) / zoom) * (empty ? 0.92 : 0.6);
   const height = beside ? 300 / zoom : ((s.height - 40) / zoom) * (empty ? 0.8 : 0.7);
-  const data: GraphData = { kind: "ggb", engine: "desmos", app, uiScale: preferredScale(), ...(seed ? { seed } : {}), ...extra };
-  const embed = { width, height, link: LINKS.desmos, data: data as unknown as Record<string, unknown> };
+  const embed = { width, height, ...graphEmbed(app, seed, extra) };
   if (!beside) return insertEmbed(api, embed);
   // the graph is used beside the board; its place on the board is a small one, low on the side that stays visible
   const view = viewBox(api);

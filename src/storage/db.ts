@@ -4,6 +4,7 @@ import type { BinaryFiles } from "@excalidraw/excalidraw/types";
 import { currentIds } from "../library/aliases";
 import { upgradeSnippet, type OldSnippet } from "../library/legacy";
 import type { LibraryItem, TopicId } from "../library/types";
+import { isDemo } from "../demos/list";
 import type { ProfileId } from "../profiles/profiles";
 import { pageText } from "./searchText";
 import { BACKUP_VERSION, compare, compareSnippets, type BackupFile, type Comparison } from "./backupFile";
@@ -168,7 +169,7 @@ export async function requestPersistentStorage() {
 }
 
 export async function listBoards(): Promise<BoardMeta[]> {
-  return db.boards.orderBy("updatedAt").reverse().filter((b) => !b.deletedAt).toArray();
+  return db.boards.orderBy("updatedAt").reverse().filter((b) => !b.deletedAt && !isDemo(b)).toArray();
 }
 
 /** Lessons and templates in the trash, the last deleted first. */
@@ -204,6 +205,18 @@ export async function getBoard(id: string) {
   if (!meta || !content || meta.deletedAt) return null;
   return { meta, content };
 }
+
+/** Writes a demo lesson, over the one with the same id. */
+export async function putDemo(fields: Pick<BoardMeta, "id" | "title" | "profile">, content: BoardContent) {
+  const now = Date.now();
+  const meta: BoardMeta = { ...fields, student: "", subject: "", isTemplate: false, pageCount: content.pages.length, thumbnail: content.pages[0]?.thumbnail, text: [], createdAt: now, updatedAt: now };
+  await db.transaction("rw", db.boards, db.contents, async () => {
+    await db.boards.put(meta);
+    await db.contents.put(content);
+  });
+}
+/** Ids of the demo lessons that were opened on this computer. */
+export const openedDemos = async (): Promise<string[]> => (await db.boards.toCollection().primaryKeys()).filter((id) => isDemo({ id }));
 
 export async function updateBoardMeta(id: string, patch: Partial<Omit<BoardMeta, "id">>) {
   await db.boards.update(id, { ...patch, updatedAt: Date.now() });
@@ -358,9 +371,12 @@ export const deleteSnippet = (id: string) => db.snippets.delete(id);
 
 // ---------- backup ----------
 
+/** The lessons and templates that a backup holds: not the trash, and not the demo lessons, which the site can always write again. */
+export const listForBackup = () => db.boards.filter((b) => !b.deletedAt && !isDemo(b)).toArray();
+
 /** Everything but the trash, as one JSON file. */
 export async function exportBackup(): Promise<Blob> {
-  const boards = await db.boards.filter((b) => !b.deletedAt).toArray();
+  const boards = await listForBackup();
   const head: Omit<BackupFile, "contents"> = {
     app: "math-lessons",
     version: BACKUP_VERSION,

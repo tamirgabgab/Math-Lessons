@@ -19,6 +19,7 @@ import { BackupBanner } from "./BackupBanner";
 import { UpdateBanner } from "./UpdateBanner";
 import { BoardForm, defaultTitle, type BoardFormValues } from "./BoardForm";
 import { formatDate, LessonGrid } from "./LessonGrid";
+import { DemosDialog } from "./DemosDialog";
 import { SettingsDialog } from "./SettingsDialog";
 import { StudentForm } from "./StudentForm";
 import { TrashList } from "./TrashList";
@@ -41,6 +42,7 @@ export function HomeScreen({ onOpen, onOpenStudent }: { onOpen: (id: string, pag
   const [addingStudent, setAddingStudent] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [sheetsOpen, setSheetsOpen] = useState(false);
+  const [demosOpen, setDemosOpen] = useState(false);
   const [trash, setTrash] = useState<BoardMeta[]>([]);
 
   const refresh = async () => {
@@ -123,6 +125,7 @@ export function HomeScreen({ onOpen, onOpenStudent }: { onOpen: (id: string, pag
         <div className="home-actions">
           <ThemeSwitch />
           <button className="btn" onClick={() => setSheetsOpen(true)}><Icon name="book" /> דפי נוסחאות</button>
+          <button className="btn" onClick={() => setDemosOpen(true)}><Icon name="star" /> שיעורי דוגמה</button>
           <button className="btn" onClick={() => setSettingsOpen(true)}><Icon name="settings" /> הגדרות</button>
           <button className="btn" onClick={() => setAddingStudent(true)}><Icon name="user" /> תלמיד חדש</button>
           <button className="btn primary" onClick={() => setForm({ mode: "new" })}><Icon name="plus" /> שיעור חדש</button>
@@ -193,7 +196,10 @@ export function HomeScreen({ onOpen, onOpenStudent }: { onOpen: (id: string, pag
         ) : (
           <div className="empty-state">
             <p>כאן יופיעו התלמידים, כל אחד עם הפרופיל, השיעורים וההתקדמות שלו.</p>
-            <button className="btn primary" onClick={() => setAddingStudent(true)}>הוסף תלמיד ראשון</button>
+            <div className="button-row">
+              <button className="btn primary" onClick={() => setAddingStudent(true)}>הוסף תלמיד ראשון</button>
+              <button className="btn" onClick={() => setDemosOpen(true)}>ראה שיעור דוגמה</button>
+            </div>
           </div>
         )
       ) : visibleBoards.length > 0 ? (
@@ -224,6 +230,7 @@ export function HomeScreen({ onOpen, onOpenStudent }: { onOpen: (id: string, pag
       )}
 
       {sheetsOpen && <Suspense fallback={null}><SheetsDialog onClose={() => setSheetsOpen(false)} /></Suspense>}
+      {demosOpen && <DemosDialog onOpen={onOpen} onClose={() => setDemosOpen(false)} />}
       {form && (
         <BoardForm
           title={form.mode === "new" ? "שיעור חדש" : form.board.isTemplate ? "פרטי התבנית" : "פרטי השיעור"}
