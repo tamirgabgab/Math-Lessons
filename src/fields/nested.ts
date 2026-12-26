@@ -1,8 +1,9 @@
 import { limitOf } from "../analysis/asymptotic";
 import { equalsTo } from "../analysis/exact";
+import { build, factorsOf } from "../analysis/factors";
 import { constant, fromPoly, hasVariable, scaled, toPoly } from "../analysis/poly";
 import { quad } from "../analysis/quadrature";
-import { bin, evaluate, substitute, variable, type Env, type Expr } from "../investigate/expr";
+import { bin, evaluate, num, substitute, variable, type Env, type Expr } from "../investigate/expr";
 import { exactly } from "../multi/common";
 import { writes } from "../multi/double";
 import { primitive } from "../stats/region";
@@ -43,8 +44,8 @@ export function numericNested(f: Expr, levels: readonly Level[]): number {
   return go(0, {});
 }
 
-/** Writes the integrals from the inside out. `name` is what the whole integral equals, for the last line. */
-export function nested(f: Expr, levels: readonly Level[], notes: Notes, name = ""): Value {
+/** Writes the integrals from the inside out. `name` is what the whole integral equals, for the last line. A root that ends on the edge needs a larger `tolerance`: every level is also checked by itself. */
+export function nested(f: Expr, levels: readonly Level[], notes: Notes, name = "", tolerance = 1e-6): Value {
   const check = numericNested(f, levels);
   if (!Number.isFinite(check)) throw new Error("האינטגרל לא התכנס, או שהפונקציה לא מוגדרת בחלק מהתחום");
   const start = notes.steps.length;
@@ -63,7 +64,7 @@ export function nested(f: Expr, levels: readonly Level[], notes: Notes, name = "
     const point = { ...env, [l.v]: lo + 0.53 * (hi - lo) };
     const poly = !outer.length ? toPoly(g, l.v) : null;
     // a number such as √5 is kept as it is: 3√5·t and not 6.708t
-    const F = !hasVariable(g) ? scaledBy(g, l.v) : poly ? fromPoly([0, ...poly.map((c, i) => c / (i + 1))], l.v) : primitive(g, l.v, point);
+    const F = !hasVariable(g) ? scaledBy(g, l.v) : poly ? fromPoly([0, ...poly.map((c, i) => c / (i + 1))], l.v) : held(g) ? times(held(g)!.front, primitive(held(g)!.rest, l.v, point)) : primitive(g, l.v, point);
     const value = F && place(F, l, outer.length > 0);
     const good = value && (outer.length ? [0.13, 0.58, 0.87] : [0.5]).every((t) => {
       const e = inside(t);
@@ -77,18 +78,35 @@ export function nested(f: Expr, levels: readonly Level[], notes: Notes, name = "
     }
     const bracket = r`\left[${tex(F)}\right]_{${rounded(tex(l.lo))}}^{${rounded(tex(l.hi))}}`;
     if (k > 0) {
-      const next = neat(value);
+      const next = constantOf(neat(value), value, outer.map((o) => o.v));
       notes.say(`האינטגרל לפי $${letter(l.v)}$`, `${sign(l)} ${body(g)}${d(l.v)}=${bracket}=${tex(shorter(next, value))}`);
       g = shorter(next, value);
     } else {
       const v = evaluate(value, {});
       notes.say(levels.length > 1 ? `האינטגרל החיצוני לפי $${letter(l.v)}$` : "מחשבים", `${levels.length === 1 && name && !name.includes("\\int") ? `${name}=` : ""}${sign(l)} ${body(g)}${d(l.v)}=${bracket}${writes(v, value)}`);
-      return { value: v, form: exactly(value) ?? constant(v), verified: close(v, check, 1e-6) };
+      return { value: v, form: exactly(value) ?? constant(v), verified: close(v, check, tolerance) };
     }
   }
   return { value: evaluate(g, {}), form: g, verified: close(evaluate(g, {}), check) };
 }
 const scaledBy = (g: Expr, v: string) => (g.t === "num" ? scaled(g.v, variable(v)) : g.t === "neg" ? ({ t: "neg", a: bin("*", g.a, variable(v)) } as Expr) : bin("*", g, variable(v)));
+/** (e − 1)/3·sinφ and not 0.5728·sinφ: the number in front is read where the rest of the product is 1. */
+function constantOf(next: Expr, value: Expr, outer: readonly string[]): Expr {
+  if (!hasVariable(next) || !isLong(tex(next))) return next;
+  const { c, items } = factorsOf(next);
+  const rest = build(1, items);
+  if (isLong(tex(rest))) return next;
+  for (const at of [constant(1), constant(Math.PI / 2), num(0)]) {
+    const put = (e: Expr) => outer.reduce((x, v) => substitute(x, v, at), e);
+    if (!close(evaluate(put(rest), {}), 1)) continue;
+    const front = exactly(put(value));
+    if (front && close(evaluate(front, {}), c) && !isLong(tex(front))) return bin("*", front, rest);
+  }
+  return next;
+}
+/** A number that has no short decimal, in front of the rest: it stays as it is, and only the rest is integrated. */
+const held = (g: Expr) => (g.t === "bin" && g.op === "*" && !hasVariable(g.a) && hasVariable(g.b) && isLong(tex(constant(evaluate(g.a, {})))) ? { front: g.a, rest: g.b } : null);
+const times = (front: Expr, F: Expr | null) => F && (F.t === "neg" ? ({ t: "neg", a: bin("*", front, F.a) } as Expr) : bin("*", front, F));
 /** π/4 and not 0.7854 */
 const shorter = (a: Expr, b: Expr) => (!hasVariable(a) && isLong(tex(a)) ? exactly(b) ?? a : a);
 

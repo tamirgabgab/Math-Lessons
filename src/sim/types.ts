@@ -17,7 +17,8 @@ export type SimId =
   | "motion" | "projectile" | "pendulum" | "collision"
   | "charges" | "circuit" | "rc" | "cyclotron" | "resonance"
   | "series-area" | "stairs" | "complex-product" | "complex-power" | "slope-graph" | "parameters"
-  | "body" | "section" | "lines" | "uvw" | "locus" | "transform" | "fourier" | "roots" | "area-rules";
+  | "body" | "section" | "lines" | "uvw" | "locus" | "transform" | "fourier" | "roots" | "area-rules"
+  | "tracer" | "rates" | "triple" | "ellipse" | "power-steps";
 
 export type SimState = Record<string, string | number | boolean>;
 

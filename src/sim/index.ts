@@ -45,6 +45,9 @@ import { taylorSim } from "./taylorSim";
 import { areaRulesSim } from "./areaRules";
 import { rootsSim } from "./roots";
 import { fourierSim } from "./fourier";
+import { tracerSim } from "./tracer";
+import { ratesSim } from "./rates";
+import { tripleSim } from "./triple";
 import { transformSim } from "./transform";
 import { trials } from "./trials";
 import { H, readState, W, type Sim, type SimId, type SimState } from "./types";
@@ -72,17 +75,18 @@ export const SIMS = {
   stairs, "series-area": seriesArea, "complex-product": complexProduct, "complex-power": complexPower, "slope-graph": slopeGraph, parameters: parametersSim,
   body: bodySim, section: sectionSim, lines: linesSim, uvw: uvwSim, locus: locusSim, transform: transformSim, fourier: fourierSim,
   roots: rootsSim, "area-rules": areaRulesSim,
+  tracer: tracerSim, rates: ratesSim, triple: tripleSim,
 } as unknown as Record<SimId, Sim<SimState>>;
 export const SIM_LIST = Object.values(SIMS);
 
 /** How the panel is divided. Dynamic geometry has a tool of its own. */
 export const SIM_GROUPS: { title: string; sims: SimId[] }[] = [
-  { title: "פונקציות וגרפים", sims: ["transform"] },
-  { title: "גבולות, רציפות ונגזרות", sims: ["limit", "ivt", "uniform", "inverse", "secant", "slope-graph", "mean-value", "taylor", "roots", "optimum", "parameters"] },
+  { title: "פונקציות וגרפים", sims: ["transform", "tracer"] },
+  { title: "גבולות, רציפות ונגזרות", sims: ["limit", "ivt", "uniform", "inverse", "secant", "slope-graph", "mean-value", "taylor", "roots", "optimum", "rates", "parameters"] },
   { title: "אינטגרלים", sims: ["riemann", "area-rules", "ftc", "solid"] },
   { title: "סדרות וטורים", sims: ["stairs", "series-area", "sequence", "cobweb", "integral-test", "fourier"] },
   { title: "מספרים מרוכבים", sims: ["complex-product", "complex-power"] },
-  { title: "שני משתנים", sims: ["level", "lagrange", "sweep"] },
+  { title: "שני משתנים", sims: ["level", "lagrange", "sweep", "triple"] },
   { title: "שדות וקטוריים", sims: ["work", "flow"] },
   { title: "משוואות דיפרנציאליות", sims: ["slope", "spring", "phase"] },
   { title: "מכניקה", sims: ["motion", "projectile", "pendulum", "collision"] },
