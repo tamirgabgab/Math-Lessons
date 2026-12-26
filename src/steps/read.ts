@@ -12,7 +12,10 @@ import type { ToolId } from "../profiles/profiles";
 import { NoWay, type Solved } from "./common";
 import { solveDerivative } from "./derivative";
 import { solveEquation } from "./equation";
+import { candidates, solveFormula } from "./formula";
 import { solveInequality, solveTogether, type Part, type Relation } from "./inequality";
+import { simplifySteps, worthSimplifying } from "./reduce";
+import { solveLeibniz, type Accumulated } from "./leibniz";
 import { solveLimit, type LimitInput } from "./limit";
 import { solveSystem, type Pair } from "./system";
 
@@ -23,6 +26,10 @@ export type Exercise =
   | { kind: "together"; list: Part[]; chain: boolean; v: string }
   | { kind: "system"; pairs: Pair[] }
   | ({ kind: "limit" } & LimitInput)
+  | ({ kind: "accumulated" } & Accumulated)
+  /** Several letters: one of them is isolated. `all` lists them, the likely one first. */
+  | { kind: "formula"; L: Expr; R: Expr; v: string; all: string[]; both?: boolean }
+  | { kind: "simplify"; f: Expr; positive?: boolean }
   | { kind: "function"; f: Expr; v: string; name: string; asked: boolean };
 
 const RELATIONS: Record<string, Relation> = { "<": "<", ">": ">", "<=": "\\le ", ">=": "\\ge ", "≤": "\\le ", "≥": "\\ge " };
@@ -66,10 +73,36 @@ function unknown(...list: Expr[]): string {
   return all[0];
 }
 
+/** F(x) = ∫ with a letter in a limit, or d/dx of it. null when this isn't one. */
+function accumulated(latex: string): Exercise | null {
+  if (!latex.includes("\\int")) return null;
+  const strip = (s: string) => { const m = /^\s*(?:\\left)?\(([\s\S]*?)(?:\\right)?\)\s*$/.exec(s); return (m && m[1].includes("\\int") ? m[1] : s).trim(); };
+  const asked = /^\\[dt]?frac\s*(?:\{\s*d\s*\}|d)\s*\{\s*d\s*[a-zA-Z]\s*\}([\s\S]+)$/.exec(latex);
+  const primed = /^(?:\\left)?\(([\s\S]+?)(?:\\right)?\)\s*(?:'|\^\{?\\prime\}?)\s*$/.exec(latex);
+  const named = /^([a-zA-Z])\s*(?:\\left)?\(\s*([a-zA-Z])\s*(?:\\right)?\)\s*=([\s\S]+)$/.exec(latex);
+  const body = strip(asked ? asked[1] : primed ? primed[1] : named ? named[3] : latex);
+  const whole = integralParts(body);
+  if (!whole || whole.from === undefined || whole.to === undefined) return null;
+  const read = (s: string) => parseExpr(latexToGgb(s).ggb);
+  const infinite = (s: string) => /\\infty|∞/.test(s);
+  if (infinite(whole.from) || infinite(whole.to)) return null;
+  const [a, b] = [read(whole.from), read(whole.to)];
+  const letters = [...new Set([...lettersOf(a), ...lettersOf(b)])];
+  if (!letters.length) return null;
+  if (letters.length > 1) throw new NoWay(`יש בגבולות האינטגרל כמה אותיות (${letters.join(", ")}). צריך אות אחת`);
+  const f = read(whole.body);
+  const inside = [...lettersOf(f)].filter((x) => x !== whole.variable);
+  if (inside.length) throw new NoWay(inside.includes(letters[0]) ? `${letters[0]} מופיע גם בתוך האינטגרל. קודם מוציאים אותו החוצה, או משתמשים ב"פיינמן" בכלי "אינטגרלים"` : `יש בתוך האינטגרל אות נוספת (${inside.join(", ")}). צריך להציב בה מספר`);
+  if (letters[0] === whole.variable) throw new NoWay(`${letters[0]} הוא גם משתנה האינטגרציה וגם בגבול. כותבים בתוך האינטגרל אות אחרת, למשל t`);
+  return { kind: "accumulated", f, t: whole.variable, a, b, v: letters[0], name: named?.[1] ?? "F" };
+}
+
 /** Reads the exercise. Throws a message in Hebrew when it isn't one of those that this tool solves. */
 export function readExercise(source: string): Exercise {
   const latex = source.trim().replace(/[.,;]\s*$/, "");
   if (!latex) throw new LatexConvertError("מקלידים כאן תרגיל");
+  const sum = accumulated(latex);
+  if (sum) return sum;
   if (integralParts(latex) || /^\\(int|iint|oint)/.test(latex)) throw new NoWay("לאינטגרל יש כלי משלו: \"אינטגרלים\"");
   if (/\\sum/.test(latex)) throw new NoWay("לטור יש כלי משלו: \"מעבדת סדרות וטורים\"");
   if (/\\begin\{[pbvV]?matrix\}/.test(latex)) throw new NoWay("למטריצה יש כלי משלו: \"דירוג מטריצות ומערכות\"");
@@ -126,17 +159,25 @@ export function readExercise(source: string): Exercise {
     const sides = top(parsed.ggb, "=");
     if (sides.length !== 2 || !sides[0].trim() || !sides[1].trim()) throw new NoWay("צריכה להיות משוואה אחת, עם ביטוי בכל אגף");
     const [L, R] = sides.map(parseExpr);
+    const all = candidates(L, R);
+    if (all.length > 1) return { kind: "formula", L, R, v: all[0], all };
     return { kind: "equation", L, R, v: unknown(L, R) };
   }
   const f = parseExpr(parsed.ggb);
   const named = def ? /\(\s*([a-zA-Z])/.exec(def.lhs)?.[1] : undefined;
   const letters = [...lettersOf(f)];
   const v = named ?? (letters.length ? (letters.includes("x") ? "x" : letters[0]) : "x");
+  if (!def && (letters.length !== 1 || /!|nCr/.test(parsed.ggb) || /\\binom/.test(latex))) return { kind: "simplify", f };
+  if (def && !named && letters.length > 1) {
+    const L = parseExpr(latexToGgb(def.lhs).ggb);
+    const all = candidates(L, f);
+    return { kind: "formula", L, R: f, v: all[0], all };
+  }
   if (letters.some((x) => x !== v)) throw new NoWay(`יש כאן כמה אותיות (${letters.join(", ")}). צריך להציב מספרים בכולן חוץ מהמשתנה`);
   return { kind: "function", f, v, name: def ? (/^[a-zA-Z]/.exec(def.lhs)?.[0] ?? "f") : "f", asked: false };
 }
 
-export const TITLES: Record<Exercise["kind"], string> = { equation: "משוואה", inequality: "אי־שוויון", together: "אי־שוויונות", system: "מערכת משוואות", limit: "גבול", function: "נגזרת" };
+export const TITLES: Record<Exercise["kind"], string> = { equation: "משוואה", inequality: "אי־שוויון", together: "אי־שוויונות", system: "מערכת משוואות", limit: "גבול", accumulated: "נגזרת של אינטגרל", formula: "בידוד", simplify: "פישוט", function: "נגזרת" };
 
 export function solveExercise(e: Exercise, hopital = false): Solved & { usedRule?: boolean } {
   switch (e.kind) {
@@ -145,6 +186,9 @@ export function solveExercise(e: Exercise, hopital = false): Solved & { usedRule
     case "together": return solveTogether(e.list, e.v, e.chain);
     case "system": return solveSystem(e.pairs);
     case "limit": return solveLimit(e, hopital);
+    case "accumulated": return solveLeibniz(e);
+    case "formula": return solveFormula(e.L, e.R, e.v, e.both);
+    case "simplify": return simplifySteps(e.f, e.positive);
     case "function": return solveDerivative(e.f, e.v, e.name);
   }
 }
@@ -167,7 +211,13 @@ export function solverFor(latex: string): ToolId | null {
   // y(t), and not y(x)
   if (looksLikeOde(latex)) return /(?<![a-zA-Z\\])t(?![a-zA-Z])/.test(latex) && !/(?<![a-zA-Z\\])x(?![a-zA-Z])/.test(latex) ? "laplace" : "ode";
   if (/\\o?int/.test(latex) && /d\s*x/.test(latex) && /d\s*y/.test(latex) && !/\\i+int|\\int[^d]*\\int/.test(latex)) return "fields";
-  if (integralParts(latex)) return "integral";
+  if (integralParts(latex)) {
+    try {
+      return accumulated(latex) ? "steps" : "integral";
+    } catch {
+      return "integral";
+    }
+  }
   if (/^\s*\\sum/.test(latex)) return "series";
   if (isTrig(latex)) return "trig";
   if (/[zi]/.test(latex) && complexKind(latex)) return "complex";
@@ -175,7 +225,7 @@ export function solverFor(latex: string): ToolId | null {
     if (!/\\begin\{[pbvV]?matrix\}/.test(latex)) {
       const e = readExercise(latex);
       const small = e.kind !== "system" || (e.pairs.length === 2 && new Set(e.pairs.flat().flatMap((x) => [...lettersOf(x)])).size === 2);
-      if (small) return e.kind === "function" && !hasVariable(e.f) ? null : "steps";
+      if (small) return (e.kind === "function" && !hasVariable(e.f)) || (e.kind === "simplify" && !worthSimplifying(e.f)) ? null : "steps";
     }
   } catch {
     // a system with three unknowns goes to the row reduction

@@ -375,7 +375,7 @@ describe("reading the exercise", () => {
   });
 
   it.each([
-    ["ax^2+bx=0", "כמה אותיות"], [r`\int x\,dx`, "אינטגרלים"], [r`\sum_{n=1}^{\infty}\frac{1}{n}`, "סדרות וטורים"], [r`\begin{pmatrix}1&2\\3&4\end{pmatrix}`, "דירוג מטריצות"], ["1<x>3", "כפול"], ["2+3=5", "אין כאן נעלם"],
+    ["f(x)=ax^2+bx", "כמה אותיות"], [r`\int x\,dx`, "אינטגרלים"], [r`\sum_{n=1}^{\infty}\frac{1}{n}`, "סדרות וטורים"], [r`\begin{pmatrix}1&2\\3&4\end{pmatrix}`, "דירוג מטריצות"], ["1<x>3", "כפול"], ["2+3=5", "אין כאן נעלם"],
     [r`\sin x=\frac{1}{2}`, "טריגונומטריות"],
   ])("explains why it doesn't solve %s", (latex, message) => {
     expect(() => solve(latex)).toThrow(message);
@@ -388,7 +388,7 @@ describe("reading the exercise", () => {
     expect(solverFor(r`\begin{pmatrix}1&2\\3&4\end{pmatrix}`)).toBe("rowreduce");
     expect(solverFor(r`\begin{vmatrix}1&2\\3&4\end{vmatrix}`)).toBe("matrix");
     expect(solverFor(r`\begin{cases}x+y+z=5\\x-y=1\\x+z=2\end{cases}`)).toBe("rowreduce");
-    expect(solverFor("a^2+b^2=c^2")).toBeNull();
+    expect(solverFor("a^2+b^2=c^2")).toBe("steps");
     expect(solverFor("5")).toBeNull();
     for (const latex of [r`2\sin x=1`, r`\sin^2\alpha+\cos^2\beta=1+\sin^2\alpha-\sin^2\beta`, r`\frac{1-\cos 2x}{\sin 2x}=\tan x`]) expect(solverFor(latex), latex).toBe("trig");
     for (const latex of ["z^2+2z+5=0", r`2z+3\overline{z}=5+4i`, r`\left|z-2i\right|=3`, "(1+i)^{8}", r`z_1=\frac{3+i}{1-2i}`]) expect(solverFor(latex), latex).toBe("complex");

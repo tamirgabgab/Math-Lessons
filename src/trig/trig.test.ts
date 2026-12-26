@@ -28,9 +28,9 @@ describe("equations", () => {
     [r`\sin x+\cos x=\sin 2x+1`, [0, 90, 135, 315, 360]],
     [r`\cos x\cos 2x=\cos 3x`, [0, 90, 180, 270, 360]],
     [r`\sin 2x=\tan x`, [0, 45, 135, 180, 225, 315, 360]],
-    [r`|\sin x|=\frac{1}{2}`, null],
+    [r`|\sin x|=\frac{1}{2}`, [30, 150, 210, 330]],
+    [r`|\sin x|=|\cos x|`, [45, 135, 225, 315]],
   ])("%s", (latex, xs) => {
-    if (!xs) return expect(() => solveTrig(latex)).toThrow(/[א-ת]/);
     const s = solveTrig(latex, "deg", () => full);
     expect(s.verified).toBe(true);
     const last = s.steps[s.steps.length - 1].latex!;

@@ -1,9 +1,10 @@
-import { bin, evaluate, substitute, type Expr } from "../investigate/expr";
+import { bin, evaluate, num, substitute, type Expr } from "../investigate/expr";
 import { constant, fromPoly, hasVariable, scaled, termsOf, toPoly, total } from "../analysis/poly";
 import { collect, factorsOf } from "../analysis/factors";
 import { expand } from "../analysis/simplify";
-import { close, fraction, gcd, Notes, NoWay, rounded, tex, whole, type Solved } from "./common";
-import { ALL, solveIt } from "./equation";
+import { close, fraction, gcd, Notes, NoWay, parts, replacePart, rounded, surd, tex, whole, type Solved } from "./common";
+import { ALL, baseOf, exponentOf, isPower, solveIt } from "./equation";
+import { holdsPowers, plainRow } from "./rows";
 import type { Root } from "./sets";
 
 export type Pair = [Expr, Expr];
@@ -36,15 +37,30 @@ function linearIn(e: Expr, v: string): { a: Expr; b: Expr } | null {
 }
 
 /** Two equations with two unknowns. */
-export function solveSystem(pairs: readonly Pair[]): Solved {
+export function solveSystem(given: readonly Pair[]): Solved {
+  let pairs = given;
   if (pairs.length !== 2) throw new NoWay("הכלי פותר מערכת של שתי משוואות. למערכת לינארית גדולה יותר יש את הכלי \"דירוג מטריצות ומערכות\"");
   const all = [...new Set(pairs.flatMap(([L, R]) => [...names(L), ...names(R)]))].sort();
   if (all.length !== 2) throw new NoWay("במערכת צריכים להיות בדיוק שני נעלמים");
   const [x, y] = all;
   const notes = new Notes();
   notes.say("המערכת", `\\begin{cases} ${pairs.map(eq).join(" \\\\ ")} \\end{cases}`);
+  // 2ˣ·4ʸ = 32 and ln x + ln y = 2 are written first without powers and logarithms
+  if (pairs.some(holdsPowers)) {
+    const plain = notes.attempt(() => {
+      const rows = pairs.map((p, i) => (holdsPowers(p) ? plainRow(p, i ? "שנייה" : "ראשונה", notes) : p));
+      return rows.every((p): p is Pair => p !== null) ? rows : null;
+    });
+    if (plain) {
+      pairs = plain;
+      notes.say("המערכת בלי חזקות ולוגריתמים", `\\begin{cases} ${pairs.map(eq).join(" \\\\ ")} \\end{cases}`);
+    } else {
+      const twice = hidden(given, all, notes);
+      if (twice) return twice;
+    }
+  }
   const zero = pairs.map(([L, R]) => bin("-", L, R));
-  const holds = (a: number, b: number) => pairs.every(([L, R]) => close2(evaluate(L, { [x]: a, [y]: b }), evaluate(R, { [x]: a, [y]: b })));
+  const holds = (a: number, b: number) => given.every(([L, R]) => close2(evaluate(L, { [x]: a, [y]: b }), evaluate(R, { [x]: a, [y]: b })));
 
   const rows = zero.map((e) => linear2(e, x));
   if (rows[0] && rows[1]) return linear(rows[0], rows[1]);
@@ -81,7 +97,7 @@ export function solveSystem(pairs: readonly Pair[]): Solved {
       if (found === ALL) return finish([], `${w.v}=${tex(value)}`, "שתי המשוואות אומרות אותו דבר, ולכן יש אינסוף פתרונות");
       const answers = found.filter((r) => factored || !special.some((s) => close2(s.value, r.value))).map((r) => {
         const second = evaluate(value, { [other]: r.value });
-        const s = back(second);
+        const s = back(second, value, other, r);
         notes.say(`מוצאים את $${w.v}$`, `${other}=${tex(r.expr)}:\\quad ${w.v}=${tex(substitute(value, other, r.expr))}${tex(substitute(value, other, r.expr)) === tex(s) ? "" : `=${tex(s)}`}`);
         return w.v === y ? ([r, { expr: s, value: second }] as const) : ([{ expr: s, value: second }, r] as const);
       });
@@ -102,8 +118,11 @@ export function solveSystem(pairs: readonly Pair[]): Solved {
   }
   throw new NoWay("לא מצאתי דרך פשוטה לבודד נעלם באחת המשוואות");
 
-  function back(c: number): Expr {
-    return constant(c);
+  /** The other unknown, by the root itself when the number has no simple form. */
+  function back(c: number, value: Expr, v: string, r: Root): Expr {
+    const simple = constant(c);
+    if (simple.t !== "num" || Number.isInteger(simple.v) || r.approx) return simple;
+    return throughRoot(value, v, r.expr) ?? flat(substitute(value, v, r.expr));
   }
 
   function finish(answers: readonly (readonly [Root, Root])[], free?: string, why?: string): Solved {
@@ -112,14 +131,18 @@ export function solveSystem(pairs: readonly Pair[]): Solved {
       return { steps: notes.steps, answer: free, verified: true };
     }
     const good = answers.filter(([a, b]) => holds(a.value, b.value)).sort((p, q) => p[0].value - q[0].value);
+    // xy = 6 has also pairs of negative numbers, and ln x doesn't
+    const outside = answers.filter(([a, b]) => given.flat().some((e) => !Number.isFinite(evaluate(e, { [x]: a.value, [y]: b.value }))));
+    for (const [a, b] of outside) notes.aside("הזוג הזה לא בתחום ההגדרה של המערכת המקורית, ולכן הוא נפסל", `\\left(${tex(a.expr)},\\ ${tex(b.expr)}\\right)\\ \\times`);
+    const lost = answers.length - good.length - outside.length;
     if (!good.length) {
       notes.tell("**למערכת אין פתרון.**");
-      return { steps: notes.steps, answer: "אין פתרון", verified: !answers.length, solutions: [] };
+      return { steps: notes.steps, answer: "אין פתרון", verified: !lost && !answers.some(([a, b]) => a.approx || b.approx), solutions: [] };
     }
     const approx = good.flat().some((r) => r.approx);
     const latex = good.map(([a, b]) => `\\left(${tex(a.expr)},\\ ${tex(b.expr)}\\right)`).join(",\\quad ");
     notes.say(`התשובה, כזוגות $(${x},${y})$`, `(${x},${y})${approx ? "\\approx " : "="}${latex}`);
-    return { steps: notes.steps, answer: rounded(`(${x},${y})=${latex}`), verified: good.length === answers.length, solutions: good.map(([a, b]) => ({ [x]: a, [y]: b })), note: approx ? "הפתרונות מקורבים." : undefined };
+    return { steps: notes.steps, answer: rounded(`(${x},${y})=${latex}`), verified: !lost, solutions: good.map(([a, b]) => ({ [x]: a, [y]: b })), note: approx ? "הפתרונות מקורבים." : undefined };
   }
 
   function linear(p: [number, number, number], q: [number, number, number]): Solved {
@@ -249,4 +272,83 @@ function linear2(e: Expr, x: string): [number, number, number] | null {
 function divided(b: Expr, a: Expr): Expr {
   const turn = factorsOf(a).c < 0;
   return bin("/", flat(turn ? b : { t: "neg", a: b }), flat(turn ? { t: "neg", a } : a));
+}
+
+/** y + 1 for y = (−1 + √(1 + 4e²))/2 is (1 + √(1 + 4e²))/2. */
+function throughRoot(value: Expr, v: string, root: Expr): Expr | null {
+  const p = toPoly(value, v);
+  const [S, more] = parts(root, (x) => x.t === "call" && x.fn === "sqrt");
+  if (!p || p.length !== 2 || !S || more) return null;
+  const at = (k: number) => p[0] + p[1] * evaluate(replacePart(root, S, num(k)), {});
+  const [a, b] = [fraction(at(0)), fraction(at(1) - at(0))];
+  if (!a || !b) return null;
+  const d = lcm(a[1], b[1]);
+  // 7 stands for the inside of the root, and is replaced after the fraction is written
+  return replacePart(surd((a[0] * d) / a[1], (b[0] * d) / b[1], 7, d), { t: "call", fn: "sqrt", args: [num(7)] }, S);
+}
+
+/** 2ˣ + 3ʸ = 17: each unknown is only inside one power, so the powers are the unknowns. */
+function hidden(pairs: readonly Pair[], names2: readonly string[], notes: Notes): Solved | null {
+  const zero = pairs.map(([L, R]) => bin("-", L, R));
+  const letters = names2.includes("u") || names2.includes("w") ? ["a", "b"] : ["u", "w"];
+  const units: Expr[] = [];
+  let plain = zero;
+  for (const [i, v] of names2.entries()) {
+    const own = parts(bin("+", zero[0], zero[1]), (x) => (isPower(x) || (x.t === "call" && /^(ln|lg|log|sqrt)$/.test(x.fn))) && has(x, v));
+    const [unit] = own.sort((a, b) => Math.abs(Math.log(evaluate(a, { [v]: 1.3 }))) - Math.abs(Math.log(evaluate(b, { [v]: 1.3 }))));
+    if (!unit || names(unit).size > 1) return null;
+    // 4ˣ is (2ˣ)²
+    for (const x of own) {
+      let k = 1;
+      if (x !== unit) {
+        if (!isPower(x) || !isPower(unit) || names(x).size > 1) return null;
+        const rate = (t: number) => (evaluate(exponentOf(x), { [v]: t }) * Math.log(evaluate(baseOf(x), {}))) / (evaluate(exponentOf(unit), { [v]: t }) * Math.log(evaluate(baseOf(unit), {})));
+        k = Math.round(rate(1.3));
+        if (Math.abs(rate(1.3) - k) > 1e-9 || Math.abs(rate(2.7) - k) > 1e-9 || !k) return null;
+      }
+      const letter: Expr = { t: "var", name: letters[i] };
+      plain = plain.map((e) => replacePart(e, x, k === 1 ? letter : bin("^", letter, num(k))));
+    }
+    if (plain.some((e) => has(e, v))) return null;
+    units.push(unit);
+  }
+  const sides = plain.map((e): Pair => {
+    const all = termsOf(flat(e));
+    const free = all.filter((t) => !hasVariable(t));
+    return [total(all.filter(hasVariable)), flat({ t: "neg", a: total(free.length ? free : [num(0)]) })];
+  });
+  notes.say(`מציבים $${letters[0]}=${tex(units[0])}$, $${letters[1]}=${tex(units[1])}$`, `\\begin{cases} ${sides.map(eq).join(" \\\\ ")} \\end{cases}`);
+  let inner: Solved;
+  try {
+    inner = solveSystem(sides);
+  } catch (e) {
+    if (e instanceof NoWay) return null;
+    throw e;
+  }
+  if (!inner.solutions || !inner.verified) return null;
+  notes.steps.push(...inner.steps.slice(1));
+  const answers: Record<string, Root>[] = [];
+  for (const s of inner.solutions) {
+    const bad = units.findIndex((u, i) => (isPower(u) && s[letters[i]].value <= 0) || (u.t === "call" && u.fn === "sqrt" && s[letters[i]].value < 0));
+    if (bad >= 0) {
+      notes.aside(`$${tex(units[bad])}$ לא יכול להיות ${isPower(units[bad]) ? "אפס או שלילי" : "שלילי"}, ולכן הזוג הזה נפסל`, `${letters[bad]}=${tex(s[letters[bad]].expr)}\\ \\times`);
+      continue;
+    }
+    const roots = units.map((u, i) => {
+      notes.say(`חוזרים מ-$${letters[i]}$ ל-$${names2[i]}$`, `${tex(u)}=${tex(s[letters[i]].expr)}`);
+      return solveIt(u, s[letters[i]].expr, names2[i], notes);
+    });
+    if (roots.some((r) => r === ALL)) return null;
+    for (const a of roots[0] as Root[]) for (const b of roots[1] as Root[]) answers.push({ [names2[0]]: a, [names2[1]]: b });
+  }
+  const [x, y] = names2;
+  if (!answers.length) {
+    notes.tell("**למערכת אין פתרון.**");
+    return { steps: notes.steps, answer: "אין פתרון", verified: true, solutions: [] };
+  }
+  const fits = answers.every((s) => pairs.every(([L, R]) => close2(evaluate(L, { [x]: s[x].value, [y]: s[y].value }), evaluate(R, { [x]: s[x].value, [y]: s[y].value }))));
+  const approx = answers.some((s) => s[x].approx || s[y].approx);
+  const latex = answers.map((s) => `\\left(${tex(s[x].expr)},\\ ${tex(s[y].expr)}\\right)`).join(",\\quad ");
+  notes.say(`התשובה, כזוגות $(${x},${y})$`, `(${x},${y})${approx ? "\\approx " : "="}${latex}`);
+  return { steps: notes.steps, answer: rounded(`(${x},${y})=${latex}`), verified: fits, solutions: answers };
 }

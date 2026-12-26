@@ -57,7 +57,9 @@ export function readFun(latex: string, range: { from: string; to: string; closed
   const list = conditions(f);
   const cuts = read.trig ? list.flatMap((c) => zerosOf(c.e, fun, new Notes()).roots) : edges(list, v);
   if (!cuts) throw new NoWay("לא הצלחתי למצוא את תחום ההגדרה");
-  fun.cuts = sortRoots([...cuts.filter((c) => !ends || (c.value > ends.lo.value - 1e-9 && c.value < ends.hi.value + 1e-9)), ...(ends ? [ends.lo, ends.hi] : [])]);
+  // √x/(x + 1): −1 is far outside the domain, so nothing happens there
+  const beside = (x: number) => [x, x - 1e-6 * (1 + Math.abs(x)), x + 1e-6 * (1 + Math.abs(x))].some(inner);
+  fun.cuts = sortRoots([...cuts.filter((c) => beside(c.value) && (!ends || (c.value > ends.lo.value - 1e-9 && c.value < ends.hi.value + 1e-9))), ...(ends ? [ends.lo, ends.hi] : [])]);
   return fun;
 }
 

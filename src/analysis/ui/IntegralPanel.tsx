@@ -7,6 +7,7 @@ import { integralParts } from "../../solve/latexToGgb";
 import { ParaView } from "../../para/ParaView";
 import { AnswerList } from "../../ui/AnswerList";
 import { ToolPanel } from "../../ui/ToolPanel";
+import { barsAnswers, barsBetween } from "../absolute";
 import { antiderivativeAnswers, applications, newtonLeibniz, swappedAnswers } from "../applications";
 import { FEYNMAN, feynmanAnswers } from "../feynman";
 import { analyseIntegral } from "../improper";
@@ -37,11 +38,15 @@ export function IntegralPanel({ board, onClose, selected }: ToolProps) {
     if (mode === "feynman") return { main: feynmanAnswers(example, need(parameter, "a")), uses: [], canSwap: false };
     const { expr, v } = read(latex);
     if (mode === "steps") {
+      const bars = barsAnswers(expr, v);
+      if (bars) return { main: bars, uses: [], canSwap: false };
       const { answers, choice } = antiderivativeAnswers(expr, v);
       return { main: swap && choice ? swappedAnswers(expr, v, choice) : answers, uses: [], canSwap: !!choice };
     }
     const [lo, hi] = [bound(a, "הגבול התחתון"), bound(b, "הגבול העליון")];
     const whole = analyseIntegral(expr, v, lo, hi);
+    const bars = whole.verdict === "proper" ? barsBetween(expr, v, lo, hi) : null;
+    if (bars) return { main: bars, uses: applications(expr, v, lo, hi), canSwap: false };
     const F = whole.verdict === "proper" ? antiderivativeAnswers(expr, v).F : null;
     const newton = F && whole.value !== null ? newtonLeibniz(F, v, lo, hi, whole.value) : null;
     return { main: [...(newton ? [newton] : []), ...whole.answers], uses: whole.verdict === "proper" ? applications(expr, v, lo, hi) : [], canSwap: false };
@@ -67,7 +72,7 @@ export function IntegralPanel({ board, onClose, selected }: ToolProps) {
       )}
       {mode !== "feynman" && field("הפונקציה", mode === "steps"
         ? [["שברים", r`\frac{x+5}{(x-1)(x+2)}`], ["הצבה", r`xe^{x^2}`], ["חלקים", r`x^2\sin x`], ["חוזר לעצמו", r`e^x\cos x`], ["טריגו", r`\sin^3 x`], ["שורש ומשולש", r`\sqrt{4-x^2}`], ["אוניברסלית", r`\frac{1}{2+\cos x}`]]
-        : [["לא חסום בשני הקצוות", r`\frac{1}{\sqrt{x}(1+x)}`], ["פעמון", r`e^{-x^2}`], ["רגיל", r`\sqrt{x}`]])}
+        : [["לא חסום בשני הקצוות", r`\frac{1}{\sqrt{x}(1+x)}`], ["פעמון", r`e^{-x^2}`], ["רגיל", r`\sqrt{x}`], ["ערך מוחלט", r`\left|x-1\right|`]])}
       {mode === "bounds" && (
         <>
           <div className="tool-row">
