@@ -1,3 +1,4 @@
+import { OWN_TOOL } from "./edit";
 import { describe, expect, it } from "vitest";
 import { bayes } from "./bayes";
 import { cltSim, lawOf, withinOne } from "./cltSim";
@@ -16,7 +17,7 @@ const r = String.raw;
 
 it("every simulation can be picked, plays, and keeps drawing", () => {
   const picked = SIM_GROUPS.flatMap((g) => g.sims);
-  expect([...picked, "geo"].sort()).toEqual(Object.keys(SIMS).sort());
+  expect([...picked, "geo", ...Object.keys(OWN_TOOL)].sort()).toEqual(Object.keys(SIMS).sort());
   for (const id of picked) {
     const sim = SIMS[id];
     let s = sim.start?.(sim.initial) ?? sim.initial;

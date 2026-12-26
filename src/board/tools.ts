@@ -2,10 +2,14 @@ import { PROFILES, type ProfileId, type ToolId } from "../profiles/profiles";
 import type { IconName } from "../ui/icons";
 
 /** The tools that add something to the board. Shown in the tools menu and in the knowledge panel. */
-interface ToolInfo { title: string; description: string; icon: IconName; shortcut?: string }
+export interface ToolInfo { title: string; description: string; icon: IconName; shortcut?: string }
 export const TOOLS: Partial<Record<ToolId, ToolInfo>> = {
   steps: { title: "משוואות, גבולות ונגזרות בצעדים", description: "פתרון של תרגיל אחד שלב אחרי שלב: משוואה, אי־שוויון, מערכת, גבול או נגזרת", icon: "list", shortcut: "Alt+Q" },
   study: { title: "חקירת פונקציה", description: "תשובה מהירה עם טבלה וגרף, או הדרך המלאה כמו במחברת: תחום, אסימפטוטות, קיצון, פיתול וסקיצה", icon: "function", shortcut: "Alt+I" },
+  numberline: { title: "ציר מספרים", description: "תחומים של אי־שוויונות זה מעל זה, עם החיתוך או האיחוד: תחום הגדרה, מערכות וערך מוחלט", icon: "bars" },
+  calculator: { title: "מחשבון מדעי", description: "חלון קטן מעל הלוח: שברים, שורשים, מעלות ורדיאנים. התשובה נכנסת ללוח בלחיצה", icon: "calculator", shortcut: "Alt+M" },
+  compare: { title: "השוואה זה מול זה", description: "שני גרפים או שתי התפלגויות זה מול זה, עם מחוון אחד: פונקציה והנגזרת, מדגם קטן וגדול, מעט והרבה מלבנים", icon: "versus" },
+  axes: { title: "מערכת צירים ריקה", description: "צירים לשרטוט ביד, עם טווח ושנתות. הגרף המדויק מוסתר ומופיע מעל השרטוט בלחיצה", icon: "axes" },
   parameter: { title: "חקירת פרמטר", description: "משוואה או אי־שוויון עם m: מתי יש פתרון, כמה, ומה סימן השורשים", icon: "list" },
   tangent: { title: "משיקים ושטחים", description: "משיק בנקודה, בשיפוע נתון ומנקודה חיצונית, ושטח בין גרפים, עם ציור", icon: "graph" },
   fprime: { title: "גרף הנגזרת והקשר ל-f", description: "מהגרף של f′ לתכונות של f, שטחים וערכים, והזזה ומתיחה של גרף", icon: "graph" },
@@ -100,8 +104,8 @@ export const TOOL_KEYS = new Map<string, ToolId>(
 
 /** All the tools by subject. The graph has its own button. */
 export const TOOL_GROUPS: { title: string; tools: ToolId[] }[] = [
-  { title: "המחשה", tools: ["sims", "dynamic", "graphs"] },
-  { title: "פונקציות וסדרות", tools: ["steps", "parameter", "study", "fprime", "tangent", "revolve", "related", "optimum", "words", "progression", "sequence", "induction", "growth"] },
+  { title: "המחשה", tools: ["sims", "compare", "dynamic", "graphs", "axes", "calculator"] },
+  { title: "פונקציות וסדרות", tools: ["steps", "numberline", "parameter", "study", "fprime", "tangent", "revolve", "related", "optimum", "words", "progression", "sequence", "induction", "growth"] },
   { title: "חדו״א 1", tools: ["implicit", "curves", "series", "epsilon", "taylor", "integral", "riemann", "numeric"] },
   { title: "חדו״א 2", tools: ["surface", "double", "triple", "fields", "fourier"] },
   { title: "משוואות דיפרנציאליות", tools: ["ode", "laplace", "systems"] },

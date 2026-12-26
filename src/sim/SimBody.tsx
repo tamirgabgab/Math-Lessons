@@ -9,6 +9,8 @@ export function SimBody({ id }: { id: string }) {
   const open = useOpenSim(id);
   const svg = useRef<SVGSVGElement>(null);
   const dragging = useRef<string | null>(null);
+  /** Where a point was pressed, until it moves: a point that didn't move was clicked. */
+  const pressed = useRef<[number, number] | null>(null);
   const turning = useRef<[number, number] | null>(null);
   const drawn = useMemo(() => (open ? drawSim(open.sim, open.state, open.shown) : null), [open?.sim, open?.state, open?.shown]);
   if (!open || !drawn) return null;
@@ -26,6 +28,10 @@ export function SimBody({ id }: { id: string }) {
     return [p.x, p.y];
   };
   const nudge = (e: KeyboardEvent, handle: { id: string; x: number; y: number }) => {
+    if (sim.tap && (e.key === "Enter" || e.key === " ")) {
+      e.preventDefault();
+      return set(sim.tap(state, handle.id));
+    }
     const step = { ArrowLeft: [-7, 0], ArrowRight: [7, 0], ArrowUp: [0, -7], ArrowDown: [0, 7] }[e.key];
     if (!step) return;
     e.preventDefault();
@@ -55,14 +61,22 @@ export function SimBody({ id }: { id: string }) {
           set(next);
         }}
         onPointerMove={(e) => {
-          if (dragging.current) return set(sim.drag(state, dragging.current, ...place(e)));
+          if (dragging.current) {
+            const p = place(e);
+            if (sim.tap && pressed.current && Math.hypot(p[0] - pressed.current[0], p[1] - pressed.current[1]) < 5) return;
+            pressed.current = null;
+            return set(sim.drag(state, dragging.current, ...p));
+          }
           if (!turning.current || !sim.turn) return;
           const [now, before] = [place(e), turning.current];
           turning.current = now;
           set(sim.turn(state, now[0] - before[0], now[1] - before[1]));
         }}
-        onPointerUp={() => (dragging.current = turning.current = null)}
-        onPointerCancel={() => (dragging.current = turning.current = null)}
+        onPointerUp={() => {
+          if (dragging.current && pressed.current && sim.tap) set(sim.tap(state, dragging.current));
+          dragging.current = turning.current = pressed.current = null;
+        }}
+        onPointerCancel={() => (dragging.current = turning.current = pressed.current = null)}
       >
         <g dangerouslySetInnerHTML={{ __html: view.svg }} />
         {view.handles.map((h) => (
@@ -71,17 +85,18 @@ export function SimBody({ id }: { id: string }) {
             className="sim-handle"
             role="button"
             tabIndex={0}
-            aria-label={`${h.label}, אפשר לגרור או להזיז עם החיצים`}
+            aria-label={`${h.label}, אפשר לגרור או להזיז עם החיצים${sim.tap ? ", ו-Enter מחליף בין עיגול מלא לריק" : ""}`}
             onPointerDown={(e) => {
               e.preventDefault();
               e.currentTarget.focus();
               dragging.current = h.id;
+              pressed.current = place(e);
               svg.current!.setPointerCapture(e.pointerId);
             }}
             onKeyDown={(e) => nudge(e, h)}
           >
             <circle cx={h.x} cy={h.y} r={20} fill="transparent" />
-            <circle className="sim-dot" cx={h.x} cy={h.y} r={8.5} fill={h.color} stroke="#ffffff" strokeWidth={2.5} />
+            <circle className="sim-dot" cx={h.x} cy={h.y} r={8.5} fill={h.hollow ? "#ffffff" : h.color} stroke={h.hollow ? h.color : "#ffffff"} strokeWidth={h.hollow ? 3 : 2.5} />
           </g>
         ))}
       </svg>

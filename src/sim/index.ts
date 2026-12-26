@@ -17,6 +17,8 @@ import { ellipseSim, repeatSim } from "./linearMore";
 import { locusSim } from "./locus";
 import { markovSim } from "./markov";
 import { meanValue } from "./meanValue";
+import { compareSim } from "./compare";
+import { numberline } from "./numberline";
 import { normalSim } from "./normalSim";
 import { optimumSim } from "./optimum";
 import { poissonLimit } from "./poissonLimit";
@@ -77,6 +79,8 @@ export const SIMS = {
   body: bodySim, section: sectionSim, lines: linesSim, uvw: uvwSim, locus: locusSim, transform: transformSim, fourier: fourierSim,
   roots: rootsSim, "area-rules": areaRulesSim,
   tracer: tracerSim, rates: ratesSim, triple: tripleSim,
+  numberline,
+  compare: compareSim,
 } as unknown as Record<SimId, Sim<SimState>>;
 export const SIM_LIST = Object.values(SIMS);
 
@@ -98,6 +102,9 @@ export const SIM_GROUPS: { title: string; sims: SimId[] }[] = [
   { title: "גאומטריה במרחב", sims: ["body", "section", "lines", "uvw"] },
   { title: "גאומטריה וטריגונומטריה", sims: ["inscribed", "unit-wave", "locus"] },
 ];
+
+/** What fits the program of 4 units. */
+export const FOUR_SIMS: readonly SimId[] = ["transform", "secant", "riemann", "optimum", "normal", "inscribed"];
 
 /** Everything is revealed. Used where answers aren't covered. */
 export const ALL = "*";
@@ -355,7 +362,7 @@ export function simPicture(id: SimId, saved: Partial<SimState> | undefined, show
   const body = [
     `<rect width="${W}" height="${height}" fill="#ffffff"/>`,
     view.svg,
-    ...view.handles.map((h) => `<circle cx="${h.x.toFixed(1)}" cy="${h.y.toFixed(1)}" r="7" fill="${h.color}" stroke="#ffffff" stroke-width="2"/>`),
+    ...view.handles.map((h) => `<circle cx="${h.x.toFixed(1)}" cy="${h.y.toFixed(1)}" r="7" fill="${h.hollow ? "#ffffff" : h.color}" stroke="${h.hollow ? h.color : "#ffffff"}" stroke-width="2.5"/>`),
     ...facts.map((f, i) => text(W - 20, H + 18 + i * 26, `${f.label}: ${/[א-ת]/.test(f.value) ? f.value : ltr(f.value)}`, { anchor: "end" })),
   ].join("");
   return { svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${W * 2}" height="${height * 2}" viewBox="0 0 ${W} ${height}">${body}</svg>`, width: W, height };

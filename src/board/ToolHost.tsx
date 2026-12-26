@@ -62,6 +62,9 @@ import { GramSchmidtPanel } from "../linalg/ui/GramSchmidtPanel";
 import { MatrixPanel } from "../linalg/ui/MatrixPanel";
 import { RowReducePanel } from "../linalg/ui/RowReducePanel";
 import { SpacePanel } from "../linalg/ui/SpacePanel";
+import { AxesPanel } from "../axes/ui/AxesPanel";
+import { ComparePanel } from "../compare/ui/ComparePanel";
+import { NumberlinePanel } from "../numberline/ui/NumberlinePanel";
 import { SimsPanel } from "../sim/SimsPanel";
 import { PanelNote } from "../ui/ToolPanel";
 import { CircuitsPanel, ElectricPanel } from "../electricity/panels";
@@ -72,6 +75,9 @@ import type { BoardActions, ToolProps } from "./boardActions";
 const PANELS: Partial<Record<ToolId, ComponentType<ToolProps>>> = {
   steps: StepsPanel,
   study: StudyPanel,
+  numberline: NumberlinePanel,
+  compare: ComparePanel,
+  axes: AxesPanel,
   parameter: ParameterPanel,
   tangent: TangentPanel,
   fprime: PrimePanel,

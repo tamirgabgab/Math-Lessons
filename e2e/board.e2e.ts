@@ -87,8 +87,8 @@ test("Alt+C clears the screen and brings everything back as it was", async ({ pa
 
 test("Alt+C keeps the search of the knowledge panel, which starts closed", async ({ page }) => {
   await newLesson(page);
-  await page.keyboard.press("Control+k");
   const panel = page.locator(".library-panel");
+  if (!(await panel.isVisible())) await page.locator('.topbar button[title^="נוסחאות, משפטים"]').click();
   await panel.locator("input").first().fill("נגזרת");
   await page.keyboard.press("Alt+c");
   await expect(panel).toBeHidden();

@@ -1,3 +1,4 @@
+import { OWN_TOOL } from "./edit";
 import { expect, it } from "vitest";
 import { coverage, intervals, SAMPLES } from "./coverage";
 import { errors, limitFor, powerSim } from "./powerSim";
@@ -49,5 +50,5 @@ it("both draw, play to the end and hide the answers", () => {
 
 it("every simulation is in the panel", () => {
   const listed = SIM_GROUPS.flatMap((g) => g.sims);
-  for (const sim of SIM_LIST) if (sim.id !== "geo") expect(listed, sim.id).toContain(sim.id);
+  for (const sim of SIM_LIST) if (sim.id !== "geo" && !(sim.id in OWN_TOOL)) expect(listed, sim.id).toContain(sim.id);
 });

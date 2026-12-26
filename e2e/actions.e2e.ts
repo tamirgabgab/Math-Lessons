@@ -61,7 +61,8 @@ test("the keyboard shortcuts of the board", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(editor(page)).toBeHidden();
   await page.keyboard.press("Control+k");
-  await expect(page.locator(".library-panel input").first()).toBeFocused();
+  await expect(page.getByRole("combobox", { name: "מה מחפשים" })).toBeFocused();
+  await page.keyboard.press("Escape");
   await page.locator(".canvas-wrap").click({ position: { x: 80, y: 700 } });
   await page.keyboard.press("?");
   await expect(page.getByRole("dialog", { name: "קיצורי מקלדת" })).toContainText("Alt+C");
@@ -161,7 +162,7 @@ const sheetsIn = async (download: Download) => (await readFile(await download.pa
 test("a formula sheet: one row, the whole sheet, and PDF from the board and from home", async ({ page }) => {
   await newLesson(page);
   const panel = page.locator(".library-panel");
-  if (!(await panel.isVisible())) await page.keyboard.press("Control+k");
+  if (!(await panel.isVisible())) await page.locator('.topbar button[title^="נוסחאות, משפטים"]').click();
   await panel.getByRole("button", { name: "דפי נוסחאות" }).click();
   await panel.getByRole("button", { name: "חוקי לוגריתמים" }).click();
   await panel.getByRole("button", { name: "הוסף ללוח: מעבר בסיס" }).click();
