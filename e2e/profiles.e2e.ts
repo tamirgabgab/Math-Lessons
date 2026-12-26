@@ -28,6 +28,35 @@ test("4 units: search and the tools stay inside the profile", async ({ page }) =
   await expect.poll(async () => (await elementsOf(page, TITLE)).length).toBeGreaterThan(3);
 });
 
+test("exercises: by topic and level, a step, the solution, and to the board", async ({ page }) => {
+  await newLesson(page);
+  const panel = page.locator(".library-panel");
+  await panel.getByRole("button", { name: "תרגילים", exact: true }).first().click();
+  const cards = panel.locator(".exercise-card");
+  await expect(cards.first()).toBeVisible();
+  await panel.getByLabel("נושא התרגילים").selectOption({ label: "אינדוקציה" });
+  await panel.getByLabel("רמת התרגילים").getByRole("button", { name: "קשה" }).click();
+  await expect(cards.filter({ hasText: "קשה" })).toHaveCount(await cards.count());
+  const card = cards.first();
+  await expect(card).not.toContainText("מסקנה");
+  await card.getByRole("button", { name: "צעד" }).click();
+  await expect(card).toContainText("בסיס");
+  await expect(card).not.toContainText("מסקנה");
+  await card.getByRole("button", { name: "פתרון", exact: true }).click();
+  await expect(card).toContainText("מסקנה");
+  await card.getByRole("button", { name: "הוסף ללוח" }).click();
+  await card.getByRole("button", { name: "הוסף את הפתרון ללוח" }).click();
+  const paragraphs = async () => (await elementsOf(page, TITLE)).filter((e) => e.customData?.kind === "para").length;
+  await expect.poll(paragraphs).toBe(2);
+
+  // 4 units has no induction, and the search finds an exercise by what is written in it
+  await useProfile(page, "בגרות 4 יחידות");
+  await panel.getByPlaceholder(/חיפוש/).fill("תרגיל אינדוקציה");
+  await expect(cards).toHaveCount(0);
+  await panel.getByPlaceholder(/חיפוש/).fill("תרגיל רגרסיה קל");
+  await expect(cards.first()).toContainText("קל");
+});
+
 test("physics: mechanics and circuits, from the question to the board", async ({ page }) => {
   await newLesson(page);
   const tool = page.locator(".tool-panel");

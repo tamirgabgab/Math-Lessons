@@ -596,7 +596,7 @@ math-field::part(virtual-keyboard-toggle), math-field::part(menu-toggle) { displ
 .lib-search { display: flex; align-items: center; gap: 8px; padding: 10px 12px 6px; color: var(--muted); }
 .lib-search input { flex: 1; min-width: 0; height: 34px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); }
 .lib-scope { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 12px 10px; border-bottom: 1px solid var(--border); }
-.lib-scope select { flex: 1 1 150px; min-width: 0; height: 32px; padding: 0 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.lib-scope select, .exercise-filter select { flex: 1 1 150px; min-width: 0; height: 32px; padding: 0 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
 .lib-body { flex: 1; min-height: 0; display: flex; }
 .lib-tabs { flex: none; width: 104px; overflow-y: auto; padding: 8px 6px; display: flex; flex-direction: column; gap: 2px; border-inline-end: 1px solid var(--border); }
 .lib-tabs button { display: flex; align-items: center; gap: 4px; padding: 7px 8px; border: 0; border-radius: 7px; background: transparent; color: var(--muted); font-size: 13px; line-height: 1.3; text-align: start; cursor: pointer; }
@@ -622,6 +622,16 @@ button.lib-title { width: 100%; padding: 0; border: 0; background: none; color: 
 .sheet-card > header { display: flex; align-items: center; gap: 6px; padding: 8px 10px; }
 .sheet-card > header .lib-title { flex: 1; }
 .sheet-card .sheet-actions { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 10px 8px; }
+.exercise-card > header { display: flex; align-items: center; gap: 6px; }
+.exercise-text { padding: 6px 10px 2px; }
+.exercise-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 8px 8px; }
+.exercise-solution { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 8px 10px; border-top: 1px solid var(--border); background: var(--raised); }
+.exercise-solution > .rich { width: 100%; }
+.exercise-text .rich, .exercise-solution .rich { overflow-x: auto; }
+.tag.level-1 { color: var(--ok); }
+.tag.level-3 { color: var(--warn); }
+.exercise-filter { display: flex; flex-wrap: wrap; gap: 6px; }
+
 .sheet-group h4 { margin: 0; padding: 5px 10px; background: var(--raised); color: var(--muted); font-size: 12px; font-weight: 500; }
 .sheet-row { display: flex; align-items: center; gap: 4px; width: 100%; padding: 5px 10px; border: 0; border-bottom: 1px solid var(--border); background: none; color: var(--text); font: inherit; text-align: start; }
 .sheet-group:last-child .sheet-row:last-child { border-bottom: 0; }

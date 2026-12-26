@@ -1,0 +1,36 @@
+import { near, root, roots, same, type Checks } from "./num";
+
+const both = (a: number[], b: number[]) => a.length === b.length && a.every((x, i) => near(x, b[i]));
+
+export default {
+  "alg.basics/expand": () => ({ "10-12x": (x) => (2 * x - 3) ** 2 - (2 * x + 1) * (2 * x - 1) }),
+  "alg.basics/factor": () => ({ "3(x-2)(x+2)": (x) => 3 * x * x - 12, "x^2-5x-14=(x-7)(x+2)": (x) => x * x - 5 * x - 14 }),
+  "alg.basics/reduce": () => ({ "\\frac{x+3}{x-2}": (x) => (x * x - 9) / (x * x - 5 * x + 6), "x\\neq2,3": both(roots((x) => x * x - 5 * x + 6), [2, 3]) }),
+  "alg.basics/common-denominator": () => ({ "\\frac{2}{x+1}": (x) => 2 / (x - 1) - 4 / (x * x - 1) }),
+  "alg.basics/symmetric": () => { const x = root((t) => t + 1 / t - 3, 1, 5); return { "x^2+\\frac1{x^2}=7": x ** 2 + x ** -2, "x^3+\\frac1{x^3}=18": x ** 3 + x ** -3 }; },
+  "alg.equations/quadratic": () => { const [a, b] = roots((x) => 2 * x * x - 5 * x - 3); return { "x_1=3": b, "x_2=-\\frac12": a }; },
+  "alg.equations/linear-system": () => ({ "x=4": 4, "y=2": 3 * 4 + 2 * 2 === 16 && 4 - 2 === 2 }),
+  "alg.equations/fractions": () => ({ "**תשובה:** $x=-6$": both(roots((x) => x / (x - 2) + 2 / (x + 2) - 8 / (x * x - 4)), [-6]) }),
+  "alg.equations/biquadratic": () => ({ "$x=\\pm1$ או $x=\\pm3$": both(roots((x) => x ** 4 - 10 * x * x + 9), [-3, -1, 1, 3]) }),
+  "alg.equations/irrational": () => ({ "**תשובה:** $x=3$": both(roots((x) => Math.sqrt(2 * x + 3) - x), [3]) }),
+  "alg.equations/circle-line": () => ({ "$(3,4)$ ו-$(4,3)$": both(roots((x) => x * x + (7 - x) ** 2 - 25), [3, 4]) }),
+  "alg.equations/parameter": () => ({ "$m=0$, $m=4$ או $m=-1$": both(roots((m) => 16 - 4 * m * (m - 3)), [-1, 4]) }),
+  "alg.inequalities/linear": () => ({ "x\\le-2": same((x) => 5 - 3 * x >= 11, (x) => x <= -2) }),
+  "alg.inequalities/quadratic": () => ({ "1<x<5": same((x) => x * x - 6 * x + 5 < 0, (x) => 1 < x && x < 5) }),
+  "alg.inequalities/rational": () => ({ "$x<-1$ או $x\\ge4$": same((x) => x !== -1 && (x - 4) / (x + 1) >= 0, (x) => x < -1 || x >= 4) }),
+  "alg.inequalities/both": () => ({ "2<x\\le5": same((x) => x * x - 4 > 0 && x * x - 5 * x <= 0, (x) => 2 < x && x <= 5) }),
+  "alg.inequalities/cubic-sign": () => ({ "$x\\le0$ או $2<x\\le3$": same((x) => x !== 2 && (x * x - 3 * x) / (x - 2) <= 0, (x) => x <= 0 || (2 < x && x <= 3)) }),
+  "alg.inequalities/absolute": () => ({ "$-3<x<-1$ או $1<x<3$": same((x) => Math.abs(x * x - 5) < 4, (x) => (-3 < x && x < -1) || (1 < x && x < 3)) }),
+  "word.motion/toward": () => ({ "t=1.5": 180 / (70 + 50), "=105": 70 * (180 / 120) }),
+  "word.motion/catch-up": () => { const t = root((x) => 18 * (x + 2) - 54 * x, 0, 9); return { "t=1": t, "54\\cdot1=54": 54 * t }; },
+  "word.motion/there-and-back": () => ({ "v=4": root((v) => 12 / v + 12 / (v + 2) - 5, 0.1, 50) }),
+  "word.motion/river": () => ({ "u=2": root((u) => 48 / (10 + u) + 48 / (10 - u) - 10, 0.1, 9.9) }),
+  "word.motion/earlier": () => ({ "v=60": root((v) => 300 / v - 300 / (v + 15) - 1, 1, 500) }),
+  "word.motion/after-meeting": () => { const v = root((x) => 3 * x - 2 * (150 - x), 0, 150); return { "v_1=60": v, "v_2=90": 150 - v, "\\frac{120}{90}=\\frac43": (2 * v) / (150 - v) }; },
+  "word.work/pipes": () => ({ "1:\\frac12=2": 1 / (1 / 6 + 1 / 3) }),
+  "word.work/machines": () => ({ "50\\cdot5=250": 5 * (240 / 8 + 240 / 12) }),
+  "word.work/two-workers": () => { const x = root((t) => 1 / t + 1 / (t + 5) - 1 / 6, 1, 90); return { "x=10": x, "$10$ ימים ו-$15$ ימים": near(x + 5, 15) }; },
+  "word.work/drain": () => ({ "3+3=6": 3 + (1 - 3 * (1 / 4 - 1 / 6)) * 4 }),
+  "word.work/ahead-of-plan": () => ({ "x=10": root((x) => 120 / x - 120 / (x + 5) - 4, 1, 90) }),
+  "word.work/one-starts": () => { const x = root((t) => 7 / t + 4 / (t - 6) - 1, 6.01, 90); return { "x=14": x, "ב׳ ב-$8$ ימים": near(x - 6, 8) }; },
+} satisfies Checks as Checks;

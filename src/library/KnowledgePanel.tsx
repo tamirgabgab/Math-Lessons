@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toolInfo, TOOLS } from "../board/tools";
+import { questionItem, searchExercises } from "../exercises/find";
+import { exerciseTabs, hasExercises } from "../exercises/topics";
+import { ExerciseCard, ExerciseList, useBank } from "../exercises/ui/Exercises";
 import { PROFILE_LIST, PROFILES, type ProfileId, type ToolId } from "../profiles/profiles";
 import { PROGRESS_LABEL } from "../profiles/progress";
-import { itemsOf } from "../profiles/scope";
+import { itemsOf, tabOf } from "../profiles/scope";
 import type { Student } from "../storage/db";
 import type { SimId, SimState } from "../sim/types";
 import { Icon } from "../ui/icons";
@@ -27,9 +30,12 @@ export interface PanelActions {
 
 const PINNED = "__pinned__";
 const SHEETS_TAB = "__sheets__";
+const EXERCISES_TAB = "__exercises__";
 
 // remembered per profile while the app is open
 const lastTab = new Map<ProfileId, string>();
+/** The last tab with a subject, without the sheets, the exercises and the pinned cards. */
+const shownTab = new Map<ProfileId, string>();
 
 /** Searchable formulas, theorems and methods, by the tabs of the lesson's profile. */
 export function KnowledgePanel({
@@ -60,6 +66,7 @@ export function KnowledgePanel({
   const [filter, setFilter] = useState(profile.defaultFilter ?? "");
   const [tabId, setTabId] = useState(lastTab.get(viewed) ?? profile.tabs[0].id);
   const [topicId, setTopicId] = useState<TopicId | null>(null);
+  const [exerciseTopic, setExerciseTopic] = useState<TopicId | "" | null>(null);
   const [query, setQuery] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -71,11 +78,19 @@ export function KnowledgePanel({
     setViewed(id);
     setFilter(PROFILES[id].defaultFilter ?? "");
     setTopicId(null);
+    setExerciseTopic(null);
     setTabId(lastTab.get(id) ?? PROFILES[id].tabs[0].id);
   };
   useEffect(() => switchProfile(profileId), [profileId]);
 
+  /** The exercises open on the topic that was on the screen. */
+  const firstTopic = (): TopicId => {
+    const tabs = exerciseTabs(viewed);
+    return (tabs.find((t) => t.id === shownTab.get(viewed)) ?? tabs[0]).topics[0];
+  };
+
   const selectTab = (id: string) => {
+    if (profile.tabs.some((t) => t.id === id)) shownTab.set(viewed, id);
     setTabId(id);
     setTopicId(null);
     setQuery("");
@@ -98,7 +113,17 @@ export function KnowledgePanel({
   const results = useMemo(() => searchLibrary(items, query, viewed, 40, all), [items, query, viewed, all]);
   const sheets = useMemo(() => searchSheets(query, viewed, 4, all), [query, viewed, all]);
   const showSheets = tabId === SHEETS_TAB;
+  const showExercises = tabId === EXERCISES_TAB && exerciseTabs(viewed).length > 0;
   const searching = query.trim() !== "";
+  const bank = useBank(searching || showExercises);
+  // on the exercises tab, or when the word is typed, the exercises come before the cards
+  const exercisesFirst = showExercises || /תרגיל/.test(query);
+  const exercises = useMemo(() => (bank ? searchExercises(bank, query, viewed).slice(0, exercisesFirst ? 20 : 4) : []), [bank, query, viewed, exercisesFirst]);
+  const exerciseCards = exercises.map((e) => <ExerciseCard key={e.id} exercise={e} onInsert={actions.onInsert} onEdit={actions.onEdit} />);
+  const openExercises = (topic: TopicId) => {
+    setExerciseTopic(topic);
+    selectTab(EXERCISES_TAB);
+  };
 
   const card = (item: LibraryItem, from?: string) => (
     <LibraryCard
@@ -119,6 +144,7 @@ export function KnowledgePanel({
           <h3>{topicTitle(id)}</h3>
           {TOPICS[id]?.tag && <span className="tag">{TOPICS[id].tag}</span>}
           <span className="spacer" />
+          {hasExercises(id) && tabOf(viewed, id) && <button className="chip-btn" title={`תרגילים עם פתרון: ${topicTitle(id)}`} onClick={() => openExercises(id)}>תרגילים</button>}
           {onProgress && student && (
             <button className={`chip-btn progress-${student.progress[id] ?? "none"}`} title="לחיצה מחליפה בין: עוד לא נלמד, בלימוד, נלמד" onClick={() => onProgress(id)}>
               {PROGRESS_LABEL[student.progress[id] ?? "none"]}
@@ -160,8 +186,9 @@ export function KnowledgePanel({
               e.preventDefault();
               if (query) setQuery("");
               else e.currentTarget.blur();
-            } else if (e.key === "Enter" && results[0]) {
-              actions.onInsert(results[0].item);
+            } else if (e.key === "Enter") {
+              const first = (exercisesFirst && exercises[0] && questionItem(exercises[0])) || results[0]?.item;
+              if (first) actions.onInsert(first);
             }
           }}
         />
@@ -186,19 +213,22 @@ export function KnowledgePanel({
       <div className="lib-body">
         <nav className="lib-tabs" aria-label="לשוניות">
           <button className={showSheets && !searching ? "on" : ""} onClick={() => selectTab(SHEETS_TAB)}>דפי נוסחאות</button>
+          {exerciseTabs(viewed).length > 0 && <button className={showExercises && !searching ? "on" : ""} onClick={() => selectTab(EXERCISES_TAB)}>תרגילים</button>}
           {pinned.length > 0 && (
             <button className={showPinned && !searching ? "on" : ""} onClick={() => selectTab(PINNED)}><Icon name="pin" size={14} /> מוצמד</button>
           )}
           {tabs.map((t) => (
-            <button key={t.id} className={!searching && !showPinned && !showSheets && t.id === tab?.id ? "on" : ""} onClick={() => selectTab(t.id)}>{t.title}</button>
+            <button key={t.id} className={!searching && !showPinned && !showSheets && !showExercises && t.id === tab?.id ? "on" : ""} onClick={() => selectTab(t.id)}>{t.title}</button>
           ))}
         </nav>
         <div className="lib-list" ref={listRef}>
           {searching ? (
-            results.length + sheets.length > 0 ? (
+            results.length + sheets.length + exercises.length > 0 ? (
               <>
+                {exercisesFirst && exerciseCards}
                 {sheets.map(({ sheet, from }) => <SheetCard key={sheet.id} sheet={sheet} from={from} onInsert={actions.onInsert} />)}
                 {results.map(({ item, from }) => card(item, from ?? topicTitle(item.topic)))}
+                {!exercisesFirst && exerciseCards}
               </>
             ) : (
               <div className="empty-state small">
@@ -209,6 +239,8 @@ export function KnowledgePanel({
             )
           ) : showSheets ? (
             <SheetList key={viewed} profile={viewed} onInsert={actions.onInsert} />
+          ) : showExercises ? (
+            <ExerciseList bank={bank} profile={viewed} topic={exerciseTopic ?? firstTopic()} onTopic={setExerciseTopic} onInsert={actions.onInsert} onEdit={actions.onEdit} />
           ) : showPinned ? (
             <>
               {pinned.filter((id) => !TOPICS[id]).map((id) => items.find((i) => i.id === id)).filter((i): i is LibraryItem => Boolean(i)).map((i) => card(i, topicTitle(i.topic)))}
