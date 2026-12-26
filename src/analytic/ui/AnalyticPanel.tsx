@@ -9,6 +9,7 @@ import { ToolPanel } from "../../ui/ToolPanel";
 import { readCurve, readPoint } from "../curve";
 import { drawFigure } from "../figure";
 import * as T from "../tasks";
+import { LettersGeometry } from "./LettersGeometry";
 
 const r = String.raw;
 /** Every question: what has to be typed, and what is done with it. */
@@ -74,19 +75,29 @@ export function AnalyticPanel({ board, onClose, selected }: ToolProps) {
   const curves = (task.curves ?? []).map(([, key]) => text[key]);
   const key = JSON.stringify([points, numbers, curves]);
 
+  const letters = id === "letters";
   const { value: answer, error } = useMemo(() => attempt(() => {
     const [ps, ns, cs] = JSON.parse(key) as [string[], string[], string[]];
     const solved = task.solve(ps.map((p, i) => readPoint(p, task.points![i][0])), cs.map(readCurve), ns.map((n) => need(n, "המספר")));
     return { ...solved, drawing: drawFigure(solved.figure) };
   }), [task, key]);
 
+  const subject = (
+    <Pick
+      label="הנושא"
+      value={letters ? "letters" : group.id}
+      onChange={(g) => setId(GROUPS.find((x) => x.id === g)?.tasks[0].id ?? "letters")}
+      options={[...GROUPS.map((g) => [g.id, g.label] as const), ["letters", "עם פרמטרים (עד 4)"]]}
+    />
+  );
+  if (letters) return <ToolPanel title="גאומטריה אנליטית" onClose={onClose}>{subject}<LettersGeometry board={board} /></ToolPanel>;
   return (
     <ToolPanel
       title="גאומטריה אנליטית"
       onClose={onClose}
       footer={<button className="btn primary" disabled={!answer} onClick={() => answer && board.diagram(answer.drawing)}>הוסף את הציור</button>}
     >
-      <Pick label="הנושא" value={group.id} onChange={(g) => setId(GROUPS.find((x) => x.id === g)!.tasks[0].id)} options={GROUPS.map((g) => [g.id, g.label] as const)} />
+      {subject}
       <Choice label="השאלה" value={task.id} onChange={setId} options={group.tasks.map((t) => [t.id, t.label] as const)} />
       {task.points && (
         <div className="tool-row">
