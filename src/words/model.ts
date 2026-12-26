@@ -6,14 +6,14 @@ import { solveEquation } from "../steps/equation";
 import { solveSystem, type Pair } from "../steps/system";
 
 /** Word problems with a table: each row has a rate, a time and an amount, and amount = rate · time. */
-export type Subject = "motion" | "work";
+export type Subject = "motion" | "work" | "percent" | "trade" | "mixture" | "area";
 export interface Row {
   name: string;
   rate: string;
   time: string;
   amount: string;
 }
-export type Drawing = "toward" | "same" | "back" | "corner" | "chain" | "job";
+export type Drawing = "toward" | "same" | "back" | "corner" | "chain" | "job" | "percent" | "trade" | "jars" | "rects";
 export interface Problem {
   subject: Subject;
   rows: Row[];
@@ -27,8 +27,21 @@ export interface Problem {
 
 type Column = "rate" | "time" | "amount";
 const COLUMNS: Column[] = ["rate", "time", "amount"];
-export const LETTERS: Record<Subject, Record<Column, string>> = { motion: { rate: "v", time: "t", amount: "s" }, work: { rate: "N", time: "t", amount: "A" } };
-export const HEADERS: Record<Subject, Record<Column, string>> = { motion: { rate: "מהירות", time: "זמן", amount: "דרך" }, work: { rate: "הספק", time: "זמן", amount: "עבודה" } };
+export const LETTERS: Record<Subject, Record<Column, string>> = {
+  motion: { rate: "v", time: "t", amount: "s" }, work: { rate: "N", time: "t", amount: "A" },
+  percent: { rate: "b", time: "k", amount: "a" }, trade: { rate: "p", time: "n", amount: "c" },
+  mixture: { rate: "c", time: "m", amount: "d" }, area: { rate: "a", time: "b", amount: "s" },
+};
+export const HEADERS: Record<Subject, Record<Column, string>> = {
+  motion: { rate: "מהירות", time: "זמן", amount: "דרך" }, work: { rate: "הספק", time: "זמן", amount: "עבודה" },
+  percent: { rate: "ערך לפני", time: "מקדם", amount: "ערך אחרי" }, trade: { rate: "מחיר ליחידה", time: "כמות", amount: "סכום" },
+  mixture: { rate: "ריכוז", time: "כמות התמיסה", amount: "כמות החומר" }, area: { rate: "אורך", time: "רוחב", amount: "שטח" },
+};
+/** The columns whose names are feminine: "לא חיובית". */
+const FEMININE: Record<Subject, readonly Column[]> = { motion: ["rate", "amount"], work: ["amount"], percent: [], trade: ["time"], mixture: ["time", "amount"], area: [] };
+const HOURS: readonly Subject[] = ["motion", "work"];
+/** An equation of the right form, for the messages. */
+const SAMPLE: Record<Subject, string> = { motion: "s1+s2=300", work: "A1+A2=1", percent: "a2=192", trade: "c1+c2=500", mixture: "d1+d2=d3", area: "s2=s1+4" };
 
 /** Σ of the names in an equation: v1 → a letter that nothing else uses. */
 const HIDDEN = "ABCDEFGHJKLM";
@@ -37,7 +50,7 @@ export const nameOf = (s: Subject, row: number, c: Column) => `${LETTERS[s][c]}_
 
 /** 1:20 → 1⅓ hours, and 2x, 300/x, x+20 as they are written. */
 export function readCell(text: string, what: string): Expr {
-  const raw = text.trim().replace(/−/g, "-");
+  const raw = text.trim().replace(/−/g, "-").replace(/(\d+(?:\.\d+)?)\s*%/g, (_, n: string) => String(Number(n) / 100));
   const clock = /^(\d+):([0-5]\d)$/.exec(raw);
   if (clock) return ratio(Number(clock[1]) * 60 + Number(clock[2]), 60);
   let e: Expr;
@@ -60,6 +73,7 @@ export function lettersOf(e: Expr, out = new Set<string>()): Set<string> {
 
 const tex = (e: Expr) => write(e);
 const product = (a: Expr, b: Expr): Expr => {
+  if ((a.t === "num" && a.v === 0) || (b.t === "num" && b.v === 0)) return num(0);
   if (a.t === "num" && b.t === "num") return ratioOf(a.v * b.v);
   if (a.t === "num" && a.v === 1) return b;
   if (a.t === "neg") return neg(product(a.a, b));
@@ -101,11 +115,11 @@ export function complete(p: Problem): Table {
   return { cells, filled };
 }
 
-const RELATION = /([vtsna])_?\{?([1-9])\}?/gi;
+const RELATION = /([vtsnakbpcmd])_?\{?([1-9])\}?/gi;
 interface Relation { L: Expr; R: Expr }
 export function readRelation(text: string, p: Problem): Relation {
   const sides = text.split("=");
-  if (sides.length !== 2 || sides.some((s) => !s.trim())) throw new NoWay(`המשוואה "${text.trim()}" צריכה להיות מהצורה ${p.subject === "motion" ? "s1+s2=300" : "A1+A2=1"}`);
+  if (sides.length !== 2 || sides.some((s) => !s.trim())) throw new NoWay(`המשוואה "${text.trim()}" צריכה להיות מהצורה ${SAMPLE[p.subject]}`);
   const own = LETTERS[p.subject];
   const [L, R] = sides.map((side) => {
     // "1:20" is a time here too
@@ -135,7 +149,7 @@ const eachSlot = (p: Problem, e: Expr, by: (row: number, c: Column) => Expr) =>
 
 /** The table as it's written on a board: the columns go from the right. */
 export function tableTex(p: Problem, t: Table): string {
-  const head = [...COLUMNS].reverse().map((c) => `\\text{${HEADERS[p.subject][c]} }${LETTERS[p.subject][c]}`);
+  const head = [...COLUMNS].reverse().map((c) => `\\text{${HEADERS[p.subject][c].replace("כמות ה", "ה")} }${LETTERS[p.subject][c]}`);
   const rows = t.cells.map((cell, i) => [...[...COLUMNS].reverse().map((c) => { const s = tex(cell[c]); return s.includes("\\frac") ? `\\displaystyle ${s}` : s; }), `\\text{${(p.rows[i].name.trim() || `שורה ${i + 1}`).replace(/[\\{}$%&#_^~]/g, " ")}}`]);
   return `\\begin{array}{|c|c|c|r|} \\hline ${[[...head, ""], ...rows].map((r) => r.join(" & ")).join(" \\\\ \\hline ")} \\\\ \\hline \\end{array}`;
 }
@@ -208,13 +222,15 @@ export function solveProblem(p: Problem): WordSolution {
   const all = solved.solutions ?? [];
   // an emptying pipe has a negative rate, and then its amount is negative too
   const signs = (row: number, c: Column) => p.subject === "work" && c !== "time" && /^\s*[-−]/.test(p.rows[row].rate || p.rows[row].amount) ? -1 : 1;
-  const wrong = (v: Record<Column, number>[]) => v.flatMap((row, i) => COLUMNS.filter((c) => !(row[c] * signs(i, c) > 1e-9)).map((c) => ({ i, c, value: row[c] })))[0];
+  // water has no substance in it: a zero that was typed is fine
+  const empty = p.rows.map((row) => COLUMNS.some((c) => /^\s*0\s*%?\s*$/.test(row[c])));
+  const wrong = (v: Record<Column, number>[]) => v.flatMap((row, i) => COLUMNS.filter((c) => !(row[c] * signs(i, c) > 1e-9) && !(empty[i] && c !== "time" && Math.abs(row[c]) < 1e-9)).map((c) => ({ i, c, value: row[c] })))[0];
   const fits = all.filter((s) => !wrong(valuesOf(s)) && letters.every((l) => s[l].value > 1e-9));
   for (const s of all) {
     if (fits.includes(s)) continue;
     const bad = wrong(valuesOf(s));
     const said = letters.map((l) => `${l}=${tex(s[l].expr)}`).join(",\\ ");
-    const reason = bad ? `ה${names[bad.c]} של "${p.rows[bad.i].name.trim() || `שורה ${bad.i + 1}`}" לא ${signs(bad.i, bad.c) < 0 ? "מתאים" : p.subject === "work" && bad.c === "rate" || bad.c === "time" ? "חיובי" : "חיובית"}` : "הנעלם צריך להיות חיובי";
+    const reason = bad ? `ה${names[bad.c]} של "${p.rows[bad.i].name.trim() || `שורה ${bad.i + 1}`}" לא ${signs(bad.i, bad.c) < 0 ? "מתאים" : FEMININE[p.subject].includes(bad.c) ? "חיובית" : "חיובי"}` : "הנעלם צריך להיות חיובי";
     steps.push({ why: `פוסלים את הפתרון, כי ${reason}`, latex: `${said}\\ \\times` });
   }
   if (!fits.length) {
@@ -224,7 +240,7 @@ export function solveProblem(p: Problem): WordSolution {
   const chosen = fits[0];
   const values = valuesOf(chosen);
   const said = letters.map((l) => {
-    const time = t.cells.some((c) => c.time.t === "var" && c.time.name === l) ? clock(chosen[l].value) : null;
+    const time = HOURS.includes(p.subject) && t.cells.some((c) => c.time.t === "var" && c.time.name === l) ? clock(chosen[l].value) : null;
     const m = l === "x" ? p.x.trim() : p.y.trim();
     return `${m ? `${m}: ` : ""}$${l}=${tex(chosen[l].expr)}$${time ? ` (${time})` : ""}`;
   });

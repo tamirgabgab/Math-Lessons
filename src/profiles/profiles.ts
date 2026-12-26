@@ -14,7 +14,8 @@ export type ToolId =
   | "rowreduce" | "matrix" | "space" | "linmap" | "eigen" | "gramschmidt"
   | "surface" | "double" | "fields"
   | "ode" | "laplace" | "systems"
-  | "study" | "parameter" | "tangent" | "chance" | "plane";
+  | "study" | "parameter" | "tangent" | "chance" | "plane"
+  | "proofs" | "fprime" | "revolve";
 
 export interface TabDef {
   id: string;
@@ -49,11 +50,11 @@ export const PROFILES: Record<ProfileId, Profile> = {
       { id: "words", title: "בעיות מילוליות", filters: ["first"], topics: ["word.motion", "word.work"], tools: ["words"] },
       { id: "sequences", title: "סדרות ואינדוקציה", filters: ["first"], topics: ["seq.arithmetic", "seq.geometric", "seq.general", "seq.induction"], tools: ["progression", "sequence", "induction"] },
       { id: "probability", title: "הסתברות", filters: ["first"], topics: ["prob.basics", "prob.conditional", "prob.binomial", "prob.normal"], tools: ["chance", "sims", "prob", "table", "binomial"] },
-      { id: "geometry", title: "גאומטריה", filters: ["first"], topics: ["geo.triangles", "geo.quads", "geo.similarity", "geo.circle"], tools: ["dynamic", "geometry", "proof"] },
+      { id: "geometry", title: "גאומטריה", filters: ["first"], topics: ["geo.triangles", "geo.quads", "geo.similarity", "geo.circle"], tools: ["proofs", "dynamic", "geometry", "proof"] },
       { id: "trig", title: "טריגונומטריה", filters: ["first"], topics: ["trig.identities", "trig.equations", "trig.plane"], tools: ["trig", "plane", "sims", "unit-circle", "triangle"] },
-      { id: "calculus", title: "חדו״א", filters: ["first"], topics: ["calc.derivative", "calc.investigation", "calc.related", "calc.optimization", "calc.integral", "calc.volume"], tools: ["study", "tangent", "steps", "sims", "optimum", "investigate", "related", "graphs"] },
+      { id: "calculus", title: "חדו״א", filters: ["first"], topics: ["calc.derivative", "calc.investigation", "calc.related", "calc.optimization", "calc.integral", "calc.volume"], tools: ["study", "fprime", "tangent", "revolve", "steps", "sims", "optimum", "investigate", "related", "graphs"] },
       { id: "powers", title: "חזקות, לוג וגדילה", filters: ["second"], topics: ["exp.powers", "exp.logs", "exp.growth"], tools: ["steps", "growth"] },
-      { id: "explog", title: "חדו״א מעריכית ולוג", filters: ["second"], topics: ["explog.derivative", "explog.integral"], tools: ["study", "tangent", "investigate", "related"] },
+      { id: "explog", title: "חדו״א מעריכית ולוג", filters: ["second"], topics: ["explog.derivative", "explog.integral"], tools: ["study", "fprime", "tangent", "revolve", "investigate", "related"] },
       { id: "analytic", title: "אנליטית", filters: ["second"], topics: ["ana.line", "ana.circle", "ana.parabola", "ana.ellipse", "ana.locus"], tools: ["analytic", "graphs", "graph"] },
       { id: "space", title: "טריגו במרחב", filters: ["second"], topics: ["space.angles", "space.solids", "space.round"], tools: ["spatial", "solids", "triangle"] },
       { id: "vectors", title: "וקטורים", filters: ["second"], topics: ["vec.basics", "vec.lines", "vec.planes"], tools: ["spatial", "sims", "solids"] },

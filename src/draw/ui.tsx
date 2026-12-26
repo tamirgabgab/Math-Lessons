@@ -1,3 +1,4 @@
+import { Rich } from "../math/Rich";
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { Skeleton } from "../probability/shapes";
 import { previewSvg } from "../probability/materialize";
@@ -103,4 +104,4 @@ export function Choice<T extends string>({ label, value, onChange, options }: { 
   );
 }
 
-export const Problem = ({ text }: { text: string }) => <p className="tool-warning" role="status">{text}</p>;
+export const Problem = ({ text }: { text: string }) => <p className="tool-warning" role="status"><Rich text={text} /></p>;

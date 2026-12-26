@@ -391,6 +391,7 @@ button, input, select { font: inherit; color: inherit; }
 .btn.danger { background: var(--danger); border-color: var(--danger); color: var(--surface); }
 kbd { font: 12px Rubik, "Segoe UI", sans-serif; color: var(--muted); border: 1px solid var(--border); border-radius: 5px; padding: 1px 6px; white-space: nowrap; }
 .math-img { filter: var(--ink-filter); display: block; height: auto; }
+.tool-hint .math-img, .tool-warning .math-img { display: inline-block; vertical-align: middle; }
 
 .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 9px; padding: 2px; background: var(--raised); flex: none; }
 .seg button { height: 28px; padding: 0 10px; font-size: 13px; border: 0; border-radius: 7px; background: transparent; color: var(--muted); cursor: pointer; white-space: nowrap; }
@@ -644,7 +645,7 @@ button.sheet-row:hover { background: var(--primary-soft); }
 .tool-head { display: flex; align-items: center; justify-content: space-between; padding: 8px 14px; border-bottom: 1px solid var(--border); }
 .tool-head h2 { margin: 0; font-size: 16px; font-weight: 500; }
 .tool-body { flex: 1; min-height: 0; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 18px; }
-.tool-foot { display: flex; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--border); }
+.tool-foot { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--border); }
 .tool-form { display: flex; flex-direction: column; gap: 10px; }
 .tool-form > .btn { align-self: flex-start; }
 .tool-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
@@ -788,3 +789,13 @@ button.sheet-row:hover { background: var(--primary-soft); }
 .text-match b { font-weight: 500; color: var(--primary); }
 .modal.deleted-pages { width: min(780px, 100%); }
 .deleted-pages .board-card-preview { cursor: default; }
+
+/* ---------- ready proofs ---------- */
+.proof-rows { width: 100%; border-collapse: collapse; font-size: 14px; }
+.proof-rows th { font-weight: 500; text-align: start; padding: 4px 6px; color: var(--muted); }
+.proof-rows td { padding: 2px 6px; border-top: 1px solid var(--border); vertical-align: middle; }
+.proof-rows td:first-child { width: 22px; color: var(--muted); }
+.proof-rows td:nth-child(2) { width: 46%; }
+.proof-rows button { width: 100%; min-height: 34px; padding: 4px 6px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.proof-rows button:hover { background: var(--hover, rgba(128, 128, 128, 0.15)); }
+.proof-rows tr.active { background: color-mix(in srgb, var(--primary) 16%, transparent); }

@@ -4,6 +4,8 @@ import type { ToolProps } from "../../board/boardActions";
 import { attempt, Check, Choice, Field, Pick, Problem, useKept } from "../../draw/ui";
 import { GraphButton } from "../../graph/GraphButton";
 import { readFunction } from "../../investigate/investigate";
+import { FindLetters } from "../../letters/ui/FindLetters";
+import { LettersStudy } from "../../letters/ui/LettersStudy";
 import { StepList } from "../../linalg/ui/parts";
 import { ParaView } from "../../para/ParaView";
 import { ToolPanel } from "../../ui/ToolPanel";
@@ -19,10 +21,12 @@ const EXAMPLES: [string, string][] = [
   ["מעריכית", r`f(x)=xe^{-x}`],
   ["לוגריתמית", r`f(x)=\frac{\ln x}{x}`],
   ["טריגונומטרית", r`f(x)=\sin x+\cos x`],
+  ["עם פרמטר", r`f(x)=x^3-3ax`],
+  ["שני פרמטרים", r`f(x)=\frac{x^2+a}{x-b}`],
 ];
 
 export function StudyPanel({ board, onClose, selected }: ToolProps) {
-  const [latex, field] = useFormula("study.f", EXAMPLES[1][1], selected, (l) => void readFunction(l));
+  const [latex, field, setLatex] = useFormula("study.f", EXAMPLES[1][1], selected, (l) => void readFunction(l));
   const [ranged, setRanged] = useKept("study.ranged", false);
   const [closed, setClosed] = useKept("study.closed", true);
   const [from, setFrom] = useKept("study.from", "0");
@@ -31,9 +35,23 @@ export function StudyPanel({ board, onClose, selected }: ToolProps) {
   const [part, setPart] = useKept<Section["id"]>("study.part", "domain");
   // a wave without a range has infinitely many extrema
   const wave = useMemo(() => { try { return readFunction(latex).trig; } catch { return false; } }, [latex]);
+  const letters = useMemo(() => { try { return readFunction(latex).parameters; } catch { return []; } }, [latex]);
+  const [aim, setAim] = useKept<"study" | "find">("letters.aim", "study");
   const within = ranged || wave;
-  const { value, error } = useMemo(() => attempt(() => study(latex, within ? { from, to, closed } : null, second)), [latex, within, from, to, closed, second]);
+  const { value, error } = useMemo(() => attempt(() => (letters.length ? null : study(latex, within ? { from, to, closed } : null, second))), [letters, latex, within, from, to, closed, second]);
   const shown = value?.sections.find((s) => s.id === part) ?? value?.sections[0];
+  if (letters.length) return (
+    <ToolPanel title="חקירת פונקציה בצעדים" onClose={onClose}>
+      {field("הפונקציה", EXAMPLES)}
+      <Choice label={letters.length > 1 ? "יש בפונקציה פרמטרים" : "יש בפונקציה פרמטר"} value={aim} onChange={setAim} options={[["study", "חקירה באותיות"], ["find", "מציאת הפרמטרים לפי נתונים"]]} />
+      {aim === "study" ? (
+        <>
+          <Check label="גם נגזרת שנייה: פיתול וקעירות" value={second} onChange={setSecond} />
+          <LettersStudy board={board} latex={latex} second={second} />
+        </>
+      ) : <FindLetters board={board} latex={latex} setLatex={setLatex} investigate={(l) => { setLatex(l); setAim("study"); }} />}
+    </ToolPanel>
+  );
   return (
     <ToolPanel
       title="חקירת פונקציה בצעדים"
