@@ -742,3 +742,35 @@ test("the tools of this round: properties, a region, two variables, and the new 
     await solved("");
   }
 });
+
+test("binomial, any change of variables and Taylor in two variables", async ({ page }) => {
+  await newLesson(page);
+  const panel = page.locator(".tool-panel");
+  const press = (name: string | RegExp) => panel.getByRole("button", { name }).first().click();
+  const solved = async () => {
+    const show = panel.getByRole("button", { name: "הצג כאן" }).first();
+    if (await show.isVisible()) await show.click();
+    await expect(panel.locator(".lin-steps").first()).toBeVisible();
+    await expect(panel).not.toContainText("לא אומת");
+    await expect(panel.locator("[role=alert]")).toHaveCount(0);
+  };
+  await pick(page, "כלים", "משוואות, גבולות ונגזרות");
+  await press("הבינום של ניוטון");
+  await solved();
+  await press("איבר חופשי");
+  await expect(panel).toContainText("החזקה של x");
+  await solved();
+
+  await pick(page, "כלים", "אינטגרל כפול");
+  await press(/החלפה כללית/);
+  for (const name of ["משולש", "בין היפרבולות", "אליפסה"]) { await press(name); await solved(); }
+  const before = (await kinds(page)).length;
+  await press("הוסף את ציור התחומים");
+  await expect.poll(async () => (await kinds(page)).length).toBeGreaterThan(before);
+
+  await pick(page, "כלים", "קיצון ולגרנז");
+  await press("קירוב וטיילור");
+  await solved();
+  await press("לוגריתם");
+  await solved();
+});

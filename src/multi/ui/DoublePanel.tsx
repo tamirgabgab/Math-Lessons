@@ -10,6 +10,7 @@ import { readSide, swap, type Region, type Side } from "../../stats/region";
 import { regionPicture } from "../../stats/joint";
 import { ToolPanel } from "../../ui/ToolPanel";
 import { readSurface } from "../common";
+import { ChangeView } from "./ChangeView";
 import { asPolar, doubleIntegral, polarIntegral, polarPicture, swapSteps } from "../double";
 
 const r = String.raw;
@@ -34,7 +35,7 @@ const shown = (s: Side) => (typeof s === "number" ? "∞" : toNotebook(s)
   .replace(/\\frac\{([^{}]*)\}\{([^{}]*)\}/g, "$1/$2").replace(/\\sqrt\{([^{}]*)\}/g, "√($1)").replace(/\\pi/g, "π").replace(/\\(left|right)/g, "").replace(/\\(cos|sin)/g, "$1").replace(/[{}\s]/g, ""));
 
 export function DoublePanel({ board, onClose, selected }: ToolProps) {
-  const [mode, setMode] = useKept<"flat" | "polar">("double.mode", "flat");
+  const [mode, setMode] = useKept<"flat" | "polar" | "uv">("double.mode", "flat");
   const [f, field, setF] = useFormula("double.f", "x^2+y^2", selected, readSurface);
   const [outer, setOuter] = useKept<"x" | "y">("double.outer", "x");
   const [a, setA] = useKept("double.a", "0");
@@ -49,6 +50,8 @@ export function DoublePanel({ board, onClose, selected }: ToolProps) {
   const inner = outer === "x" ? "y" : "x";
 
   const { value, error } = useMemo(() => attempt(() => {
+    // that way has a view and a calculation of its own
+    if (mode === "uv") return null;
     const e = readSurface(f);
     if (mode === "polar") {
       const P = { a: need(from, "הזווית מ-"), b: need(to, "הזווית עד"), low: readSide(r0, "הגבול התחתון של r", "θ"), high: readSide(r1, "הגבול העליון של r", "θ") };
@@ -62,15 +65,16 @@ export function DoublePanel({ board, onClose, selected }: ToolProps) {
 
   return (
     <ToolPanel title="אינטגרל כפול" onClose={onClose}>
-      <Choice label="הקואורדינטות" value={mode} onChange={setMode} options={[["flat", "קרטזיות (x, y)"], ["polar", "קוטביות (r, θ)"]]} />
+      <Choice label="הקואורדינטות" value={mode} onChange={setMode} options={[["flat", "קרטזיות (x, y)"], ["polar", "קוטביות (r, θ)"], ["uv", "החלפה כללית (u, v)"]]} />
       {field("הפונקציה f(x, y)")}
-      <div className="tool-row">
+      {mode === "uv" && <ChangeView board={board} f={f} setF={setF} />}
+      {mode !== "uv" && <div className="tool-row">
         <span className="muted small">דוגמאות:</span>
         {mode === "flat"
           ? FLAT.map(([name, e, o, p, q, l, h]) => <button key={name} type="button" className="chip-btn" onClick={() => { setF(e); setOuter(o); setA(p); setB(q); setLow(l); setHigh(h); setOrder("auto"); }}>{name}</button>)
           : POLAR.map(([name, e, p, q, l, h]) => <button key={name} type="button" className="chip-btn" onClick={() => { setF(e); setFrom(p); setTo(q); setR0(l); setR1(h); }}>{name}</button>)}
-      </div>
-      {mode === "flat" ? (
+      </div>}
+      {mode === "uv" ? null : mode === "flat" ? (
         <>
           <Choice label="למי יש גבולות מספריים (האינטגרל החיצוני)" value={outer} onChange={setOuter} options={[["x", "ל-x"], ["y", "ל-y"]]} />
           <div className="tool-row">
