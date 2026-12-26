@@ -429,6 +429,58 @@ test("the menu of the tools remembers the last ones and the ones with a star", a
   await expect(page.locator(".tool-panel")).toContainText("הסתברות בצעדים");
 });
 
+test("proofs, the graph of the derivative, bodies of revolution and growth", async ({ page }) => {
+  await newLesson(page);
+  const panel = page.locator(".tool-panel");
+  const adds = async (name: string, more = 5) => {
+    const before = (await kinds(page)).length;
+    await panel.getByRole("button", { name, exact: true }).click();
+    await expect.poll(async () => (await kinds(page)).length).toBeGreaterThan(before + more);
+  };
+  await pick(page, "כלים", "הוכחות וחישובים בגאומטריה");
+  await panel.getByRole("button", { name: "השורה הבאה" }).click();
+  await expect(panel.locator(".proof-rows tr").first()).toBeVisible();
+  await adds("הוסף את הציור");
+  await adds("הוסף את הטבלה", 0);
+
+  await pick(page, "כלים", "גרף הנגזרת והקשר ל-f");
+  await panel.getByRole("button", { name: "הצג כאן" }).first().click();
+  await expect(panel).not.toContainText("לא אומת");
+  await adds("הוסף את שני הגרפים");
+
+  await pick(page, "כלים", "גופי סיבוב");
+  await panel.getByRole("button", { name: "הצג כאן" }).first().click();
+  await expect(panel).not.toContainText("לא אומת");
+  await adds("הוסף את הגוף");
+
+  await pick(page, "כלים", "גדילה ודעיכה");
+  for (const topic of ["two", "change", "measure"]) {
+    await panel.locator("select").first().selectOption(topic);
+    await panel.getByRole("button", { name: "הצג כאן" }).first().click();
+    await expect(panel).toContainText(/כותבים נוסחה לכל כמות|כופלים בשני המקדמים|מחלקים את המשוואה השנייה/);
+    await expect(panel).not.toContainText("לא אומת");
+    await adds("הוסף את הסקיצה");
+  }
+});
+
+test("letters in a function and in analytic geometry", async ({ page }) => {
+  await newLesson(page);
+  const panel = page.locator(".tool-panel");
+  await pick(page, "כלים", "חקירת פונקציה");
+  await panel.getByRole("button", { name: "שני פרמטרים", exact: true }).click();
+  await expect(panel).toContainText("יש בפונקציה פרמטרים");
+  await panel.getByRole("button", { name: "הצג כאן" }).first().click();
+  await expect(panel).not.toContainText("לא אומת");
+
+  await pick(page, "כלים", "גאומטריה אנליטית");
+  await panel.locator("select").first().selectOption("letters");
+  await panel.getByRole("button", { name: "הצג כאן" }).first().click();
+  await expect(panel).toContainText("הפתרון");
+  const before = (await kinds(page)).length;
+  await panel.getByRole("button", { name: "הוסף את הציור" }).click();
+  await expect.poll(async () => (await kinds(page)).length).toBeGreaterThan(before + 5);
+});
+
 test("an equation on the board opens in the tool for its subject", async ({ page }) => {
   await newLesson(page);
   const panel = page.locator(".tool-panel");
@@ -441,7 +493,7 @@ test("an equation on the board opens in the tool for its subject", async ({ page
 
 test("a motion problem and an induction: the table and the proof go to the board", async ({ page }) => {
   await newLesson(page);
-  await pick(page, "כלים", "בעיות תנועה והספק");
+  await pick(page, "כלים", "בעיות מילוליות");
   const panel = page.locator(".tool-panel");
   await panel.getByRole("button", { name: "הוסף את הצעד הבא" }).click();
   await expect.poll(() => kinds(page)).toHaveLength(1);

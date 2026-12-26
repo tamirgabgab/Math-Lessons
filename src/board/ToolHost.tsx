@@ -7,14 +7,18 @@ import { ProgressionPanel } from "../progression/ui/ProgressionPanel";
 import { SpatialPanel } from "../spatial/ui/SpatialPanel";
 import { ParameterPanel } from "../parameter/ui/ParameterPanel";
 import { TangentPanel } from "../tangent/ui/TangentPanel";
+import { GrowthPanel } from "../growth/ui/GrowthPanel";
+import { PrimePanel } from "../fprime/ui/PrimePanel";
+import { RevolvePanel } from "../revolve/ui/RevolvePanel";
 import { ChancePanel } from "../chance/ui/ChancePanel";
 import { PlanePanel } from "../plane/ui/PlanePanel";
+import { ProofsPanel } from "../proofs/ui/ProofsPanel";
 import { StudyPanel } from "../study/ui/StudyPanel";
 import { TrigPanel } from "../trig/ui/TrigPanel";
 import { InductionPanel } from "../induction/ui/InductionPanel";
 import { OptimumPanel } from "../optimum/ui/OptimumPanel";
 import { WordsPanel } from "../words/ui/WordsPanel";
-import { GrowthPanel, SequencePanel, TrianglePanel } from "../draw/CalcPanels";
+import { SequencePanel, TrianglePanel } from "../draw/CalcPanels";
 import { GaussPanel, GeometryPanel, SolidsPanel, UnitCirclePanel } from "../draw/FigurePanels";
 import { ProofPanel } from "../draw/ProofPanel";
 import { RelatedPanel } from "../investigate/RelatedPanel";
@@ -60,6 +64,8 @@ const PANELS: Partial<Record<ToolId, ComponentType<ToolProps>>> = {
   study: StudyPanel,
   parameter: ParameterPanel,
   tangent: TangentPanel,
+  fprime: PrimePanel,
+  revolve: RevolvePanel,
   chance: ChancePanel,
   plane: PlanePanel,
   related: RelatedPanel,
@@ -72,6 +78,7 @@ const PANELS: Partial<Record<ToolId, ComponentType<ToolProps>>> = {
   complex: ComplexPanel,
   spatial: SpatialPanel,
   geometry: GeometryPanel,
+  proofs: ProofsPanel,
   proof: ProofPanel,
   solids: SolidsPanel,
   "unit-circle": UnitCirclePanel,

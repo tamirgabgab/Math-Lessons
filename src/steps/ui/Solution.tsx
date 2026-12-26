@@ -2,6 +2,7 @@ import type { BoardActions } from "../../board/boardActions";
 import { Problem } from "../../draw/ui";
 import type { Step } from "../../linalg/answers";
 import { StepList } from "../../linalg/ui/parts";
+import { Rich } from "../../math/Rich";
 import { ParaView } from "../../para/ParaView";
 
 export interface Shown { question: string; steps: Step[]; verified: boolean; note?: string }
@@ -17,7 +18,7 @@ export function Solution({ answer, title = "הפתרון", board, children }: { 
       {children}
       {!answer.verified && <Problem text="הבדיקה המספרית לא אישרה את התוצאה. לא אומת, בדוק ידנית." />}
       <StepList title={title} steps={answer.steps} board={board} explained />
-      {answer.note && <p className="tool-hint">{answer.note}</p>}
+      {answer.note && <p className="tool-hint"><Rich text={answer.note} /></p>}
     </>
   );
 }

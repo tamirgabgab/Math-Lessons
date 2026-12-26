@@ -10,6 +10,8 @@ import { useFunction } from "../../investigate/useFunction";
 import { readFunction } from "../../investigate/investigate";
 import { AnswerList } from "../../ui/AnswerList";
 import { useFourUnits } from "../../profiles/scope";
+import { FindLetters } from "../../letters/ui/FindLetters";
+import { LettersStudy } from "../../letters/ui/LettersStudy";
 import { StepList } from "../../linalg/ui/parts";
 import { ParaView } from "../../para/ParaView";
 import { ToolPanel } from "../../ui/ToolPanel";
@@ -25,10 +27,12 @@ const EXAMPLES: [string, string][] = [
   ["מעריכית", r`f(x)=xe^{-x}`],
   ["לוגריתמית", r`f(x)=\frac{\ln x}{x}`],
   ["טריגונומטרית", r`f(x)=\sin x+\cos x`],
+  ["עם פרמטר", r`f(x)=x^3-3ax`],
+  ["שני פרמטרים", r`f(x)=\frac{x^2+a}{x-b}`],
 ];
 
 /** 4 units: no waves, and no asymptote that is neither vertical nor horizontal. */
-const FOUR_EXAMPLES: [string, string][] = [["פולינום", r`f(x)=x^3-3x^2`], ["רציונלית", r`f(x)=\frac{4x}{x^2+1}`], ["עם אסימפטוטות", r`f(x)=\frac{x^2-1}{x^2-4}`], ["עם שורש", r`f(x)=x\sqrt{6-x}`], ["מעריכית", r`f(x)=xe^{-x}`], ["לוגריתמית", r`f(x)=x\ln x`]];
+const FOUR_EXAMPLES: [string, string][] = [["פולינום", r`f(x)=x^3-3x^2`], ["רציונלית", r`f(x)=\frac{4x}{x^2+1}`], ["עם אסימפטוטות", r`f(x)=\frac{x^2-1}{x^2-4}`], ["עם שורש", r`f(x)=x\sqrt{6-x}`], ["מעריכית", r`f(x)=xe^{-x}`], ["לוגריתמית", r`f(x)=x\ln x`], ["עם פרמטר", r`f(x)=x^3-3ax`]];
 const SECOND = ["second", "inflection", "concavity"];
 
 type How = "full" | "quick";
@@ -46,7 +50,7 @@ export function StudyPanel(props: ToolProps) {
 function FullStudy({ board, onClose, selected, choice, onFunction }: Side) {
   const four = useFourUnits();
   const examples = four ? FOUR_EXAMPLES : EXAMPLES;
-  const [latex, field] = useFormula("study.f", examples[1][1], selected, (l) => void readFunction(l));
+  const [latex, field, setLatex] = useFormula("study.f", examples[1][1], selected, (l) => void readFunction(l));
   useEffect(() => onFunction(latex), [latex, onFunction]);
   const [ranged, setRanged] = useKept("study.ranged", false);
   const [closed, setClosed] = useKept("study.closed", true);
@@ -57,9 +61,24 @@ function FullStudy({ board, onClose, selected, choice, onFunction }: Side) {
   const [part, setPart] = useKept<Section["id"]>("study.part", "domain");
   // a wave without a range has infinitely many extrema
   const wave = useMemo(() => { try { return readFunction(latex).trig; } catch { return false; } }, [latex]);
+  const letters = useMemo(() => { try { return readFunction(latex).parameters; } catch { return []; } }, [latex]);
+  const [aim, setAim] = useKept<"study" | "find">("letters.aim", "study");
   const within = ranged || wave;
-  const { value, error } = useMemo(() => attempt(() => study(latex, within ? { from, to, closed } : null, second)), [latex, within, from, to, closed, second]);
+  const { value, error } = useMemo(() => attempt(() => (letters.length ? null : study(latex, within ? { from, to, closed } : null, second))), [letters, latex, within, from, to, closed, second]);
   const shown = value?.sections.find((s) => s.id === part) ?? value?.sections[0];
+  if (letters.length) return (
+    <ToolPanel title="חקירת פונקציה" onClose={onClose}>
+      {choice}
+      {field("הפונקציה", examples)}
+      <Choice label={letters.length > 1 ? "יש בפונקציה פרמטרים" : "יש בפונקציה פרמטר"} value={aim} onChange={setAim} options={[["study", "חקירה באותיות"], ["find", "מציאת הפרמטרים לפי נתונים"]]} />
+      {aim === "study" ? (
+        <>
+          {!four && <Check label="גם נגזרת שנייה: פיתול וקעירות" value={second} onChange={setSecond} />}
+          <LettersStudy board={board} latex={latex} second={second} />
+        </>
+      ) : <FindLetters board={board} latex={latex} setLatex={setLatex} investigate={(l) => { setLatex(l); setAim("study"); }} />}
+    </ToolPanel>
+  );
   return (
     <ToolPanel
       title="חקירת פונקציה"

@@ -156,7 +156,8 @@ export function SequencePanel({ board, onClose }: ToolProps) {
 
 // ---------------- growth ----------------
 
-export function GrowthPanel({ board, onClose }: ToolProps) {
+/** One quantity: three of the four numbers are known. The other questions are in growth/. */
+export function OneGrowth({ board }: { board: ToolProps["board"] }) {
   const [m0, setM0] = useKept("growth.m0", "1000");
   const [rate, setRate] = useKept<"q" | "up" | "down">("growth.rate", "up");
   const [q, setQ] = useKept("growth.q", "5");
@@ -169,7 +170,7 @@ export function GrowthPanel({ board, onClose }: ToolProps) {
     return solveGrowth({ m0: opt(m0, "כמות בהתחלה"), q: r === null ? null : rate === "q" ? r : 1 + ((rate === "up" ? 1 : -1) * r) / 100, t: opt(t, "זמן"), mt: opt(mt, "כמות בסוף"), unit: UNITS[unit] });
   }), [m0, rate, q, t, mt, unit]);
   return (
-    <ToolPanel title="גדילה ודעיכה" onClose={onClose}>
+    <>
       <section className="tool-section">
         <h3>שלושה נתונים. הרביעי נשאר ריק</h3>
         <div className="tool-row">
@@ -187,6 +188,6 @@ export function GrowthPanel({ board, onClose }: ToolProps) {
       </section>
       {error && <Problem text={error} />}
       {value && <AnswerList title="תשובות" answers={value} board={board} resetKey={value} />}
-    </ToolPanel>
+    </>
   );
 }

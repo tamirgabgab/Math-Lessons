@@ -31,21 +31,21 @@ export interface Study {
 }
 type Kind = "max" | "min" | null;
 interface Special { x: Root; y: Root | null; kind: Kind; edge: boolean }
-interface Span { lo: Root | null; hi: Root | null }
+export interface Span { lo: Root | null; hi: Root | null }
 
-const middle = (s: Span): number => (s.lo && s.hi ? (s.lo.value + s.hi.value) / 2 : s.lo ? s.lo.value + 1.37 : s.hi ? s.hi.value - 1.37 : 0.137);
+export const middle = (s: Span): number => (s.lo && s.hi ? (s.lo.value + s.hi.value) / 2 : s.lo ? s.lo.value + 1.37 : s.hi ? s.hi.value - 1.37 : 0.137);
 const spread = (s: Span, n = 24): number[] =>
   Array.from({ length: n }, (_, i) => {
     const t = (i + 0.5) / n;
     return s.lo && s.hi ? s.lo.value + (s.hi.value - s.lo.value) * t : s.lo ? s.lo.value + t * 6 : s.hi ? s.hi.value - 6 + t * 6 : -6 + 12 * t;
   });
-const spanTex = (s: Span, v: string) => (s.lo && s.hi ? `${tex(s.lo.expr)}<${v}<${tex(s.hi.expr)}` : s.lo ? `${v}>${tex(s.lo.expr)}` : s.hi ? `${v}<${tex(s.hi.expr)}` : `${v}\\in\\mathbb{R}`);
+export const spanTex = (s: Span, v: string) => (s.lo && s.hi ? `${tex(s.lo.expr)}<${v}<${tex(s.hi.expr)}` : s.lo ? `${v}>${tex(s.lo.expr)}` : s.hi ? `${v}<${tex(s.hi.expr)}` : `${v}\\in\\mathbb{R}`);
 const constantTop = (e: Expr): boolean => (e.t === "neg" ? constantTop(e.a) : e.t === "bin" && e.op === "/" && !hasVariable(e.a));
 const samePlace = (a: Root, b: Root) => close(a.value, b.value);
 const signOf = (y: number) => (!Number.isFinite(y) ? 0 : Math.abs(y) < 1e-11 ? 0 : Math.sign(y));
 
 /** The parts of the line between the points; with a range, only what is inside it. */
-function spansOf(fun: Fun, points: readonly Root[]): Span[] {
+export function spansOf(fun: Pick<Fun, "range">, points: readonly Root[]): Span[] {
   const all = sortRoots(points);
   const inner = all.slice(1).map((hi, i): Span => ({ lo: all[i], hi }));
   if (fun.range) return inner;
@@ -54,7 +54,7 @@ function spansOf(fun: Fun, points: readonly Root[]): Span[] {
 }
 
 /** Rows of a table over the points and the parts between them. */
-function table(fun: Fun, points: readonly Root[], rows: { head: string; at: (p: Root) => string; on: (s: Span) => string }[]): string {
+export function table(fun: Pick<Fun, "v" | "range" | "defined">, points: readonly Root[], rows: { head: string; at: (p: Root) => string; on: (s: Span) => string }[]): string {
   const all = sortRoots(points);
   const spans = spansOf(fun, all);
   const cells: (Root | Span)[] = [];
