@@ -185,6 +185,23 @@ export const TOPICS: Record<TopicId, Topic> = {
   "me.gas": { title: "גז אידאלי" },
   "me.system": { title: "מערכת גופים, גרר ומערכות מאיצות", tag: UNI },
   "me.rotation": { title: "גוף קשיח וסיבוב", tag: UNI },
+  // physics: electricity and magnetism, and circuits
+  "em.charge": { title: "מטען וחוק קולון" },
+  "em.field": { title: "השדה החשמלי" },
+  "em.potential": { title: "פוטנציאל ומתח" },
+  "em.capacitor": { title: "קבלים" },
+  "em.current": { title: "זרם, התנגדות והספק" },
+  "em.circuits": { title: "מעגלי זרם ישר" },
+  "em.rc": { title: "טעינה ופריקה של קבל" },
+  "em.magnetic": { title: "השדה המגנטי" },
+  "em.particles": { title: "חלקיקים בשדות" },
+  "em.induction": { title: "השראה אלקטרומגנטית" },
+  "em.ac": { title: "זרם חילופין ושנאים" },
+  "em.maxwell": { title: "משוואות מקסוול", tag: UNI },
+  "em.methods": { title: "צמתים, תוונן ונורטון", tag: UNI },
+  "em.phasors": { title: "פאזורים ועכבות", tag: UNI },
+  "em.acpower": { title: "הספק בזרם חילופין", tag: UNI },
+  "em.transient": { title: "תופעות מעבר: RL ו-RLC", tag: UNI },
   "stat.anova": { title: "ניתוח שונות", tag: EXTRA },
 };
 

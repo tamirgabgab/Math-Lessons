@@ -33,6 +33,7 @@ import { sweep } from "./sweep";
 import { taylorSim } from "./taylorSim";
 import { trials } from "./trials";
 import { H, readState, W, type Sim, type SimId, type SimState } from "./types";
+import { beamSim, chargesSim, circuitSim, rcSim, resonanceSim } from "./electricity";
 import { uniform } from "./uniform";
 import { unitWave } from "./unitWave";
 import { walkSim } from "./walk";
@@ -52,6 +53,7 @@ export const SIMS = {
   level: levelSim, lagrange: lagrangeSim, sweep, work: workSim, flow: flowSim,
   slope, spring, phase,
   motion, projectile: projectileSim, pendulum, collision: collisionSim,
+  charges: chargesSim, circuit: circuitSim, rc: rcSim, cyclotron: beamSim, resonance: resonanceSim,
 } as unknown as Record<SimId, Sim<SimState>>;
 export const SIM_LIST = Object.values(SIMS);
 
@@ -64,6 +66,7 @@ export const SIM_GROUPS: { title: string; sims: SimId[] }[] = [
   { title: "שדות וקטוריים", sims: ["work", "flow"] },
   { title: "משוואות דיפרנציאליות", sims: ["slope", "spring", "phase"] },
   { title: "מכניקה", sims: ["motion", "projectile", "pendulum", "collision"] },
+  { title: "חשמל ומגנטיות", sims: ["charges", "circuit", "rc", "cyclotron", "resonance"] },
   { title: "הסתברות", sims: ["trials", "bayes", "poisson", "normal", "sum", "bounds", "clt", "markov", "walk"] },
   { title: "סטטיסטיקה", sims: ["coverage", "power"] },
   { title: "וקטורים ולינארית", sims: ["projection", "det", "linear-map", "eigen"] },
@@ -86,6 +89,12 @@ const FIGURES: Record<string, string> = {
   "geo.circle/tangent-secant": "tangent-secant", "geo.circle/two-circles": "two-circles", "geo.circle/inradius": "incircle", "geo.circle/cyclic": "quadrilateral",
 };
 export const CARD_SIMS: Record<string, { sim: SimId; state?: SimState }> = {
+  "em.field/lines": { sim: "charges" }, "em.field/point": { sim: "charges", state: { charges: "3,0,0" } }, "em.field/sum": { sim: "charges", state: { charges: "3,-2,0;3,2,0" } },
+  "em.potential/equipotential": { sim: "charges", state: { levels: true } }, "em.potential/many": { sim: "charges", state: { charges: "3,-2,0;3,2,0", px: 0, py: 0, levels: true } },
+  "em.current/same": { sim: "circuit" }, "em.current/power-choice": { sim: "circuit", state: { R1: 6, R2: 12, R3: 4 } }, "em.circuits/emf": { sim: "circuit", state: { r: 2, R1: 4, R2: 6, R3: 3 } },
+  "em.rc/charge": { sim: "rc" }, "em.rc/discharge": { sim: "rc", state: { up: false } }, "em.rc/ends": { sim: "rc", state: { t: 0.2 } },
+  "em.particles/radius": { sim: "cyclotron" }, "em.particles/independent": { sim: "cyclotron", state: { v: 4 } }, "em.particles/selector": { sim: "cyclotron", state: { E: 2 } }, "em.magnetic/no-work": { sim: "cyclotron" },
+  "em.phasors/resonance": { sim: "resonance" }, "em.phasors/lead-lag": { sim: "resonance", state: { f: 100 } }, "em.phasors/rlc": { sim: "resonance" },
   ...Object.fromEntries(Object.entries(FIGURES).map(([card, id]) => [card, figure(id)])),
   "geo.circle/inscribed": { sim: "inscribed" },
   "geo.circle/diameter": { sim: "inscribed", state: { a: 180, b: 0, p: 70 } },

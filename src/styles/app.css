@@ -522,6 +522,14 @@ math-field { background: #fff !important; filter: var(--ink-filter); }
 .setting-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 4px 0; }
 .setting-row > div:first-child { display: flex; flex-direction: column; gap: 2px; }
 .setting-row b { font-weight: 500; }
+.font-choice { display: flex; flex-direction: column; gap: 2px; padding: 4px 0; }
+.font-choice b { font-weight: 500; }
+.font-choice > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-top: 6px; }
+.font-choice button { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; text-align: start; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); color: var(--text); cursor: pointer; font-family: inherit; }
+.font-choice button b { font-size: 13px; }
+.font-choice button span { font-size: 16px; line-height: 1.5; }
+.font-choice button:hover { background: var(--raised); }
+.font-choice button.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .setting-row .button-row { flex-wrap: nowrap; }
 .setting-row .button-row .btn { white-space: nowrap; }
 .switch { appearance: none; width: 40px; height: 22px; flex: none; border-radius: 99px; background: var(--raised); border: 1px solid var(--muted); position: relative; cursor: pointer; }
@@ -628,11 +636,11 @@ button.sheet-row:hover { background: var(--primary-soft); }
 .icon-btn.small { width: 26px; height: 26px; color: var(--muted); }
 .icon-btn.small:hover, .icon-btn.small.on { color: var(--primary); }
 .icon-btn.small.add { color: var(--primary); }
-.rich { display: block; font-size: 14px; line-height: 1.6; }
+.rich { display: block; font-family: var(--text-font, inherit); font-size: 15px; line-height: 1.6; }
 .rich > * { margin: 0 0 0.4em; }
 .rich ul, .rich ol { padding: 0 1.3em 0 0; }
 .rich li { margin: 0 0 0.2em; }
-.rich b { font-weight: 500; }
+.rich b { font-weight: 600; }
 .rich h1, .rich h2 { font-size: 1.1em; }
 .rich .d { direction: ltr; text-align: center; overflow-x: auto; }
 .rich svg { display: inline-block; max-width: 100%; }

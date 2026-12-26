@@ -1,7 +1,7 @@
 import type { TopicId } from "../library/types";
 import { U4_CARDS } from "./u4";
 
-export type ProfileId = "u5" | "u4" | "al" | "calc1" | "calc2" | "ode" | "prob" | "mech";
+export type ProfileId = "u5" | "u4" | "al" | "calc1" | "calc2" | "ode" | "prob" | "mech" | "elec";
 
 export type ToolId =
   | "prob" | "related" | "geometry" | "proof" | "solids" | "unit-circle" | "triangle"
@@ -17,7 +17,7 @@ export type ToolId =
   | "ode" | "laplace" | "systems"
   | "study" | "parameter" | "tangent" | "chance" | "plane"
   | "proofs" | "fprime" | "revolve"
-  | "mechanics";
+  | "mechanics" | "electric" | "circuits";
 
 export interface TabDef {
   id: string;
@@ -208,6 +208,26 @@ export const PROFILES: Record<ProfileId, Profile> = {
       { id: "gravity", title: "כבידה", filters: ["bagrut", "uni"], topics: ["me.gravitation"], tools: ["mechanics"] },
       { id: "gas", title: "גז אידאלי", filters: ["bagrut"], topics: ["me.gas"], tools: [] },
       { id: "rigid", title: "גוף קשיח ומערכות", filters: ["uni"], topics: ["me.system", "me.rotation"], tools: ["mechanics", "ode"] },
+    ],
+  },
+  elec: {
+    id: "elec",
+    title: "חשמל ומגנטיות",
+    short: "חשמל",
+    filters: [
+      { id: "bagrut", title: "בגרות", hint: "שאלון החשמל והמגנטיות של הבגרות" },
+      { id: "uni", title: "פיזיקה 2 ומעגלים", hint: "הקורס באוניברסיטה ומעגלי חשמל להנדסה: תוונן, פאזורים, הספק ותופעות מעבר" },
+    ],
+    tabs: [
+      { id: "static", title: "אלקטרוסטטיקה", filters: ["bagrut", "uni"], topics: ["em.charge", "em.field", "em.potential"], tools: ["electric", "sims"] },
+      { id: "capacitor", title: "קבלים", filters: ["bagrut", "uni"], topics: ["em.capacitor", "em.rc"], tools: ["circuits", "sims", "graphs"] },
+      { id: "dc", title: "זרם ישר", filters: ["bagrut", "uni"], topics: ["em.current", "em.circuits"], tools: ["circuits", "sims"] },
+      { id: "magnetic", title: "מגנטיות", filters: ["bagrut", "uni"], topics: ["em.magnetic", "em.particles"], tools: ["electric", "sims"] },
+      { id: "induction", title: "השראה", filters: ["bagrut", "uni"], topics: ["em.induction", "em.ac"], tools: ["electric", "graphs"] },
+      { id: "methods", title: "שיטות במעגלים", filters: ["uni"], topics: ["em.methods"], tools: ["circuits", "rowreduce"] },
+      { id: "ac", title: "חילופין ופאזורים", filters: ["uni"], topics: ["em.phasors", "em.acpower"], tools: ["circuits", "sims", "complex", "gauss"] },
+      { id: "transient", title: "תופעות מעבר", filters: ["uni"], topics: ["em.transient"], tools: ["circuits", "sims", "ode", "laplace"] },
+      { id: "maxwell", title: "מקסוול", filters: ["uni"], topics: ["em.maxwell"], tools: ["fields"] },
     ],
   },
 };

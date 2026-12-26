@@ -27,3 +27,49 @@ test("4 units: search and the tools stay inside the profile", async ({ page }) =
   await tool.getByRole("button", { name: "הוסף את הפעמון" }).click();
   await expect.poll(async () => (await elementsOf(page, TITLE)).length).toBeGreaterThan(3);
 });
+
+test("physics: mechanics and circuits, from the question to the board", async ({ page }) => {
+  await newLesson(page);
+  const tool = page.locator(".tool-panel");
+  const count = async () => (await elementsOf(page, TITLE)).length;
+  for (const [profile, name, ask] of [["מכניקה", "מכניקה בצעדים", null], ["חשמל ומגנטיות", "מעגלי חשמל בצעדים", "נגדים בטור ובמקביל"]] as const) {
+    await useProfile(page, profile);
+    await page.locator('button[title*="כלים"]').first().click();
+    await page.locator(".dropdown button", { hasText: name }).first().click();
+    if (ask) await expect(tool).toContainText(ask);
+    const before = await count();
+    await tool.getByRole("button", { name: "הוסף את השאלה" }).click();
+    await tool.getByRole("button", { name: "הוסף הכול" }).click();
+    await expect.poll(count).toBeGreaterThan(before + 2);
+    await tool.getByRole("button", { name: "סגור" }).click();
+  }
+});
+
+test("the font of the text is chosen in the settings, and is written inside the picture", async ({ page }) => {
+  // the pictures of paragraphs on the board
+  const fonts = () => page.evaluate(() => new Promise<string[]>((done) => {
+    const open = indexedDB.open("math-lessons");
+    open.onsuccess = () => {
+      const all = open.result.transaction("contents").objectStore("contents").getAll();
+      all.onsuccess = () => {
+        open.result.close();
+        const urls = all.result.flatMap((c: { files: Record<string, { dataURL: string }> }) => Object.values(c.files ?? {}).map((f) => f.dataURL));
+        done(urls.map((u: string) => atob(u.slice(u.indexOf(",") + 1))).map((svg: string) => (svg.includes('font-family:"ML David"') ? "david" : svg.includes('font-family:"ML Paper"') ? "paper" : "none")));
+      };
+    };
+  }));
+  await page.goto("./");
+  await page.getByRole("button", { name: "הגדרות" }).or(page.getByRole("button", { name: "עוד פעולות" })).first().click();
+  const direct = page.locator(".settings-dialog");
+  if (!(await direct.isVisible())) await page.locator(".dropdown button", { hasText: "הגדרות" }).click();
+  await direct.getByRole("radio", { name: /דוד/ }).click();
+  await expect(direct.getByRole("radio", { name: /דוד/ })).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("Escape");
+  await newLesson(page);
+  await useProfile(page, "חשמל ומגנטיות");
+  await page.locator('button[title*="כלים"]').first().click();
+  await page.locator(".dropdown button", { hasText: "מעגלי חשמל בצעדים" }).first().click();
+  await page.locator(".tool-panel").getByRole("button", { name: "הוסף את השאלה" }).click();
+  await expect.poll(fonts).toContain("david");
+  expect(await fonts()).not.toContain("paper");
+});

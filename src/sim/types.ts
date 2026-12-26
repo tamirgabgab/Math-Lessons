@@ -14,7 +14,8 @@ export type SimId =
   | "linear-map" | "det" | "eigen" | "projection"
   | "level" | "lagrange" | "sweep" | "work" | "flow"
   | "slope" | "spring" | "phase" | "optimum"
-  | "motion" | "projectile" | "pendulum" | "collision";
+  | "motion" | "projectile" | "pendulum" | "collision"
+  | "charges" | "circuit" | "rc" | "cyclotron" | "resonance";
 
 export type SimState = Record<string, string | number | boolean>;
 

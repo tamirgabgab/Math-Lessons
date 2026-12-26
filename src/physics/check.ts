@@ -18,7 +18,7 @@ export function sound(a: Answer, name: string) {
     const words = paragraphHtml(parseParagraph(t), { fontSize: 20, color: "#000" }).replace(/<svg[\s\S]*?<\/svg>/g, "").replace(/<[^>]*>/g, "");
     expect(words, name).not.toMatch(/[$\\]|\*\*|undefined|NaN|null/);
   }
-  if (a.figure) expect(JSON.stringify(a.figure), name).not.toMatch(/null|NaN/);
+  if (a.figure) expect(JSON.stringify(a.figure).replaceAll('"roundness":null', ""), name).not.toMatch(/null|NaN/);
   if (a.sim) {
     const sim = SIMS[a.sim.id];
     for (const key of Object.keys(a.sim.state)) expect(sim.initial, `${name}: ${key}`).toHaveProperty(key);

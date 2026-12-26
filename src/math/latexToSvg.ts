@@ -1,3 +1,4 @@
+import { textFont, withFonts } from "../fonts/fonts";
 import { mathjax } from "mathjax-full/js/mathjax.js";
 import { TeX } from "mathjax-full/js/input/tex.js";
 import { SVG } from "mathjax-full/js/output/svg.js";
@@ -34,7 +35,7 @@ function joinHebrew(svg: string): string {
     const letters = parts.map((p) => p[2] ?? String.fromCodePoint(parseInt(p[3], 16))).join("");
     const x = (p: RegExpMatchArray) => Number(/translate\((-?[\d.]+)/.exec(p[1])?.[1] ?? 0);
     const middle = (x(parts[0]) + x(parts[parts.length - 1]) + LETTER) / 2;
-    return `<text transform="translate(${middle},0) scale(1,-1)" text-anchor="middle" direction="rtl" font-size="950px" font-family="Rubik, Arial, sans-serif">${letters.replace(/"/g, "&quot;")}</text>`;
+    return `<text transform="translate(${middle},0) scale(1,-1)" text-anchor="middle" direction="rtl" font-size="950px" font-family="${textFont()}">${letters.replace(/"/g, "&quot;")}</text>`;
   });
 }
 
@@ -77,7 +78,7 @@ export function latexToSvg(
 }
 
 export function svgToDataURL(svg: string): string {
-  const bytes = new TextEncoder().encode(svg);
+  const bytes = new TextEncoder().encode(withFonts(svg));
   let binary = "";
   for (const b of bytes) binary += String.fromCharCode(b);
   return `data:image/svg+xml;base64,${btoa(binary)}`;

@@ -1,3 +1,4 @@
+import { installFonts, textFont } from "../fonts/fonts";
 import { latexToSvg, type RenderedMath } from "../math/latexToSvg";
 import type { Block, Inline } from "./parse";
 
@@ -8,9 +9,6 @@ export interface ParaRenderOptions {
   color: string;
   pixelScale?: number;
 }
-
-/** Fonts of the computer only: a picture can't load a web font such as Rubik, so measuring with one gives the wrong width and cuts the text. */
-const FONT = `"Segoe UI", Arial, sans-serif`;
 
 const CSS = `
 .p{direction:rtl;text-align:right;line-height:1.6;box-sizing:border-box;padding:2px}
@@ -65,10 +63,11 @@ export function paragraphHtml(blocks: readonly Block[], { fontSize, color }: Pic
 
 /** Hebrew text with formulas → a standalone SVG picture (the browser lays the text out). */
 export function renderParagraph(blocks: readonly Block[], opts: ParaRenderOptions): { svg: string; width: number; height: number } {
+  installFonts();
   const html = paragraphHtml(blocks, opts);
   const box = document.createElement("div");
   box.className = "p";
-  box.setAttribute("style", `width:max-content;max-width:${opts.width}px;font-family:${FONT.replace(/"/g, "'")};font-size:${opts.fontSize}px;color:${opts.color}`);
+  box.setAttribute("style", `width:max-content;max-width:${opts.width}px;font-family:${textFont()};font-size:${opts.fontSize}px;color:${opts.color}`);
   box.innerHTML = html;
 
   // measured in a shadow root, so the app's own styles can't change the layout

@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { installFonts, textFont } from "../fonts/fonts";
 import { latexToSvg } from "../math/latexToSvg";
 import { parseParagraph } from "../para/parse";
 import { paragraphHtml } from "../para/renderParagraph";
@@ -12,7 +13,8 @@ const htmlCache = new Map<string, string>();
 
 /** The item's content as HTML. Text is escaped by paragraphHtml; formulas are MathJax SVG. */
 export function itemHtml(item: LibraryItem): string {
-  const key = item.kind + item.body;
+  installFonts();
+  const key = item.kind + textFont() + item.body;
   let html = htmlCache.get(key);
   if (html === undefined) {
     try {

@@ -9,6 +9,7 @@ import { readBackup, type ReadBackup } from "../storage/backupFile";
 import { allowFolder, forgetFolder, runAutoBackup, useAutoBackup } from "./autoBackup";
 import { downloadBackup } from "./backup";
 import { pickFolder } from "./BackupBanner";
+import { FontChoice } from "./FontChoice";
 import { RestoreDialog } from "./RestoreDialog";
 
 /** Read by public/desmos.html. */
@@ -112,6 +113,7 @@ export function SettingsDialog({ onClose, onRestored }: { onClose: () => void; o
           </div>
           <ThemeSwitch />
         </div>
+        <FontChoice />
         {SWITCHES.map((s) => (
           <label key={s.key} className="setting-row">
             <div>

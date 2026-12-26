@@ -8,6 +8,7 @@ import calc2Integrals from "./calc2/integrals";
 import calc2Series from "./calc2/series";
 import calc2Several from "./calc2/several";
 import complex from "./complex";
+import electricity from "./electricity";
 import explog from "./explog";
 import geometry from "./geometry";
 import derivatives from "./infi/derivatives";
@@ -51,5 +52,5 @@ export const BUILTIN: readonly LibraryItem[] = [
   probSpace, probDiscrete, probContinuous, probMoments, probJoint, probMarkov,
   statSampling, statEstimation, statTesting, statRegression,
   u4,
-  mechanics,
+  mechanics, electricity,
 ].flat();

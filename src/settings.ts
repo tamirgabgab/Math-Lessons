@@ -3,6 +3,8 @@
 export type ThemeChoice = "auto" | "dark" | "light";
 
 export interface Settings {
+  /** The font of the text in paragraphs, cards and formula sheets: see fonts/fonts.ts. */
+  textFont: "paper" | "david" | "modern";
   theme: ThemeChoice;
   /** Quick-solve and tool answers stay covered until clicked, because the student sees the screen. */
   hideAnswers: boolean;
@@ -20,6 +22,7 @@ export interface Settings {
 }
 
 const DEFAULTS: Settings = {
+  textFont: "paper",
   theme: "auto",
   hideAnswers: true,
   teacherWindow: false,

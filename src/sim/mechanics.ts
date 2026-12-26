@@ -4,9 +4,9 @@ import { circle, dot, INK, line, poly, rect, text, type P } from "./svg";
 import type { Control, Sim } from "./types";
 
 /** Motion with a constant acceleration, a throw, a pendulum and a collision. `t` is the part of the time that has passed, 0 to 1. */
-const short = (v: number) => String(Number(v.toFixed(2)));
-const signed = (v: number, unit: string) => `\u2066${rounded(v, 2)} ${unit}\u2069`;
-const run = <S extends { t: number }>(seconds: (s: S) => number) => ({
+export const short = (v: number) => String(Number(v.toFixed(2)));
+export const signed = (v: number, unit: string) => `\u2066${rounded(v, 2)} ${unit}\u2069`;
+export const run = <S extends { t: number }>(seconds: (s: S) => number) => ({
   start: (s: S) => (s.t >= 1 ? { ...s, t: 0 } : s),
   step: (s: S, dt: number) => {
     const t = s.t + dt / seconds(s);
@@ -14,8 +14,8 @@ const run = <S extends { t: number }>(seconds: (s: S) => number) => ({
   },
 });
 /** The time on a slider, so that the picture can be stopped anywhere. */
-const clock = <S extends { t: number }>(s: S, end: number): Control<S> => ({ kind: "slider", label: "הזמן", value: Math.round(s.t * 200) / 200, text: `${short(s.t * end)} ש׳`, min: 0, max: 1, step: 0.005, set: (t) => ({ ...s, t }) });
-const slider = <S,>(s: S, key: keyof S, label: string, min: number, max: number, step: number, unit = ""): Control<S> => ({
+export const clock = <S extends { t: number }>(s: S, end: number): Control<S> => ({ kind: "slider", label: "הזמן", value: Math.round(s.t * 200) / 200, text: `${short(s.t * end)} ש׳`, min: 0, max: 1, step: 0.005, set: (t) => ({ ...s, t }) });
+export const slider = <S,>(s: S, key: keyof S, label: string, min: number, max: number, step: number, unit = ""): Control<S> => ({
   kind: "slider", label, value: s[key] as number, text: `${short(s[key] as number)}${unit}`, min, max, step, set: (v) => ({ ...s, [key]: Number(v.toFixed(3)) }),
 });
 /** An arrow in the picture. */
