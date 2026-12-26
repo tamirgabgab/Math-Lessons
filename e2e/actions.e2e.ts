@@ -663,6 +663,7 @@ test("eigenvalue questions, quadratic forms and the SVD", async ({ page }) => {
   await expect.poll(() => kinds(page)).toEqual(["sim"]);
 
   await pick(page, "כלים", "תבניות ריבועיות");
+  await expect(panel.getByRole("button", { name: "השלמה לריבועים" })).toBeVisible(); // the tool before it has the same button
   await answers();
   await panel.getByRole("button", { name: "השלמה לריבועים" }).click();
   await answers();

@@ -37,7 +37,7 @@ npm run deploy         # manual fallback: npx vercel --prod (needs an interactiv
 
 Two released versions of the app both used schema number 2: the October 2026 site (no students, snippets sorted by course) and the U5 branch. Version 2 therefore declares the tables of both, and the version 3 upgrade must work from either one and from version 1: it creates students from the free-text names and converts old snippets (`library/legacy.ts`). `db.test.ts` covers all the starting points. Any further change needs version 4, except an optional field without an index (`text`, `deletedAt`, `trash`).
 
-- **Trash:** `deletedAt` on a board (every list and `getBoard` skip it) and `trash` in the contents for deleted pages. Both are purged after `TRASH_DAYS`, and neither goes into a backup.
+- **Trash:** `deletedAt` on a board (every list and `getBoard` skip it) and `trash` in the contents for deleted pages. Both are purged after `trashDays` of the settings, and neither goes into a backup.
 - **Search:** `searchText.ts` (pure) writes the words of every page to `boards.text` when a lesson is saved; `indexOldBoards` fills it for older lessons.
 - **Automatic backup** (`home/autoBackup.ts`): writes to a folder through the File System Access API. The folder handle is in a separate database, `math-lessons-local`, because it belongs to the browser and not to the lessons. The status is a small store (`useAutoBackup`). `backupFiles.ts` (pure) has the names of the files, which are in Latin letters on purpose: without a UTF-8 locale Chrome on Linux can't create a file with a Hebrew name, and says "the path supplied exists".
 
