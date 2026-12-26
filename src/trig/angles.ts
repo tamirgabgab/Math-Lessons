@@ -125,8 +125,9 @@ export function splitRange(latex: string): { rest: string; range: Range | null }
   const less = String.raw`(\\leqslant|\\leq|\\le(?!ft)|\\lt|<|≤)`;
   const gap = String.raw`(?:,|;|\\qquad|\\quad)(?:\s|\\qquad|\\quad|\\,|\\;|\\ )*`;
   const letter = String.raw`\s*(\\?[a-zA-Z]+)\s*`;
-  const double = new RegExp(`^(.*?=.*?)${gap}([^=,]*?)${less}${letter}${less}([^=,]*)$`, "s").exec(latex);
-  const set = double ? null : new RegExp(String.raw`^(.*?=.*?)${gap}${letter}\\in\s*(?:\\left)?\s*([[(])(.*?),(.*?)(?:\\right)?\s*([\])])\s*$`, "s").exec(latex);
+  const relation = String.raw`(?:=|<|>|≤|≥|\\(?:le|ge|lt|gt)(?!ft))`;
+  const double = new RegExp(`^(.*?${relation}.*?)${gap}([^=,]*?)${less}${letter}${less}([^=,]*)$`, "s").exec(latex);
+  const set = double ? null : new RegExp(String.raw`^(.*?${relation}.*?)${gap}${letter}\\in\s*(?:\\left)?\s*([[(])(.*?),(.*?)(?:\\right)?\s*([\])])\s*$`, "s").exec(latex);
   if (!double && !set) return { rest: latex, range: null };
   const strict = (s: string) => !/le|≤/.test(s);
   const [rest, lo, hi, a, b] = double ? [double[1], double[2], double[6], strict(double[3]), strict(double[5])] : [set![1], set![4], set![5], set![3] === "(", set![6] === ")"];
@@ -140,14 +141,23 @@ export function splitRange(latex: string): { rest: string; range: Range | null }
   return { rest: rest.replace(/(?:\\qquad|\\quad|\\,|\\;|\\ |\s)+$/, ""), range };
 }
 
-/** The two sides of what was typed, as expressions of letters. A range after a comma is left out. */
-export function readSides(latex: string): [Expr, Expr] {
+export type Relation = "=" | "<" | ">" | "\\le " | "\\ge ";
+const RELATIONS: Record<string, Relation> = { "=": "=", "<": "<", ">": ">", "<=": "\\le ", "≤": "\\le ", ">=": "\\ge ", "≥": "\\ge " };
+/** An equation or an inequality, as expressions of letters. A range after a comma is left out. */
+export function readRelation(latex: string): { L: Expr; rel: Relation; R: Expr } {
   const clean = splitRange(latex.trim().replace(/[.,;]\s*$/, "")).rest.replace(DEGREE, " ").replace(/\\equiv/g, "=");
   if (!clean) throw new LatexConvertError("מקלידים כאן שוויון");
   const { ggb } = latexToGgb(clean);
-  const sides = ggb.split("=");
-  if (/[<>≤≥≠]/.test(ggb) || sides.length !== 2 || !sides[0].trim() || !sides[1].trim()) throw new NoWay("צריך להיות כאן שוויון אחד, עם ביטוי בכל אגף");
-  return [parseExpr(sides[0]), parseExpr(sides[1])];
+  const signs = ggb.match(/<=|>=|[<>≤≥=≠]/g) ?? [];
+  const sides = ggb.split(/<=|>=|[<>≤≥=≠]/);
+  if (signs.length !== 1 || !RELATIONS[signs[0]] || !sides[0].trim() || !sides[1].trim()) throw new NoWay("צריך להיות כאן שוויון אחד או אי־שוויון אחד, עם ביטוי בכל אגף");
+  return { L: parseExpr(sides[0]), rel: RELATIONS[signs[0]], R: parseExpr(sides[1]) };
+}
+/** The two sides of an equation. */
+export function readSides(latex: string): [Expr, Expr] {
+  const { L, rel, R } = readRelation(latex);
+  if (rel !== "=") throw new NoWay("צריך להיות כאן שוויון אחד, עם ביטוי בכל אגף");
+  return [L, R];
 }
 export function lettersOf(e: Expr, out = new Set<string>()): Set<string> {
   if (e.t === "var") out.add(e.name);

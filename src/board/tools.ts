@@ -5,6 +5,11 @@ import type { IconName } from "../ui/icons";
 export const TOOLS: Partial<Record<ToolId, { title: string; description: string; icon: IconName; shortcut?: string }>> = {
   investigate: { title: "חוקר הפונקציות", description: "תחום, אסימפטוטות, קיצון, פיתול, טבלה וגרף", icon: "function", shortcut: "Alt+I" },
   steps: { title: "פתרון בצעדים", description: "משוואה, אי־שוויון, מערכת, גבול ונגזרת, שלב אחרי שלב", icon: "list" },
+  study: { title: "חקירת פונקציה בצעדים", description: "תחום, אסימפטוטות, קיצון, פיתול, סקיצה ומספר הפתרונות, כמו במחברת", icon: "function" },
+  parameter: { title: "חקירת פרמטר", description: "משוואה או אי־שוויון עם m: מתי יש פתרון, כמה, ומה סימן השורשים", icon: "list" },
+  tangent: { title: "משיקים ושטחים", description: "משיק בנקודה, בשיפוע נתון ומנקודה חיצונית, ושטח בין גרפים, עם ציור", icon: "graph" },
+  chance: { title: "הסתברות בצעדים", description: "עץ ובייס, הוצאות חוזרות, טבלה והתפלגות בינומית, עם כל הדרך", icon: "tree" },
+  plane: { title: "מרובעים ומשולשים צמודים", description: "אלכסון, חוצה זווית, תיכון וגובה: משפט הסינוסים והקוסינוסים בצעדים", icon: "shapes" },
   related: { title: "פונקציות קשורות", description: "הנגזרת, ‎1/f, ערך מוחלט ועוד, עם כללי המעבר", icon: "graph" },
   optimum: { title: "בעיות קיצון", description: "מלבן, קופסה, גליל ומרחק: ציור שגוררים, גרף ופתרון בנגזרת", icon: "function" },
   words: { title: "בעיות תנועה והספק", description: "טבלה, שרטוט המסלול, המשוואה והפתרון", icon: "table" },
@@ -58,13 +63,13 @@ export const TOOLS: Partial<Record<ToolId, { title: string; description: string;
 /** All the tools by subject. The graph has its own button. */
 export const TOOL_GROUPS: { title: string; tools: ToolId[] }[] = [
   { title: "המחשה", tools: ["sims", "dynamic", "graphs"] },
-  { title: "פונקציות וסדרות", tools: ["steps", "investigate", "related", "optimum", "words", "progression", "sequence", "induction", "growth"] },
+  { title: "פונקציות וסדרות", tools: ["steps", "parameter", "study", "tangent", "investigate", "related", "optimum", "words", "progression", "sequence", "induction", "growth"] },
   { title: "חדו״א 1", tools: ["series", "epsilon", "taylor", "integral", "riemann"] },
   { title: "חדו״א 2", tools: ["surface", "double", "fields"] },
   { title: "משוואות דיפרנציאליות", tools: ["ode"] },
-  { title: "הסתברות", tools: ["prob", "table", "binomial", "distribution", "counting", "transform", "joint", "clt"] },
+  { title: "הסתברות", tools: ["chance", "prob", "table", "binomial", "distribution", "counting", "transform", "joint", "clt"] },
   { title: "סטטיסטיקה", tools: ["data", "interval", "hypothesis"] },
-  { title: "גאומטריה וטריגונומטריה", tools: ["geometry", "proof", "analytic", "triangle", "trig", "unit-circle"] },
+  { title: "גאומטריה וטריגונומטריה", tools: ["geometry", "proof", "analytic", "triangle", "plane", "trig", "unit-circle"] },
   { title: "אלגברה לינארית", tools: ["rowreduce", "matrix", "space", "linmap", "eigen", "gramschmidt"] },
   { title: "מרחב, וקטורים ומרוכבים", tools: ["spatial", "solids", "vectors", "complex", "gauss"] },
 ];

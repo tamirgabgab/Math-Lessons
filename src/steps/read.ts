@@ -3,13 +3,13 @@ import { hasVariable } from "../analysis/poly";
 import { parseExpr, type Expr } from "../investigate/expr";
 import { holdsMatrix } from "../linalg/input";
 import { complexKind } from "../complex/read";
-import { hasWave, readSides } from "../trig/angles";
+import { hasWave, readRelation } from "../trig/angles";
 import { looksLikeOde } from "../ode/read";
 import type { ToolId } from "../profiles/profiles";
 import { NoWay, type Solved } from "./common";
 import { solveDerivative } from "./derivative";
 import { solveEquation } from "./equation";
-import { solveInequality, type Relation } from "./inequality";
+import { solveInequality, solveTogether, type Part, type Relation } from "./inequality";
 import { solveLimit, type LimitInput } from "./limit";
 import { solveSystem, type Pair } from "./system";
 
@@ -17,6 +17,7 @@ import { solveSystem, type Pair } from "./system";
 export type Exercise =
   | { kind: "equation"; L: Expr; R: Expr; v: string }
   | { kind: "inequality"; L: Expr; rel: Relation; R: Expr; v: string }
+  | { kind: "together"; list: Part[]; chain: boolean; v: string }
   | { kind: "system"; pairs: Pair[] }
   | ({ kind: "limit" } & LimitInput)
   | { kind: "function"; f: Expr; v: string; name: string; asked: boolean };
@@ -37,6 +38,14 @@ function top(ggb: string, sep: string): string[] {
   }
   return [...out, ggb.slice(start)];
 }
+
+/** "a < b ≤ c" as its pieces and its signs. */
+function chainOf(ggb: string): { pieces: Expr[]; rels: Relation[] } | null {
+  const rels = ggb.match(/<=|>=|[<>≤≥]/g);
+  if (!rels || /[=≠]/.test(ggb.replace(/<=|>=/g, ""))) return null;
+  return { pieces: ggb.split(/<=|>=|[<>≤≥]/).map(parseExpr), rels: rels.map((x) => RELATIONS[x]) };
+}
+const partsOf = ({ pieces, rels }: { pieces: Expr[]; rels: Relation[] }): Part[] => rels.map((rel, i) => ({ L: pieces[i], rel, R: pieces[i + 1] }));
 
 const lettersOf = (e: Expr, out = new Set<string>()): Set<string> => {
   if (e.t === "var") out.add(e.name);
@@ -74,6 +83,11 @@ export function readExercise(source: string): Exercise {
   const def = definitionParts(latex);
   const parsed = latexToGgb(def ? def.rhs : latex);
   if (parsed.rows) {
+    const chains = parsed.rows.map(chainOf);
+    if (chains.every((c) => c)) {
+      const all = chains.flatMap((c) => partsOf(c!));
+      return { kind: "together", list: all, chain: false, v: unknown(...all.flatMap((p) => [p.L, p.R])) };
+    }
     const pairs = parsed.rows.map((row): Pair => {
       const sides = top(row, "=");
       if (sides.length !== 2 || /[<>≤≥]/.test(row)) throw new NoWay("במערכת צריכה להיות משוואה אחת בכל שורה");
@@ -96,12 +110,13 @@ export function readExercise(source: string): Exercise {
   }
   if (/Limit/.test(parsed.ggb)) throw new NoWay("הכלי פותר גבול אחד בכל פעם, בלי ביטוי לפניו");
 
-  const cut = /<=|>=|[<>≤≥]/.exec(parsed.ggb);
-  if (cut) {
-    const [a, b] = [parsed.ggb.slice(0, cut.index), parsed.ggb.slice(cut.index + cut[0].length)];
-    if (/[<>=≤≥]/.test(b)) throw new NoWay("אי־שוויון כפול פותרים כשני אי־שוויונות נפרדים, ולוקחים את החיתוך");
-    const [L, R] = [parseExpr(a), parseExpr(b)];
-    return { kind: "inequality", L, rel: RELATIONS[cut[0]], R, v: unknown(L, R) };
+  const chain = chainOf(parsed.ggb);
+  if (chain) {
+    const { pieces, rels } = chain;
+    if (rels.length === 1) return { kind: "inequality", L: pieces[0], rel: rels[0], R: pieces[1], v: unknown(...pieces) };
+    const up = (rel: Relation) => rel === "<" || rel === "\\le ";
+    if (rels.length > 2 || up(rels[0]) !== up(rels[1])) throw new NoWay("באי־שוויון כפול שני הסימנים צריכים להיות באותו כיוון, כמו 1<x+2<5");
+    return { kind: "together", list: partsOf(chain), chain: true, v: unknown(...pieces) };
   }
   if (parsed.ggb.includes("≠")) throw new NoWay("הכלי פותר משוואות ואי־שוויונות מהסוגים <, >, ≤, ≥");
   if (parsed.ggb.includes("=")) {
@@ -118,12 +133,13 @@ export function readExercise(source: string): Exercise {
   return { kind: "function", f, v, name: def ? (/^[a-zA-Z]/.exec(def.lhs)?.[0] ?? "f") : "f", asked: false };
 }
 
-export const TITLES: Record<Exercise["kind"], string> = { equation: "משוואה", inequality: "אי־שוויון", system: "מערכת משוואות", limit: "גבול", function: "נגזרת" };
+export const TITLES: Record<Exercise["kind"], string> = { equation: "משוואה", inequality: "אי־שוויון", together: "אי־שוויונות", system: "מערכת משוואות", limit: "גבול", function: "נגזרת" };
 
 export function solveExercise(e: Exercise, hopital = false): Solved & { usedRule?: boolean } {
   switch (e.kind) {
     case "equation": return solveEquation(e.L, e.R, e.v);
     case "inequality": return solveInequality(e.L, e.rel, e.R, e.v);
+    case "together": return solveTogether(e.list, e.v, e.chain);
     case "system": return solveSystem(e.pairs);
     case "limit": return solveLimit(e, hopital);
     case "function": return solveDerivative(e.f, e.v, e.name);
@@ -133,7 +149,8 @@ export function solveExercise(e: Exercise, hopital = false): Solved & { usedRule
 /** An identity or an equation where every letter is inside a sine, a cosine or a tangent. */
 function isTrig(latex: string): boolean {
   try {
-    const sides = readSides(latex);
+    const { L, R } = readRelation(latex);
+    const sides = [L, R];
     const free = (e: Expr): boolean => (e.t === "call" && /^(sin|cos|tan|cot)$/.test(e.fn) ? false : e.t === "var" ? true : e.t === "neg" ? free(e.a) : e.t === "bin" ? free(e.a) || free(e.b) : e.t === "call" && e.args.some(free));
     return sides.some(hasWave) && !sides.some(free);
   } catch {
