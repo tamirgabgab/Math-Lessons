@@ -19,14 +19,16 @@ export function toggled(branches: readonly Branch[], picked: readonly string[], 
   return branches.map((b) => b.path).filter((p) => next.has(p));
 }
 
+/** Ā, in one sign or in two. */
+const COMPLEMENT = /^[A-Za-z][\u0304\u0305]$/;
 const HEBREW = /[\u0590-\u05FF]/;
 /** A word, or a name with signs that LaTeX would take for its own. */
-const wordTex = (s: string) => (HEBREW.test(s) || /[a-z]{2,}|[\s%&#${}\\]/i.test(s) ? s.split(/([%&#])/).map((x, i) => (i % 2 ? `\\${x}` : x && `\\text{${x.replace(/[${}\\]/g, "\\$&")}}`)).join("") : s);
+export const wordTex = (s: string) => (COMPLEMENT.test(s.normalize("NFD")) ? `\\overline{${s.normalize("NFD")[0]}}` : HEBREW.test(s) || /[a-z]{2,}|[\s%&#${}\\]/i.test(s) ? s.split(/([%&#])/).map((x, i) => (i % 2 ? `\\${x}` : x && `\\text{${x.replace(/[${}\\]/g, "\\$&")}}`)).join("") : s);
 /** p/3 and (1-p)/2 are fractions. 1-p/2 isn't one. */
 const FRACTION = /^(?:\(([^()]+)\)|([\d.]*[a-z]?))\/(?:\(([^()]+)\)|([\d.]+|[a-z]))$/i;
-const valueTex = (typed: string) => { const text = typed.replace(/\s*([-+*/()])\s*/g, "$1"); const f = FRACTION.exec(text); return f ? `\\frac{${f[1] ?? f[2]}}{${f[3] ?? f[4]}}` : wordTex(text); };
+export const valueTex = (typed: string) => { const text = typed.replace(/\s*([-+*/()])\s*/g, "$1"); const f = FRACTION.exec(text); return f ? `\\frac{${f[1] ?? f[2]}}{${f[3] ?? f[4]}}` : wordTex(text); };
 /** 0.3333 of a third isn't the number itself. */
-const equal = (a: Fraction, text: string) => (text.includes("/") || Math.abs(toNumber(a) - Number(text)) < 1e-12 ? "=" : "\\approx ");
+export const equal = (a: Fraction, text: string) => (text.includes("/") || Math.abs(toNumber(a) - Number(text)) < 1e-12 ? "=" : "\\approx ");
 
 /** P(A∩B)+P(A'∩B)=0.3·0.6+0.7·0.2=0.32, and with a condition the quotient of two such sums. Throws a message for the teacher. */
 export function branchesTex(branches: readonly Branch[], picked: readonly string[], given: readonly string[] | null): string {

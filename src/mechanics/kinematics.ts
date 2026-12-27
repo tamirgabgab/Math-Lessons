@@ -1,3 +1,4 @@
+import { readPoints } from "./points";
 import { arrow, polyline, type P } from "../draw/figures";
 import { axesBox } from "../physics/draw";
 import { amount, br, cos, deg, G_FIELD, is, of, rad, same, say, sin, sq, tidy, type Answer, type Given, type Subject } from "../physics/core";
@@ -233,12 +234,6 @@ export function velocityGraph(points: P[]): Answer & { displacement: number; dis
     figure: axesBox([points], { x: "t (s)", y: "v (m/s)" }),
   };
 }
-export const readPoints = (raw: string): P[] => raw.split(/[;\n]/).map((s) => s.trim()).filter(Boolean).map((s) => {
-  const m = s.replace(/[()]/g, "").split(/[,\s]+/).filter(Boolean).map(Number);
-  if (m.length !== 2 || m.some((x) => !Number.isFinite(x))) throw new Error(`לא הצלחתי לקרוא את הנקודה "${s}". כותבים זמן, מהירות, למשל 0,0; 4,8`);
-  return [m[0], m[1]] as P;
-});
-
 export interface Shot { h: number; v0: number; angle: number; g: number; d?: number | null; t?: number | null }
 export function projectile({ h, v0, angle, g, d = null, t = null }: Shot): Answer & { T: number; range: number; top: number } {
   if (v0 <= 0) throw new Error("המהירות ההתחלתית צריכה להיות חיובית");

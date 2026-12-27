@@ -27,6 +27,8 @@ export interface EquationValue {
   broken?: boolean;
   /** Its part in an equation that was divided into cases. */
   case?: CaseMark;
+  /** An answer that is drawn as a box until it's clicked. */
+  covered?: boolean;
 }
 
 /** What a new equation starts with. */
@@ -75,7 +77,7 @@ function written({ latex, broken }: Pick<EquationValue, "latex" | "broken">, ids
 }
 
 /** The picture of an equation, and what its element remembers. */
-export function renderEquation({ latex, fontSize, color, number, mark, from, frame, broken, case: part }: EquationValue, ids?: string) {
+export function renderEquation({ latex, fontSize, color, number, mark, from, frame, broken, case: part, covered }: EquationValue, ids?: string) {
   const draw = (tex: string) => latexToSvg(tex, { fontSize, color, pixelScale: PIXEL_SCALE });
   const drawn = written({ latex, broken }, ids);
   const { full, tail } = dressed(drawn, { number, mark, from });
@@ -83,9 +85,11 @@ export function renderEquation({ latex, fontSize, color, number, mark, from, fra
   const before = full === tail ? 0 : bare.width - draw(tail).width;
   const rendered = frame ? framed(bare, frame, { fontSize, color, from: before, to: mark ? before + draw(drawn).width : bare.width, scale: PIXEL_SCALE }) : bare;
   const lead = before + ((rendered as { shift?: number }).shift ?? 0);
-  const data: MathData = { kind: "math", latex, fontSize, color, baseWidth: rendered.width, ...(number ? { number } : {}), ...(mark ? { mark } : {}), ...(from ? { from } : {}), ...(frame ? { frame } : {}), ...(broken ? { broken } : {}), ...(part ? { case: part } : {}), ...(lead ? { lead } : {}) };
-  return { rendered, data };
+  const data: MathData = { kind: "math", latex, fontSize, color, baseWidth: rendered.width, ...(number ? { number } : {}), ...(mark ? { mark } : {}), ...(from ? { from } : {}), ...(frame ? { frame } : {}), ...(broken ? { broken } : {}), ...(part ? { case: part } : {}), ...(covered ? { covered } : {}), ...(lead ? { lead } : {}) };
+  return { rendered: covered ? { ...rendered, svg: cover(rendered.width, rendered.height) } : rendered, data };
 }
+/** A box in the size of the equation that is under it. */
+const cover = (w: number, h: number) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w * PIXEL_SCALE}" height="${h * PIXEL_SCALE}" viewBox="0 0 ${w} ${h}"><rect x="1" y="1" width="${w - 2}" height="${h - 2}" rx="6" fill="#f1f3f5" stroke="#868e96" stroke-width="1.5" stroke-dasharray="5 4"/><text x="${w / 2}" y="${h / 2}" dy="0.35em" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="${Math.min(22, h * 0.7)}" fill="#495057">?</text></svg>`;
 
 /** How far the relation sign of an equation is from its left side, at scale 1. null: it has none. */
 export function signAt({ latex, fontSize, lead = 0, broken }: Pick<MathData, "latex" | "fontSize" | "lead" | "broken">): number | null {
@@ -104,7 +108,7 @@ function lowered(old: MathData, data: MathData): number {
 /** Adds a new equation (under the selected element, or on free space), or re-renders an existing one, which keeps its number and its frame. */
 export function upsertEquation(api: ExcalidrawImperativeAPI, input: EquationValue, existing?: ExcalidrawImageElement) {
   const old = existing && getMathData(api.getSceneElements().find((el) => el.id === existing.id) ?? existing);
-  const { rendered, data } = renderEquation({ ...(old ? { number: old.number, mark: old.mark, from: old.from, frame: old.frame, broken: old.broken, case: old.case } : {}), ...input });
+  const { rendered, data } = renderEquation({ ...old, ...input });
   return upsertSvg(api, rendered, data, existing, "left", { down: old && old.latex === data.latex && old.fontSize === data.fontSize ? lowered(old, data) : 0 });
 }
 

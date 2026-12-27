@@ -46,6 +46,7 @@ import { sumSim } from "./sum";
 import { ltr, text } from "./svg";
 import { lagrangeSim, levelSim } from "./surfaces";
 import { collisionSim, motion, pendulum, projectileSim } from "./mechanics";
+import { motionGraphs } from "./motionGraphs";
 import { sweep } from "./sweep";
 import { taylorSim } from "./taylorSim";
 import { areaRulesSim } from "./areaRules";
@@ -76,7 +77,7 @@ export const SIMS = {
   projection, det: detSim, "linear-map": linearMap, eigen: eigenSim, ellipse: ellipseSim, "power-steps": repeatSim,
   level: levelSim, lagrange: lagrangeSim, sweep, work: workSim, flow: flowSim,
   slope, spring, phase,
-  motion, projectile: projectileSim, pendulum, collision: collisionSim,
+  motion, "motion-graphs": motionGraphs, projectile: projectileSim, pendulum, collision: collisionSim,
   charges: chargesSim, circuit: circuitSim, rc: rcSim, cyclotron: beamSim, resonance: resonanceSim,
   stairs, "series-area": seriesArea, "complex-product": complexProduct, "complex-power": complexPower, "slope-graph": slopeGraph, parameters: parametersSim,
   body: bodySim, section: sectionSim, lines: linesSim, uvw: uvwSim, locus: locusSim, transform: transformSim, fourier: fourierSim,
@@ -97,7 +98,7 @@ export const SIM_GROUPS: { title: string; sims: SimId[] }[] = [
   { title: "שני משתנים", sims: ["level", "paths", "lagrange", "sweep", "triple"] },
   { title: "שדות וקטוריים", sims: ["work", "flow"] },
   { title: "משוואות דיפרנציאליות", sims: ["slope", "spring", "phase"] },
-  { title: "מכניקה", sims: ["motion", "projectile", "pendulum", "collision"] },
+  { title: "מכניקה", sims: ["motion-graphs", "motion", "projectile", "pendulum", "collision"] },
   { title: "חשמל ומגנטיות", sims: ["charges", "circuit", "rc", "cyclotron", "resonance"] },
   { title: "הסתברות", sims: ["trials", "bayes", "poisson", "normal", "sum", "bounds", "clt", "markov", "walk"] },
   { title: "סטטיסטיקה", sims: ["coverage", "power"] },
@@ -207,7 +208,8 @@ export const CARD_SIMS: Record<string, { sim: SimId; state?: SimState }> = {
   "inf.series/p-series": { sim: "integral-test", state: { latex: "f(x)=\\frac{1}{x^2}", side: "below" } },
   "me.kinematics/position": { sim: "motion" },
   "me.kinematics/throw-up": { sim: "motion", state: { x0: 0, v0: 20, a: -10, end: 4 } },
-  "me.graphs/slope": { sim: "motion" },
+  "me.graphs/slope": { sim: "motion-graphs", state: { kind: "steady", points: "0,0; 3,6; 5,6; 9,-2", seeX: true, seeV: false, help: true } },
+  "me.graphs/area": { sim: "motion-graphs", state: { help: true } },
   "me.graphs/shape": { sim: "motion", state: { x0: 0, v0: 8, a: -4, end: 5 } },
   "me.projectile/steps": { sim: "projectile" },
   "me.projectile/path": { sim: "projectile", state: { h: 15, angle: 40 } },

@@ -142,6 +142,16 @@ export const product = (e: Expr) => {
   return build(c, items);
 };
 
+/** x^n · x⁻¹ → x^{n−1}: powers of v that have a letter in them, in a product. */
+export function joinLetter(e: Expr, v: string): Expr {
+  const { c, items } = factorsOf(e);
+  const x = variable(v);
+  const power = items.map(({ base, power }) => (key(base) === key(x) ? num(power) : power === 1 && base.t === "bin" && base.op === "^" && key(base.a) === key(x) ? base.b : null));
+  const all = power.filter((p) => p !== null);
+  if (all.length < 2) return build(c, items);
+  return build(c, [{ base: bin("^", x, collect(all.reduce((a, b) => bin("+", a, b)), true)), power: 1 }, ...items.filter((_, i) => !power[i])]);
+}
+
 /** Joins equal terms: x/4 + x/8 → 3x/8. */
 export function collect(F: Expr, keepConstants = false): Expr {
   const out: { c: number; items: Item[] }[] = [];

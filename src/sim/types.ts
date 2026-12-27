@@ -14,7 +14,7 @@ export type SimId =
   | "linear-map" | "det" | "eigen" | "projection"
   | "level" | "lagrange" | "sweep" | "work" | "flow"
   | "slope" | "spring" | "phase" | "optimum"
-  | "motion" | "projectile" | "pendulum" | "collision"
+  | "motion" | "motion-graphs" | "projectile" | "pendulum" | "collision"
   | "charges" | "circuit" | "rc" | "cyclotron" | "resonance"
   | "series-area" | "stairs" | "complex-product" | "complex-power" | "slope-graph" | "parameters"
   | "body" | "section" | "lines" | "uvw" | "locus" | "transform" | "fourier" | "roots" | "area-rules"

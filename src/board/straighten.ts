@@ -49,7 +49,7 @@ function levelled(points: readonly Point[], closed: boolean): Point[] {
 }
 
 /** y = ax² + bx + c by least squares, for points around x = 0. */
-function parabolaThrough(points: readonly Point[]): [number, number, number] | null {
+export function parabolaThrough(points: readonly Point[]): [number, number, number] | null {
   const s = [0, 1, 2, 3, 4].map((k) => mean(points.map((p) => p.x ** k)));
   const t = [0, 1, 2].map((k) => mean(points.map((p) => p.y * p.x ** k)));
   const det = (m: number[][]) => m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);

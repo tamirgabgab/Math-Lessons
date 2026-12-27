@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { areaAt, areasOn, solved, withoutArea } from "./area";
+import { areaAt, areasOn, solved, withoutArea, volumeOf } from "./area";
 import { listOf, type DesmosItem } from "./list";
 
 const r = String.raw;
@@ -70,4 +70,20 @@ describe("an area by a click on the graph", () => {
     expect(solved(a).way).toHaveLength(2);
     expect(solved(a).way[1]).toContain(r`\left[`);
   });
+});
+
+describe("the body of an area that turns around the x-axis", () => {
+  const area = (f: string, g: string | null, from: string, to: string) => volumeOf({ n: 1, f, g, from, to });
+  it("has one line with the integral, and the whole way", () => {
+    const v = area("\\sqrt{x}", null, "0", "4");
+    expect(v.integral).toBe(String.raw`V=\pi \int_{0}^{4}\left(\sqrt{x}\right)^{2}\,dx`);
+    expect(v.way.at(-1)).toContain(String.raw`8\pi`);
+    expect(v.verified).toBe(true);
+    expect(v.body.length).toBeGreaterThan(3);
+  });
+  it("is a ring between two graphs, and a sum where the edges change", () => {
+    expect(area("2x", "x^{2}", "0", "2").integral).toBe(String.raw`V=\pi \int_{0}^{2}\left(\left(2 x\right)^{2}-\left(x^{2}\right)^{2}\right)\,dx`);
+    expect(area("x", "x^{2}-2", "-1", "2").integral.split("\\int").length).toBeGreaterThan(2);
+  });
+  it("opens again in its own tool", () => expect(area("x^{2}", null, "0", "1").ask).toEqual({ kind: "axis", f: "f(x)=x^{2}", g: "", from: "0", to: "1" }));
 });

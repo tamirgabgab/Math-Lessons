@@ -113,7 +113,7 @@ test("a probability from the branches of a tree, and with a condition", async ({
   await expect.poll(async () => (await branches()).length).toBe(6);
   await bar(page).getByRole("button", { name: "חישוב מהענפים" }).click();
   const tool = page.getByRole("toolbar", { name: "חישוב מהענפים" });
-  const dot = (path: string) => page.locator(`.label-dot[data-branch="${path}"]`);
+  const dot = (path: string) => page.locator(`.label-dot[data-pick="${path}"]`);
   await expect(dot("0.0")).toBeVisible();
   await dot("0.0").click();
   await dot("1.0").click();
@@ -167,7 +167,7 @@ test("an area by a click on the graph, with its integral on the board", async ({
   await shot(page, "area");
   await area.getByRole("button", { name: "אינטגרל ללוח" }).click();
   await expect.poll(() => all(page)).toContain(r`S=\int_{0}^{2}x^{2}dx`);
-  await area.getByRole("button", { name: "עם הדרך" }).click();
+  await area.getByRole("button", { name: "עם הדרך", exact: true }).click();
   await expect.poll(async () => (await all(page)).some((l) => l.endsWith(r`=\frac{8}{3}`))).toBe(true);
   await shot(page, "area-way");
   await area.getByRole("button", { name: "מחק" }).click();

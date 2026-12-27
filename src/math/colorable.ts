@@ -21,6 +21,7 @@ const mark = (latex: string, index: number) => withIds(latex, `p${index}_`);
 export function colorable(el: ExcalidrawElement | null | undefined): Colorable | null {
   const image = el as ExcalidrawImageElement;
   const math = getMathData(el);
+  if (math?.covered) return null;
   if (math)
     return {
       formulas: [math.latex],

@@ -3,6 +3,7 @@ import { hasSigns } from "../study/signs";
 import { canJoin } from "./caseActions";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawElement, ExcalidrawImageElement } from "@excalidraw/excalidraw/element/types";
+import { axesUnder } from "./axesEquation";
 import { hasForces } from "../forces/forceActions";
 import { GEOMETRY } from "../draw/geometry";
 import { buildDynamic } from "../geo/templates";
@@ -43,7 +44,8 @@ import { hasCorners } from "./labelActions";
 import { gotoOf } from "./links";
 import { isLong } from "./systemActions";
 import { holdsIntegral } from "../substitute/integral";
-import { branchOf } from "./TreeTool";
+import { holdsLimit } from "../steps/hopital";
+import { branchOf, cellOf } from "./PickTool";
 import { arrowsIn, isArrow } from "./vectorActions";
 import { hasPanel } from "./ToolHost";
 
@@ -65,7 +67,7 @@ interface Handlers {
   graphTangent: (id: string) => void;
   /** Areas that are put on a graph by a click. */
   graphArea: (id: string) => void;
-  /** A calculation from the branches of a tree. */
+  /** A calculation from the branches of a tree, or from the cells of a two-way table. */
   branches: (groupId: string) => void;
   cases: (el: ExcalidrawImageElement) => void;
   unite: (el: ExcalidrawElement) => void;
@@ -88,6 +90,11 @@ interface Handlers {
   rows: (el: ExcalidrawElement) => void;
   /** A substitution in an integral. */
   change: (el: ExcalidrawElement) => void;
+  /** Integration by parts. */
+  parts: (el: ExcalidrawElement) => void;
+  /** L'Hôpital's rule in the next line, or the reason why it doesn't fit. */
+  hopital: (el: ExcalidrawImageElement) => void;
+  equation: (el: ExcalidrawElement) => void;
   /** Two rows, or one again. */
   breakLine: (el: ExcalidrawImageElement) => void;
   /** The rows of a system become equations. */
@@ -150,6 +157,9 @@ export const arrowActions = (arrows: ExcalidrawElement[], on: Pick<Handlers, "re
   { id: "forces", label: "משוואות כוחות", icon: "both", title: "ΣFx ו-ΣFy לפי השמות והזוויות שנכתבו ב'רכיבים'. בכל ציר בוחרים שיווי משקל או תאוצה", onSelect: () => on.forces(arrows) },
 ];
 
+/** Whether one item has buttons: an item of ours, a shape that gets names, or a drawing on empty axes. */
+export const hasActions = (api: ExcalidrawImperativeAPI, el: ExcalidrawElement) => Boolean(el.customData || hasCorners(api.getSceneElements(), el) || axesUnder(api, el));
+
 /** Floating actions for the selected item. Every one of them can also be seen from close. */
 export function contextActions(api: ExcalidrawImperativeAPI, el: ExcalidrawElement, on: Handlers): ContextAction[] {
   const zoom: ContextAction = { id: "zoom", label: on.close ? "חזור לתצוגה הקודמת" : "התקרב", icon: "zoom", small: isEditable(el), title: withKeys(on.close ? "חזור לתצוגה הקודמת" : "הפריט ממלא את המסך, ואפשר להמשיך לכתוב. לחיצה נוספת או Esc מחזירים", "zoom"), onSelect: () => on.zoom(el) };
@@ -164,7 +174,8 @@ export function contextActions(api: ExcalidrawImperativeAPI, el: ExcalidrawEleme
   // forces on a photo are one group with it, and only the photo is what is selected
   const arrows = isEditable(el) ? [] : selected.filter(isArrow);
   const components: ContextAction[] = arrowsIn(arrows) ? arrowActions(arrows, on) : arrows.length ? [{ id: "components", label: "רכיבים", icon: "ruler", title: "גודל וזווית לחץ, והרכיבים שלו על הצירים. עובד גם על צירים מוטים", onSelect: () => on.components(arrows[0]) }] : [];
-  return [...actionsOf(api, el, on), ...components, ...forces, ...labels, ...style, link, ...ink, zoom];
+  const drawn: ContextAction[] = axesUnder(api, el) ? [{ id: "axes-equation", label: "משוואה מהציור", icon: "function", title: "מזהה ישר, מעגל או פרבולה, מיישר את הציור לנקודות עגולות וכותב ליד הצירים את המשוואה, מכוסה", onSelect: () => on.equation(el) }] : [];
+  return [...actionsOf(api, el, on), ...drawn, ...components, ...forces, ...labels, ...style, link, ...ink, zoom];
 }
 
 function actionsOf(api: ExcalidrawImperativeAPI, el: ExcalidrawElement, on: Handlers): ContextAction[] {
@@ -194,7 +205,8 @@ function actionsOf(api: ExcalidrawImperativeAPI, el: ExcalidrawElement, on: Hand
       if (back) actions.push({ id: "back", label: `החזר את ${unknownOf(given.as)}`, icon: "undo", title: "כותב בשורה מתחת את הביטוי שהאות החליפה, לפי השורה שלמעלה", onSelect: () => on.back(el, back) });
       if (/[<>]|\\(?:le|ge|ne)/.test(latex) && onLine(latex)) actions.push({ id: "line", label: "על ציר", icon: "bars", title: "מצייר את התחום על ציר מספרים", onSelect: () => on.tool("numberline") });
       if (rowsIn(latex)) actions.push({ id: "rows", label: "פעולת שורה", icon: "matrix", title: "כותבים R2-3R1, והמטריצה הבאה מחושבת ונכתבת לידה", onSelect: () => on.rows(el) });
-      if (holdsIntegral(latex)) actions.push({ id: "change", label: "הצבה באינטגרל", icon: "swap", title: "כותבים u=x^2+1, ומתחת נכתבים du, האינטגרל החדש והגבולות החדשים", onSelect: () => on.change(el) });
+      if (holdsIntegral(latex)) actions.push({ id: "change", label: "הצבה באינטגרל", icon: "swap", title: "כותבים u=x^2+1, ומתחת נכתבים du, האינטגרל החדש והגבולות החדשים", onSelect: () => on.change(el) }, { id: "parts", label: "בחלקים", icon: "columns", title: "בוחרים את u, ומתחת נכתבים u, v' והאינטגרל החדש", onSelect: () => on.parts(el) });
+      if (holdsLimit(latex)) actions.push({ id: "hopital", label: "לופיטל", icon: "function", title: "בודק שזה 0/0 או ∞/∞, וכותב מתחת את מנת הנגזרות", onSelect: () => on.hopital(el) });
       if (holdsMatrix(latex)) actions.push({ id: "reduce", label: "פתח בדירוג", icon: "matrix", title: "דירוג, פתרון המערכת וחקירת פרמטר, צעד אחר צעד", onSelect: () => on.tool("rowreduce") });
       if (math.broken || (isLong(el) && breaksOf(latex).length)) actions.push({ id: "break", label: math.broken ? "חבר לשורה אחת" : "שבור שורה", icon: "nextLine", title: math.broken ? "המשוואה חוזרת לשורה אחת" : "המשוואה נכתבת בשתי שורות, וההמשך מיושר מתחת. היא נשארת משוואה אחת", onSelect: () => on.breakLine(el) });
       if (rowsOf(latex)) actions.push({ id: "split", label: "פרק לשורות", icon: "list", title: "כל שורה במערכת נעשית משוואה נפרדת", onSelect: () => on.split(el) });
@@ -239,6 +251,7 @@ function actionsOf(api: ExcalidrawImperativeAPI, el: ExcalidrawElement, on: Hand
   if (figure && source && (source.tool === "prob" || source.tool === "wires" || hasPanel(source.tool))) {
     const actions: ContextAction[] = [{ id: "figure", label: "ערוך ציור", icon: "edit", title: "פותח את הכלי עם הנתונים של הציור הזה", onSelect: () => on.editFigure(figure.groupId, source) }];
     if (figure.elements.some(branchOf)) actions.push({ id: "branches", label: "חישוב מהענפים", icon: "plus", title: "לוחצים על ענפים בעץ, והמכפלה והסכום נכתבים מתחת. גם הסתברות מותנית", onSelect: () => on.branches(figure.groupId) });
+    if (figure.elements.some(cellOf)) actions.push({ id: "branches", label: "חישוב מהתאים", icon: "plus", title: "לוחצים על תאים בטבלה, וההסתברות נכתבת מתחת. גם הסתברות מותנית", onSelect: () => on.branches(figure.groupId) });
     const { config } = source;
     const template = source.tool === "geometry" ? GEOMETRY.find((g) => g.id === config["geometry.id"]) : undefined;
     if (template)

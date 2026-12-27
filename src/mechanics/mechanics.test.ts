@@ -4,7 +4,8 @@ import { allExamples } from "../physics/check";
 import { amount, is, pre, readSi } from "../physics/core";
 import { ballistic, collision, drag, energy, heavyPulley, impulse, lift, orbit, pendulumTask, rolling, springMass } from "./energy";
 import { block, cone, curve, elevator, loop, pulley, train } from "./forces";
-import { constant, meeting, projectile, readPoints, river, velocityGraph, vertical } from "./kinematics";
+import { constant, meeting, projectile, river, velocityGraph, vertical } from "./kinematics";
+import { readPoints } from "./points";
 import { MECHANICS } from "./subjects";
 
 describe("numbers", () => {

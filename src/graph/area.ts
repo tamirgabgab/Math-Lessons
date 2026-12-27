@@ -1,4 +1,5 @@
 import { evaluate, toLatex } from "../investigate/expr";
+import { revolve, type RevolveAsk } from "../revolve/revolve";
 import type { Root } from "../steps/sets";
 import { number } from "../study/base";
 import { solveArea } from "../tangent/area";
@@ -92,4 +93,12 @@ export function solved({ f, g, from, to }: GraphArea): SolvedArea {
   const way = steps.flatMap((s) => (s.latex?.startsWith("S") ? [s.latex] : []));
   const integrals = way.filter((l) => /^S(?:_\d+)?=\\int/.test(l));
   return { integral: integrals.length === 1 ? integrals[0] : `S=${integrals.map((l) => l.slice(l.lastIndexOf("=\\int") + 1)).join("+")}`, way, answer, verified };
+}
+
+/** The body that the area makes around the x-axis. `ask` is what the tool of these bodies opens with. */
+export function volumeOf({ f, g, from, to }: GraphArea) {
+  const ask: RevolveAsk = { kind: g === null ? "axis" : "graphs", f: `f(x)=${f}`, g: g === null ? "" : `g(x)=${g}`, from, to };
+  const { steps, verified, body, integrals } = revolve(ask);
+  const way = steps.flatMap((s) => (s.latex?.startsWith("V") ? [s.latex] : []));
+  return { ask, integral: `V=${integrals.join("+")}`, way, verified, body };
 }

@@ -8,7 +8,7 @@ import { Icon, type IconName } from "../ui/icons";
 import { Menu } from "../ui/Menu";
 import { divided } from "./itemBar";
 import { selectedFigure } from "../probability/materialize";
-import { hasCorners } from "./labelActions";
+import { hasActions } from "./contextActions";
 import { overlaps, type Box } from "./placement";
 import { isNote, singleSelected, viewBox } from "./sceneUtils";
 import { boxOf } from "./units";
@@ -51,7 +51,7 @@ export function ContextBar({
       const figure = busy || single ? null : selectedFigure(api);
       const el = single ?? figure?.elements.find((e) => e.customData) ?? null;
       const chosen = busy ? [] : api.getSceneElements().filter((e) => s.selectedElementIds[e.id]);
-      const items = el && (el.customData || hasCorners(api.getSceneElements(), el)) ? [el] : single || figure ? [] : chosen.filter((e) => !isNote(e));
+      const items = el && hasActions(api, el) ? [el] : single || figure ? [] : chosen.filter((e) => !isNote(e));
       if (!items.length) {
         setTarget((t) => (t === null ? t : null));
         return;

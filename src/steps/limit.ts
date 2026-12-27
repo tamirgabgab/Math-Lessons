@@ -22,7 +22,7 @@ interface Found {
   e?: Expr;
   none?: boolean;
 }
-type Where = { v: string; to: Expr; n: number; side: 1 | -1 | null };
+export type Where = { v: string; to: Expr; n: number; side: 1 | -1 | null };
 
 const id = (e: Expr) => JSON.stringify(e);
 const INF = "\\infty";
@@ -40,6 +40,11 @@ const isWave = (e: Expr) => e.t === "call" && (e.fn === "sin" || e.fn === "cos")
 const isPower = (e: Expr) => !!isExp(e) || (e.t === "bin" && e.op === "^" && !hasVariable(e.a) && hasVariable(e.b));
 const isLn = (e: Expr) => e.t === "call" && /^(ln|lg|log)$/.test(e.fn);
 
+export const arrow = (w: Where) => `\\lim_{${w.v}\\to ${Number.isFinite(w.n) ? `${tex(w.to)}${w.side ? `^{${w.side > 0 ? "+" : "-"}}` : ""}` : w.n > 0 ? INF : `-${INF}`}}`;
+export const bodyOf = (e: Expr) => (isSum(e) || e.t === "neg" ? `\\left(${tex(e)}\\right)` : ` ${tex(e)}`);
+/** 0 over 0, or ∞ over ∞. */
+export const undecided = (a: number | "none" | null, b: number | "none" | null) => (a === 0 && b === 0) || (typeof a === "number" && typeof b === "number" && !Number.isFinite(a) && !Number.isFinite(b));
+
 class Solver {
   notes = new Notes();
   private fresh = true;
@@ -50,11 +55,7 @@ class Solver {
   private seen = new Set<string>();
 
   private lim(w: Where, body: string, sum = true) {
-    const to = Number.isFinite(w.n) ? `${tex(w.to)}${w.side ? `^{${w.side > 0 ? "+" : "-"}}` : ""}` : w.n > 0 ? INF : `-${INF}`;
-    return `\\lim_{${w.v}\\to ${to}}${sum ? body : ` ${body}`}`;
-  }
-  private body(e: Expr) {
-    return isSum(e) || e.t === "neg" ? `\\left(${tex(e)}\\right)` : ` ${tex(e)}`;
+    return `${arrow(w)}${sum ? body : ` ${body}`}`;
   }
   /** The next line of the chain. */
   private line(why: string, latex: string) {
@@ -68,7 +69,7 @@ class Solver {
       this.pending = why;
       return;
     }
-    this.line(why, this.lim(w, this.body(e)));
+    this.line(why, this.lim(w, bodyOf(e)));
   }
   private end(why: string, x: Found, before = ""): Found {
     this.line(this.pending || why, before ? `${before}=${show(x)}` : show(x));
@@ -119,7 +120,7 @@ class Solver {
   /** A limit inside the solution, on lines of its own. */
   private inner(e: Expr, w: Where, why: string, depth: number, explicit = ""): Found | null {
     this.fresh = true;
-    if (explicit) this.line(why, `${this.lim(w, ` ${explicit}`)}${hasVariable(e) && explicit !== tex(e) ? `=${this.lim(w, this.body(e))}` : ""}`);
+    if (explicit) this.line(why, `${this.lim(w, ` ${explicit}`)}${hasVariable(e) && explicit !== tex(e) ? `=${this.lim(w, bodyOf(e))}` : ""}`);
     else this.write(why, w, e);
     const out = this.go(e, w, depth + 1);
     this.fresh = true;
@@ -193,7 +194,7 @@ class Solver {
     });
     if (!r || !l) return null;
     if (!r.none && !l.none && (r.n === l.n || Math.abs(r.n - l.n) < 1e-9)) {
-      this.notes.say("שני הגבולות החד־צדדיים שווים", `${this.lim(w, this.body(f))}=${show(r)}`);
+      this.notes.say("שני הגבולות החד־צדדיים שווים", `${this.lim(w, bodyOf(f))}=${show(r)}`);
       return r;
     }
     this.notes.say("הגבולות החד־צדדיים שונים, ולכן הגבול לא קיים", `${show(r)}\\ne ${show(l)}`);
@@ -377,7 +378,7 @@ class Solver {
     if (!L || L.none) return null;
     const value = c * Math.exp(L.n);
     const out: Found = { n: value, e: scaled(c, bin("^", { t: "const", name: "e" }, L.e && Number.isFinite(L.n) ? asExpr(L) : num(L.n))) };
-    this.notes.say("חוזרים לגבול המקורי", `${this.lim(w, this.body(f))}=${Math.abs(c - 1) > 1e-12 ? `${tex(constant(c))}\\cdot ` : ""}e^{${show(L)}}${show(out) === `e^{${show(L)}}` ? "" : `=${show(out)}`}`);
+    this.notes.say("חוזרים לגבול המקורי", `${this.lim(w, bodyOf(f))}=${Math.abs(c - 1) > 1e-12 ? `${tex(constant(c))}\\cdot ` : ""}e^{${show(L)}}${show(out) === `e^{${show(L)}}` ? "" : `=${show(out)}`}`);
     this.fresh = false;
     return out;
   }
@@ -573,7 +574,7 @@ class Solver {
       return null;
     }
     const out: Found = { n: y, e: Number.isFinite(L.n) ? scaled(c, write(asExpr(L))) : undefined };
-    this.notes.say("חוזרים לגבול המקורי", `${this.lim(w, this.body(f))}=${show(out)}`);
+    this.notes.say("חוזרים לגבול המקורי", `${this.lim(w, bodyOf(f))}=${show(out)}`);
     this.fresh = false;
     return out;
   }
@@ -583,8 +584,7 @@ class Solver {
     if (++this.rounds > 5 || tex(f).length > 220) return null;
     let { top, bottom } = split(f);
     let [n, d] = [this.size(top, w), this.size(bottom, w)];
-    const whole = (a: typeof n, b: typeof d) => (a === 0 && b === 0) || (typeof a === "number" && typeof b === "number" && !Number.isFinite(a) && !Number.isFinite(b));
-    if (!whole(n, d)) {
+    if (!undecided(n, d)) {
       // 0·∞: the logarithm stays above
       const { c, items } = factorsOf(f);
       if (items.length < 2 || isSum(f)) return null;
@@ -596,7 +596,7 @@ class Solver {
       const below = items.filter((i) => !above.includes(i)).map((i) => ({ ...i, power: -i.power }));
       [top, bottom] = [build(c, above), build(1, below)];
       [n, d] = [this.size(top, w), this.size(bottom, w)];
-      if (!whole(n, d)) return null;
+      if (!undecided(n, d)) return null;
       this.notes.aside("בהצבה מתקבל ביטוי לא מוגדר", "\\left[0\\cdot\\infty\\right]");
       this.write("כותבים כמנה", w, { t: "bin", op: "/", a: top, b: bottom });
     }
@@ -713,10 +713,18 @@ function ratioOfPowers(t: Expr, by: Expr, v: string): Expr {
   return build(shift, items);
 }
 
-/** The limit in steps. `hopital` shows the way with L'Hôpital's rule. */
-export function solveLimit({ f, v, to, side }: LimitInput, hopital = false): Solved & { usedRule: boolean } {
+export function whereOf({ v, to, side }: LimitInput): Where {
   const n = typeof to === "number" ? (to < 0 ? -Infinity : Infinity) : evaluate(to, {});
-  const w: Where = { v, to: typeof to === "number" ? num(0) : to, n, side: Number.isFinite(n) ? side : null };
+  return { v, to: typeof to === "number" ? num(0) : to, n, side: Number.isFinite(n) ? side : null };
+}
+/** Where a part goes to: a number, ±∞, "none", or null when it isn't known. */
+export const sizeOf = (e: Expr, w: Where) => new Solver(false).size(e, w);
+
+/** The limit in steps. `hopital` shows the way with L'Hôpital's rule. */
+export function solveLimit(input: LimitInput, hopital = false): Solved & { usedRule: boolean } {
+  const { f, v } = input;
+  const w = whereOf(input);
+  const { n } = w;
   const s = new Solver(hopital);
   let found: Found | null = null;
   try {

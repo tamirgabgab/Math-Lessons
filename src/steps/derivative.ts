@@ -141,7 +141,8 @@ function simple(e: Expr, v: string): Expr {
 }
 
 const at = (e: Expr, v: string, x: number) => evaluate(e, { [v]: x });
-function same(f: Expr, g: Expr, v: string): boolean {
+/** Whether they are equal wherever both have a value. */
+export function same(f: Expr, g: Expr, v: string): boolean {
   let seen = 0;
   for (const x of [...SAMPLES, 11.3, 23.7, 0.93, -0.61]) {
     const [a, b] = [at(f, v, x), at(g, v, x)];

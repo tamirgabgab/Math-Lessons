@@ -17,6 +17,8 @@ export const ITEM_BUTTONS: { id: string; title: string; icon: IconName }[] = [
   { id: "line", title: "על ציר", icon: "bars" },
   { id: "rows", title: "פעולת שורה", icon: "matrix" },
   { id: "change", title: "הצבה באינטגרל", icon: "swap" },
+  { id: "parts", title: "בחלקים", icon: "columns" },
+  { id: "hopital", title: "לופיטל", icon: "function" },
   { id: "reduce", title: "פתח בדירוג", icon: "matrix" },
   { id: "next", title: "שורה הבאה", icon: "nextLine" },
   { id: "break", title: "שבור שורה", icon: "nextLine" },

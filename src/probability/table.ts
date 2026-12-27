@@ -1,4 +1,5 @@
 import { COLORS, estimateTextWidth, rect, text, type Skeleton } from "./shapes";
+import type { CellMark } from "./cells";
 import { formatProb, parseProb, sumAll } from "./fraction";
 
 export interface TableConfig {
@@ -40,6 +41,7 @@ export function tableGrid(config: TableConfig): string[][] {
 }
 
 const ROW_H = 46;
+export const TOTAL_FILL = "#f8f9fa";
 
 export function buildTable(config: TableConfig): Skeleton[] {
   const grid = tableGrid(config);
@@ -60,9 +62,12 @@ export function buildTable(config: TableConfig): Skeleton[] {
       offset += w;
       const y = r * ROW_H;
       const isHeader = r === 0 || c === 0;
-      const isTotal = hasTotals && (r === grid.length - 1 || c === nCols - 1);
-      const fill = isHeader ? COLORS.header : isTotal ? "#f8f9fa" : "transparent";
-      out.push(rect(x, y, w, ROW_H, { fill }));
+      const [lastRow, lastCol] = [hasTotals && r === grid.length - 1, hasTotals && c === nCols - 1];
+      const isTotal = lastRow || lastCol;
+      const fill = isHeader ? COLORS.header : isTotal ? TOTAL_FILL : "transparent";
+      const cell: CellMark = { row: r, col: c, ...(isTotal && !isHeader ? { sum: lastRow && lastCol ? "all" : lastRow ? "col" : "row" } : {}) };
+      // the word of the sums isn't a name
+      out.push({ ...rect(x, y, w, ROW_H, { fill }), ...(isTotal && isHeader ? {} : { customData: { cell } }) });
       if (value) {
         out.push(
           text(x + w / 2, y + ROW_H / 2, value, {

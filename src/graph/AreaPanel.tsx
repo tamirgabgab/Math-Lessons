@@ -2,13 +2,21 @@ import { useMemo, useState } from "react";
 import { Choice, Field } from "../draw/ui";
 import { MathView } from "../math/MathView";
 import { answersHidden } from "../settings";
+import { figureOf } from "../revolve/revolve";
 import { ToolPanel } from "../ui/ToolPanel";
-import { areaAt, areasOn, solved, withoutArea, type GraphArea } from "./area";
+import type { FigureSource } from "../board/boardActions";
+import type { Skeleton } from "../probability/shapes";
+import { areaAt, areasOn, solved, volumeOf, withoutArea, type GraphArea } from "./area";
 import { functionsOf } from "./points";
 import { useGraphClicks, type GraphAccess } from "./useGraphClicks";
 
-interface Props extends GraphAccess {
+interface Out {
   onLines: (latex: string[]) => void;
+  onDiagram: (skeletons: Skeleton[], source: FigureSource) => void;
+}
+interface Props extends GraphAccess, Out {
+  /** Volumes aren't in the 4 unit program. */
+  volumes: boolean;
   onClose: () => void;
 }
 
@@ -38,8 +46,24 @@ function Answer({ area, onLines }: { area: GraphArea; onLines: (latex: string[])
   );
 }
 
+/** The body that the area makes when it turns around the x-axis. It's calculated only when it's asked for. */
+function Turned({ area, safely, onLines, onDiagram }: { area: GraphArea; safely: (run: () => void) => void } & Out) {
+  const [unsure, setUnsure] = useState(false);
+  return (
+    <>
+    <div className="tool-row" role="group" aria-label="סיבוב סביב ציר x">
+      <span className="tool-hint">סיבוב סביב ציר x:</span>
+      <button className="btn small" title="כותב בלוח רק את האינטגרל של הנפח" onClick={() => safely(() => onLines([volumeOf(area).integral]))}>נפח ללוח</button>
+      <button className="btn small" title="האינטגרל, פתיחת הריבוע, הצבת הגבולות והתוצאה" onClick={() => safely(() => { const { way, verified } = volumeOf(area); setUnsure(!verified); onLines(way); })}>נפח עם הדרך</button>
+      <button className="btn small" title="ציור של הגוף, עם חתך אחד" onClick={() => safely(() => { const { body, ask } = volumeOf(area); onDiagram(body, figureOf(ask)); })}>צייר את הגוף</button>
+    </div>
+    {unsure && <p className="tool-hint" role="status">הנפח לא אומת, בדוק ידנית.</p>}
+    </>
+  );
+}
+
 /** Areas on a graph: a click between the graphs shades the place, and its integral goes to the board. */
-export function AreaPanel({ onLines, onClose, ...graph }: Props) {
+export function AreaPanel({ onLines, onDiagram, volumes, onClose, ...graph }: Props) {
   const [several] = useState(() => { const { items, view } = graph.read(); return functionsOf(items, view).read.length > 1; });
   const [between, setBetween] = useState<"axis" | "graphs">(several ? "graphs" : "axis");
   const [ends, setEnds] = useState({ from: "", to: "" });
@@ -56,6 +80,7 @@ export function AreaPanel({ onLines, onClose, ...graph }: Props) {
         <section key={area.n} className="tool-section graph-tangent" aria-label={`שטח ${area.n}`}>
           <h3>{area.g === null ? "בין הציר ל־" : "בין "}<MathView latex={`y=${area.f}`} />{area.g !== null && <> ל־<MathView latex={`y=${area.g}`} /></>}</h3>
           <Answer area={area} onLines={(lines) => safely(() => onLines(lines))} />
+          {volumes && <Turned area={area} safely={safely} onLines={onLines} onDiagram={onDiagram} />}
           <div className="tool-row"><button className="btn small" onClick={() => safely(() => apply(withoutArea(area.n)))}>מחק</button></div>
         </section>
       ))}

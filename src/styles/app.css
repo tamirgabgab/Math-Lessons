@@ -636,7 +636,8 @@ kbd { font: 12px Rubik, "Segoe UI", sans-serif; color: var(--muted); border: 1px
 .substitute-bar .line-note { color: var(--warn); }
 /* a number of an equation inside a paragraph */
 .ref-link { position: absolute; z-index: 4; padding: 0; cursor: pointer; background: none; border: 0; border-bottom: 2px dotted var(--accent); border-radius: 4px; }
-.ref-link:hover, .ref-link:focus-visible { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.cover { position: absolute; z-index: 4; padding: 0; cursor: pointer; background: none; border: 0; border-radius: 6px; }
+.cover:hover, .cover:focus-visible, .ref-link:hover, .ref-link:focus-visible { background: color-mix(in srgb, var(--accent) 22%, transparent); }
 .parts-bar { align-items: center; padding: 4px 8px; }
 .parts-bar .swatches { margin-inline-end: 6px; }
 .parts-bar .swatch { height: 22px; padding: 0; border-radius: 50%; }
@@ -1274,6 +1275,9 @@ button.sheet-row:hover { background: var(--primary-soft); }
 .label-dot.angle { width: 14px; height: 14px; border-style: dashed; }
 .label-dot:hover, .label-dot:focus-visible, .label-dot.on { opacity: 1; background: var(--primary); }
 .tree-paths { position: absolute; inset: 0; z-index: 6; width: 100%; height: 100%; pointer-events: none; }
+.tree-paths rect { opacity: 0.22; }
+.cell-pick { position: absolute; z-index: 7; padding: 0; border: 2px dashed transparent; border-radius: 3px; background: transparent; cursor: pointer; }
+.cell-pick:hover, .cell-pick:focus-visible, .cell-pick.on { border-color: var(--primary); }
 .tree-paths line { stroke-width: 6; stroke-linecap: round; opacity: 0.55; }
 .hand-bar .tree-line { flex-basis: 100%; display: flex; justify-content: center; overflow-x: auto; padding: 4px; }
 .label-field { position: absolute; z-index: 8; width: 84px; height: 34px; padding: 0 8px; transform: translate(-50%, 14px); border: 1px solid var(--primary); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; text-align: center; box-shadow: var(--shadow); }

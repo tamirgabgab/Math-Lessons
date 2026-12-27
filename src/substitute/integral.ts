@@ -12,32 +12,33 @@ import { integralParts, latexToGgb } from "../solve/latexToGgb";
 import { close, fraction, isSum } from "../steps/common";
 import { greek } from "../steps/formula";
 import { rootAt, valueAt } from "../study/base";
+import { continued, lastOf, GENERAL } from "./last";
 
 /** A substitution in an integral, up to the new integral: u = x²+1, or x = 2 sin t. Pure. */
 
 export interface Changed { lines: string[]; notes: string[] }
-interface Integral { before: string; f: Expr; v: string; from?: string; to?: string }
+export interface Integral { before: string; f: Expr; v: string; from?: string; to?: string }
 
 const r = String.raw;
 /** Points that the two integrals are compared at. The distant ones are for √(x−7). */
-const SAMPLES = [0.31, 0.52, 0.83, 1.21, 1.72, 2.65, 4.3, -0.43, -1.24, -2.35];
-const DISTANT = [5.9, 7.4, 11.3, 26.2, 103.7, -4.6, -7.4, -11.3, -26.2, -103.7];
+export const SAMPLES = [0.31, 0.52, 0.83, 1.21, 1.72, 2.65, 4.3, -0.43, -1.24, -2.35];
+export const DISTANT = [5.9, 7.4, 11.3, 26.2, 103.7, -4.6, -7.4, -11.3, -26.2, -103.7];
 /** Every letter has a value of its own, and the variable is x. */
-const known = (e: Expr, v = "", x = 0) => ({ ...Object.fromEntries(lettersIn(e).map((l) => [l, 1.13 + (l.charCodeAt(0) % 23) * 0.0371])), [v]: x });
+export const known = (e: Expr, v = "", x = 0) => ({ ...Object.fromEntries(lettersIn(e).map((l) => [l, 1.13 + (l.charCodeAt(0) % 23) * 0.0371])), [v]: x });
 const parse = (latex: string) => parseExpr(latexToGgb(latex).ggb);
 
 /** The integral at the end of a line, with what is written before it: "I=" or "x e^x-". */
-function integralIn(latex: string): Integral | null {
-  const at = latex.indexOf("\\int");
-  if (at < 0) return null;
+export function integralIn(latex: string): Integral | null {
+  const last = lastOf(latex, "\\int");
+  // an integral of an integral
+  if (!last || /\\int(?![\s\S]*d\s*[a-zA-Z])/.test(last.head.replace(/\\(?!int)[a-zA-Z]+/g, " "))) return null;
   // \int \frac{dx}{x}
-  const text = latex.slice(at).replace(/^(\\int(?:[_^](?:\{(?:[^{}]|\{[^{}]*\})*\}|\\?\w+))*\s*)\\[dt]?frac\{((?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*?)(?:\\[,:;! ]|\s)*d([a-zA-Z])\}(\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\})\s*$/, (_, int: string, top: string, v: string, below: string) => `${int}\\frac{${top.trim() || "1"}}${below}\\,d${v}`);
+  const text = last.own.replace(/^(\\int(?:[_^](?:\{(?:[^{}]|\{[^{}]*\})*\}|\\?\w+))*\s*)\\[dt]?frac\{((?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*?)(?:\\[,:;! ]|\s)*d([a-zA-Z])\}(\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\})\s*$/, (_, int: string, top: string, v: string, below: string) => `${int}\\frac{${top.trim() || "1"}}${below}\\,d${v}`);
   const parts = integralParts(text);
   if (!parts || /\\i*int/.test(parts.body) || (parts.from === undefined) !== (parts.to === undefined)) return null;
-  // f(2x) isn't a product
-  if (/(?<![\\a-zA-Z])[fghFGH]'*\s*(?:\\left\s*)?\(/.test(parts.body)) return null;
+  if (GENERAL.test(parts.body)) return null;
   try {
-    return { before: latex.slice(0, at).trim(), f: parse(parts.body), v: parts.variable, from: parts.from, to: parts.to };
+    return { before: last.head, f: parse(parts.body), v: parts.variable, from: parts.from, to: parts.to };
   } catch {
     return null;
   }
@@ -50,7 +51,7 @@ const WORDS = new RegExp(`${FUNCTIONS}|pi|.`, "gi");
 const POWER = new RegExp(`(?<![a-z])(${FUNCTIONS})\\s*\\^\\s*(\\d+)\\s*(\\([^()]*\\)|\\d*\\s*[a-zα-ω](?![a-z(]))`, "gi");
 const BARE = new RegExp(`(?<![a-z])(${FUNCTIONS})\\s+(\\d*\\s*[a-zα-ω])(?![a-z(])`, "gi");
 /** One side of what was typed: 2sin t, ax^2, √x, e^x or LaTeX. */
-function side(typed: string): Expr {
+export function side(typed: string): Expr {
   try {
     if (/[\\{]/.test(typed)) return parse(typed);
     const apart = typed.replace(/[a-zα-ω]+/gi, (word) => word.match(WORDS)!.join(" "));
@@ -155,7 +156,7 @@ function inNew(e: Expr, g: Expr, v: string, u: string, near: number): Expr {
 /** `letters`: it depends on a letter, and the value is only for the checks. */
 interface End { tex: string; value: number; letters?: boolean }
 const FAR = /^\s*([+-]?)\s*\\infty\s*$/;
-function endOf(latex: string): End & { e: Expr | null } {
+export function endOf(latex: string): End & { e: Expr | null } {
   const far = FAR.exec(latex);
   if (far) return { tex: latex.trim(), value: far[1] === "-" ? -Infinity : Infinity, e: null };
   const e = parse(latex);
@@ -184,7 +185,8 @@ function endIn(g: Expr, v: string, end: ReturnType<typeof endOf>, from: 1 | -1):
 export function changeIntegral(latex: string, typed: string): Changed {
   const I = integralIn(latex);
   if (!I) throw new Error("לא מצאתי כאן אינטגרל שמסתיים ב-dx.");
-  const { f, v, before } = I;
+  const { f, v } = I;
+  const before = continued(I.before);
   const sides = typed.split("=");
   if (sides.length !== 2 || !sides.every((s) => s.trim())) throw new Error("כותבים הצבה עם סימן שווה: u=x^2+1, או x=2sin t");
   let [a, b] = sides.map(side);

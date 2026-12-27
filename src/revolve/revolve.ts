@@ -3,6 +3,7 @@ import { integrate } from "../analysis/integrate";
 import { fromPoly, hasVariable, toPoly } from "../analysis/poly";
 import { quad } from "../analysis/quadrature";
 import { simplify } from "../analysis/simplify";
+import type { FigureSource } from "../board/boardActions";
 import type { GraphSeed } from "../graph/seed";
 import { bin, call, num, substitute, toLatex, variable, type Expr } from "../investigate/expr";
 import { flat } from "../multi/common";
@@ -24,7 +25,11 @@ export interface Revolved extends Solved {
   body: Skeleton[];
   seed: GraphSeed;
   value: number;
+  /** π∫… of each piece, without the names of the functions. */
+  integrals: string[];
 }
+/** The body as a figure of the tool. The keys are the ones that `RevolvePanel` keeps. */
+export const figureOf = ({ kind, f, g, from, to }: RevolveAsk): FigureSource => ({ tool: "revolve", config: { "revolve.kind": kind, "revolve.f": f, ...(g ? { "revolve.g": g } : {}), "revolve.ends": { from, to } } });
 /** Between a and b: the far edge, and the near one (null when the area reaches the axis). */
 interface Piece { a: Root; b: Root; far: Side; near: Side | null }
 interface Side { e: Expr; name: string }
@@ -110,13 +115,15 @@ export function revolve(ask: RevolveAsk): Revolved {
     const log = (x: Expr): Expr[] => { const y = Math.abs(at(x, v, 0)); return Number.isFinite(y) && y > 1e-9 ? [call("ln", num(y))] : []; };
     return [...xs, ...values, ...values.map((e) => bin("*", e, e)), ...values.map((e) => tidied(square(e))), ...xs.flatMap(log), ...es.flatMap((e) => xs.flatMap((x) => insides(e).flatMap((d) => log(substitute(d, v, x)))))];
   };
+  const integrals: string[] = [];
   const parts = pieces.map((p, i) => {
     const name = pieces.length > 1 ? `V_{${i + 1}}` : "V";
     const [a, b] = [tex(p.a.expr), tex(p.b.expr)];
     const I = `\\int_{${a}}^{${b}}`;
     const first = p.near ? `\\left(${squared(p.far.e)}-${squared(p.near.e)}\\right)` : squared(p.far.e);
     const body = p.near ? `\\left(${squareName(p.far)}-${squareName(p.near)}\\right)` : squareName(p.far);
-    notes.aside(pieces.length > 1 ? `הנפח בתחום $${a}<${v}<${b}$` : "הנפח", `${name}=\\pi ${I}${body}\\,d${v}=\\pi ${I}${first}\\,d${v}`);
+    integrals.push(`\\pi ${I}${first}\\,d${v}`);
+    notes.aside(pieces.length > 1 ? `הנפח בתחום $${a}<${v}<${b}$` : "הנפח", `${name}=\\pi ${I}${body}\\,d${v}=${integrals[i]}`);
     const raw = p.near ? bin("-", bin("*", p.far.e, p.far.e), bin("*", p.near.e, p.near.e)) : bin("*", p.far.e, p.far.e);
     const area = quad((x) => at(raw, v, x), p.a.value, p.b.value);
     const forms = openings(p, raw);
@@ -153,7 +160,7 @@ export function revolve(ask: RevolveAsk): Revolved {
   const walls = lines.length ? ` ו${lines.length > 1 ? "הישרים" : "הישר"} ${lines.map((b) => `$${v}=${tex(b.expr)}$`).join(" ו-")}` : "";
   return {
     question: `${given}\nהשטח הכלוא בין ${two ? "הגרפים של הפונקציות" : `גרף הפונקציה${walls ? "," : " ו"}${walls ? " ציר $x$" : "ציר $x$"}`}${walls} מסתובב סביב ציר $x$. חשב את נפח הגוף שנוצר.`,
-    steps: notes.steps, answer: withPi(T), verified, value,
+    steps: notes.steps, answer: withPi(T), verified, value, integrals,
     note: `בקירוב: ${Number(value.toFixed(3))} יחידות נפח.`,
     region: picture(f, {
       curves: [{ f: (x) => (f.defined(x) ? f.value(x) : NaN), color: COLORS.sets[0] }, ...(two ? [{ f: (x: number) => at(G, v, x), color: COLORS.sets[1] }] : [])],

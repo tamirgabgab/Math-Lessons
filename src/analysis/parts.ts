@@ -64,7 +64,7 @@ export function pull(e: Expr, v: string): { c: number; rest: Expr } {
 const times = (k: number) => (Math.abs(Math.abs(k) - 1) < 1e-12 ? "" : toLatex(constant(Math.abs(k))));
 /** "A + k∫…" with the sign in front. */
 const plus = (A: Expr, k: number, integral: string) => `${toLatex(A)}${k < 0 ? "-" : "+"}${times(k)}${integral}`;
-const lettersFor = (v: string): readonly [string, string] => (v === "u" || v === "v" ? ["f", "g"] : ["u", "v"]);
+export const lettersFor = (v: string): readonly [string, string] => (v === "u" || v === "v" ? ["f", "g"] : ["u", "v"]);
 
 const roundText = (u: Expr, dv: Expr, du: Expr, V: Expr, v: string) => {
   const [U, W] = lettersFor(v);
@@ -73,7 +73,7 @@ const roundText = (u: Expr, dv: Expr, du: Expr, V: Expr, v: string) => {
 };
 
 /** u', written shortly: the derivative of ln(x + √(x²+1)) is 1/√(x²+1). */
-function slope(u: Expr, v: string): Expr {
+export function slope(u: Expr, v: string): Expr {
   const d = tidy(derive(u, v), v);
   let out: Expr | null = null;
   const find = (e: Expr): void => {

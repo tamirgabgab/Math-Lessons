@@ -12,12 +12,10 @@ import { lineOfShape, straightened, type Straight } from "./straighten";
 const HOLD = 500;
 const SHAKE = 5;
 /** A line of the pen is wider than a shape with the same number, and one of the marker is much wider. */
-const wider = (el: ExcalidrawElement) => el.strokeWidth * (el.opacity < 100 ? 4 : 2);
+const wider = (el: ExcalidrawElement) => el.strokeWidth * (el.type !== "freedraw" ? 1 : el.opacity < 100 ? 4 : 2);
 
-/** The shape in the place of the drawing, with its colour and on the item that it was drawn on. One more step of undo brings the drawing back. */
-function replace(api: ExcalidrawImperativeAPI, id: string, shape: Straight) {
-  const old = api.getSceneElements().find((el) => el.id === id);
-  if (!old) return;
+/** The shape that takes the place of a drawing, with its colour and on the item that it was drawn on. */
+export function shapeOf(old: ExcalidrawElement, shape: Straight): ExcalidrawElement {
   const [type, box] = "points" in shape ? [shape.kind === "arrow" ? ("arrow" as const) : ("line" as const), around(shape.points)] : [shape.kind, shape.box];
   const points = "points" in shape && shape.points;
   const [made] = convertToExcalidrawElements([{
@@ -25,7 +23,13 @@ function replace(api: ExcalidrawImperativeAPI, id: string, shape: Straight) {
     ...(points ? { x: points[0].x, y: points[0].y, points: points.map((p) => [p.x - points[0].x, p.y - points[0].y]) } : {}),
   }] as unknown as Parameters<typeof convertToExcalidrawElements>[0]);
   const arc = shape.kind === "curve" && shape.arc;
-  const next = { ...made, groupIds: old.groupIds, angle: shape.kind === "ellipse" ? shape.angle : 0, customData: arc ? { ...old.customData, arc } : old.customData, index: null } as ExcalidrawElement;
+  return { ...made, groupIds: old.groupIds, angle: shape.kind === "ellipse" ? shape.angle : 0, customData: arc ? { ...old.customData, arc } : old.customData, index: null } as ExcalidrawElement;
+}
+/** One more step of undo brings the drawing back. */
+function replace(api: ExcalidrawImperativeAPI, id: string, shape: Straight) {
+  const old = api.getSceneElements().find((el) => el.id === id);
+  if (!old) return;
+  const next = shapeOf(old, shape);
   api.updateScene({
     elements: api.getSceneElementsIncludingDeleted().flatMap((el) => (el.id === id ? [newElementWith(el, { isDeleted: true }), next] : [el])),
     captureUpdate: CaptureUpdateAction.IMMEDIATELY,
