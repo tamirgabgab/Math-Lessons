@@ -27,7 +27,7 @@ function clearest(views: readonly Depth[], pairs: readonly (readonly [V3, V3])[]
   return views.reduce((best, d) => (score(d) > score(best) + 1e-6 ? d : best));
 }
 /** Where a letter near a point has the most room, away from the lines of the picture. */
-function freeLabel(p: P, name: string, middle: P, lines: readonly (readonly [P, P])[], size = 20): Skeleton {
+export function freeLabel(p: P, name: string, middle: P, lines: readonly (readonly [P, P])[], size = 20): Skeleton {
   const away = Math.atan2(p[1] - middle[1], p[0] - middle[0]);
   const gap = (q: P) => Math.min(20, ...lines.map(([a, b]) => {
     const [dx, dy] = [b[0] - a[0], b[1] - a[1]];

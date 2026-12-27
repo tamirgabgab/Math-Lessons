@@ -1,4 +1,5 @@
 import type { FigureSource } from "./boardActions";
+import { NOTHING } from "../draw/inside";
 
 /**
  * A figure on the board remembers the tool that made it. When a tool is gone, its figures open in the tool that took
@@ -41,6 +42,7 @@ export function currentSource({ tool, config }: FigureSource): FigureSource {
   if (tool === "chance") return { tool, config: { "chance.how": "full", ...config } };
   if (tool === "study") return { tool, config: { "study.how": "full", ...config } };
   if ((tool as string) === "vectors") return { tool: "spatial", config: { ...NEW_FIELDS, ...fromVectors(config) } };
+  if (tool === "solids") return { tool, config: { "solids.inside": NOTHING, ...config } };
   if (tool === "spatial") return { tool, config: { ...NEW_FIELDS, ...config } };
   return { tool, config };
 }

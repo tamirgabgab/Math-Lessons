@@ -2,6 +2,7 @@ import { CaptureUpdateAction, convertToExcalidrawElements, FONT_FAMILY, newEleme
 import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import { isForce } from "../forces/forces";
+import type { Drawn } from "../geo/fromDrawing";
 import { polyline } from "../instruments/draw";
 import { isInk, lineOf, selectionWith } from "./inkActions";
 import { drawingsOf, textPlace, toggled, type Drawing, type Labels } from "./labels";
@@ -20,12 +21,23 @@ const SIZE = 22;
 /** More corners than this is a curve. The first corner of a closed shape is there twice. */
 const MOST = 9;
 
-/** A shape with corners, which wasn't made by a tool. Only the first element of a figure says that it is one. */
+/** A shape that wasn't made by a tool, and isn't a part of another drawing. Only the first element of a figure says that it is one. */
+const isDrawn = (scene: readonly ExcalidrawElement[], el: ExcalidrawElement) =>
+  !(el.locked || labelOf(el) || isForce(el) || (isNote(el) && !isInk(el)) || scene.some((x) => x.customData?.kind === "figure" && (x.id === el.id || (x.groupIds.length > 0 && el.groupIds.includes(x.groupIds[0])))));
+/** A drawn shape with corners. */
 export function hasCorners(scene: readonly ExcalidrawElement[], el: ExcalidrawElement): boolean {
-  if (el.locked || labelOf(el) || isForce(el) || (isNote(el) && !isInk(el)) || scene.some((x) => x.customData?.kind === "figure" && (x.id === el.id || (x.groupIds.length > 0 && el.groupIds.includes(x.groupIds[0]))))) return false;
+  if (!isDrawn(scene, el)) return false;
   if (el.type === "rectangle" || el.type === "diamond") return true;
   return (el.type === "line" || el.type === "arrow") && !el.customData?.arc && el.points.length <= MOST && (el.points.length < 3 || !el.roundness);
 }
+
+/** What of the items can become dynamic geometry: shapes with their letters and lines, and circles. A curved line can't. */
+export const shapesOf = (scene: readonly ExcalidrawElement[], items: readonly ExcalidrawElement[]): Drawn[] =>
+  items.flatMap((el): Drawn[] => {
+    if (hasCorners(scene, el)) return [{ kind: "line", points: lineOf(el), labels: labelsOn(scene, el) }];
+    const { x, y, width: w, height: h } = el;
+    return el.type === "ellipse" && isDrawn(scene, el) && Math.abs(w - h) < 0.15 * Math.max(w, h) ? [{ kind: "circle", center: { x: x + w / 2, y: y + h / 2 }, r: (w + h) / 4 }] : [];
+  });
 
 /** The place of the components of an arrow, which `vectorActions` draws. They are a group with it like its labels, but nobody writes there. */
 export const COMPONENTS = "vector";
