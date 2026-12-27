@@ -48,7 +48,7 @@ export function SettingsView({ onRestored, start, apply }: { onRestored?: () => 
             <div className="setting-row">
               <div>
                 <b>צבעים</b>
-                <span className="muted small">כרגע Auto מציג כהה</span>
+                <span className="muted small">כרגע "אוטומטי" מציג כהה</span>
               </div>
               <div className="setting-control"><ThemeSwitch /><Reset of="theme" title="צבעים" /></div>
             </div>
