@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { addPage, addParagraph, expect, newLesson, stored, test } from "./app";
+import { addPage, addParagraph, expect, itemAction, newLesson, stored, test } from "./app";
 
 const TITLE = "שיעור בדיקה";
 
@@ -23,7 +23,7 @@ test("a link from an equation to an item in another page, and back", async ({ pa
   await equation(page, "x=2");
   await addPage(page);
   await equation(page, "y=3");
-  await page.locator(".context-bar").getByRole("button", { name: "קישור" }).click();
+  await itemAction(page, "קישור");
   const dialog = page.locator(".link-dialog");
   await dialog.getByRole("button", { name: "עמוד 1", exact: true }).click();
   const items = dialog.locator(".link-target button");
@@ -48,7 +48,7 @@ test("a link from an equation to an item in another page, and back", async ({ pa
   await expect(page.getByRole("button", { name: "קישור: עמוד 2" })).toBeVisible();
   // and it can be taken away
   await page.keyboard.press("Control+a");
-  await page.locator(".context-bar").getByRole("button", { name: "ערוך קישור" }).click();
+  await itemAction(page, "ערוך קישור");
   await dialog.getByRole("button", { name: "הסר את הקישור" }).click();
   await expect(page.locator(".goto-mark")).toHaveCount(0);
   await expect.poll(async () => (await saved(page))[0].elements.map((e) => e.customData?.goto)).toEqual([undefined]);
@@ -127,7 +127,7 @@ test("the units of an equation on the board", async ({ page }) => {
   await newLesson(page);
   await physics(page);
   await equation(page, String.raw`T=2\pi\sqrt{\frac{k}{m}}`);
-  await page.locator(".context-bar").getByRole("button", { name: "בדוק יחידות" }).click();
+  await itemAction(page, "בדוק יחידות");
   const panel = page.locator(".tool-panel");
   await panel.getByRole("button", { name: /האם היחידות מתאימות/ }).click();
   await expect(panel.locator(".unit-verdict")).toHaveClass(/wrong/);

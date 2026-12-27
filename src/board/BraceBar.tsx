@@ -3,6 +3,7 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { ParaView } from "../para/ParaView";
 import { boxOf } from "./units";
 import { useBarPlace } from "./useBarPlace";
+import { focusBoard } from "./overlay";
 
 /** The explanation beside a brace: one field. Without text it's only a brace. */
 export function BraceBar({ api, ids, initial, onDone, onClose }: { api: ExcalidrawImperativeAPI; /** The items, or the brace that is being changed. */ ids: readonly string[]; initial?: string; onDone: (source: string) => void; onClose: () => void }) {
@@ -13,7 +14,7 @@ export function BraceBar({ api, ids, initial, onDone, onClose }: { api: Excalidr
     return items.length ? boxOf(items) : null;
   });
   // the keyboard goes back to the board, for Ctrl+Z
-  useEffect(() => () => { if (!document.activeElement?.closest(".substitute-bar")) document.querySelector<HTMLElement>(".excalidraw-container")?.focus(); }, []);
+  useEffect(() => () => { if (!document.activeElement?.closest(".substitute-bar")) focusBoard(); }, []);
   return (
     <form
       ref={ref}

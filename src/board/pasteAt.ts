@@ -1,4 +1,5 @@
 import type { Point } from "./placement";
+import { focusBoard } from "./overlay";
 
 /** Pastes at a place of the screen, as if the mouse was there and Ctrl+V was pressed. Throws when the browser doesn't let the clipboard be read. */
 export async function pasteAt({ x, y }: Point) {
@@ -14,7 +15,7 @@ export async function pasteAt({ x, y }: Point) {
     }
   }
   if (!data.types.length) return false;
-  document.querySelector<HTMLElement>(".excalidraw-container")?.focus();
+  focusBoard();
   document.dispatchEvent(new PointerEvent("pointermove", { clientX: x, clientY: y, bubbles: true })); // the canvas pastes where the mouse was seen last
   document.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
   return true;

@@ -14,6 +14,11 @@ export function scenePoint(api: ExcalidrawImperativeAPI, e: { clientX: number; c
 
 /** The keyboard stays with the board after a click on a bar, so Ctrl+Z works right away. */
 export const keepFocus = (e: { preventDefault: () => void }) => e.preventDefault();
+const board = () => document.querySelector<HTMLElement>(".excalidraw-container");
+export const focusBoard = () => board()?.focus();
+/** Excalidraw has undo and redo only as keys of the canvas. */
+export const pressUndo = (redo = false) =>
+  board()?.dispatchEvent(new KeyboardEvent("keydown", { key: redo ? "Z" : "z", code: "KeyZ", shiftKey: redo, ctrlKey: true, metaKey: true, bubbles: true, cancelable: true }));
 /** Something in the hand of the teacher. It ends with Esc, wherever the focus is, and when another tool is chosen. */
 export function useInHand(api: ExcalidrawImperativeAPI, close: () => void) {
   const latest = useRef(close);

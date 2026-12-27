@@ -1,5 +1,6 @@
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawElement, ExcalidrawImageElement } from "@excalidraw/excalidraw/element/types";
+import type { Point } from "../board/placement";
 import { PIXEL_SCALE, upsertSvg } from "../board/svgElement";
 import { loadSetting } from "../settings";
 import { parsePage, type PageLook } from "../writer/source";
@@ -42,7 +43,7 @@ export function renderPara({ source, fontSize, color, width, page }: ParagraphVa
   return { rendered, data };
 }
 
-export function upsertParagraph(api: ExcalidrawImperativeAPI, input: ParagraphValue, existing?: ExcalidrawImageElement) {
+export function upsertParagraph(api: ExcalidrawImperativeAPI, input: ParagraphValue, existing?: ExcalidrawImageElement, corner?: Point) {
   const { rendered, data } = renderPara(input);
-  upsertSvg(api, rendered, data, existing, "right");
+  upsertSvg(api, rendered, data, existing, "right", { corner });
 }

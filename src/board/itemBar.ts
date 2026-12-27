@@ -1,0 +1,30 @@
+import type { IconName } from "../ui/icons";
+
+/** Every button that a selected equation can have. Which of them are always there is the setting `itemBar`, and the others are behind ⋯. */
+export const ITEM_BUTTONS: { id: string; title: string; icon: IconName }[] = [
+  { id: "edit", title: "ערוך", icon: "edit" },
+  { id: "graph", title: "הצג בגרף", icon: "graph" },
+  { id: "solve", title: "פתור בצעדים", icon: "list" },
+  { id: "units", title: "בדוק יחידות", icon: "ruler" },
+  { id: "substitute", title: "הצב", icon: "solve" },
+  { id: "operate", title: "פעולה על האגפים", icon: "both" },
+  { id: "part", title: "פעולה על חלק", icon: "function" },
+  { id: "line", title: "על ציר", icon: "bars" },
+  { id: "reduce", title: "פתח בדירוג", icon: "matrix" },
+  { id: "next", title: "שורה הבאה", icon: "nextLine" },
+  { id: "number", title: "מספר", icon: "hash" },
+  { id: "frame", title: "מסגרת", icon: "frame" },
+  { id: "colour", title: "צבע חלקים", icon: "marker" },
+  { id: "word", title: "Word", icon: "download" },
+  { id: "save", title: "שמור לספרייה", icon: "star" },
+  { id: "style", title: "העתק עיצוב", icon: "brush" },
+  { id: "link", title: "קישור", icon: "link" },
+  { id: "ink", title: "נתק את הכתב", icon: "unlink" },
+  { id: "zoom", title: "התקרב", icon: "zoom" },
+];
+
+/** The buttons that are in the bar, and those that are in its menu. */
+export const divided = <T extends { id: string }>(actions: readonly T[], shown: readonly string[]): { bar: T[]; more: T[] } => ({
+  bar: actions.filter((a) => shown.includes(a.id)),
+  more: actions.filter((a) => !shown.includes(a.id)),
+});

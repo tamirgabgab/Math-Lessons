@@ -4,6 +4,7 @@ import type { ExcalidrawImageElement } from "@excalidraw/excalidraw/element/type
 import { colorable, type Colorable } from "../math/colorable";
 import type { Range } from "../math/parts";
 import { COLORS } from "../ui/EditorDock";
+import { focusBoard } from "./overlay";
 import type { Box } from "./placement";
 
 /** A part on the screen, relative to the corner of the picture. */
@@ -150,7 +151,7 @@ export function useParts(api: ExcalidrawImperativeAPI, id: string, alive: () => 
 
 /** When a bar closes the keyboard goes back to the board, for Ctrl+Z, unless the bar went on to the next line. */
 export function useBoardFocus() {
-  useEffect(() => () => { if (!document.activeElement?.closest(".substitute-bar")) document.querySelector<HTMLElement>(".excalidraw-container")?.focus(); }, []);
+  useEffect(() => () => { if (!document.activeElement?.closest(".substitute-bar")) focusBoard(); }, []);
 }
 
 /** Esc closes, before the board gets it. */

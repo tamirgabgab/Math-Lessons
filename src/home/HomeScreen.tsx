@@ -26,6 +26,7 @@ import { BoardForm, defaultTitle, type BoardFormValues } from "./BoardForm";
 import { formatDate, LessonGrid } from "./LessonGrid";
 import { DemosDialog } from "./DemosDialog";
 import { downloadBackup } from "./backup";
+import { loadSetting, saveSetting } from "../settings";
 import type { GroupId } from "./settings/rows";
 import { SettingsView } from "./settings/SettingsView";
 import { StudentForm } from "./StudentForm";
@@ -44,7 +45,7 @@ const uniqueSorted = (values: string[]) => [...new Set(values.filter(Boolean))].
 export function HomeScreen({ onOpen, onOpenStudent }: { onOpen: (id: string, page?: number) => void; onOpenStudent: (id: string) => void }) {
   const [boards, setBoards] = useState<BoardMeta[] | null>(null);
   const [students, setStudents] = useState<Student[]>([]);
-  const [tab, setTab] = useState<Tab>("students");
+  const [tab, setTab] = useState<Tab>(() => loadSetting("homeTab"));
   const [query, setQuery] = useState("");
   const [subject, setSubject] = useState("");
   const [form, setForm] = useState<Form>(null);
@@ -56,16 +57,23 @@ export function HomeScreen({ onOpen, onOpenStudent }: { onOpen: (id: string, pag
   const [searching, setSearching] = useState(false);
   const [trash, setTrash] = useState<BoardMeta[]>([]);
 
-  const refresh = async () => {
+  const refresh = async (first = false) => {
     const [b, s, t] = await Promise.all([listBoards(), listStudents(), listTrash()]);
     setBoards(b);
     setStudents(s);
     setTrash(t);
+    // without students there is nothing to see in their tab
+    if (first && s.length === 0 && b.length > 0) setTab((now) => (now === "students" ? "lessons" : now));
     if (t.length === 0) setTab((now) => (now === "trash" ? "lessons" : now));
+  };
+  /** The tab is there again the next time. */
+  const openTab = (id: Tab) => {
+    setTab(id);
+    if (id === "students" || id === "lessons" || id === "templates") saveSetting("homeTab", id);
   };
   /** Lessons from before the search was added, and from an old backup, are read once in the background. */
   const refreshAndIndex = async () => {
-    await refresh();
+    await refresh(true);
     if (await indexOldBoards()) await refresh();
   };
   useEffect(() => void refreshAndIndex(), []);
@@ -181,7 +189,7 @@ export function HomeScreen({ onOpen, onOpenStudent }: { onOpen: (id: string, pag
 
       <div className="tabs" role="tablist">
         {tabs.map((t) => (
-          <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? "active" : ""} onClick={() => { setSettingsAt(undefined); setTab(t.id); }}>
+          <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? "active" : ""} onClick={() => { setSettingsAt(undefined); openTab(t.id); }}>
             {t.title} {t.count !== undefined && <span className="count">{t.count}</span>}
           </button>
         ))}
@@ -205,7 +213,7 @@ export function HomeScreen({ onOpen, onOpenStudent }: { onOpen: (id: string, pag
           </select>
         )}
         {tab === "students" && inLessons > 0 && (
-          <button className="btn" onClick={() => { setSubject(""); setTab("lessons"); }}>
+          <button className="btn" onClick={() => { setSubject(""); openTab("lessons"); }}>
             {inLessons === 1 ? `"${q}" מופיע בשיעור אחד` : `"${q}" מופיע ב-${inLessons} שיעורים`}
           </button>
         )}
@@ -255,7 +263,7 @@ export function HomeScreen({ onOpen, onOpenStudent }: { onOpen: (id: string, pag
           onOpen={onOpen}
           onEdit={(board) => setForm({ mode: "edit", board })}
           onUseTemplate={(b) => setForm({ mode: "new", templateId: b.id })}
-          onChanged={refresh}
+          onChanged={() => void refresh()}
         />
       ) : (
         <div className="empty-state">

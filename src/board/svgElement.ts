@@ -4,6 +4,7 @@ import type { ExcalidrawImageElement, FileId } from "@excalidraw/excalidraw/elem
 import { svgToDataURL } from "../math/latexToSvg";
 import { withInk } from "./inkActions";
 import { keepGoto } from "./links";
+import type { Point } from "./placement";
 import { ensureVisible, placeNewItem } from "./sceneUtils";
 
 /** Intrinsic SVG resolution multiplier, so pictures stay sharp when zoomed in. */
@@ -51,8 +52,8 @@ export function upsertSvg(
   data: SvgData,
   existing?: ExcalidrawImageElement,
   align: "left" | "right" = "left",
-  /** `x`: where a line under the item above starts. `above`: that item, which changes in the same step of undo. */
-  { x, above, down }: { x?: number; above?: ExcalidrawImageElement; down?: number } = {},
+  /** `x`: where a line under the item above starts. `above`: that item, which changes in the same step of undo. `corner`: the exact place of its right upper corner. */
+  { x, above, down, corner }: { x?: number; above?: ExcalidrawImageElement; down?: number; corner?: Point } = {},
 ): string {
   const elements = api.getSceneElementsIncludingDeleted();
   if (existing) {
@@ -63,7 +64,7 @@ export function upsertSvg(
     return existing.id;
   }
 
-  const pos = placeNewItem(api, rendered.width, rendered.height, { align, x, above });
+  const pos = corner ? { x: corner.x - rendered.width, y: corner.y } : placeNewItem(api, rendered.width, rendered.height, { align, x, above });
   const [el] = convertToExcalidrawElements([
     { type: "image", fileId: addFile(api, rendered.svg), x: pos.x, y: pos.y, width: rendered.width, height: rendered.height, status: "saved", customData: data },
   ]);

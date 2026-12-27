@@ -1,8 +1,12 @@
-import { keepFocus } from "./overlay";
+import { focusBoard, keepFocus } from "./overlay";
 import { useEffect, useRef, useState } from "react";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
+import { getMathData } from "../math/insertEquation";
+import { loadSetting } from "../settings";
 import { Icon, type IconName } from "../ui/icons";
+import { Menu } from "../ui/Menu";
+import { divided } from "./itemBar";
 import { selectedFigure } from "../probability/materialize";
 import { overlaps, type Box } from "./placement";
 import { isNote, singleSelected, viewBox } from "./sceneUtils";
@@ -24,11 +28,14 @@ export function ContextBar({
   api,
   actionsFor,
   actionsForMany,
+  onArrange,
 }: {
   api: ExcalidrawImperativeAPI;
   actionsFor: (el: ExcalidrawElement) => ContextAction[];
   /** Several items that are selected together, and aren't one figure. */
   actionsForMany: (items: ExcalidrawElement[]) => ContextAction[];
+  /** Opens the settings, where the buttons of an equation are chosen. */
+  onArrange: () => void;
 }) {
   const [target, setTarget] = useState<{ items: ExcalidrawElement[]; box: Box } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
@@ -60,14 +67,30 @@ export function ContextBar({
 
   const actions = !target ? [] : target.items.length === 1 ? actionsFor(target.items[0]) : actionsForMany(target.items);
   if (!target || actions.length === 0) return null;
+  // only an equation has more buttons than there is room for
+  const chosen = target.items.length === 1 && getMathData(target.items[0]) !== null;
+  const { bar, more } = chosen ? divided(actions, loadSetting("itemBar")) : { bar: actions, more: [] };
   return (
     <div ref={ref} className="context-bar" role="toolbar" aria-label="פעולות על הפריט המסומן" onMouseDown={keepFocus}>
-      {actions.map((a) => (
+      {bar.map((a) => (
         <button key={a.id} className={a.small ? "small" : undefined} aria-label={a.small ? a.label : undefined} title={a.title ?? a.label} onClick={a.onSelect}>
           {a.icon && <Icon name={a.icon} size={16} />}
           {!a.small && a.label}
         </button>
       ))}
+      {chosen && (
+        <Menu
+          name="item"
+          title="עוד פעולות על המשוואה"
+          className="small"
+          button={<Icon name="more" size={16} />}
+          sections={[
+            // the keyboard goes back to the board, and an action that opens a field takes it from there
+            { items: more.map((a) => ({ id: a.id, label: a.label, icon: a.icon, description: a.title, onSelect: () => { focusBoard(); a.onSelect(); } })) },
+            { items: [{ id: "arrange", icon: "settings" as const, label: "בחר אילו כפתורים יהיו גלויים", onSelect: onArrange }] },
+          ].filter((s) => s.items.length)}
+        />
+      )}
     </div>
   );
 }

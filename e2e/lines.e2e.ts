@@ -1,4 +1,4 @@
-import { addParagraph, elementsOf, expect, newLesson, screenBox, test } from "./app";
+import { addParagraph, elementsOf, expect, itemAction, newLesson, screenBox, test } from "./app";
 import type { Page } from "@playwright/test";
 
 const T = "שיעור בדיקה";
@@ -33,7 +33,7 @@ test.beforeEach(async ({ page }) => {
 
 test("one part of an equation is changed, and the next line is under it", async ({ page }) => {
   await equation(page, "2(x+3)-5=7");
-  await items(page).getByRole("button", { name: "פעולה על חלק" }).click();
+  await itemAction(page, "פעולה על חלק");
   const bar = page.getByRole("form", { name: "פעולה על חלק" });
   await expect(bar.getByRole("button", { name: "פשט ופתח סוגריים" })).toBeDisabled();
   await clickPart(page, "0"); // the 2: with what it multiplies

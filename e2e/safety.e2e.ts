@@ -141,7 +141,8 @@ test("the search finds what is written in a lesson and opens the page", async ({
   await addParagraph(page, "נתונה הפונקציה $f(x)=\\frac{x^2-4}{x-1}$");
   await saved(page, 1, 1);
   await page.getByRole("button", { name: "חזרה" }).click();
-  await expect(page.getByRole("tab", { name: /שיעורים/ })).toBeVisible();
+  // from another tab, the search says that there is something in the lessons
+  await page.getByRole("tab", { name: /תלמידים/ }).click();
   await page.getByRole("searchbox").fill("x^2 - 4");
   await page.getByRole("button", { name: /מופיע בשיעור אחד/ }).click();
   await page.locator(".text-match", { hasText: "עמוד 2" }).click();

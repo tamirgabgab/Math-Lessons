@@ -71,6 +71,8 @@ export function KnowledgePanel({
   const [topicId, setTopicId] = useState<TopicId | null>(null);
   const [exerciseTopic, setExerciseTopic] = useState<TopicId | "" | null>(null);
   const [mapOpen, setMapOpen] = useState(false);
+  /** The list that is open above the cards. */
+  const [unfolded, setUnfolded] = useState<"tools" | "topics" | null>(null);
   const [query, setQuery] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -171,7 +173,20 @@ export function KnowledgePanel({
     );
   };
 
-  const tools = (tab?.tools ?? []).filter((t) => TOOLS[t]);
+  const tools = actions.onTool ? (tab?.tools ?? []).filter((t) => TOOLS[t]) : [];
+  const toolButton = (id: ToolId) => {
+    const t = toolInfo(id, viewed);
+    return (
+      <button key={id} className="btn small" title={t.description} onClick={() => actions.onTool!(id)}>
+        <Icon name={t.icon} size={15} /> {t.title}
+      </button>
+    );
+  };
+  const fold = (which: "tools" | "topics", label: string) => (
+    <button className={`chip-btn ${which === "topics" && topicId ? "on" : ""}`} aria-expanded={unfolded === which} onClick={() => setUnfolded(unfolded === which ? null : which)}>
+      {label} <span className="chevron" />
+    </button>
+  );
   const topics = topicId && tab?.topics.includes(topicId) ? [topicId] : (tab?.topics ?? []);
 
   return (
@@ -197,6 +212,7 @@ export function KnowledgePanel({
             }
           }}
         />
+        <button className="icon-btn" title="מפת הנושאים: איך הם קשורים, ומה צריך לדעת לפני כל אחד" aria-label="מפה" onClick={() => setMapOpen(true)}><Icon name="map" size={18} /></button>
         {onClose && <button className="icon-btn" onClick={onClose} title="סגור את הפאנל" aria-label="סגור את הפאנל"><Icon name="close" size={16} /></button>}
       </div>
       <div className="lib-scope">
@@ -213,7 +229,6 @@ export function KnowledgePanel({
             ))}
           </div>
         )}
-        <button className="chip-btn" title="איך הנושאים קשורים, ומה צריך לדעת לפני כל אחד" onClick={() => setMapOpen(true)}><Icon name="map" size={15} /> מפה</button>
       </div>
       {mapOpen && createPortal(
         <TopicMap
@@ -269,19 +284,15 @@ export function KnowledgePanel({
             </>
           ) : (
             <>
-              {actions.onTool && tools.length > 0 && (
-                <div className="lib-tools">
-                  {tools.map((id) => [id, toolInfo(id, viewed)] as const).map(([id, t]) => (
-                    <button key={id} className="btn small" title={t.description} onClick={() => actions.onTool!(id)}>
-                      <Icon name={t.icon} size={15} /> {t.title}
-                    </button>
-                  ))}
-                </div>
-              )}
-              {tab && tab.topics.length > 1 && (
+              <div className="lib-folds">
+                {tools.length > 1 ? fold("tools", `כלים (${tools.length})`) : tools.map(toolButton)}
+                {tab && tab.topics.length > 1 && fold("topics", topicId ? topicTitle(topicId) : `תתי-נושאים (${tab.topics.length})`)}
+              </div>
+              {unfolded === "tools" && tools.length > 1 && <div className="lib-tools">{tools.map(toolButton)}</div>}
+              {unfolded === "topics" && tab && tab.topics.length > 1 && (
                 <div className="chips">
                   {tab.topics.map((t) => (
-                    <button key={t} className={`chip-btn ${topicId === t ? "on" : ""}`} aria-pressed={topicId === t} onClick={() => { setTopicId(topicId === t ? null : t); listRef.current?.scrollTo({ top: 0 }); }}>
+                    <button key={t} className={`chip-btn ${topicId === t ? "on" : ""}`} aria-pressed={topicId === t} onClick={() => { setTopicId(topicId === t ? null : t); setUnfolded(null); listRef.current?.scrollTo({ top: 0 }); }}>
                       {topicTitle(t)}
                     </button>
                   ))}

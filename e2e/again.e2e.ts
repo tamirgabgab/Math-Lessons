@@ -1,4 +1,4 @@
-import { elementsOf, expect, newLesson, screenBox, test } from "./app";
+import { elementsOf, expect, itemAction, newLesson, screenBox, test } from "./app";
 import type { Page } from "@playwright/test";
 
 const T = "שיעור בדיקה";
@@ -35,7 +35,7 @@ test("F4 does the last action again on another item", async ({ page }) => {
   await equation(page, "x-3=5");
   await equation(page, "y-7=2");
   const bar = page.getByRole("toolbar", { name: "פעולות על הפריט המסומן" });
-  await bar.getByRole("button", { name: "מסגרת" }).click();
+  await itemAction(page, "מסגרת");
   const frames = async () => (await maths(page)).map((d) => Boolean(d!.frame));
   await expect.poll(frames).toEqual([false, true]);
   await select(page, "x-3=5");
@@ -76,7 +76,7 @@ test("F4 on several equations is one step of undo, and skips what doesn't fit", 
 
 test("a stamp that was only held isn't an action, and one that was put is", async ({ page }) => {
   await equation(page, "x=1");
-  await page.getByRole("toolbar", { name: "פעולות על הפריט המסומן" }).getByRole("button", { name: "מסגרת" }).click();
+  await itemAction(page, "מסגרת");
   await expect.poll(async () => Boolean((await maths(page))[0]!.frame)).toBe(true);
   await page.keyboard.press("Escape");
   await page.mouse.click(500, 550);
