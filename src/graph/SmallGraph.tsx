@@ -49,7 +49,7 @@ export function SmallGraph({ api }: { api: ExcalidrawImperativeAPI }) {
       setShown(graph && { url: svgToDataURL(graph.svg), width: graph.width, height: graph.height, at: mouse });
     };
     const move = (e: PointerEvent) => {
-      mouse = e.target instanceof Element && e.target.closest(".canvas-wrap") && !e.buttons ? e : null;
+      mouse = e.target instanceof HTMLCanvasElement && e.target.closest(".canvas-wrap") && !e.buttons ? e : null;
       if (e.altKey) show();
       else if (over) hide();
     };

@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import {
   CaptureUpdateAction,
   Excalidraw,
@@ -45,7 +46,7 @@ import { currentSource } from "./oldTools";
 import { rememberTool, toggleFavourite, useToolMemory } from "./toolMemory";
 import { toolGroups, toolInfo } from "./tools";
 import { DeletedPages } from "./DeletedPages";
-import { focusBoard, keepFocus, scenePoint } from "./overlay";
+import { copySelected, focusBoard, keepFocus, PASSED, pressKey, scenePoint } from "./overlay";
 import { Flash, GotoMarks } from "./GotoMarks";
 import { LinkDialog } from "./LinkDialog";
 import { gotoOf, withGoto, type Goto } from "./links";
@@ -54,8 +55,8 @@ import { PagesOverview, type PagesActions } from "./PagesOverview";
 import { unitsOf } from "./units";
 import { PagesPanel } from "./PagesPanel";
 import { PartsColoring } from "./PartsColoring";
-import { elementAtClientPoint, ensureVisible, isNote, isTaken, selectedOf, singleSelected } from "./sceneUtils";
-import { HereMark, HereMenu, openCanvasMenu, PASSED, type Here } from "./HereMenu";
+import { elementAtClientPoint, ensureVisible, isNote, itemsAt, selectedOf, selectItem, singleSelected } from "./sceneUtils";
+import { HereMark, HereMenu, openCanvasMenu, type Here } from "./HereMenu";
 import { pasteAt } from "./pasteAt";
 import type { Point } from "./placement";
 import { compareLines, deleteLines, equationAbove, goToLine, keepChanges, moveLine, painted } from "./lineActions";
@@ -146,6 +147,11 @@ import { RefLinks } from "./RefLinks";
 import { substitution } from "../substitute/substitute";
 import { SubstituteBar } from "./SubstituteBar";
 import { Instruments } from "../instruments/Instruments";
+import { MoveDialog } from "./MoveDialog";
+import { itemsToMove, useMoves } from "./moveItems";
+import { isPinOf, PinnedItem, pinOf } from "./PinnedItem";
+import { SheetLines } from "./SheetLines";
+import { Straighten } from "./Straighten";
 import { SpaceTool } from "./SpaceTool";
 import { isStamp, stampSelected, stampTargets } from "./stampActions";
 import { allStamps, type Stamp } from "./stamps";
@@ -243,6 +249,8 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   const [overview, setOverview] = useState(false);
   /** The item that a link is being chosen for. */
   const [linking, setLinking] = useState<{ id: string; now: Goto | null } | null>(null);
+  /** A page is being chosen for the selected items. */
+  const [sending, setSending] = useState(false);
   /** The places that links were followed from. */
   const [trail, setTrail] = useState<Stop[]>([]);
   const [flash, setFlash] = useState<{ id: string; key: number } | null>(null);
@@ -921,14 +929,76 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     else if (index >= 0) await switchToPage(index);
     setTrail(trail.slice(0, -1));
   };
+  const pageNow = () => contentRef.current?.pages[pageIndexRef.current];
+  /** The items with something selected in them. */
+  const selectedUnits = () => {
+    const live = apiRef.current;
+    const chosen = live?.getAppState().selectedElementIds ?? {};
+    return [...unitsOf(live?.getSceneElements() ?? []).values()].filter((els) => els.some((el) => chosen[el.id]));
+  };
+  const speaker = (els: readonly ExcalidrawElement[]) => els.find((el) => el.customData?.kind) ?? els[0];
   /** The chosen item, also a figure or a shape. A link is on one item. */
   const linkSelected = () => {
-    const live = apiRef.current;
-    if (!live) return;
-    const chosen = live.getAppState().selectedElementIds;
-    const units = [...unitsOf(live.getSceneElements()).values()].filter((els) => els.some((el) => chosen[el.id]));
+    const units = selectedUnits();
     if (units.length !== 1) return toast(units.length ? "קישור מוסיפים לפריט אחד. אפשר לקבץ כמה פריטים עם Ctrl+G." : "מסמנים קודם את הפריט שיהיה קישור.");
-    startLink(units[0].find(gotoOf) ?? units[0].find((el) => el.customData?.kind) ?? units[0][0]);
+    startLink(units[0].find(gotoOf) ?? speaker(units[0]));
+  };
+  const setPin = (id?: string) => {
+    const page = pageNow();
+    if (!page) return;
+    if (id) page.pin = id;
+    else delete page.pin;
+    setPages([...contentRef.current!.pages]);
+    scheduleSave();
+  };
+  const isPinned = () => {
+    const pin = pageNow()?.pin;
+    return selectedUnits().some((els) => els.some((el) => isPinOf(el, pin)));
+  };
+  /** The selected item stays on the screen in a small window. Again, or with nothing selected: the window goes away. */
+  const toggleItemPin = () => {
+    const units = selectedUnits();
+    if (isPinned() || (!units.length && pageNow()?.pin)) return setPin();
+    if (units.length !== 1) return toast(units.length ? "נועצים פריט אחד. אפשר לקבץ כמה פריטים עם Ctrl+G." : "מסמנים קודם את השאלה, ואז נועצים אותה.");
+    setPin(pinOf(speaker(units[0])));
+  };
+  const { send, back: bringBackItems } = useMoves(api, {
+    pages: () => contentRef.current?.pages ?? [],
+    trashed: (id) => !!contentRef.current?.trash?.some((t) => t.page.id === id),
+    current: pageNow,
+    // at once and with the page on the screen, so that an item is never saved in no page
+    change: (next, drawn) => {
+      const content = contentRef.current!;
+      const here = content.pages[pageIndexRef.current].id;
+      content.pages = next;
+      pageIndexRef.current = next.findIndex((p) => p.id === here);
+      setPageIndex(pageIndexRef.current);
+      setPages([...next]);
+      dirtyRef.current = true;
+      void saveNow().then(() => write(content, true, content.pages.find((p) => p.id === drawn)));
+    },
+  });
+  const sendSelected = () => {
+    if (!api || !itemsToMove(api).count) return toast("מסמנים קודם מה להעביר. פריט נעול צריך לשחרר קודם.");
+    captureCurrentPage(); // the graphs are written into their items, and the pictures of the pages are of now
+    setPages([...contentRef.current!.pages]);
+    focusBoard(); // the window gives the keyboard back to it
+    setSending(true);
+  };
+  const sendTo = (chosen: Page | null) => {
+    setSending(false);
+    const from = pageNow();
+    if (!api || !from) return;
+    const { items, count } = itemsToMove(api);
+    if (!count) return;
+    const move = send(items, from, chosen ?? { ...newPage(from.background), ...(from.view ? { view: { ...from.view, scrollY: 0 } } : {}) }, !chosen); // it opens at its top
+    const place = () => contentRef.current?.pages.findIndex((p) => p.id === move.to.id) ?? -1;
+    toast(
+      `${count === 1 ? "הפריט עבר" : `${count} פריטים עברו`} לעמוד ${place() + 1}.`,
+      "info",
+      { label: "עבור לשם", run: () => place() >= 0 && void jump(place(), { id: speaker(move.items).id, select: false }) },
+      { label: "בטל", run: () => { bringBackItems(move); focusBoard(); } },
+    );
   };
   const startLink = (el: ExcalidrawElement) => {
     captureCurrentPage(); // the pictures of the pages show what is on the board now
@@ -1245,11 +1315,17 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     // a finger or a pen that rests while drawing
     if (["touch", "pen"].includes((e.nativeEvent as PointerEvent).pointerType) && e.button !== 2 && s.activeTool.type !== "selection") return;
     const scene = scenePoint(api, e);
-    if (s.editingTextElement || isTaken(api, scene)) return;
+    if (s.editingTextElement) return;
+    const item = itemsAt(api, scene) ?? undefined;
+    if (item?.some((el) => el.locked)) return; // the canvas has the row that lets it go
     e.preventDefault();
     e.stopPropagation();
-    if (s.contextMenu) api.updateScene({ appState: { contextMenu: null }, captureUpdate: CaptureUpdateAction.NEVER });
-    setHereMenu({ client: { x: e.clientX, y: e.clientY }, scene });
+    // the menu asks what is selected
+    flushSync(() => {
+      if (s.contextMenu) api.updateScene({ appState: { contextMenu: null }, captureUpdate: CaptureUpdateAction.NEVER });
+      if (item && !item.some((el) => s.selectedElementIds[el.id])) selectItem(api, item);
+    });
+    setHereMenu({ client: { x: e.clientX, y: e.clientY }, scene, item });
   };
   const openHere = (at: Point, by: "editor" | "tool", open: () => void) => {
     if (!api) return;
@@ -1314,6 +1390,8 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     brace: braceSelected,
     stamps: () => document.querySelector<HTMLElement>('button[data-menu="stamps"]')?.click(),
     link: linkSelected,
+    pin: toggleItemPin,
+    toPage: sendSelected,
     repeat: () => insertSafely(repeat),
     style: () => copyStyle(api ? singleSelected(api) : null),
     zoom: () => toggleCloseUp(selectedNow()),
@@ -1435,6 +1513,57 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     { title: "אחרונים", chips: true, items: recent.filter(offered).map(toolItem) },
     ...groups.map((g) => ({ title: g.title, items: g.tools.map(toolItem) })),
   ].filter((s) => s.items.length > 0);
+  const actionsFor = (el: ExcalidrawElement) =>
+    contextActions(api!, el, {
+      edit: openEditorFor,
+      nextLine: openEquationEditor,
+      save: saveToLibrary,
+      copyText: () => copyAsText(),
+      graph: showInGraph,
+      tool: openTool,
+      simulation: boardActions.simulation,
+      editFigure,
+      editGraph,
+      graphRows: bringRows,
+      graphPoints: (id) => setTool({ id: "graphs", key: Date.now(), replace: id, points: true }),
+      editSim,
+      colour: (item) => setColouring(item.id),
+      substitute: (item) => setSubstituting(item.id),
+      part: startPart,
+      back: (item, next) => insertSafely((a) => { addLine(a, item, { next }); }),
+      operate: (item) => setOperating(item.id),
+      number: toggleNumber,
+      frame: toggleFrame,
+      brace: openEditorFor,
+      flip: (item) => insertSafely((a) => changeBrace(a, item.id, { side: getBraceData(item)?.side === "right" ? "left" : "right" })),
+      style: copyStyle,
+      zoom: toggleCloseUp,
+      link: startLink,
+      pin: toggleItemPin,
+      pinned: isPinned(),
+      physics: profileId === "mech" || profileId === "elec",
+      close,
+    });
+  /** The short list of what is done to an item. The rest is in its bar. */
+  const itemSections = ({ client }: Here): MenuSection[] => {
+    const el = selectedNow();
+    const edit = el && actionsFor(el).find((a) => a.icon === "edit");
+    // an open menu keeps the keys for itself, and it closes only after the click
+    const press = (...key: Parameters<typeof pressKey>) => void window.setTimeout(() => { focusBoard(); pressKey(...key); });
+    return [
+      {
+        items: [
+          ...(edit ? [{ id: "edit", label: edit.label, icon: "edit" as const, shortcut: isEditable(el) || isBrace(el) ? "Enter" : undefined, onSelect: edit.onSelect }] : []),
+          { id: "copy", label: "העתק", icon: "copy", shortcut: "Ctrl+C", onSelect: () => void (copySelected() || toast("הדפדפן לא נתן להעתיק. אפשר עם Ctrl+C.", "error")) },
+          { id: "duplicate", label: "שכפל", icon: "plus", shortcut: "Ctrl+D", onSelect: () => press("d", "KeyD", true) },
+          { id: "pin", label: isPinned() ? "הסר נעיצה" : "נעץ", icon: "pin", shortcut: keysOf("pin"), onSelect: toggleItemPin },
+          { id: "toPage", label: "העבר לעמוד", icon: "pages", shortcut: keysOf("toPage"), onSelect: sendSelected },
+          { id: "delete", label: "מחק", icon: "trash", shortcut: "Delete", onSelect: () => press("Delete", "Delete") },
+        ],
+      },
+      { items: [{ id: "canvas", label: "עוד פעולות", icon: "more", onSelect: () => openCanvasMenu(client) }] },
+    ];
+  };
   const hereSections = ({ client, scene }: Here): MenuSection[] => {
     const item = (id: BoardAction, label: string, onSelect: () => void): MenuItem => ({ id, label, icon: ACTIONS[id].icon, shortcut: keysOf(id), onSelect });
     return [
@@ -1567,6 +1696,9 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           {api && parting && !editor && !colouring && <PartBar key={parting} api={api} id={parting} notes={partNotes} onAdd={addPart} onClose={() => setParting((now) => (now === parting ? null : now))} />}
           {api && compared && !editor && <ChangesView key={compared.lines.map((x) => x.id).join()} api={api} {...compared} onKeep={() => insertSafely((a) => { keepChanges(a, compared, partColor()); setCompared(null); })} onClose={() => setCompared(null)} />}
           {api && <SmallGraph api={api} />}
+          {api && <Straighten api={api} />}
+          {api && !presenting && loadSetting("sheetLines") && <SheetLines key={`sheets-${page.id}`} api={api} first={pages.slice(0, pageIndex).every((p) => p.elements.every((el) => el.isDeleted))} />}
+          {api && page.pin && <PinnedItem key={page.pin} api={api} id={page.pin} theme={theme} onClose={() => setPin()} />}
           {api && <RefLinks api={api} known={numbers} isPage={isPage} onJump={(n) => void jumpTo(n)} onPage={(n) => isPage(n) && void jump(n - 1)} />}
           {api && !inHand && !colouring && !typing && <GotoMarks api={api} describe={describeLink} onGo={follow} />}
           {api && flash && <Flash key={flash.key} api={api} id={flash.id} onDone={() => setFlash(null)} />}
@@ -1577,36 +1709,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
               api={api}
               actionsForMany={actionsForMany}
               onArrange={() => setSettingsOpen("bar")}
-              actionsFor={(el) =>
-                contextActions(api, el, {
-                  edit: openEditorFor,
-                  nextLine: openEquationEditor,
-                  save: saveToLibrary,
-                  copyText: () => copyAsText(),
-                  graph: showInGraph,
-                  tool: openTool,
-                  simulation: boardActions.simulation,
-                  editFigure,
-                  editGraph,
-                  graphRows: bringRows,
-                  graphPoints: (id) => setTool({ id: "graphs", key: Date.now(), replace: id, points: true }),
-                  editSim,
-                  colour: (item) => setColouring(item.id),
-                  substitute: (item) => setSubstituting(item.id),
-                  part: startPart,
-                  back: (item, next) => insertSafely((a) => { addLine(a, item, { next }); }),
-                  operate: (item) => setOperating(item.id),
-                  number: toggleNumber,
-                  frame: toggleFrame,
-                  brace: openEditorFor,
-                  flip: (item) => insertSafely((a) => changeBrace(a, item.id, { side: getBraceData(item)?.side === "right" ? "left" : "right" })),
-                  style: copyStyle,
-                  zoom: toggleCloseUp,
-                  link: startLink,
-                  physics: profileId === "mech" || profileId === "elec",
-                  close,
-                })
-              }
+              actionsFor={actionsFor}
             />
           )}
           {calculator && <Calculator onInsert={(latex) => boardActions.equation(latex)} onClose={() => { setCalculator(false); focusBoard(); }} />}
@@ -1711,7 +1814,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
         )}
       </div>
 
-      {hereMenu && <HereMenu here={hereMenu} sections={hereSections(hereMenu)} onClose={() => setHereMenu(null)} />}
+      {hereMenu && <HereMenu here={hereMenu} sections={(hereMenu.item ? itemSections : hereSections)(hereMenu)} onClose={() => setHereMenu(null)} />}
       {snippetDialog && (
         <SnippetDialog
           {...snippetDialog}
@@ -1740,6 +1843,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
         />
       )}
       {overview && <PagesOverview pages={pages} current={pageIndex} files={contentRef.current?.files ?? {}} on={pagesActions} onClose={() => setOverview(false)} />}
+      {sending && <MoveDialog pages={pages} current={pageIndex} files={contentRef.current?.files ?? {}} onChoose={sendTo} onClose={() => setSending(false)} />}
       {linking && <LinkDialog pages={pages} current={pageIndex} files={contentRef.current?.files ?? {}} now={linking.now} onChoose={(to) => setLink(linking.id, to)} onClose={() => setLinking(null)} />}
       {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} onChange={() => { setShortcutsOpen(false); setSettingsOpen("keys"); }} />}
       {searching && <Suspense fallback={null}><SearchWindow profile={profileId} studentId={meta?.studentId} boardId={boardId} onPick={openHit} onClose={() => setSearching(false)} /></Suspense>}

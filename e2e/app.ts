@@ -88,6 +88,7 @@ export async function addParagraph(page: Page, text: string) {
 }
 
 export interface StoredPage {
+  pin?: string;
   id: string;
   elements: { id: string; type: string; isDeleted: boolean; fileId?: string; x: number; y: number; width: number; height: number; customData?: Record<string, unknown> }[];
 }

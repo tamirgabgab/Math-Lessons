@@ -10,7 +10,7 @@ import { loadSetting } from "../settings";
 import { isEditable } from "./boardItems";
 import { isBrace } from "./braceActions";
 import { closeGaps, nextLine, swapLines, type PageItem } from "./lines";
-import { ensureVisible, isNote, viewBox } from "./sceneUtils";
+import { ensureVisible, isNote, selectItem, viewBox } from "./sceneUtils";
 import { isDrawing } from "./tidyPage";
 import { boxOf, unitsOf } from "./units";
 
@@ -36,16 +36,6 @@ const chosenOf = (api: ExcalidrawImperativeAPI, { units, items }: ReturnType<typ
   return items.filter((x) => units.get(x.id)!.some((el) => selectedElementIds[el.id])).sort((a, b) => a.box.y - b.box.y);
 };
 
-function select(api: ExcalidrawImperativeAPI, els: readonly ExcalidrawElement[]) {
-  if (api.getAppState().activeTool.type !== "selection") api.setActiveTool({ type: "selection" });
-  const group = els[0].groupIds.at(-1);
-  api.updateScene({
-    appState: { selectedElementIds: Object.fromEntries(els.map((el) => [el.id, true as const])), selectedGroupIds: group ? { [group]: true } : {}, editingGroupId: null },
-    captureUpdate: CaptureUpdateAction.NEVER,
-  });
-  ensureVisible(api, els);
-}
-
 /** Selects the next line. When nothing is selected it's the first or the last one on the screen. */
 export function goToLine(api: ExcalidrawImperativeAPI, by: 1 | -1): void {
   const page = pageOf(api);
@@ -57,7 +47,9 @@ export function goToLine(api: ExcalidrawImperativeAPI, by: 1 | -1): void {
     const lines = page.items.filter((x) => x.line).sort((a, b) => by * (a.box.y - b.box.y));
     next = (lines.find((x) => x.box.y + x.box.height > view.y && x.box.y < view.y + view.height) ?? lines[0])?.id;
   }
-  if (next) select(api, page.units.get(next)!);
+  if (!next) return;
+  selectItem(api, page.units.get(next)!);
+  ensureVisible(api, page.units.get(next)!);
 }
 
 /** Moves whole units up or down, and takes away others, in one step of undo. */
