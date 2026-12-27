@@ -1,6 +1,7 @@
 import { CaptureUpdateAction, convertToExcalidrawElements, FONT_FAMILY, newElementWith } from "@excalidraw/excalidraw";
 import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
+import { isForce } from "../forces/forces";
 import { polyline } from "../instruments/draw";
 import { isInk, lineOf, selectionWith } from "./inkActions";
 import { drawingsOf, textPlace, toggled, type Drawing, type Labels } from "./labels";
@@ -21,7 +22,7 @@ const MOST = 9;
 
 /** A shape with corners, which wasn't made by a tool. Only the first element of a figure says that it is one. */
 export function hasCorners(scene: readonly ExcalidrawElement[], el: ExcalidrawElement): boolean {
-  if (el.locked || labelOf(el) || (isNote(el) && !isInk(el)) || scene.some((x) => x.customData?.kind === "figure" && (x.id === el.id || (x.groupIds.length > 0 && el.groupIds.includes(x.groupIds[0]))))) return false;
+  if (el.locked || labelOf(el) || isForce(el) || (isNote(el) && !isInk(el)) || scene.some((x) => x.customData?.kind === "figure" && (x.id === el.id || (x.groupIds.length > 0 && el.groupIds.includes(x.groupIds[0]))))) return false;
   if (el.type === "rectangle" || el.type === "diamond") return true;
   return (el.type === "line" || el.type === "arrow") && !el.customData?.arc && el.points.length <= MOST && (el.points.length < 3 || !el.roundness);
 }

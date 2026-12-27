@@ -3,6 +3,7 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import { getMathData, signAt } from "../math/insertEquation";
 import { atRelation, withoutColors } from "../math/parts";
+import { isForce } from "../forces/forces";
 import { loadSetting } from "../settings";
 import { isNote } from "./sceneUtils";
 import type { Box } from "./placement";
@@ -52,7 +53,7 @@ export function alignSelected(api: ExcalidrawImperativeAPI, how: Align): number 
 }
 
 /** Ink, a stamp that is alone, a locked item: it was put on something, and isn't a line of the page. */
-export const isDrawing = (els: readonly ExcalidrawElement[]) => els.every(isStamp) || els.some((el) => el.locked || el.angle) || els.every((el) => (INK_TYPES.has(el.type) && (!el.customData || el.customData.arc || isInk(el))) || el.customData?.label || el.type === "frame" || ("containerId" in el && el.containerId));
+export const isDrawing = (els: readonly ExcalidrawElement[]) => els.every(isStamp) || els.some((el) => el.locked || el.angle) || els.every((el) => (INK_TYPES.has(el.type) && (!el.customData || el.customData.arc || isInk(el))) || el.customData?.label || isForce(el) || el.type === "frame" || ("containerId" in el && el.containerId));
 
 /**
  * Puts the selected items in order, or the whole page when less than two are selected. Drawings by hand stay where they are,

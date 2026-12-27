@@ -25,7 +25,7 @@ const SHORT: Partial<Record<ActionId, string>> = {
   select: "בחירה", clearInk: "מחק כתב", laser: "לייזר", text: "טקסט", present: "לוח נקי", knowledge: "ידע", theme: "כהה/בהיר",
   search: "חיפוש", help: "קיצורים", pdf: "PDF", word: "Word", copyText: "ל-WhatsApp", copyPicture: "כתמונה", template: "תבנית",
   "tool:steps": "בצעדים", "tool:calculator": "מחשבון", "tool:instruments": "מכשירים", "tool:compare": "השוואה", "tool:axes": "צירים",
-  "tool:study": "חקירה", "tool:chance": "הסתברות", "tool:analytic": "אנליטית", "tool:graphs": "גרפים מוכנים", "tool:prob": "עץ וטבלה",
+  "tool:study": "חקירה", "tool:chance": "הסתברות", "tool:analytic": "אנליטית", "tool:graphs": "גרפים מוכנים", "tool:prob": "עץ וטבלה", "tool:forces": "כוחות", "tool:wires": "מעגל",
 };
 export const shortName = (id: ActionId): string => SHORT[id] ?? actionInfo(id).title;
 

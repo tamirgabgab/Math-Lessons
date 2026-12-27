@@ -5,6 +5,8 @@ import { readParts, write, type Part, type Row } from "./parts";
 const GREEK = "alpha beta gamma delta epsilon varepsilon zeta eta theta vartheta iota kappa lambda mu nu xi pi rho sigma tau upsilon phi varphi chi psi omega Gamma Delta Theta Lambda Xi Pi Sigma Upsilon Phi Psi Omega ell".split(" ");
 const LATEX_LETTERS = new Set(GREEK.map((x) => `\\${x}`));
 const CHARS: Record<string, string> = { α: "alpha", β: "beta", γ: "gamma", δ: "delta", ε: "varepsilon", ϵ: "epsilon", ζ: "zeta", η: "eta", θ: "theta", ι: "iota", κ: "kappa", λ: "lambda", μ: "mu", ν: "nu", ξ: "xi", π: "pi", ρ: "rho", σ: "sigma", τ: "tau", φ: "varphi", ϕ: "phi", χ: "chi", ψ: "psi", ω: "omega", Γ: "Gamma", Δ: "Delta", Θ: "Theta", Λ: "Lambda", Σ: "Sigma", Φ: "Phi", Ψ: "Psi", Ω: "Omega", ℓ: "ell" };
+/** The character of a letter that is written by its name: mu → μ. */
+export const greekChar = (name: string) => Object.keys(CHARS).find((c) => CHARS[c] === name) ?? null;
 /** The dress of a letter: \vec{x}, \bar{x}, a bold x. */
 const DRESSED = /^(\\(?:bar|hat|vec|tilde|dot|ddot|overline|mathring|widehat|overrightarrow|mathbf|boldsymbol|mathit)\{)(.+)(\}'*)$/;
 

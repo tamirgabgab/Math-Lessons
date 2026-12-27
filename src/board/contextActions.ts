@@ -1,5 +1,6 @@
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawElement, ExcalidrawImageElement } from "@excalidraw/excalidraw/element/types";
+import { hasForces } from "../forces/forceActions";
 import { GEOMETRY } from "../draw/geometry";
 import { buildDynamic } from "../geo/templates";
 import { graphExpressions } from "../graph/fromLatex";
@@ -124,9 +125,12 @@ export function contextActions(api: ExcalidrawImperativeAPI, el: ExcalidrawEleme
   const style: ContextAction[] = isEditable(el) || isBrace(el) ? [{ id: "style", label: "העתק עיצוב", icon: "brush", small: isEditable(el), title: withKeys("העתק עיצוב: גודל, צבע ומסגרת לפריטים אחרים", "style"), onSelect: () => on.style(el) }] : [];
   const link: ContextAction = { id: "link", label: gotoOf(el) ? "ערוך קישור" : "קישור", icon: "link", small: isEditable(el), title: withKeys(gotoOf(el) ? "לאן הקישור מוביל, או הסרה שלו" : "קישור לעמוד אחר, או לפריט מסוים בו", "link"), onSelect: () => on.link(el) };
   const ink: ContextAction[] = inkOn(api, el) ? [{ id: "ink", label: "נתק את הכתב", icon: "unlink", small: isEditable(el), title: "מה שצויר על הפריט נשאר במקום, ולא זז איתו יותר", onSelect: () => releaseInk(api, el) }, { id: "wipe", label: "מחק את הכתב", icon: "eraser", small: isEditable(el), title: withKeys("מוחק את מה שצויר על הפריט, והפריט עצמו נשאר", "clearInk"), onSelect: on.wipe }] : [];
-  const shapes = isEditable(el) ? [] : api.getSceneElements().filter((x, _, scene) => api.getAppState().selectedElementIds[x.id] && hasCorners(scene, x)).map((x) => x.id);
+  const selected = api.getSceneElements().filter((x) => api.getAppState().selectedElementIds[x.id]);
+  const shapes = isEditable(el) ? [] : selected.filter((x) => hasCorners(api.getSceneElements(), x)).map((x) => x.id);
   const labels: ContextAction[] = shapes.length ? [{ id: "labels", label: "שמות וקווי עזר", icon: "text", title: "אותיות, אורכים וזוויות, גובה, תיכון, חוצה זווית ואלכסון, וסימונים של שוויון והקבלה", onSelect: () => on.labels(shapes) }] : [];
-  return [...actionsOf(api, el, on), ...labels, ...style, link, ...ink, zoom];
+  // the item with its forces are one group
+  const forces: ContextAction[] = hasForces(selected) ? [{ id: "forces", label: "ערוך כוחות", icon: "arrow", title: "כיוון, אורך, רכיבים ומשוואות הכוחות", onSelect: () => on.tool("forces") }] : [];
+  return [...actionsOf(api, el, on), ...forces, ...labels, ...style, link, ...ink, zoom];
 }
 
 function actionsOf(api: ExcalidrawImperativeAPI, el: ExcalidrawElement, on: Handlers): ContextAction[] {
@@ -189,7 +193,7 @@ function actionsOf(api: ExcalidrawImperativeAPI, el: ExcalidrawElement, on: Hand
     const to = (id: "axes" | "graph", label: string, title: string): ContextAction => ({ id, label, icon: id, title, onSelect: () => on.tablePoints(figure.groupId, latex, id) });
     return [...(visibleAxes(api) ? [to("axes", "נקודות על הצירים", "מסמן את כל הנקודות של הטבלה על הצירים הריקים שעל המסך")] : []), to("graph", "נקודות בגרף", "מסמן את כל הנקודות של הטבלה בגרף שעל המסך, או בגרף חדש")];
   }
-  if (figure && source && (source.tool === "prob" || hasPanel(source.tool))) {
+  if (figure && source && (source.tool === "prob" || source.tool === "wires" || hasPanel(source.tool))) {
     const actions: ContextAction[] = [{ id: "figure", label: "ערוך ציור", icon: "edit", title: "פותח את הכלי עם הנתונים של הציור הזה", onSelect: () => on.editFigure(figure.groupId, source) }];
     const { config } = source;
     const template = source.tool === "geometry" ? GEOMETRY.find((g) => g.id === config["geometry.id"]) : undefined;

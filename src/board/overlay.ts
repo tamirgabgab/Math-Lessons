@@ -1,4 +1,4 @@
-import { useEffect, useRef, type WheelEvent as Wheel } from "react";
+import { useEffect, useRef, type KeyboardEvent as Key, type WheelEvent as Wheel } from "react";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { Point } from "./placement";
 
@@ -14,8 +14,19 @@ export function scenePoint(api: ExcalidrawImperativeAPI, e: { clientX: number; c
 
 /** The keyboard stays with the board after a click on a bar, so Ctrl+Z works right away. */
 export const keepFocus = (e: { preventDefault: () => void }) => e.preventDefault();
+/** For a bar with fields: a button of it gets what was typed, because the field is left before the click. */
+export const leaveField = (e: { target: EventTarget; preventDefault: () => void }) => {
+  if ((e.target as Element).closest("input, select")) return;
+  e.preventDefault();
+  focusBoard();
+};
 const board = () => document.querySelector<HTMLElement>(".excalidraw-container");
 export const focusBoard = () => board()?.focus();
+/** For a field in a bar: Enter is the end of typing, and no key gets to the board. */
+export const leaveOnEnter = (e: Key) => {
+  e.stopPropagation();
+  if (e.key === "Enter") focusBoard();
+};
 /** Events that we made for Excalidraw. Our own menus and shortcuts let them through. */
 export const PASSED = new WeakSet<Event>();
 /** What Excalidraw has only as keys of the canvas. */

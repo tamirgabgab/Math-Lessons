@@ -55,7 +55,7 @@ export function findFigure(api: ExcalidrawImperativeAPI, groupId: string) {
 }
 
 /** The same shape, k times bigger. */
-const resized = (el: ExcalidrawElement, k: number): ExcalidrawElement =>
+export const resized = (el: ExcalidrawElement, k: number): ExcalidrawElement =>
   ({
     ...el,
     x: el.x * k,
@@ -99,6 +99,7 @@ export function insertDiagram(api: ExcalidrawImperativeAPI, skeletons: Skeleton[
   ensureVisible(api, placed);
 }
 
+let previews = 0;
 /** SVG preview for the dialog. */
 export async function previewSvg(skeletons: Skeleton[]): Promise<SVGSVGElement | null> {
   const elements = materialize(skeletons);
@@ -110,6 +111,10 @@ export async function previewSvg(skeletons: Skeleton[]): Promise<SVGSVGElement |
     exportPadding: 12,
   });
   // Excalidraw anchors a Hebrew text that is aligned to the right by its "end", and in RTL that is its left side
+  // it brings only the letters that it needs, under the name of the whole font, and the board would lose the others
+  const family = `preview${++previews}`;
+  for (const s of svg.querySelectorAll("style")) s.textContent = s.textContent!.replace(/(font-family:\s*)Nunito/g, `$1${family}`);
+  for (const t of svg.querySelectorAll('text[font-family^="Nunito"]')) t.setAttribute("font-family", `${family}, ${t.getAttribute("font-family")}`);
   for (const t of svg.querySelectorAll('text[direction="rtl"][text-anchor="end"]')) if (Number(t.getAttribute("x")) > 0) t.setAttribute("text-anchor", "start");
   return svg;
 }

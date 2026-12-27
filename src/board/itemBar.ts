@@ -26,6 +26,7 @@ export const ITEM_BUTTONS: { id: string; title: string; icon: IconName }[] = [
   { id: "copyText", title: "העתק ל-WhatsApp", icon: "copy" },
   { id: "copyPicture", title: "העתק כתמונה", icon: "image" },
   { id: "save", title: "שמור לספרייה", icon: "star" },
+  { id: "forces", title: "ערוך כוחות", icon: "arrow" },
   { id: "style", title: "העתק עיצוב", icon: "brush" },
   { id: "link", title: "קישור", icon: "link" },
   { id: "ink", title: "נתק את הכתב", icon: "unlink" },

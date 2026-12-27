@@ -118,7 +118,7 @@ export function insertEquations(api: ExcalidrawImperativeAPI, list: readonly str
   }));
   api.updateScene({
     elements: [...api.getSceneElementsIncludingDeleted(), ...items],
-    appState: { selectedElementIds: Object.fromEntries(items.map((el) => [el.id, true as const])) },
+    appState: { selectedElementIds: Object.fromEntries(items.map((el) => [el.id, true as const])), selectedGroupIds: {} },
     captureUpdate: CaptureUpdateAction.IMMEDIATELY,
   });
   ensureVisible(api, items);

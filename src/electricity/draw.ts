@@ -7,8 +7,10 @@ import { scaled } from "../physics/core";
 /** Circuits drawn as in a textbook: a resistor is a rectangle, a source has a long and a short plate. */
 const INK = COLORS.ink;
 const SOURCE = COLORS.sets[1];
+/** What can be drawn: also a switch, a lamp (B) and the meters of current (A) and of voltage (U). */
+export type Symbol = Item["kind"] | "S" | "B" | "A" | "U";
 /** Half of the length of a component along its wire. */
-const HALF: Record<Item["kind"], number> = { R: 25, Z: 25, L: 28, C: 6, V: 6, I: 16 };
+const HALF: Record<Symbol, number> = { R: 25, Z: 25, L: 28, C: 6, V: 6, I: 16, S: 20, B: 16, A: 16, U: 16 };
 
 const plain = (v: number) => String(Number(v.toPrecision(4)));
 export const label = (v: number, u: string) => { const [m, name] = scaled(v, u); return `${plain(m)} ${name}`; };
@@ -19,7 +21,7 @@ const itemLabel = (i: Item) => {
 };
 
 /** One component in the middle of a wire from a to b. A source has its plus at the side of a. */
-export function component(kind: Item["kind"], a: P, b: P, name: string, { side = 1, ac = false } = {}): Skeleton[] {
+export function component(kind: Symbol, a: P, b: P, name: string, { side = 1, ac = false, open = false, lit = false } = {}): Skeleton[] {
   const u = unitVector(sub(b, a));
   const v: P = [-u[1], u[0]];
   const m = along(a, b, 0.5);
@@ -37,10 +39,13 @@ export function component(kind: Item["kind"], a: P, b: P, name: string, { side =
   if (kind === "V" && !ac) out.push(polyline([at(-h, -19), at(-h, 19)], { color: SOURCE }), polyline([at(h, -10), at(h, 10)], { color: SOURCE, width: 4 }));
   if (kind === "V" && ac) out.push(circle(m[0], m[1], 16, { stroke: SOURCE }), text(...at(-8, 0), "+", { size: 14, color: SOURCE }), text(...at(8, 0), "−", { size: 14, color: SOURCE }));
   if (kind === "I") out.push(circle(m[0], m[1], 16, { stroke: SOURCE }), arrow(at(-10, 0), at(11, 0), { color: SOURCE }));
+  if (kind === "S") out.push(polyline([at(-h, 0), open ? at(h - 5, -20) : at(h, 0)], { color: INK, width: 3 }), ...[at(-h, 0), at(h, 0)].map((p) => dot(p[0], p[1], 3.5)));
+  if (kind === "B") out.push({ ...circle(m[0], m[1], 16), ...(lit ? { backgroundColor: "#ffec99", fillStyle: "solid" } : {}) } as Skeleton, ...[1, -1].map((s) => polyline([at(-11.3, -11.3 * s), at(11.3, 11.3 * s)], { color: INK })));
+  if (kind === "A" || kind === "U") out.push(circle(m[0], m[1], 16), text(m[0], m[1], kind === "A" ? "A" : "V", { size: 18 }));
   const vertical = Math.abs(u[1]) > Math.abs(u[0]);
   const color = kind === "V" || kind === "I" ? SOURCE : COLORS.prob;
   const p = vertical ? [m[0] + side * 26, m[1]] : [m[0], m[1] - side * 29];
-  out.push(text(p[0], p[1], name, { size: 16, color, anchor: vertical ? (side > 0 ? "left" : "right") : "center" }));
+  if (name) out.push(text(p[0], p[1], name, { size: 16, color, anchor: vertical ? (side > 0 ? "left" : "right") : "center" }));
   return out;
 }
 

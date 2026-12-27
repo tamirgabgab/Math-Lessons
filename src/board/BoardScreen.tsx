@@ -98,6 +98,9 @@ import { graphExpressions, mergeExpressions } from "../graph/fromLatex";
 import { listOf } from "../graph/list";
 import { boardRows, type BoardRow } from "../graph/toBoard";
 import { restoreKept } from "../draw/ui";
+import { CircuitTool } from "../circuit/CircuitTool";
+import { selectCircuit, showCircuit } from "../circuit/circuitActions";
+import { ForceTool } from "../forces/ForceTool";
 import { fieldsOf, OWN_TOOL } from "../sim/edit";
 import { getSimData, insertSim, installSims, SimFocus, updateSim } from "../sim/simElement";
 import { flushSims } from "../sim/store";
@@ -678,7 +681,9 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   const [brush, setBrush] = useState<Look | null>(null);
   const typing = substituting ?? converting ?? tabling ?? operating ?? parting ?? compared?.selected ?? bracing?.ids.join() ?? null;
   const [labelling, setLabelling] = useState<string[] | null>(null);
-  const inHand = stamping !== null || brush !== null || labelling !== null;
+  /** The forces, or the circuit with this group, are being drawn on the board. */
+  const [physics, setPhysics] = useState<"forces" | { circuit: string; fresh: boolean } | null>(null);
+  const inHand = stamping !== null || brush !== null || labelling !== null || physics !== null;
   const { remember, watch, repeat } = useRepeat(api);
   useBraces(api);
   useInk(api);
@@ -870,6 +875,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     setStamping(null);
     setBrush(null);
     setLabelling(null);
+    setPhysics(null);
     setSpacing(false);
     setBracing(null);
     setColouring(null);
@@ -1174,10 +1180,12 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     else insertGraph(api, "graphing", undefined, undefined, true);
   };
 
+  const takePhysics = (next: typeof physics) => { emptyHands(); closeEditor(); setPhysics(next); };
   /** Opens a figure in the tool that made it, with the values it was made with. */
   const editFigure = (replace: string, { tool: id, config }: FigureSource) => {
     restoreKept(config);
     if (id === "prob") setProbDialog({ replace });
+    else if (id === "wires") takePhysics({ circuit: replace, fresh: false });
     else setTool({ id, key: Date.now(), replace });
   };
   const editSim = (el: ExcalidrawElement) => {
@@ -1285,6 +1293,8 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     rememberTool(id);
     if (id === "prob") setProbDialog({});
     else if (id === "graph") addGraph("graphing");
+    else if (id === "forces") takePhysics("forces");
+    else if (id === "wires") takePhysics({ circuit: crypto.randomUUID(), fresh: true });
     else if (hasPanel(id)) {
       const el = apiRef.current ? singleSelected(apiRef.current) : null;
       setTool({ id, key: Date.now(), selected: plainLatex(el) ?? undefined });
@@ -1827,6 +1837,17 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           {api && stamping && !editor && <StampTool onUse={() => rememberStamp(stamping, true)} key={`stamp-${page.id}`} api={api} stamp={stamping} onStamp={setStamping} onClose={() => setStamping(null)} />}
           {api && brush && !editor && <BrushTool key={`brush-${page.id}`} api={api} look={brush} onUse={() => remember((a, items) => applyLook(a, items, brush))} onClose={() => setBrush(null)} />}
           {api && labelling && !editor && <LabelTool key={`labels-${page.id}`} api={api} ids={labelling} onClose={() => setLabelling(null)} />}
+          {api && physics === "forces" && !editor && <ForceTool key={`forces-${page.id}`} api={api} onEquations={(list) => { setPhysics(null); insertSafely((a) => insertEquations(a, list)); }} onClose={() => setPhysics(null)} />}
+          {api && physics && physics !== "forces" && !editor && (
+            <CircuitTool
+              key={`${physics.circuit}-${page.id}`}
+              api={api}
+              groupId={physics.circuit}
+              fresh={physics.fresh}
+              onClose={(done) => { setPhysics(null); if (done) { selectCircuit(api, physics.circuit); focusBoard(); } }}
+              onSteps={({ subject, task, values }) => { setPhysics(null); restoreKept({ "circuits.subject": subject, "circuits.task": task, "circuits.values": values }); openTool("circuits"); setTimeout(() => showCircuit(api, physics.circuit), 100); }}
+            />
+          )}
           <PenBar
             stamps={stampSections}
             instruments={instruments}

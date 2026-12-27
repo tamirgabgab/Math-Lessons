@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { CaptureUpdateAction, newElementWith } from "@excalidraw/excalidraw";
 import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
+import { isForce } from "../forces/forces";
 import { loadSetting } from "../settings";
 import { getBraceData } from "./braceActions";
 import { along, around, cutOut, hostOf, INK_TYPES, outline, scaled, touches, type Host, type InkPoint, type InkType } from "./ink";
@@ -158,7 +159,7 @@ export function releaseInk(api: ExcalidrawImperativeAPI, el: ExcalidrawElement) 
 }
 
 /** Drawn by hand, with the drawing instruments or straightened, and what is written on such a shape. Not a part of an equation or of a ready figure. */
-const byHand = (el: ExcalidrawElement) => isInk(el) || Boolean(el.customData?.label) || (INK_TYPES.has(el.type) && !kindOf(el) && !el.customData?.note);
+const byHand = (el: ExcalidrawElement) => isInk(el) || isForce(el) || Boolean(el.customData?.label) || (INK_TYPES.has(el.type) && !kindOf(el) && !el.customData?.note);
 
 /** Takes away everything that was drawn by hand on the page, or only on the selected items. Says how many units went, and if it was only the selected ones. */
 export function clearInk(api: ExcalidrawImperativeAPI): { gone: number; some: boolean } {
@@ -225,13 +226,16 @@ export function useInkEraser(api: ExcalidrawImperativeAPI | null, wrap: React.Re
         for (const el of scene) {
           const before = g.cut.get(el.id);
           if (g.gone.has(el.id) || (!before && !hits(el, at, near))) continue;
-          const drawn = isInk(el) || (INK_TYPES.has(el.type) && !el.groupIds.length);
+          const drawn = isInk(el) || isForce(el) || (INK_TYPES.has(el.type) && !el.groupIds.length);
           if (isInk(el)) for (const x of together(scene, el)) g.spared.add(x.id);
           if (!drawn) {
             g.under.add(el.id);
             continue;
           }
-          if (g.part && (el.type === "freedraw" || el.type === "line")) {
+          // a force goes with its name and its components
+          if (isForce(el)) for (const x of scene) if (x.id === el.id || (el.groupIds.length > 0 && isForce(x) && x.groupIds[0] === el.groupIds[0])) g.gone.add(x.id);
+          if (isForce(el)) changed = true;
+          else if (g.part && (el.type === "freedraw" || el.type === "line")) {
             const lines = before?.lines ?? [lineOf(el)];
             const left = lines.flatMap((line) => cutOut(line, at, near + el.strokeWidth));
             if (lines.every((line, i) => line === left[i])) continue;
