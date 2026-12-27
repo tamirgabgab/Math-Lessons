@@ -1344,3 +1344,10 @@ button.sheet-row:hover { background: var(--primary-soft); }
 .vector-bar label { display: flex; align-items: center; gap: 4px; font-size: 13px; }
 .vector-bar input { flex: none; width: 74px; }
 .vector-bar select { padding: 4px 6px; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 7px; }
+
+/* ---------- the student has the mouse ---------- */
+.still { display: contents; }
+.still[inert] > * { opacity: .45; }
+.student-writes :is(.layer-ui__wrapper, .graph-expand, .graph-zoom, .pinned-item header button) { display: none; }
+.student-bar { left: 50%; }
+.student-name { display: inline-flex; align-items: center; gap: 6px; padding-inline: 4px; font-size: 14px; font-weight: 500; white-space: nowrap; }

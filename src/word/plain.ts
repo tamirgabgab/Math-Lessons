@@ -8,11 +8,11 @@ import { isTag, readMarkup, textOf, type Tag } from "./markup";
 
 /** Equations as text that can be read anywhere, for WhatsApp: x² - 5x + 6 = 0. Pure, without the board. */
 
-const UP: Record<string, string> = {
+export const UP: Record<string, string> = {
   ...Object.fromEntries([..."0123456789+-=()abcdefghijklmnoprstuvwxyzT"].map((c, i) => [c, [..."⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ᵃᵇᶜᵈᵉᶠᵍʰⁱʲᵏˡᵐⁿᵒᵖʳˢᵗᵘᵛʷˣʸᶻᵀ"][i]])),
   "∘": "°", "′": "'", "″": "''", "‴": "'''",
 };
-const DOWN: Record<string, string> = Object.fromEntries([..."0123456789+-=()aehijklmnoprstuvx,"].map((c, i) => [c, [..."₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎ₐₑₕᵢⱼₖₗₘₙₒₚᵣₛₜᵤᵥₓ,"][i]]));
+export const DOWN: Record<string, string> = Object.fromEntries([..."0123456789+-=()aehijklmnoprstuvx,"].map((c, i) => [c, [..."₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎ₐₑₕᵢⱼₖₗₘₙₒₚᵣₛₜᵤᵥₓ,"][i]]));
 const DOUBLE: Record<string, string> = { R: "ℝ", N: "ℕ", Z: "ℤ", Q: "ℚ", C: "ℂ" };
 /** What stands over a letter is a sign that combines with it. */
 const OVER: Record<string, string> = { "―": "\u0305", "¯": "\u0305", "‾": "\u0305", _: "\u0305", "^": "\u0302", ˆ: "\u0302", "~": "\u0303", "˜": "\u0303", "→": "\u20d7", "⃗": "\u20d7", "˙": "\u0307", "¨": "\u0308" };

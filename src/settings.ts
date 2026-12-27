@@ -50,6 +50,9 @@ export interface Settings {
   markerColor: string;
   markerWidth: number;
   markerOpacity: number;
+  /** The pen of the student, who gets the mouse through Zoom. */
+  studentColor: string;
+  studentWidth: number;
   frameStyle: FrameStyle;
   /** The teacher's own stamps, a short text each. */
   stamps: string[];
@@ -168,6 +171,8 @@ export const DEFAULTS: Settings = {
   markerColor: "#fab005",
   markerWidth: 4,
   markerOpacity: 40,
+  studentColor: "#7048e8",
+  studentWidth: 2,
   frameStyle: "box",
   stamps: [],
   stickInk: true,
@@ -227,6 +232,7 @@ export const LIMITS: { [K in keyof Settings as Settings[K] extends number ? K : 
   paragraphWidth: { min: 240, max: 1600, step: 20 },
   penWidth: { min: 0.5, max: 12, step: 0.5 },
   markerWidth: { min: 1, max: 20, step: 1 },
+  studentWidth: { min: 0.5, max: 12, step: 0.5 },
   // the pen bar knows the marker by its opacity
   markerOpacity: { min: 10, max: 90, step: 5 },
   knowledgeWidth: { min: 320, max: 900, step: 4 },

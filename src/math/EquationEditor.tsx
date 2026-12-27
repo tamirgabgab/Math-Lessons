@@ -42,6 +42,7 @@ export function EquationEditor({
   initial,
   editing,
   unsaved,
+  student,
   above,
   onSubmit,
   onCancel,
@@ -53,6 +54,8 @@ export function EquationEditor({
   editing: boolean;
   /** `initial` was typed before, and isn't on the board. */
   unsaved?: boolean;
+  /** The student writes it: without the solver, and without what the teacher had typed. */
+  student: boolean;
   /** The equation above this one on the board. */
   above: () => string | null;
   onSubmit: (value: EquationValue, mode: SubmitMode) => void;
@@ -171,7 +174,7 @@ export function EquationEditor({
       mf.executeCommand("moveToMathfieldEnd");
     }, 30);
     // warm up the solver in the background so "quick solve" answers right away
-    const warm = setTimeout(() => getCas().catch(() => {}), 1500);
+    const warm = student ? undefined : setTimeout(() => getCas().catch(() => {}), 1500);
     return () => {
       clearTimeout(t);
       clearTimeout(warm);
@@ -224,7 +227,7 @@ export function EquationEditor({
               </button>
             ))}
           </div>
-          <BringBack kind="math" onClick={onBringBack} />
+          {!student && <BringBack kind="math" onClick={onBringBack} />}
           <span className="spacer" />
           <SizeAndColor fontSize={fontSize} color={color} onSize={setFontSize} onColor={setColor} />
           <button className={`chip-btn ${codeOpen ? "on" : ""}`} aria-pressed={codeOpen} onClick={() => {
@@ -299,7 +302,7 @@ export function EquationEditor({
         </div>
       </div>
       {error && <div className="eq-error" role="alert">{error}</div>}
-      <QuickSolvePanel
+      {!student && <QuickSolvePanel
         latex={withoutColors(latexText)}
         getLatex={currentLatex}
         onInsert={(latex) => onSubmit({ latex, fontSize, color }, "next")}
@@ -307,7 +310,7 @@ export function EquationEditor({
           setCode(latex);
           mfRef.current?.focus();
         }}
-      />
+      />}
     </EditorDock>
   );
 }

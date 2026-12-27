@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { latexToSvg } from "../math/latexToSvg";
-import { dressed, mentions, nextNumber, numberedIn } from "./numbers";
+import { dressed, numbered, mentions, nextNumber, numberedIn } from "./numbers";
 
 const eq = (id: string, latex: string, number?: number, more = {}) => ({ id, type: "image", customData: { kind: "math", latex, ...(number ? { number } : {}) }, ...more });
 
@@ -31,4 +31,9 @@ describe("numbers of equations", () => {
     expect(width(tail)).toBeGreaterThan(width("x=1"));
     for (const mark of [String.raw`\sqrt{\ \ }`, String.raw`(\ \ )^{2}`, String.raw`\ln`, String.raw`e^{(\ \ )}`, String.raw`\frac{d}{dx}`, String.raw`\int`]) expect(() => width(dressed("x=1", { mark }).full)).not.toThrow();
   });
+});
+
+it("the number that was written is read back", () => {
+  expect(numbered(dressed("x=1", { number: 2 }).full)).toEqual({ n: "2", body: "x=1" });
+  expect(numbered(dressed("(1)+x", {}).full)).toEqual({ n: undefined, body: "(1)+x" });
 });

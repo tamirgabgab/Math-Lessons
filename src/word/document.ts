@@ -13,12 +13,14 @@ export interface WordText {
   color?: string;
   /** It was written on the writing page. */
   page?: { align: Align; even?: boolean };
+  /** Where it begins on the board. */
+  top?: number;
 }
 
 type Lines = { t: "even"; rows: string[] };
 type Part = PageBlock | Lines;
 
-function partsOf({ source, page }: WordText): Part[] {
+export function partsOf({ source, page }: WordText): Part[] {
   const blocks = page ? parsePage(source) : parseParagraph(source);
   if (!page || page.even === false) return blocks;
   const even = evenLines(blocks.map((b) => (b.t === "display" ? b.latex : null)));
@@ -34,7 +36,7 @@ function partsOf({ source, page }: WordText): Part[] {
 
 const colorOf = (t: WordText) => (t.color && t.color !== "#1e1e1e" ? t.color : undefined);
 const hasHebrew = (inlines: readonly Inline[]) => inlines.some((x) => x.t === "text" && /[א-ת]/.test(x.v));
-const rightToLeft = (b: PageBlock, inlines: readonly Inline[]) => (b as { dir?: string }).dir !== "ltr" && (hasHebrew(inlines) || directionOf(inlines.map((x) => (x.t === "text" ? { t: "text", v: x.v } : x))) === "rtl");
+export const rightToLeft = (b: PageBlock, inlines: readonly Inline[]) => (b as { dir?: string }).dir !== "ltr" && (hasHebrew(inlines) || directionOf(inlines.map((x) => (x.t === "text" ? { t: "text", v: x.v } : x))) === "rtl");
 
 // ---------- the file ----------
 

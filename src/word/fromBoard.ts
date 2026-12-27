@@ -17,13 +17,13 @@ export function textsOf(elements: readonly ExcalidrawElement[]): WordText[] {
     const before = out[out.length - 1];
     // equations that were written as one under the other stay together, and meet at their =
     if (math && last?.math && before.color === text.color && el.y - last.bottom < 60) before.source += `\n${text.source}`;
-    else out.push(text);
+    else out.push({ ...text, top: el.y });
     last = { bottom: el.y + el.height, math: Boolean(math) };
   }
   return out;
 }
 
-function textOf(el: ExcalidrawElement): WordText | null {
+export function textOf(el: ExcalidrawElement): WordText | null {
   const math = getMathData(el);
   const para = getParaData(el);
   const brace = getBraceData(el);

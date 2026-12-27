@@ -34,6 +34,8 @@ function curveData(el: ExcalidrawElement): CurveData | null {
   return data?.kind === "axes-curve" ? data : null;
 }
 export const isCurve = (el: ExcalidrawElement) => curveData(el) !== null;
+/** The axes that a function was revealed on. */
+export const curveOf = (el: ExcalidrawElement) => curveData(el)?.of;
 /** Which functions are on the screen now. */
 export const revealed = (elements: readonly ExcalidrawElement[], id: string) => elements.filter((el) => !el.isDeleted && curveData(el)?.of === id).map((el) => curveData(el)!.index);
 

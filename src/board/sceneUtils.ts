@@ -156,3 +156,5 @@ export const singleSelected = (api: ExcalidrawImperativeAPI) => selectedOf(api.g
 
 /** An arrow or its text, which explains a part of an equation. */
 export const isNote = (el: ExcalidrawElement) => Boolean((el.customData as { note?: boolean } | undefined)?.note);
+/** What was written while the student had the mouse, with the time when that turn began. */
+export const isStudents = (el: ExcalidrawElement) => el.customData?.student !== undefined;

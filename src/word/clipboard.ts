@@ -1,6 +1,7 @@
 import { safeFileName } from "../export/pdfParts";
 import { docxParts, plainOf, wordHtml, type WordText } from "./document";
 import { zip } from "./zip";
+import { download } from "../ui/download";
 
 /** Puts the equations on the clipboard: Word gets its own equations, and the others the source. */
 export function fillClipboard(data: DataTransfer | null, texts: readonly WordText[], plain = plainOf(texts)) {
@@ -32,10 +33,5 @@ function copyBy(fill: (data: DataTransfer | null) => void): boolean {
   return done;
 }
 
-export function downloadDocx(texts: readonly WordText[], name: string) {
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([zip(docxParts(texts))], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }));
-  a.download = `${safeFileName(name)}.docx`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-}
+export const downloadDocx = (texts: readonly WordText[], name: string) =>
+  download(zip(docxParts(texts)), "application/vnd.openxmlformats-officedocument.wordprocessingml.document", `${safeFileName(name)}.docx`);

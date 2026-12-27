@@ -4,14 +4,14 @@ import type { BinaryFiles } from "@excalidraw/excalidraw/types";
 import { boxOf } from "../board/units";
 import { replaceGraphsWithSnapshots } from "./snapshots";
 
-const PADDING = 20;
+export const PADDING = 20;
 /** Pixels for one unit of the board, when the picture isn't too big for it. */
 const SHARP = 2;
 const MAX_SIDE = 8000;
 const MAX_AREA = 40e6;
 
 /** The items as they look on the board, in its colours. null: there is nothing to draw. */
-async function pictureOf(elements: readonly ExcalidrawElement[], files: BinaryFiles, dark: boolean, background: string): Promise<Blob | null> {
+export async function pictureOf(elements: readonly ExcalidrawElement[], files: BinaryFiles, dark: boolean, background: string): Promise<Blob | null> {
   const scene = replaceGraphsWithSnapshots(elements, files, dark);
   if (!scene.elements.length) return null;
   const { width, height } = boxOf(scene.elements);

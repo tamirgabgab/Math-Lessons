@@ -29,6 +29,8 @@ export interface EquationValue {
   case?: CaseMark;
   /** An answer that is drawn as a box until it's clicked. */
   covered?: boolean;
+  /** Written by the student: when their turn on the board began. */
+  student?: number;
 }
 
 /** What a new equation starts with. */
@@ -77,7 +79,7 @@ function written({ latex, broken }: Pick<EquationValue, "latex" | "broken">, ids
 }
 
 /** The picture of an equation, and what its element remembers. */
-export function renderEquation({ latex, fontSize, color, number, mark, from, frame, broken, case: part, covered }: EquationValue, ids?: string) {
+export function renderEquation({ latex, fontSize, color, number, mark, from, frame, broken, case: part, covered, student }: EquationValue, ids?: string) {
   const draw = (tex: string) => latexToSvg(tex, { fontSize, color, pixelScale: PIXEL_SCALE });
   const drawn = written({ latex, broken }, ids);
   const { full, tail } = dressed(drawn, { number, mark, from });
@@ -85,7 +87,7 @@ export function renderEquation({ latex, fontSize, color, number, mark, from, fra
   const before = full === tail ? 0 : bare.width - draw(tail).width;
   const rendered = frame ? framed(bare, frame, { fontSize, color, from: before, to: mark ? before + draw(drawn).width : bare.width, scale: PIXEL_SCALE }) : bare;
   const lead = before + ((rendered as { shift?: number }).shift ?? 0);
-  const data: MathData = { kind: "math", latex, fontSize, color, baseWidth: rendered.width, ...(number ? { number } : {}), ...(mark ? { mark } : {}), ...(from ? { from } : {}), ...(frame ? { frame } : {}), ...(broken ? { broken } : {}), ...(part ? { case: part } : {}), ...(covered ? { covered } : {}), ...(lead ? { lead } : {}) };
+  const data: MathData = { kind: "math", latex, fontSize, color, baseWidth: rendered.width, ...(number ? { number } : {}), ...(mark ? { mark } : {}), ...(from ? { from } : {}), ...(frame ? { frame } : {}), ...(broken ? { broken } : {}), ...(part ? { case: part } : {}), ...(covered ? { covered } : {}), ...(student ? { student } : {}), ...(lead ? { lead } : {}) };
   return { rendered: covered ? { ...rendered, svg: cover(rendered.width, rendered.height) } : rendered, data };
 }
 /** A box in the size of the equation that is under it. */

@@ -26,6 +26,7 @@ export function PenBar({
   instruments,
   onInstruments,
   stamps,
+  onStudent,
   children,
 }: {
   api: ExcalidrawImperativeAPI | null;
@@ -40,6 +41,7 @@ export function PenBar({
   instruments: boolean;
   onInstruments: () => void;
   stamps: MenuSection[];
+  onStudent: () => void;
   children?: ReactNode;
 }) {
   const [active, setActive] = useState("selection");
@@ -115,6 +117,7 @@ export function PenBar({
       )}
       <button className={`icon-btn ${instruments ? "on" : ""}`} aria-pressed={instruments} title={withKeys("סרגל, מחוגה ומד־זווית", "tool:instruments")} aria-label="מכשירי שרטוט" onClick={onInstruments}><Icon name="ruler" /></button>
       <Menu name="stamps" title={withKeys("חותמות: ליד השורה המסומנת, או בלחיצה על הלוח", "stamps")} className="icon-btn" button={<Icon name="stamp" />} sections={stamps} />
+      <button className="icon-btn" title={withKeys("עט לתלמיד: כותב בצבע משלו, ושאר הלוח נעול", "student")} aria-label="עט לתלמיד" onClick={onStudent}><Icon name="user" /></button>
       <span className="divider" />
       <button className="icon-btn" title="בטל (Ctrl+Z)" aria-label="בטל" onMouseDown={keepFocus} onClick={() => pressUndo()}><Icon name="undo" /></button>
       <button className="icon-btn" title="החזר (Ctrl+Shift+Z)" aria-label="החזר" onMouseDown={keepFocus} onClick={() => pressUndo(true)}><Icon name="redo" /></button>

@@ -6,7 +6,7 @@ import { rowsOf, systemOf } from "../math/parts";
 import { loadSetting } from "../settings";
 import { withPlace, withRoom } from "./changeItems";
 import { freed, selectionWith } from "./inkActions";
-import { ensureVisible, isNote } from "./sceneUtils";
+import { ensureVisible, isNote, isStudents } from "./sceneUtils";
 import type { Box } from "./placement";
 import { addFile, redrawn } from "./svgElement";
 import { boxOf, unitsOf } from "./units";
@@ -33,7 +33,7 @@ export function selectedEquations(items: readonly ExcalidrawElement[]): Excalidr
 /** One system in the place of the lines. What was drawn beside the lines that went away stays on the board, by itself. */
 export function joinLines(api: ExcalidrawImperativeAPI, lines: readonly ExcalidrawImageElement[]) {
   const [first, ...rest] = lines;
-  const next = redraw(api, first, { ...getMathData(first)!, latex: systemOf(lines.map((el) => getMathData(el)!.latex)), mark: undefined, from: undefined, broken: undefined });
+  const next = redraw(api, first, { ...getMathData(first)!, latex: systemOf(lines.map((el) => getMathData(el)!.latex)), mark: undefined, from: undefined, broken: undefined, student: lines.every(isStudents) ? getMathData(first)!.student : undefined });
   const alone = new Set([...unitsOf(api.getSceneElements()).values()].filter((els) => rest.some((el) => els.includes(el))).flat().filter(isNote));
   const all = boxOf(lines);
   const scene = api.getSceneElementsIncludingDeleted().map((el) => {

@@ -17,6 +17,8 @@ interface Handlers {
   remove: () => boolean;
   /** What Esc closes on the board itself. */
   escape: (() => void) | null;
+  /** The student has the board, and gets all the keys. */
+  student: ((e: KeyboardEvent) => void) | null;
 }
 /** Also while a field of a tool has the focus. */
 const ANYWHERE = new Set<ActionId>(["search", "present", "tools"]);
@@ -29,6 +31,7 @@ export function useShortcuts(api: ExcalidrawImperativeAPI | null, handlers: Hand
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const { api, on } = latest.current;
+      if (on.student) return on.student(e);
       const handled = () => {
         e.preventDefault();
         e.stopPropagation(); // Excalidraw has its own meaning for some of these keys

@@ -113,6 +113,7 @@ import { leftOut, textsOf } from "../word/fromBoard";
 import { plainText } from "../word/plain";
 import { useWordClipboard } from "../word/useWordClipboard";
 import { exportBoardPdf } from "../export/exportPdf";
+import { downloadLatex } from "../export/exportLatex";
 import { toggleTheme, useTheme } from "../theme/theme";
 import { askConfirm, askText, toast } from "../ui/dialogs";
 import { Icon, type IconName } from "../ui/icons";
@@ -182,6 +183,7 @@ import { SpaceTool } from "./SpaceTool";
 import { isStamp, stampSelected, stampTargets } from "./stampActions";
 import { allStamps, type Stamp } from "./stamps";
 import { StampTool } from "./StampTool";
+import { StudentBar } from "./StudentBar";
 import { useCloseUp } from "./useCloseUp";
 import type { Align } from "./align";
 import { alignSelected, selectedItems, tidyPage } from "./tidyPage";
@@ -198,6 +200,7 @@ import { BUILTIN } from "../library/content";
 import { formulasOf } from "../library/search";
 import { useRightEdge } from "./useRightEdge";
 import { useShortcuts } from "./useShortcuts";
+import { studentLook, useStudent } from "./useStudent";
 import { useTeacherWindow } from "./useTeacherWindow";
 import type { BoardActions, FigureSource } from "./boardActions";
 import { hasPanel, ToolHost } from "./ToolHost";
@@ -380,11 +383,11 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   }, [viewToSave]);
 
   /** Writes the lesson after the writes before it, so that waiting for the last one is waiting for all of them. */
-  const write = useCallback((content: BoardContent, changed: boolean, drawn?: Page) => {
+  const write = useCallback((content: BoardContent, changed: boolean, drawn: readonly Page[] = []) => {
     if (changed) setSaveState("saving");
     writingRef.current = writingRef.current.then(async () => {
       try {
-        if (drawn) drawn.thumbnail = await makeThumbnail(drawn.elements, content.files);
+        for (const page of drawn) page.thumbnail = await makeThumbnail(page.elements, content.files);
         await saveBoardContent(content, { changed });
         if (!changed) return;
         setPages([...content.pages]);
@@ -407,7 +410,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     const changed = dirtyRef.current || captured === "changed";
     if (!changed && captured === "same") return writingRef.current;
     dirtyRef.current = false;
-    return write(content, changed, changed ? content.pages[pageIndexRef.current] : undefined);
+    return write(content, changed, changed ? [content.pages[pageIndexRef.current]] : []);
   }, [captureCurrentPage, write]);
 
   const scheduleSave = useCallback(() => {
@@ -649,8 +652,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
       live.updateScene({ elements: page.elements, captureUpdate: CaptureUpdateAction.IMMEDIATELY });
       live.addFiles([]); // draws the new pictures now
       setPages([...content.pages]);
-      for (const p of content.pages) p.thumbnail = await makeThumbnail(p.elements, content.files);
-      await write(content, true);
+      await write(content, true, content.pages);
     };
     try {
       const files = { ...content.files };
@@ -675,6 +677,11 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   const [hereMenu, setHereMenu] = useState<Here | null>(null);
   /** The place that the next item goes to, and what was opened for it. */
   const [here, setHere] = useState<{ at: Point; by: "editor" | "tool" } | null>(null);
+  /** When the student got the mouse, or null. */
+  const [turn, setTurn] = useState<number | null>(null);
+  const guest = useStudent(api, turn, () => endTurn(true));
+  /** The pen of the teacher, until the student is done. */
+  const penRef = useRef<Partial<AppState>>({});
   const [lettersOpen, setLettersOpen] = useState(false);
   /** The equation whose parts are being coloured. */
   const [colouring, setColouring] = useState<string | null>(null);
@@ -712,8 +719,8 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   const inHand = stamping !== null || brush !== null || labelling !== null || branching !== null || physics !== null;
   const { remember, watch, repeat } = useRepeat(api);
   useBraces(api);
-  useInk(api);
-  useInkEraser(api, canvasRef);
+  useInk(api, turn);
+  useInkEraser(api, canvasRef, turn !== null);
   const openEquationEditor = useCallback((initial?: Partial<EquationValue>) => {
     setEditor({ key: Date.now(), kind: "math", initial });
   }, []);
@@ -736,12 +743,14 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
 
   /** An editor went away with something that isn't on the board. */
   const onLost = (typed: Closed) => {
+    if (turn !== null) return; // of the student: what the teacher had typed is still kept
     keepClosed(typed, { board: boardId, existing: editor?.existing?.id });
     if (goneRef.current) return; // the whole lesson was closed: the next editor offers it
     toast(typed.kind === "math" ? "המשוואה נסגרה בלי להיכנס ללוח." : "הפסקה נסגרה בלי להיכנס ללוח.", "info", { label: "החזר", run: () => bringBackRef.current() });
   };
   /** What is typed in the editor now is kept in its turn. */
   const bringBack = () => {
+    if (turn !== null) return toast("אפשר להחזיר כשהתלמיד מסיים.");
     const draft = readClosed();
     if (!draft) return;
     forgetClosed();
@@ -768,6 +777,8 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   useEffect(() => setHere(null), [api]);
   useDropTarget(api, canvasRef, leaveHere);
 
+  /** An equation that is typed now belongs to the student. */
+  const mark = turn === null ? {} : { student: turn };
   const onEditorSubmit = (insert: (api: ExcalidrawImperativeAPI, existing?: ExcalidrawImageElement) => void, mode: SubmitMode) => {
     const api = apiRef.current;
     if (!api) return;
@@ -909,6 +920,67 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     setBranching(null);
     setParting(null);
     setCompared(null);
+  };
+  /** The student gets the mouse: only a pen, an eraser of its own writing, and the pages. */
+  const startTurn = () => {
+    if (!api) return;
+    emptyHands();
+    if (editor) closeEditor();
+    setInstruments(false);
+    setCalculator(false);
+    setHere(null);
+    const s = api.getAppState();
+    penRef.current = { ...(Object.fromEntries(Object.keys(studentLook()).map((key) => [key, s[key as keyof AppState]])) as Partial<AppState>), ...highlighterPrevRef.current };
+    highlighterPrevRef.current = null;
+    api.updateScene({ appState: { ...studentLook(), selectedElementIds: {}, selectedGroupIds: {} } as AppState, captureUpdate: CaptureUpdateAction.NEVER });
+    guest.choose("freedraw");
+    setTurn(Date.now());
+    focusBoard();
+  };
+  const endTurn = (keep: boolean) => {
+    const api = apiRef.current;
+    if (turn === null || !api) return;
+    if (editor) closeEditor();
+    setTurn(null);
+    if (!keep) cleanTurn(turn);
+    api.updateScene({ appState: penRef.current as AppState, captureUpdate: CaptureUpdateAction.NEVER });
+    api.setActiveTool({ type: "selection", locked: false });
+    focusBoard();
+  };
+  /** Takes what was written in this turn off all the pages. On this page it's a normal step of undo. */
+  const cleanTurn = (turn: number) => {
+    const content = contentRef.current!;
+    const lost = new Map<string, ExcalidrawElement[]>();
+    const change = async (fn: (elements: readonly ExcalidrawElement[], page: Page) => readonly ExcalidrawElement[]) => {
+      const live = apiRef.current;
+      if (contentRef.current !== content || !live) return;
+      const others: Page[] = [];
+      for (const [i, page] of content.pages.entries()) {
+        const before = i === pageIndexRef.current ? live.getSceneElementsIncludingDeleted() : page.elements;
+        const after = fn(before, page);
+        if (after === before) continue;
+        if (i === pageIndexRef.current) live.updateScene({ elements: after, captureUpdate: CaptureUpdateAction.IMMEDIATELY });
+        else others.push(Object.assign(page, { elements: after }));
+      }
+      if (others.length) await write(content, true, others);
+    };
+    void change((elements, page) => {
+      const his = elements.filter((el) => !el.isDeleted && el.customData?.student === turn);
+      if (!his.length) return elements;
+      lost.set(page.id, his);
+      return elements.map((el) => (his.includes(el) ? newElementWith(el, { isDeleted: true }) : el));
+    });
+    if (!lost.size) return;
+    toast(`הכתב של התלמיד נמחק${lost.size > 1 ? ` מ-${lost.size} עמודים` : ""}.`, "info", { label: "החזר", run: () => {
+      void change((elements, page) => {
+        const back = lost.get(page.id);
+        if (!back) return elements;
+        const ids = new Set(back.map((el) => el.id));
+        const here = new Set(elements.map((el) => el.id));
+        return [...elements.map((el) => (ids.has(el.id) && el.isDeleted ? newElementWith(el, { isDeleted: false }) : el)), ...back.filter((el) => !here.has(el.id))];
+      });
+      focusBoard();
+    } });
   };
   /** A brace beside the selected items. One that is selected with them grows over all of them. */
   const braceSelected = () => {
@@ -1087,7 +1159,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
       setPageIndex(pageIndexRef.current);
       setPages([...next]);
       dirtyRef.current = true;
-      void saveNow().then(() => write(content, true, content.pages.find((p) => p.id === drawn)));
+      void saveNow().then(() => write(content, true, content.pages.filter((p) => p.id === drawn)));
     },
   });
   const sendSelected = () => {
@@ -1525,6 +1597,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     marker: activateHighlighter,
     eraser: hold("eraser"),
     clearInk: wipe,
+    student: () => (turn === null ? startTurn() : endTurn(true)),
     laser: hold("laser"),
     ...(Object.fromEntries(SHAPES.map((s) => [s, hold(s)])) as Record<Shape, () => void>),
     present: () => void togglePresenting(false),
@@ -1537,6 +1610,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     settings: () => setSettingsOpen(true),
     pdf: () => void exportPdf(),
     word: () => void exportWord(),
+    latex: () => void exportLatex(),
     copyText: () => copyAsText(),
     copyPicture: () => void copyAsPicture(),
     template: () => void saveTemplate(),
@@ -1547,6 +1621,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     presenting,
     edit: openEditorFor,
     remove: () => api !== null && deleteLines(api),
+    student: guest.onKey,
     escape: close && !editor && !colouring && !typing && !spacing && !inHand ? back : null,
   });
 
@@ -1578,18 +1653,23 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     onExit(meta?.studentId);
   };
 
-  const exportPdf = async () => {
+  const exportWith = async (run: (meta: BoardMeta, content: BoardContent) => Promise<void>) => {
     if (!meta || !contentRef.current) return;
     setExporting(true);
     try {
       await saveNow();
-      await exportBoardPdf(meta, contentRef.current);
+      await run(meta, contentRef.current);
     } catch (e) {
       toast((e as Error).message, "error");
     } finally {
       setExporting(false);
     }
   };
+  const exportPdf = () => exportWith(exportBoardPdf);
+  const exportLatex = () => exportWith(async (meta, content) => {
+    const left = await downloadLatex(meta, content);
+    toast(`הקובץ ירד. ב-Overleaf בוחרים New Project ואז Upload Project${left ? `. כתב היד נשאר בחוץ: ${left === 1 ? "ציור אחד" : `${left} קווים וציורים`}` : ""}`);
+  });
 
   /** The text and the equations of all the pages. */
   const exportWord = async () => {
@@ -1801,9 +1881,9 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   if (!meta || !page || !initialData) return <div className="center-message">טוען…</div>;
 
   return (
-    <div className={`board-screen ${presenting ? "presenting" : ""}`}>
+    <div className={`board-screen ${presenting ? "presenting" : ""} ${turn === null ? "" : "student-writes"}`}>
       {!presenting && (
-        <TopBar
+        <div className="still" inert={turn !== null}><TopBar
           meta={meta}
           student={student}
           profileId={profileId}
@@ -1819,12 +1899,12 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           offered={(id) => id === "calculator" || offered(id)}
           onTeacher={showTeacherWindow}
           onArrange={() => setSettingsOpen("bar")}
-        />
+        /></div>
       )}
 
       <div className={`board-body ${docked ? (shownTool ? "split with-tool" : "split") : ""}`}>
         {!presenting && (
-          <PagesPanel
+          <div className="still" inert={turn !== null}><PagesPanel
             pages={pages}
             current={pageIndex}
             onSelect={switchToPage}
@@ -1836,7 +1916,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
             onOverview={openOverview}
             onMove={(delta) => void movePage(delta)}
             onBackground={setBackground}
-          />
+          /></div>
         )}
         <div className="canvas-column">
         <div className="canvas-wrap" ref={canvasRef} data-selected={selectedKind ?? (labelling || branching ? "labels" : shownTool ? "tool" : undefined)} data-shapes={loadSetting("shapesBar") ? "" : undefined} onDoubleClickCapture={onDoubleClickCapture} onContextMenuCapture={onContextMenuCapture}>
@@ -1856,7 +1936,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
               canvasActions: { loadScene: false, saveToActiveFile: false, export: false },
             }}
           >
-            {!editor && <BoardWelcome onEquation={() => openEquationEditor()} onParagraph={() => openParagraphEditor()} onWriter={openWriter} onGraph={addGraph} onProbability={() => setProbDialog({})} />}
+            {!editor && turn === null && <BoardWelcome onEquation={() => openEquationEditor()} onParagraph={() => openParagraphEditor()} onWriter={openWriter} onGraph={addGraph} onProbability={() => setProbDialog({})} />}
             <MainMenu>
               <MainMenu.DefaultItems.SaveAsImage />
               <MainMenu.DefaultItems.ClearCanvas />
@@ -1878,27 +1958,32 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           {api && operating && !editor && !colouring && <OperateBar key={operating} api={api} id={operating} numbers={numbers()} onAdd={addOperation} onClear={(el) => insertSafely((a) => { upsertEquation(a, { ...getMathData(el)!, mark: undefined }, el); })} onClose={() => setOperating((now) => (now === operating ? null : now)) /* the bar may already be at the next line */} />}
           {api && parting && !editor && !colouring && <PartBar key={parting} api={api} id={parting} notes={partNotes} onAdd={addPart} onClose={() => setParting((now) => (now === parting ? null : now))} />}
           {api && compared && !editor && <ChangesView key={compared.lines.map((x) => x.id).join()} api={api} {...compared} onKeep={() => insertSafely((a) => { keepChanges(a, compared, partColor()); setCompared(null); })} onClose={() => setCompared(null)} />}
-          {api && <SmallGraph api={api} />}
           {api && <Straighten api={api} />}
-          {api && !inHand && !colouring && <JoinDrag api={api} />}
           {api && !presenting && loadSetting("sheetLines") && <SheetLines key={`sheets-${page.id}`} api={api} first={pages.slice(0, pageIndex).every((p) => p.elements.every((el) => el.isDeleted))} />}
           {api && page.pin && <PinnedItem key={page.pin} api={api} id={page.pin} theme={theme} onClose={() => setPin()} />}
-          {api && <Covers api={api} />}
-          {api && <RefLinks api={api} known={numbers} isPage={isPage} onJump={(n) => void jumpTo(n)} onPage={(n) => isPage(n) && void jump(n - 1)} />}
-          {api && !inHand && !colouring && !typing && <GotoMarks api={api} describe={describeLink} onGo={follow} />}
           {api && flash && <Flash key={flash.key} api={api} id={flash.id} onDone={() => setFlash(null)} />}
-          {trail.length > 0 && !close && <button className="btn small close-up" onMouseDown={keepFocus} onClick={() => void jumpBack()}><Icon name="back" size={16} /> {backLabel}</button>}
           {api && bracing && !editor && <BraceBar key={bracing.id ?? "new"} api={api} ids={bracing.ids} initial={bracing.id ? (getBraceData(api.getSceneElements().find((el) => el.id === bracing.id))?.source ?? "") : undefined} onDone={finishBrace} onClose={() => setBracing(null)} />}
-          {api && !inHand && ((!colouring && !typing) || editor) && (
-            <ContextBar
-              api={api}
-              actionsForMany={actionsForMany}
-              onArrange={() => setSettingsOpen("bar")}
-              actionsFor={actionsFor}
-            />
+          {/* what the teacher clicks on. The student gets none of it */}
+          {api && turn === null && (
+            <>
+              <SmallGraph api={api} />
+              {!inHand && !colouring && <JoinDrag api={api} />}
+              <Covers api={api} />
+              <RefLinks api={api} known={numbers} isPage={isPage} onJump={(n) => void jumpTo(n)} onPage={(n) => isPage(n) && void jump(n - 1)} />
+              {!inHand && !colouring && !typing && <GotoMarks api={api} describe={describeLink} onGo={follow} />}
+              {trail.length > 0 && !close && <button className="btn small close-up" onMouseDown={keepFocus} onClick={() => void jumpBack()}><Icon name="back" size={16} /> {backLabel}</button>}
+              {!inHand && ((!colouring && !typing) || editor) && (
+                <ContextBar
+                  api={api}
+                  actionsForMany={actionsForMany}
+                  onArrange={() => setSettingsOpen("bar")}
+                  actionsFor={actionsFor}
+                />
+              )}
+              {!colouring && <AxesBars api={api} onEdit={(id, config) => { restoreKept({ "axes.edited": config }); setTool({ id: "axes", key: Date.now(), replace: id }); }} />}
+            </>
           )}
           {calculator && <Calculator onInsert={(latex) => boardActions.equation(latex)} onClose={() => { setCalculator(false); focusBoard(); }} />}
-          {api && !colouring && <AxesBars api={api} onEdit={(id, config) => { restoreKept({ "axes.edited": config }); setTool({ id: "axes", key: Date.now(), replace: id }); }} />}
           {api && instruments && !colouring && <Instruments key={`instruments-${page.id}`} api={api} onClose={() => { setInstruments(false); focusBoard(); }} />}
           {close && <button className="btn small close-up" onClick={back} title="חזרה בדיוק למקום שממנו התקרבת"><Icon name="zoom" size={16} /> חזור לתצוגה הקודמת (Esc)</button>}
           {api && here && <HereMark api={api} at={here.at} />}
@@ -1918,7 +2003,20 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
               onSteps={({ subject, task, values }) => { setPhysics(null); restoreKept({ "circuits.subject": subject, "circuits.task": task, "circuits.values": values }); openTool("circuits"); setTimeout(() => showCircuit(api, physics.circuit), 100); }}
             />
           )}
-          <PenBar
+          {turn !== null ? (
+            <StudentBar
+              {...guest}
+              onTool={guest.choose}
+              onUndo={guest.undo}
+              onEquation={() => openEquationEditor({ color: loadSetting("studentColor") })}
+              pageIndex={pageIndex}
+              pageCount={pages.length}
+              onPage={(index) => void switchToPage(index)}
+              onKeep={() => endTurn(true)}
+              onClean={() => endTurn(false)}
+            />
+          ) : <PenBar
+            onStudent={startTurn}
             stamps={stampSections}
             instruments={instruments}
             onInstruments={() => setInstruments((open) => !open)}
@@ -1945,7 +2043,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
                 onStop={() => void togglePresenting(false)}
               />
             )}
-          </PenBar>
+          </PenBar>}
         </div>
         {editor?.kind === "math" && (
           <EquationEditor
@@ -1953,10 +2051,11 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
             initial={editor.initial}
             editing={Boolean(editor.existing)}
             unsaved={editor.unsaved}
-            above={() => api && equationAbove(api, editor.existing?.id)}
+            student={turn !== null}
+            above={() => (turn === null && api ? equationAbove(api, editor.existing?.id) : null)}
             onLost={onLost}
             onBringBack={bringBack}
-            onSubmit={(value, mode) => onEditorSubmit((api, existing) => upsertEquation(api, value, existing), mode)}
+            onSubmit={(value, mode) => onEditorSubmit((api, existing) => upsertEquation(api, { ...value, ...mark }, existing), mode)}
             onCancel={closeEditor}
           />
         )}
@@ -1988,7 +2087,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           />
         )}
         {tool && (
-          <div style={{ display: shownTool && editor?.kind !== "page" ? "contents" : "none" }}>
+          <div className="still" inert={turn !== null} style={{ display: shownTool && editor?.kind !== "page" ? "contents" : "none" }}>
             {tool.on && onGraph ? (
               tool.on === "tangent" ? <TangentPanel key={tool.key} {...onGraph} onLine={(latex) => toBoard([latex])} />
               : tool.on === "area" ? <AreaPanel key={tool.key} {...onGraph} volumes={profileId !== "u4"} onLines={toBoard} onDiagram={(skeletons, source) => insertSafely((a) => insertDiagram(a, skeletons, source))} />
@@ -1997,7 +2096,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           </div>
         )}
         {(knowledgeShown || (presenting && panelOpen && !tool)) && (
-          <div style={{ display: knowledgeShown && editor?.kind !== "page" ? "contents" : "none" }}>
+          <div className="still" inert={turn !== null} style={{ display: knowledgeShown && editor?.kind !== "page" ? "contents" : "none" }}>
           <KnowledgePanel
             profileId={profileId}
             student={student}

@@ -1,4 +1,5 @@
 import { exportBackup } from "../storage/db";
+import { download } from "../ui/download";
 
 const BACKUP_KEY = "math-lessons:lastBackupAt";
 
@@ -25,11 +26,7 @@ export const fileDate = (at = Date.now()) => new Date(at).toLocaleDateString("sv
 /** Downloads everything as one JSON file. Returns the time of the backup. */
 export async function downloadBackup(): Promise<number> {
   const blob = await exportBackup();
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = `גיבוי-שיעורים-${fileDate()}.json`;
-  a.click();
-  URL.revokeObjectURL(a.href);
+  download(blob, "application/json", `גיבוי-שיעורים-${fileDate()}.json`);
   const now = Date.now();
   markBackup(now);
   return now;

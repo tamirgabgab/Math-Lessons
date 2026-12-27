@@ -29,3 +29,8 @@ export function dressed(latex: string, { number, from, mark }: { number?: number
   const lead = `${number ? String.raw`(${number})\quad ` : ""}${from ? String.raw`\textcolor{#868e96}{${plain(from)}{:}}\quad ` : ""}`;
   return { full: lead + tail, tail };
 }
+/** The number that `dressed` wrote, and the equation without it. */
+export function numbered(full: string): { n?: string; body: string } {
+  const [lead, n] = /^\((\d+)\)\\quad /.exec(full) ?? [""];
+  return { n, body: full.slice(lead.length) };
+}

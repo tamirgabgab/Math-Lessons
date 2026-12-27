@@ -16,10 +16,10 @@ const MAX_RENDER_PX = 3000;
 const MAX_CANVAS_SIDE = 16000;
 const MAX_CANVAS_AREA = 120e6;
 
-type Lesson = Pick<BoardMeta, "title" | "student" | "isTemplate" | "createdAt">;
+export type Lesson = Pick<BoardMeta, "title" | "student" | "isTemplate" | "createdAt">;
 const dateOf = (meta: Lesson) => new Date(meta.createdAt).toLocaleDateString("he-IL");
 /** The usual title of a lesson is its date, and then it isn't written twice. */
-const detailsOf = (meta: Lesson, ...more: string[]) => [...more, meta.isTemplate || meta.title.includes(dateOf(meta)) ? "" : dateOf(meta)].filter(Boolean).join(" · ");
+export const detailsOf = (meta: Lesson, ...more: string[]) => [...more, meta.isTemplate || meta.title.includes(dateOf(meta)) ? "" : dateOf(meta)].filter(Boolean).join(" · ");
 const studentOf = (meta: Lesson) => (meta.isTemplate ? "" : meta.student.trim());
 
 /** A PDF that is being built. jsPDF begins with an empty sheet, so it's made together with the first one. */

@@ -13,9 +13,9 @@ export type BoardAction =
   | "addPage" | "duplicatePage" | "deletePage" | "nextPage" | "prevPage" | "overview" | "squares" | "lines" | "dots" | "plain"
   | "nextLine" | "prevLine" | "lineDown" | "lineUp" | "part" | "changes"
   | "tidy" | "space" | "letter" | "frame" | "brace" | "stamps" | "link" | "pin" | "toPage" | "style" | "repeat" | "zoom"
-  | "select" | "pen" | "marker" | "eraser" | "clearInk" | "laser" | Shape
+  | "select" | "pen" | "marker" | "eraser" | "clearInk" | "student" | "laser" | Shape
   | "present" | "fullscreen" | "knowledge" | "theme"
-  | "search" | "tools" | "help" | "settings" | "pdf" | "word" | "copyText" | "copyPicture" | "template";
+  | "search" | "tools" | "help" | "settings" | "pdf" | "word" | "latex" | "copyText" | "copyPicture" | "template";
 /** The shapes of the pen bar. The ids are the names that Excalidraw has for its tools. */
 export const SHAPES = ["rectangle", "ellipse", "diamond", "arrow", "line", "text", "image", "hand"] as const;
 export type Shape = (typeof SHAPES)[number];
@@ -80,6 +80,7 @@ export const ACTIONS: Record<BoardAction, ActionInfo> = {
   marker: { title: "מרקר", icon: "marker", group: PENS, keys: "U" },
   eraser: { title: "מחק", about: "גומי", icon: "eraser", group: PENS, keys: "E" },
   clearInk: { title: "מחק את כתב היד", about: "כל מה שצויר ביד בעמוד, או רק על הפריטים המסומנים. משוואות, פסקאות, תמונות וגרפים נשארים", icon: "eraser", group: PENS, keys: "Alt+6" },
+  student: { title: "עט לתלמיד", about: "התלמיד מקבל שליטה ב-Zoom, כותב בצבע משלו ומוחק רק את מה שכתב. שאר הלוח נעול", icon: "user", group: PENS, keys: "Alt+7" },
   laser: { title: "מצביע לייזר", icon: "laser", group: PENS, keys: "K" },
 
   rectangle: { title: "מלבן", about: "עם Shift: ריבוע", icon: "rect", group: DRAW, keys: "R" },
@@ -102,6 +103,7 @@ export const ACTIONS: Record<BoardAction, ActionInfo> = {
   settings: { title: "הגדרות", about: "גדלים, צבעים, קיצורים, PDF וגיבוי", icon: "settings", group: MORE },
   pdf: { title: "הורד PDF", about: "כל העמודים, לשליחה לתלמיד או להדפסה", icon: "download", group: MORE },
   word: { title: "הורד כקובץ Word", about: "הטקסט והמשוואות של כל העמודים", icon: "file", group: MORE },
+  latex: { title: "הורד כקובץ LaTeX", about: "קובץ ZIP שנפתח ב-Overleaf: הטקסט והמשוואות של כל העמודים כטקסט, והציורים והגרפים כתמונות. כתב יד לא נכנס", icon: "function", group: MORE },
   copyText: { title: "העתק ל-WhatsApp", about: "הפריטים המסומנים, או כל העמוד, כטקסט קריא: x² - 5x + 6 = 0", icon: "copy", group: MORE },
   copyPicture: { title: "העתק כתמונה", about: "הפריטים המסומנים, או כל העמוד, כולל ציורים וגרפים, כמו שהם נראים על הלוח", icon: "image", group: MORE },
   template: { title: "שמור כתבנית", about: "עותק של השיעור לשימוש חוזר", icon: "star", group: MORE },

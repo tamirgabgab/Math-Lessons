@@ -13,7 +13,7 @@ export type SettingRow = Base & (
   | { kind: "number"; key: NumberKey; unit?: string; /** What the least value means. */ least?: string }
   | { kind: "choice"; key: ChoiceKey; options: { value: string | number; label: string }[] }
   | { kind: "switch"; key: KeysOf<boolean> }
-  | { kind: "color"; key: "equationColor" | "paragraphColor" | "markerColor" }
+  | { kind: "color"; key: "equationColor" | "paragraphColor" | "markerColor" | "studentColor" }
   | { kind: "texts"; key: "stamps"; each: string; most: number; length: number }
   | { kind: "colors"; key: "penColors" | "graphColors"; each: string }
   | { kind: "widths"; key: "penWidths" }
@@ -77,6 +77,8 @@ export const GROUPS: SettingGroup[] = [
         { kind: "color", key: "markerColor", title: "צבע המרקר" },
         { kind: "number", key: "markerWidth", title: "עובי המרקר" },
         { kind: "number", key: "markerOpacity", title: "אטימות המרקר", unit: "%", hint: "ככל שהיא נמוכה יותר, רואים טוב יותר את מה שמתחת" },
+        { kind: "color", key: "studentColor", title: "צבע העט של התלמיד", hint: "כשהתלמיד מקבל שליטה ב-Zoom וכותב על הלוח" },
+        { kind: "number", key: "studentWidth", title: "עובי העט של התלמיד" },
         { kind: "switch", key: "eraserPart", title: "המחק מוחק רק מה שעוברים עליו", hint: "במקום קו שלם. אפשר לבחור גם ליד המחק בלוח" },
         { kind: "switch", key: "stickInk", title: "הצמד כתב יד לפריט שמתחתיו", hint: "ציור על משוואה או על גרף זז, משתנה בגודל ונמחק יחד איתם. לפריט המסומן יש כפתור שמנתק" },
         { kind: "switch", key: "straighten", title: "יישר ציור כשעוצרים בסופו", hint: "קו, חץ, עיגול, מצולע או פרבולה: מחזיקים את העכבר חצי שנייה לפני שמרימים. Ctrl+Z מחזיר את הציור" },
