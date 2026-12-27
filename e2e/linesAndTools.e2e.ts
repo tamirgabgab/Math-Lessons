@@ -1,4 +1,4 @@
-import { addPage, addParagraph, elementsOf, expect, newLesson, pick, test, type StoredPage } from "./app";
+import { addPage, addParagraph, elementsOf, expect, itemAction, newLesson, pick, test, type StoredPage } from "./app";
 import type { Page } from "@playwright/test";
 
 const TITLE = "שיעור בדיקה";
@@ -15,7 +15,7 @@ async function equation(page: Page, latex: string) {
   await raw.press("Control+Enter");
   await expect(raw).toBeHidden();
 }
-const numberIt = (page: Page) => page.getByRole("button", { name: "מספר", exact: true }).click();
+const numberIt = (page: Page) => itemAction(page, "מספר");
 
 test("an operation on both sides: the mark beside the line, the next line below, and one undo", async ({ page }) => {
   await newLesson(page);

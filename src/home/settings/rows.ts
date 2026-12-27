@@ -39,12 +39,13 @@ export const GROUPS: SettingGroup[] = [
       { kind: "switch", key: "panelOpen", title: "פתח שיעור עם פאנל הידע", hint: "כשכבוי, פאנל הנוסחאות נפתח רק בלחיצה" },
       { kind: "switch", key: "teacherWindow", title: "חלון מורה נפרד", hint: "מוסיף לתפריט של הלוח חלון עם פאנל הידע, התשובות וההערות. ב-Zoom משתפים רק את חלון הלוח" },
     ] },
-    { title: "רוחב הפאנלים", rows: [
+    { title: "פאנלים", rows: [
       { kind: "number", key: "knowledgeWidth", title: "פאנל הידע", hint: "אפשר גם לגרור את השוליים של הפאנל בשיעור" },
       { kind: "number", key: "toolWidth", title: "פאנל הכלים", hint: "רוחב אחד לכל הכלים" },
+      { kind: "switch", key: "pagesFolded", title: "קפל את טור העמודים", hint: "נשארים רק המספרים, ומעבר עכבר פותח את הטור מעל הלוח" },
     ] }],
   },
-  { id: "bar", title: "סרגל עליון", icon: "columns", about: "הכפתורים שמעל הלוח. גוררים כדי לשנות סדר, ומוסיפים או מסירים כל פעולה וכל כלי.", sections: [], also: ["topBar"] },
+  { id: "bar", title: "סרגלים", icon: "columns", about: "הכפתורים שמעל הלוח, והכפתורים של משוואה מסומנת.", sections: [], also: ["topBar", "itemBar"] },
   {
     id: "writing", title: "כתיבה ועטים", icon: "pen", about: "ממה מתחילים משוואה, פסקה וקו חדשים. מה שכבר על הלוח לא משתנה.",
     sections: [
@@ -53,11 +54,14 @@ export const GROUPS: SettingGroup[] = [
         { kind: "color", key: "equationColor", title: "צבע משוואה" },
         { kind: "choice", key: "frameStyle", title: "מסגרת לתשובה הסופית", hint: "הסגנון של הכפתור \"מסגרת\" שליד משוואה מסומנת", options: [{ value: "box", label: "מלבן דק" }, { value: "color", label: "ירוקה עם רקע" }, { value: "double", label: "קו כפול מתחת" }] },
         { kind: "switch", key: "equationCode", title: "הצג את קוד ה-LaTeX בעורך", hint: "השורה שמתחת למשוואה בזמן כתיבה" },
+        { kind: "number", key: "equationHeight", title: "גובה שדה המשוואה", hint: "אפשר גם לגרור את הקצה העליון של העורך" },
       ] },
       { title: "פסקאות", rows: [
         { kind: "number", key: "paragraphSize", title: "גודל הטקסט" },
         { kind: "color", key: "paragraphColor", title: "צבע הטקסט" },
         { kind: "number", key: "paragraphWidth", title: "רוחב פסקה", hint: "איפה שורה נשברת" },
+        { kind: "switch", key: "liveParagraph", title: "הצג את הפסקה על הלוח בזמן הכתיבה", hint: "התלמיד רואה כל אות. כשכבוי, יש ליד הטקסט תצוגה מקדימה, והפסקה עולה ללוח רק בסוף" },
+        { kind: "number", key: "paragraphHeight", title: "גובה שדה הפסקה", hint: "אפשר גם לגרור את הקצה העליון של העורך" },
         { kind: "switch", key: "pageLegend", title: "הצג מקרא בדף המשוואות", hint: "רשימת הקיצורים שליד דף המשוואות" },
       ] },
       { title: "חותמות", rows: [
@@ -130,4 +134,4 @@ export const GROUPS: SettingGroup[] = [
 export const keysOfGroup = (g: SettingGroup): (keyof Settings)[] => [...(g.also ?? []), ...g.sections.flatMap((s) => s.rows.map((r) => r.key))];
 
 /** Kept by the app itself, and not a choice in the settings. */
-export const HIDDEN: (keyof Settings)[] = ["recentTools", "favouriteTools", "symbolCodes", "pageDraft", "closedDraft", "lastShape", "graphValues"];
+export const HIDDEN: (keyof Settings)[] = ["recentTools", "favouriteTools", "symbolCodes", "pageDraft", "closedDraft", "lastShape", "graphValues", "homeTab"];

@@ -67,6 +67,17 @@ export interface Settings {
   /** The knowledge panel, and all the tools, in pixels. */
   knowledgeWidth: number;
   toolWidth: number;
+  /** The field of an open editor, in pixels. */
+  equationHeight: number;
+  paragraphHeight: number;
+  /** A paragraph is seen in its place on the board while it's written, and not in a preview. */
+  liveParagraph: boolean;
+  /** The column of the pages shows only their numbers. */
+  pagesFolded: boolean;
+  /** The buttons of a selected equation that are always there: see board/itemBar.ts. The others are behind ⋯. */
+  itemBar: string[];
+  /** The tab that the home screen opens with. */
+  homeTab: "students" | "lessons" | "templates";
 
   // ---------- the board ----------
   /** The background of the first page of a new lesson. */
@@ -153,6 +164,12 @@ export const DEFAULTS: Settings = {
   topBar: { main: ["equation", "paragraph", "writer", "graph"], side: ["knowledge", "tool:calculator", "pdf"] },
   knowledgeWidth: 364,
   toolWidth: 400,
+  equationHeight: 60,
+  paragraphHeight: 90,
+  liveParagraph: true,
+  pagesFolded: false,
+  itemBar: ["edit", "graph", "solve", "substitute", "operate", "reduce", "next"],
+  homeTab: "students",
 
   pageBackground: "squares",
   gridSize: 20,
@@ -193,6 +210,8 @@ export const LIMITS: { [K in keyof Settings as Settings[K] extends number ? K : 
   markerOpacity: { min: 10, max: 90, step: 5 },
   knowledgeWidth: { min: 320, max: 900, step: 4 },
   toolWidth: { min: 320, max: 900, step: 4 },
+  equationHeight: { min: 60, max: 400, step: 2 },
+  paragraphHeight: { min: 60, max: 500, step: 2 },
   gridSize: { min: 10, max: 60, step: 5 },
   ruledSize: { min: 20, max: 120, step: 5 },
   lineGap: { min: 0, max: 100, step: 2 },
@@ -225,7 +244,8 @@ function fits<K extends keyof Settings>(key: K, value: unknown): value is Settin
   if (key === "penWidths") return (value as unknown[]).length === (wanted as unknown[]).length && (value as unknown[]).every((x) => x === 0 || (typeof x === "number" && x >= LIMITS.penWidth.min && x <= LIMITS.penWidth.max));
   if (key === "pageBackground") return ["squares", "lines", "dots", "plain"].includes(value as string);
   if (key === "frameStyle") return ["box", "color", "double"].includes(value as string);
-  if (key === "stamps") return (value as unknown[]).every((x) => typeof x === "string");
+  if (key === "homeTab") return ["students", "lessons", "templates"].includes(value as string);
+  if (key === "stamps" || key === "itemBar") return (value as unknown[]).every((x) => typeof x === "string");
   if (key === "topBar") return ["main", "side"].every((zone) => { const list = (value as Record<string, unknown>)[zone]; return Array.isArray(list) && list.every((x) => typeof x === "string"); });
   return true;
 }

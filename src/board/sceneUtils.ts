@@ -2,7 +2,7 @@ import { CaptureUpdateAction, getCommonBounds, viewportCoordsToSceneCoords } fro
 import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import { loadSetting } from "../settings";
-import { cornerAt, takeSpot } from "./spot";
+import { cornerAt, takeSpot, waitingSpot, type Spot } from "./spot";
 import { boxOf, piecesOf } from "./units";
 import { findFreeSpot, lineBelow, overlaps, type Box, type Point } from "./placement";
 
@@ -30,17 +30,22 @@ export function placementCenter(api: ExcalidrawImperativeAPI, width: number, hei
   return takeSpot(api) ?? findFreeSpot(viewBox(api), contentBoxes(api.getSceneElements()), width, height, loadSetting("itemGap"));
 }
 
+interface NewItem { align?: "left" | "right"; gap?: number; x?: number; above?: ExcalidrawElement }
+
 /**
  * Top-left corner for a new line of work: right under the selected element (typically the previous
  * step of a solution), or a free spot on screen. A place that was clicked for it comes before both.
  */
-export function placeNewItem(
-  api: ExcalidrawImperativeAPI,
-  width: number,
-  height: number,
-  opts?: { align?: "left" | "right"; gap?: number; x?: number; above?: ExcalidrawElement },
-) {
-  const spot = opts?.above ? null : takeSpot(api);
+export function placeNewItem(api: ExcalidrawImperativeAPI, width: number, height: number, opts?: NewItem): Point {
+  const line = lineFrom(api, opts?.above ? null : takeSpot(api), width, height, opts);
+  if (line) return line;
+  const center = placementCenter(api, width, height);
+  return { x: center.x - width / 2, y: center.y - height / 2 };
+}
+/** Where a new item is going to be, when the place doesn't have to be looked for. The place that was clicked goes on waiting for it. */
+export const nextLinePlace = (api: ExcalidrawImperativeAPI, width: number, height: number, opts?: NewItem) => lineFrom(api, waitingSpot(api), width, height, opts);
+
+function lineFrom(api: ExcalidrawImperativeAPI, spot: Spot | null, width: number, height: number, opts?: NewItem): Point | null {
   const exactly = spot && (spot.middle ? { x: spot.x - width / 2, y: spot.y - height / 2 } : cornerAt(spot, width, height, opts?.align));
   const joined = spot?.join && api.getSceneElements().find((el) => el.id === spot.join!.id);
   if (exactly && !joined) return exactly;
@@ -50,9 +55,7 @@ export function placeNewItem(
   const framed = prev.length === 1 && opts?.align !== "right" && prev[0].customData?.frame ? prev[0] : null;
   const x = opts?.x ?? (framed ? framed.x + ((framed.customData!.lead ?? 0) * framed.width) / framed.customData!.baseWidth : undefined);
   const next = prev.length && !prev.some((el) => el.type === "embeddable") ? lineBelow(boxOf(prev), contentBoxes(others), width, height, { gap: loadSetting("lineGap"), ...opts, x, side: spot?.join?.side }) : null;
-  if (next ?? exactly) return (next ?? exactly)!;
-  const center = placementCenter(api, width, height);
-  return { x: center.x - width / 2, y: center.y - height / 2 };
+  return next ?? exactly;
 }
 
 /** The pens and the buttons of the selected item, at the bottom of the board. */
@@ -81,6 +84,18 @@ export function ensureVisible(api: ExcalidrawImperativeAPI, elements: readonly E
     appState: { scrollX: view.width / 2 - (x1 + x2) / 2, scrollY: view.height / 2 - (y1 + y2) / 2 },
     captureUpdate: CaptureUpdateAction.NEVER,
   });
+}
+
+/** The smallest move of the board that shows this box, above the bars. When there is no room for all of it, its end and its right side are shown. */
+export function keepInView(api: ExcalidrawImperativeAPI, { x, y, width, height }: Box) {
+  const { scrollX, scrollY, zoom } = api.getAppState();
+  const view = viewBox(api);
+  const edge = 20 / zoom.value;
+  const down = y + height + (BARS / zoom.value) - view.y - view.height;
+  const across = x + width + edge - view.x - view.width;
+  const dy = down > 0 ? down : Math.min(0, Math.max(y - edge - view.y, down));
+  const dx = across > 0 ? across : Math.min(0, Math.max(x - edge - view.x, across));
+  if (dx || dy) api.updateScene({ appState: { scrollX: scrollX - dx, scrollY: scrollY - dy }, captureUpdate: CaptureUpdateAction.NEVER });
 }
 
 /** Is there anything at this point, as the canvas sees it: also inside what is selected, and only the line of an empty shape. */

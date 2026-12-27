@@ -4,6 +4,7 @@ import { loadSetting } from "../settings";
 import { Icon, type IconName } from "../ui/icons";
 import { drawAngle, drawArc, drawSegment, penOf } from "./draw";
 import { along, angleTo, arcPoints, at, between, dist, shapesOf, snap, snapAngle, turn, unit, written, type Drawn, type Point, type Shapes } from "./geometry";
+import { focusBoard } from "../board/overlay";
 
 type Kind = "ruler" | "compass" | "protractor";
 /** The places are in the coordinates of the board, so that the instruments stay on the drawing when it moves. */
@@ -154,7 +155,7 @@ function Value({ value, digits, onChange }: { value: number; digits: number; onC
     setTyped(null);
   };
   return <input dir="ltr" inputMode="decimal" value={typed ?? written(value, digits)} onFocus={(e) => e.target.select()} onChange={(e) => setTyped(e.target.value)} onBlur={send}
-    onKeyDown={(e) => { if (e.key === "Enter" || e.key === "Escape") { if (e.key === "Escape") setTyped(null); else send(); document.querySelector<HTMLElement>(".excalidraw-container")?.focus(); } }} />;
+    onKeyDown={(e) => { if (e.key === "Enter" || e.key === "Escape") { if (e.key === "Escape") setTyped(null); else send(); focusBoard(); } }} />;
 }
 
 /** A measure beside an instrument, always the right way up. */

@@ -68,6 +68,17 @@ export async function pick(page: Page, menu: string, item: string) {
   await page.locator(".dropdown button", { hasText: item }).first().click();
 }
 
+/** A button of the selected equation, which can be in its ⋯ menu. */
+export async function itemAction(page: Page, name: string) {
+  const bar = page.locator(".context-bar");
+  const button = bar.getByRole("button", { name, exact: true });
+  const more = bar.locator('[data-menu="item"]');
+  await expect(button.or(more).first()).toBeVisible();
+  if (await button.count()) return button.click();
+  await more.click();
+  await page.getByRole("menuitem", { name: new RegExp(`^${name}`) }).click();
+}
+
 export async function addParagraph(page: Page, text: string) {
   await page.keyboard.press("Alt+t");
   const field = page.locator(".canvas-column textarea").last();

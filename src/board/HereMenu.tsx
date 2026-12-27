@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { Dropdown, type MenuSection } from "../ui/Menu";
 import type { Point } from "./placement";
+import { focusBoard } from "./overlay";
 
 /** A place on the board that was clicked with the right button, on the screen and in the scene. */
 export interface Here { client: Point; scene: Point }
@@ -15,7 +16,7 @@ export function HereMenu({ here, sections, onClose }: { here: Here; sections: Me
       sections={sections}
       onClose={(refocus) => {
         onClose();
-        if (refocus) document.querySelector<HTMLElement>(".excalidraw-container")?.focus();
+        if (refocus) focusBoard();
       }}
     />
   );

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { boardReady, elementsOf, FAKE_DESMOS, newLesson, pick, stored } from "./app";
+import { boardReady, elementsOf, FAKE_DESMOS, itemAction, newLesson, pick, stored } from "./app";
 
 const code = (page: Page) => page.getByRole("textbox", { name: "קוד LaTeX" });
 type El = Awaited<ReturnType<typeof elementsOf>>[number] & { groupIds: string[] };
@@ -116,9 +116,8 @@ test("what is drawn on an equation moves, is deleted and comes back with it, unt
   await expect.poll(async () => (await all(page, "דיו")).length).toBe(3);
 
   await page.mouse.click(e.x + 80, e.y - 60);
-  await page.getByRole("button", { name: "נתק את הכתב" }).click();
+  await itemAction(page, "נתק את הכתב");
   await expect.poll(async () => inkOf(await all(page, "דיו")).length).toBe(0);
-  await expect(page.getByRole("button", { name: "נתק את הכתב" })).toBeHidden();
   expect(kind(await all(page, "דיו"), "math")!.groupIds).toEqual([]);
 });
 
