@@ -93,7 +93,9 @@ test("the functions of a graph are written on the board", async ({ page }) => {
   await write("4", "p=-3");
   await write("5", String.raw`y=\sin\left(x\right)`);
   const select = async () => {
-    await page.keyboard.press("v");
+    // the buttons of what is selected may stand over the bar of the graph
+    await page.mouse.click(390, 600);
+    await expect(page.locator(".context-bar")).toBeHidden();
     const at = await page.locator(".excalidraw__embeddable-container").boundingBox();
     await page.mouse.click(at!.x + at!.width * 0.7, at!.y + 10);
   };
@@ -109,8 +111,7 @@ test("the functions of a graph are written on the board", async ({ page }) => {
   await page.keyboard.press("Control+z");
   await expect.poll(latex).toEqual(["y=x^{2}-1"]);
 
-  // the choice is remembered
-  await select();
+  // the graph is selected again, and the choice is remembered
   await toBoard.click();
   await expect(dialog.getByRole("button", { name: "הערכים עכשיו" })).toHaveAttribute("aria-pressed", "true");
 });
