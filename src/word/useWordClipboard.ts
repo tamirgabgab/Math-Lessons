@@ -4,7 +4,7 @@ import type { ExcalidrawImageElement } from "@excalidraw/excalidraw/element/type
 import { dialogOpen, isTypingTarget } from "../board/boardItems";
 import { equationDefaults, upsertEquation } from "../math/insertEquation";
 import { paraDefaults, upsertParagraph } from "../para/insertParagraph";
-import { fillClipboard } from "./clipboard";
+import { byButton, fillClipboard } from "./clipboard";
 import { hasMath, textsOf } from "./fromBoard";
 import { onlyMath, pageFromHtml } from "./readHtml";
 
@@ -15,7 +15,7 @@ export function useWordClipboard(api: ExcalidrawImperativeAPI | null) {
   useEffect(() => {
     const copy = (e: ClipboardEvent) => {
       const api = now.current;
-      if (!api || isTypingTarget(e.target) || dialogOpen() || getSelection()?.toString()) return;
+      if (!api || byButton.now || isTypingTarget(e.target) || dialogOpen() || getSelection()?.toString()) return;
       const { selectedElementIds, editingTextElement } = api.getAppState();
       const elements = api.getSceneElements().filter((el) => selectedElementIds[el.id]);
       if (editingTextElement || !hasMath(elements)) return;

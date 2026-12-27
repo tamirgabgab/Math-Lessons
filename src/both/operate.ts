@@ -499,10 +499,12 @@ function combine(rel: Relation, op: Extract<Operation, { kind: "combine" }>, oth
 export function operate(latex: string, typed: string, others: ReadonlyMap<number, string> = new Map(), own?: number): Outcome {
   const rel = readRelation(latex);
   const { op, sign } = readOperation(typed, [...others.keys()]);
-  const out = op.kind === "combine" ? combine(rel, op, others, typed, own) : apply(rel, op, sign);
-  // an irrational number that came out as a decimal
-  return isLong(out.next) ? { ...out, next: rounded(out.next), notes: [...out.notes, "המספרים מקורבים"] } : out;
+  return tidyNumbers(op.kind === "combine" ? combine(rel, op, others, typed, own) : apply(rel, op, sign));
 }
+/** The same with an operation that is already known. */
+export const operateBy = (latex: string, op: Exclude<Operation, { kind: "combine" }>): Outcome => tidyNumbers(apply(readRelation(latex), op, null));
+/** An irrational number that came out as a decimal. */
+const tidyNumbers = (out: Outcome): Outcome => (isLong(out.next) ? { ...out, next: rounded(out.next), notes: [...out.notes, "המספרים מקורבים"] } : out);
 function apply(rel: Relation, op: Exclude<Operation, { kind: "combine" }>, sign: Typed["sign"]): Outcome {
   switch (op.kind) {
     case "add": {

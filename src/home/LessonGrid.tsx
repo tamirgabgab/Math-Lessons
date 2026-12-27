@@ -57,6 +57,7 @@ export function LessonGrid({
           <div className="board-card-body">
             <h3 onClick={() => onOpen(b.id)}>{b.title}</h3>
             <p className="muted">{[showStudent && b.student, b.subject].filter(Boolean).join(" · ") || " "}</p>
+            {b.tags && b.tags.length > 0 && <p className="chips card-tags" aria-label="תגיות">{b.tags.map((t) => <span key={t} className="chip">{t}</span>)}</p>}
             <p className="muted small">{b.pageCount === 1 ? "עמוד אחד" : `${b.pageCount} עמודים`} · עודכן {formatDate(b.updatedAt)}</p>
             {matches?.has(b.id) && (
               <button className="text-match" onClick={() => onOpen(b.id, matches.get(b.id)!.page + 1)} title="פתח בעמוד הזה">

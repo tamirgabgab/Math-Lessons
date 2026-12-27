@@ -3,7 +3,7 @@ import { latexToSvg, svgToDataURL } from "./latexToSvg";
 
 const cache = new Map<string, { url: string; width: number; height: number } | null>();
 
-function render(latex: string, fontSize: number) {
+export function pictureOf(latex: string, fontSize: number) {
   const key = `${fontSize}|${latex}`;
   if (!cache.has(key)) {
     try {
@@ -19,7 +19,7 @@ function render(latex: string, fontSize: number) {
 
 /** A formula as a picture. It is drawn in black; the dark theme inverts it (see .math-img in app.css). */
 export function MathView({ latex, fontSize = 18, fit = false }: { latex: string; fontSize?: number; fit?: boolean }) {
-  const img = useMemo(() => render(latex, fontSize), [latex, fontSize]);
+  const img = useMemo(() => pictureOf(latex, fontSize), [latex, fontSize]);
   if (!img) return <code dir="ltr">{latex}</code>;
   return <img className="math-img" src={img.url} alt={latex} style={{ width: img.width, maxWidth: fit ? "100%" : undefined }} />;
 }

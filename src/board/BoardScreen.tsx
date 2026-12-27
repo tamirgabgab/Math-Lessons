@@ -58,10 +58,10 @@ import { elementAtClientPoint, ensureVisible, isNote, isTaken, selectedOf, singl
 import { HereMark, HereMenu, openCanvasMenu, PASSED, type Here } from "./HereMenu";
 import { pasteAt } from "./pasteAt";
 import type { Point } from "./placement";
-import { compareLines, deleteLines, goToLine, keepChanges, moveLine, painted } from "./lineActions";
+import { compareLines, deleteLines, equationAbove, goToLine, keepChanges, moveLine, painted } from "./lineActions";
 import { ChangesView, type Compared } from "../part/ChangesView";
-import { PartBar } from "../part/PartBar";
-import { hasParts, type Changed } from "../part/work";
+import { PartBar, type PartLine } from "../part/PartBar";
+import { hasParts } from "../part/work";
 import type { Range } from "../math/parts";
 import { partColor } from "./useParts";
 import { setSpot } from "./spot";
@@ -102,8 +102,9 @@ import { getSimData, insertSim, installSims, SimFocus, updateSim } from "../sim/
 import { flushSims } from "../sim/store";
 import type { Skeleton } from "../probability/shapes";
 import { makeThumbnail } from "../export/snapshots";
-import { downloadDocx } from "../word/clipboard";
-import { textsOf } from "../word/fromBoard";
+import { copyText, downloadDocx } from "../word/clipboard";
+import { leftOut, textsOf } from "../word/fromBoard";
+import { plainText } from "../word/plain";
 import { useWordClipboard } from "../word/useWordClipboard";
 import { exportBoardPdf } from "../export/exportPdf";
 import { toggleTheme, useTheme } from "../theme/theme";
@@ -168,6 +169,7 @@ import { hasPanel, ToolHost } from "./ToolHost";
 import { upsertSvg } from "./svgElement";
 import { DockedGraph } from "../graph/DockedGraph";
 import { GraphFocus } from "../graph/GraphFocus";
+import { SmallGraph } from "../graph/SmallGraph";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { insertPicture, newPhotos, setPhotoColors } from "./photoActions";
 import { PdfDialog } from "../pdf/PdfDialog";
@@ -647,6 +649,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   const [operating, setOperating] = useState<string | null>(null);
   /** The equation that one part of it is being worked on. */
   const [parting, setParting] = useState<string | null>(null);
+  const [partNotes, setPartNotes] = useState<string[]>();
   /** Two lines, with marks on what changed between them. */
   const [compared, setCompared] = useState<Compared | null>(null);
   /** The items that get a brace, or the brace whose text is being changed. */
@@ -757,10 +760,11 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
       remember(onEquations(run));
     });
   /** The next line, with one part changed. The bar goes on to it. */
-  const addPart = (el: ExcalidrawImageElement, range: Range, next: Changed) =>
+  const addPart = (el: ExcalidrawImageElement, range: Range, next: PartLine) =>
     insertSafely((api) => {
       const color = loadSetting("partColor") && partColor();
-      setParting(addLine(api, el, color ? { next: painted(next.latex, [next.range], color), above: painted(getMathData(el)!.latex, [range], color) } : { next: next.latex }));
+      setParting(addLine(api, el, color ? { next: painted(next.latex, next.ranges, color), above: painted(getMathData(el)!.latex, [range], color) } : { next: next.latex }));
+      setPartNotes(next.notes);
     });
   const partSelected = () => {
     const el = selectedNow();
@@ -772,6 +776,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   const startPart = (el: ExcalidrawElement) => {
     closeEditor();
     emptyHands();
+    setPartNotes(undefined);
     setParting(el.id);
   };
   const compare = () => {
@@ -877,6 +882,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           ...(items.filter((el) => !isNote(el)).length === 2 && items.every((el) => isNote(el) || (getMathData(el) && !el.angle)) ? [{ id: "changes", label: "מה השתנה", icon: "marker" as const, title: withKeys("מסמן בשתי המשוואות את האיברים שהשתנו", "changes"), onSelect: compare }] : []),
           { id: "tidy", label: "סדר", icon: "tidy", title: withKeys("רווחים שווים וסימני = זה מתחת לזה, רק בפריטים המסומנים", "tidy"), onSelect: tidyUp },
           ...aligning(),
+          { id: "copyText", label: "העתק ל-WhatsApp", icon: "copy", title: "הטקסט והמשוואות המסומנים, כטקסט קריא", onSelect: () => copyAsText() },
         ];
   const toggleCloseUp = (el: ExcalidrawElement | null) => {
     if (close) back();
@@ -1327,6 +1333,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     settings: () => setSettingsOpen(true),
     pdf: () => void exportPdf(),
     word: () => void exportWord(),
+    copyText: () => copyAsText(),
     template: () => void saveTemplate(),
   };
   const runAction = (id: ActionId) => (id.startsWith("tool:") ? openTool(id.slice(5) as ToolId) : actions[id as BoardAction]());
@@ -1388,6 +1395,19 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     downloadDocx(texts, meta.title);
   };
 
+  /** What is selected, or the page. */
+  const copyAsText = (page = false) => {
+    if (!api) return;
+    const scene = api.getSceneElements();
+    const { selectedElementIds } = api.getAppState();
+    const chosen = page ? [] : scene.filter((el) => selectedElementIds[el.id]);
+    const from = chosen.length ? chosen : scene;
+    const [text, left] = [plainText(textsOf(from)), leftOut(from)];
+    if (!text) return toast(chosen.length ? "אין בפריטים המסומנים טקסט או משוואות להעתיק" : "אין בעמוד טקסט או משוואות להעתיק", "error");
+    if (!copyText(text)) return toast("ההעתקה לא הצליחה. כדאי ללחוץ על הלוח ולנסות שוב", "error");
+    toast(`${chosen.length ? "הועתק" : "כל העמוד הועתק"}, ועם Ctrl+V מדביקים ב-WhatsApp${left ? `. ${left === 1 ? "ציור אחד לא נכנס" : `${left} ציורים לא נכנסו`}` : ""}`);
+  };
+
   const saveTemplate = async () => {
     if (!meta) return;
     const name = await askText({ title: "שמירה כתבנית", label: "שם התבנית", initial: meta.title, action: "שמור תבנית" });
@@ -1431,6 +1451,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
       {
         items: [
           { id: "paste", label: "הדבק כאן", icon: "copy", shortcut: "Ctrl+V", onSelect: () => void paste(client) },
+          item("copyText", "העתק את העמוד ל-WhatsApp", () => copyAsText(true)),
           item("space", "רווח מכאן ולמטה", () => { closeEditor(); emptyHands(); setSpacing(client.y); }),
         ],
       },
@@ -1543,8 +1564,9 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           {api && colouring && !editor && <PartsColoring key={colouring} api={api} id={colouring} onClose={() => setColouring(null)} />}
           {api && substituting && !editor && !colouring && <SubstituteBar key={substituting} api={api} id={substituting} onAdd={addSubstitution} onClose={() => setSubstituting(null)} />}
           {api && operating && !editor && !colouring && <OperateBar key={operating} api={api} id={operating} numbers={numbers()} onAdd={addOperation} onClear={(el) => insertSafely((a) => { upsertEquation(a, { ...getMathData(el)!, mark: undefined }, el); })} onClose={() => setOperating((now) => (now === operating ? null : now)) /* the bar may already be at the next line */} />}
-          {api && parting && !editor && !colouring && <PartBar key={parting} api={api} id={parting} onAdd={addPart} onClose={() => setParting((now) => (now === parting ? null : now))} />}
+          {api && parting && !editor && !colouring && <PartBar key={parting} api={api} id={parting} notes={partNotes} onAdd={addPart} onClose={() => setParting((now) => (now === parting ? null : now))} />}
           {api && compared && !editor && <ChangesView key={compared.lines.map((x) => x.id).join()} api={api} {...compared} onKeep={() => insertSafely((a) => { keepChanges(a, compared, partColor()); setCompared(null); })} onClose={() => setCompared(null)} />}
+          {api && <SmallGraph api={api} />}
           {api && <RefLinks api={api} known={numbers} isPage={isPage} onJump={(n) => void jumpTo(n)} onPage={(n) => isPage(n) && void jump(n - 1)} />}
           {api && !inHand && !colouring && !typing && <GotoMarks api={api} describe={describeLink} onGo={follow} />}
           {api && flash && <Flash key={flash.key} api={api} id={flash.id} onDone={() => setFlash(null)} />}
@@ -1560,6 +1582,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
                   edit: openEditorFor,
                   nextLine: openEquationEditor,
                   save: saveToLibrary,
+                  copyText: () => copyAsText(),
                   graph: showInGraph,
                   tool: openTool,
                   simulation: boardActions.simulation,
@@ -1571,6 +1594,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
                   colour: (item) => setColouring(item.id),
                   substitute: (item) => setSubstituting(item.id),
                   part: startPart,
+                  back: (item, next) => insertSafely((a) => { addLine(a, item, { next }); }),
                   operate: (item) => setOperating(item.id),
                   number: toggleNumber,
                   frame: toggleFrame,
@@ -1627,6 +1651,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
             initial={editor.initial}
             editing={Boolean(editor.existing)}
             unsaved={editor.unsaved}
+            above={() => api && equationAbove(api, editor.existing?.id)}
             onLost={onLost}
             onBringBack={bringBack}
             onSubmit={(value, mode) => onEditorSubmit((api, existing) => upsertEquation(api, value, existing), mode)}

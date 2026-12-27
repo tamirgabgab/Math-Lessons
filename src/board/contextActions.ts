@@ -9,6 +9,7 @@ import { getMathData, type EquationValue } from "../math/insertEquation";
 import { colorable } from "../math/colorable";
 import { withoutColors } from "../math/parts";
 import { canOperate } from "../both/operate";
+import { bringBack, unknownOf } from "../part/name";
 import { hasParts } from "../part/work";
 import { canSubstitute } from "../substitute/substitute";
 import { readAll } from "../numberline/ranges";
@@ -24,6 +25,7 @@ import { isEditable } from "./boardItems";
 import { isBrace } from "./braceActions";
 import { inkOn, releaseInk } from "./inkActions";
 import type { ContextAction } from "./ContextBar";
+import { givenAbove } from "./lineActions";
 import { currentSource } from "./oldTools";
 import { getPhotoData, setPhotoColors } from "./photoActions";
 import { withKeys } from "./keys";
@@ -35,6 +37,7 @@ interface Handlers {
   edit: (el: ExcalidrawImageElement) => void;
   nextLine: (initial: Partial<EquationValue>) => void;
   save: (el: ExcalidrawElement) => void;
+  copyText: () => void;
   graph: (latex: string) => void;
   tool: (id: ToolId) => void;
   simulation: BoardActions["simulation"];
@@ -51,6 +54,8 @@ interface Handlers {
   operate: (el: ExcalidrawElement) => void;
   /** Works on one part of the equation. */
   part: (el: ExcalidrawElement) => void;
+  /** The next line, with the old letter in the place of a new one. */
+  back: (el: ExcalidrawImageElement, next: string) => void;
   /** Gives the equation the next number, or takes it away. */
   number: (el: ExcalidrawImageElement) => void;
   /** A frame around a final answer, or without it. */
@@ -112,6 +117,9 @@ function actionsOf(api: ExcalidrawImperativeAPI, el: ExcalidrawElement, on: Hand
       if (canSubstitute(latex)) actions.push({ id: "substitute", label: "הצב", icon: "solve", title: "מציב מספר במקום אות, והחישוב נכתב בשורה מתחת", onSelect: () => on.substitute(el) });
       if (canOperate(latex)) actions.push({ id: "operate", label: "פעולה על האגפים", icon: "both", title: "כותבים ‎+3 או ‎:2, והשורה הבאה מחושבת ונכתבת מתחת", onSelect: () => on.operate(el) });
       if (!el.angle && hasParts(latex)) actions.push({ id: "part", label: "פעולה על חלק", icon: "function", title: withKeys("לוחצים על חלק אחד, למשל סוגריים או מונה, ורק הוא משתנה בשורה הבאה", "part"), onSelect: () => on.part(el) });
+      const given = givenAbove(api, el.id);
+      const back = given && bringBack(latex, given);
+      if (back) actions.push({ id: "back", label: `החזר את ${unknownOf(given.as)}`, icon: "undo", title: "כותב בשורה מתחת את הביטוי שהאות החליפה, לפי השורה שלמעלה", onSelect: () => on.back(el, back) });
       if (/[<>]|\\(?:le|ge|ne)/.test(latex) && onLine(latex)) actions.push({ id: "line", label: "על ציר", icon: "bars", title: "מצייר את התחום על ציר מספרים", onSelect: () => on.tool("numberline") });
       if (holdsMatrix(latex)) actions.push({ id: "reduce", label: "פתח בדירוג", icon: "matrix", title: "דירוג, פתרון המערכת וחקירת פרמטר, צעד אחר צעד", onSelect: () => on.tool("rowreduce") });
       actions.push({
@@ -128,6 +136,7 @@ function actionsOf(api: ExcalidrawImperativeAPI, el: ExcalidrawElement, on: Hand
     if (!el.angle && colorable(el))
       actions.push({ id: "colour", label: "צבע חלקים", icon: "marker", title: "לחיצה על איבר צובעת אותו, ואפשר להוסיף חץ עם הסבר", onSelect: () => on.colour(el) });
     actions.push({ id: "word", label: "Word", icon: "download", small: math !== null, title: "מוריד קובץ Word עם משוואות שאפשר לערוך. להעתקה רגילה: Ctrl+C כאן ו-Ctrl+V ב-Word", onSelect: () => downloadDocx(textsOf([el]), "משוואות") });
+    actions.push({ id: "copyText", label: "העתק ל-WhatsApp", icon: "copy", small: math !== null, title: "מעתיק כטקסט שקוראים בכל מקום: x² - 5x + 6 = 0", onSelect: on.copyText });
     actions.push({ id: "save", label: "שמור לספרייה", icon: "star", small: math !== null, title: "שומר לשימוש בשיעורים אחרים", onSelect: () => on.save(el) });
     return actions;
   }

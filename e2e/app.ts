@@ -126,3 +126,22 @@ export async function screenBox(page: Page, el: { x: number; y: number; width: n
   const canvas = (await page.locator(".excalidraw canvas.interactive").boundingBox())!;
   return { x: canvas.x + (el.x + s.scrollX) * s.zoom, y: canvas.y + (el.y + s.scrollY) * s.zoom, width: el.width * s.zoom, height: el.height * s.zoom };
 }
+
+/** The lines of the page from the top: the LaTeX of an equation, or the text of a paragraph. */
+export const lines = async (page: Page) => (await elementsOf(page, "שיעור בדיקה")).sort((a, b) => a.y - b.y).map((e) => String(e.customData?.latex ?? e.customData?.source));
+export async function equation(page: Page, latex: string) {
+  await page.keyboard.press("Alt+=");
+  await page.getByRole("textbox", { name: "קוד LaTeX" }).fill(latex);
+  await page.keyboard.press("Enter");
+  await expect.poll(() => lines(page)).toContain(latex);
+}
+export async function select(page: Page, latex: string) {
+  const b = await screenBox(page, (await elementsOf(page, "שיעור בדיקה")).find((e) => e.customData?.latex === latex)!);
+  await page.mouse.click(b.x + b.width * 0.2, b.y + b.height / 2);
+}
+/** A part of the equation that a bar works on, by its path. */
+export const onPart = (page: Page, path: string) => page.locator(`.parts-copy [id="p0_${path}"]`).first();
+export async function clickPart(page: Page, path: string) {
+  const b = (await onPart(page, path).boundingBox())!;
+  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+}

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { MathfieldElement } from "mathlive";
 import { assetUrl } from "../assetUrl";
+import { Ghost } from "./ghost";
 import { latexToSvg } from "./latexToSvg";
 import { onlyMath, pageFromHtml } from "../word/readHtml";
 import { withoutColors } from "./parts";
@@ -41,6 +42,7 @@ export function EquationEditor({
   initial,
   editing,
   unsaved,
+  above,
   onSubmit,
   onCancel,
   onLost,
@@ -51,6 +53,8 @@ export function EquationEditor({
   editing: boolean;
   /** `initial` was typed before, and isn't on the board. */
   unsaved?: boolean;
+  /** The equation above this one on the board. */
+  above: () => string | null;
   onSubmit: (value: EquationValue, mode: SubmitMode) => void;
   onCancel: () => void;
   /** The editor was closed with something that isn't on the board. */
@@ -107,8 +111,13 @@ export function EquationEditor({
     } catch (e) {
       return setError(`אי אפשר להציג את המשוואה: ${(e as Error).message}`);
     }
-    onSubmit({ latex, fontSize, color }, mode);
-    known.current.add(latex);
+    known.current.add(latex); // before, because the editor may go away while the board takes the equation
+    try {
+      onSubmit({ latex, fontSize, color }, mode);
+    } catch (e) {
+      known.current.delete(latex);
+      throw e;
+    }
     if (mode === "next") {
       // keep the expression, with the caret at its end, ready for the next step
       mfRef.current?.focus();
@@ -117,6 +126,8 @@ export function EquationEditor({
   };
   const submitRef = useRef(submit);
   submitRef.current = submit;
+  const aboveRef = useRef(above);
+  aboveRef.current = above;
 
   useEffect(() => {
     const mf = mfRef.current;
@@ -126,7 +137,16 @@ export function EquationEditor({
     mf.inlineShortcuts = { ...mf.inlineShortcuts, ...EXTRA_SHORTCUTS };
     mf.value = initial?.latex ?? "";
     if (!unsaved) known.current.add(cleanLatex(mf));
+    const ghost = new Ghost(mf.parentElement!);
+    const suggest = () => ghost.update(mf, () => aboveRef.current());
+    const forget = () => ghost.hide();
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Tab" && !e.shiftKey && ghost.accept()) {
+        e.preventDefault();
+        e.stopPropagation();
+        onInput();
+        return;
+      }
       if (e.key === "Enter" && !e.ctrlKey && !e.altKey) {
         e.preventDefault();
         e.stopPropagation();
@@ -139,9 +159,13 @@ export function EquationEditor({
     const onInput = () => {
       setError(null);
       syncFromVisual();
+      suggest();
     };
     mf.addEventListener("keydown", onKeyDown, { capture: true });
     mf.addEventListener("input", onInput);
+    mf.addEventListener("selection-change", suggest);
+    mf.addEventListener("focus", suggest);
+    mf.addEventListener("blur", forget);
     const t = setTimeout(() => {
       mf.focus();
       mf.executeCommand("moveToMathfieldEnd");
@@ -153,6 +177,10 @@ export function EquationEditor({
       clearTimeout(warm);
       mf.removeEventListener("keydown", onKeyDown, { capture: true });
       mf.removeEventListener("input", onInput);
+      mf.removeEventListener("selection-change", suggest);
+      mf.removeEventListener("focus", suggest);
+      mf.removeEventListener("blur", forget);
+      ghost.destroy();
       window.mathVirtualKeyboard?.hide();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

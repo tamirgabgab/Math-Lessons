@@ -1,29 +1,12 @@
-import { addParagraph, elementsOf, expect, itemAction, newLesson, screenBox, test } from "./app";
+import { addParagraph, clickPart, elementsOf, equation, expect, itemAction, lines, newLesson, onPart, select, test } from "./app";
 import type { Page } from "@playwright/test";
 
 const T = "שיעור בדיקה";
 const SHOTS = process.env.SHOTS; // a folder for pictures, only when someone wants to look
 const shot = async (page: Page, name: string) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png` }); };
 
-/** The lines of the page from the top: the LaTeX of an equation, or the text of a paragraph. */
-const lines = async (page: Page) => (await elementsOf(page, T)).sort((a, b) => a.y - b.y).map((e) => String(e.customData?.latex ?? e.customData?.source));
 const tops = async (page: Page) => Object.fromEntries((await elementsOf(page, T)).map((e) => [String(e.customData?.latex ?? e.customData?.source), Math.round(e.y)]));
 
-async function equation(page: Page, latex: string) {
-  await page.keyboard.press("Alt+=");
-  await page.getByRole("textbox", { name: "קוד LaTeX" }).fill(latex);
-  await page.keyboard.press("Enter");
-  await expect.poll(() => lines(page)).toContain(latex);
-}
-async function select(page: Page, latex: string) {
-  const b = await screenBox(page, (await elementsOf(page, T)).find((e) => e.customData?.latex === latex)!);
-  await page.mouse.click(b.x + b.width * 0.2, b.y + b.height / 2);
-}
-const onPart = (page: Page, path: string) => page.locator(`.parts-copy [id="p0_${path}"]`).first();
-async function clickPart(page: Page, path: string) {
-  const b = (await onPart(page, path).boundingBox())!;
-  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
-}
 const items = (page: Page) => page.getByRole("toolbar", { name: "פעולות על הפריט המסומן" });
 
 test.beforeEach(async ({ page }) => {

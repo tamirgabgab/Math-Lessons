@@ -1,8 +1,10 @@
 import { useState } from "react";
 import type { BoardMeta, Student } from "../storage/db";
+import { cleanTags } from "../storage/tags";
 import { Modal } from "../ui/Modal";
+import { TagsField } from "./TagsField";
 
-export type BoardFormValues = { title: string; studentId: string; newStudent: string; subject: string; templateId: string };
+export type BoardFormValues = { title: string; studentId: string; newStudent: string; subject: string; tags: string[]; templateId: string };
 
 const SUBJECTS = ["אלגברה", "סדרות", "הסתברות", "גאומטריה", "טריגונומטריה", "חדו״א", "אנליטית", "וקטורים", "מרוכבים"];
 const NEW = "__new__";
@@ -16,6 +18,7 @@ export function BoardForm({
   showStudent,
   templates,
   students,
+  tags,
   onSubmit,
   onCancel,
 }: {
@@ -25,6 +28,8 @@ export function BoardForm({
   showStudent: boolean;
   templates: BoardMeta[];
   students: Student[];
+  /** The tags of all the lessons, to pick from. */
+  tags: string[];
   onSubmit: (values: BoardFormValues) => void;
   onCancel: () => void;
 }) {
@@ -35,7 +40,9 @@ export function BoardForm({
     subject: "",
     templateId: "",
     ...initial,
+    tags: initial.tags ?? [], // a lesson from before the tags
   });
+  const tagsIn = (template: string) => templates.find((t) => t.id === template)?.tags ?? [];
   const set = (patch: Partial<BoardFormValues>) => setValues((v) => ({ ...v, ...patch }));
 
   return (
@@ -44,7 +51,7 @@ export function BoardForm({
         className="stack"
         onSubmit={(e) => {
           e.preventDefault();
-          onSubmit({ ...values, studentId: values.studentId === NEW ? "" : values.studentId });
+          onSubmit({ ...values, tags: cleanTags([...values.tags, String(new FormData(e.currentTarget).get("tag") ?? "")]), studentId: values.studentId === NEW ? "" : values.studentId });
         }}
       >
         <label className="field">
@@ -78,10 +85,11 @@ export function BoardForm({
             ))}
           </datalist>
         </label>
+        <TagsField tags={values.tags} known={tags} onChange={(list) => set({ tags: list })} />
         {templates.length > 0 && (
           <label className="field">
             נקודת התחלה
-            <select value={values.templateId} onChange={(e) => set({ templateId: e.target.value })}>
+            <select value={values.templateId} onChange={(e) => set({ templateId: e.target.value, tags: cleanTags([...values.tags.filter((t) => !tagsIn(values.templateId).includes(t)), ...tagsIn(e.target.value)]) })}>
               <option value="">לוח ריק</option>
               {templates.map((t) => (
                 <option key={t.id} value={t.id}>תבנית: {t.title}</option>

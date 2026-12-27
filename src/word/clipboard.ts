@@ -13,14 +13,21 @@ export function fillClipboard(data: DataTransfer | null, texts: readonly WordTex
 }
 
 /** Copies as if Ctrl+C was pressed. `navigator.clipboard` can't be used: it takes out of the HTML the part that Word reads. */
-export function copyForWord(texts: readonly WordText[]): boolean {
+export const copyForWord = (texts: readonly WordText[]) => copyBy((data) => fillClipboard(data, texts));
+export const copyText = (text: string) => copyBy((data) => data?.setData("text/plain", text));
+
+/** The board copies what is selected on it by itself, except when a button says what to copy. */
+export const byButton = { now: false };
+function copyBy(fill: (data: DataTransfer | null) => void): boolean {
   const onCopy = (e: ClipboardEvent) => {
     e.preventDefault();
     e.stopImmediatePropagation();
-    fillClipboard(e.clipboardData, texts);
+    fill(e.clipboardData);
   };
   window.addEventListener("copy", onCopy, true);
+  byButton.now = true;
   const done = document.execCommand("copy");
+  byButton.now = false;
   window.removeEventListener("copy", onCopy, true);
   return done;
 }

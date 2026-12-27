@@ -76,6 +76,8 @@ export interface Settings {
   paragraphHeight: number;
   /** A paragraph is seen in its place on the board while it's written, and not in a preview. */
   liveParagraph: boolean;
+  /** The next term of the line above, in grey while an equation is written. Tab writes it. */
+  nextTerm: boolean;
   /** The column of the pages shows only their numbers. */
   pagesFolded: boolean;
   /** The buttons of a selected equation that are always there: see board/itemBar.ts. The others are behind ⋯. */
@@ -173,8 +175,9 @@ export const DEFAULTS: Settings = {
   equationHeight: 60,
   paragraphHeight: 90,
   liveParagraph: true,
+  nextTerm: true,
   pagesFolded: false,
-  itemBar: ["edit", "graph", "solve", "substitute", "operate", "reduce", "next"],
+  itemBar: ["edit", "graph", "solve", "substitute", "operate", "back", "reduce", "next"],
   homeTab: "students",
 
   pageBackground: "squares",

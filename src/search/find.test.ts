@@ -31,6 +31,10 @@ describe("one search", () => {
     expect(of("x^2-4x", "lesson")[0]).toMatchObject({ page: 2 });
   });
 
+  it("finds a lesson by its tag", () => {
+    expect(of("מתכונת", "lesson", { boards: [...base.boards, lesson("b4", "רביעי", { tags: ["לפני המתכונת"] })] }).map(keyOf)).toEqual(["lesson/b4"]);
+  });
+
   it("the lessons of the same student come first", () => {
     expect(of("אינטגרלים", "lesson").map(keyOf)).toEqual(["lesson/b2", "lesson/b3"]);
     expect(of("אינטגרלים", "lesson", { studentId: "s1" }).map(keyOf)).toEqual(["lesson/b3", "lesson/b2"]);

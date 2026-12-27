@@ -26,17 +26,21 @@ function union(spots: readonly Box[]): Box | null {
 }
 
 /** The part under the mouse: the smallest letter there, or the nearest one. Between letters it's what holds them, such as a fraction. */
-function spotAt(spots: readonly Spot[], x: number, y: number): Spot | null {
+function spotAt(spots: readonly Spot[], x: number, y: number, reach = 24): Spot | null {
   const away = (s: Box) => Math.hypot(Math.max(s.x - x, 0, x - s.x - s.width), Math.max(s.y - y, 0, y - s.y - s.height));
   const letters = spots.filter((s) => !spots.some((o) => o !== s && o.formula === s.formula && o.path.length > s.path.length && inside(o.path, s.path)));
   const best = (list: readonly Spot[], reach: number) => list.filter((s) => away(s) <= reach).sort((a, b) => away(a) - away(b) || a.width * a.height - b.width * b.height)[0];
-  return best(letters, 3) ?? best(spots, 0) ?? best(letters, 24) ?? null;
+  return best(letters, 3) ?? best(spots, 0) ?? best(letters, reach) ?? null;
 }
 
 interface Mouse {
   onClick: (spot: Spot) => void;
-  /** From the part where the button went down to the one under the mouse now. */
+  /** From the part where the button went down to the one under the mouse now. The drag goes on outside the equation too. */
   onDrag?: (from: Spot, to: Spot) => void;
+  /** The end of a drag. */
+  onDrop?: () => void;
+  /** What the mouse carries. */
+  carried?: React.ReactNode;
 }
 interface Parts {
   el: ExcalidrawImageElement;
@@ -67,6 +71,7 @@ export function useParts(api: ExcalidrawImperativeAPI, id: string, alive: () => 
   const copy = useRef<HTMLDivElement>(null);
   const area = useRef<HTMLDivElement>(null);
   const press = useRef<{ from: Spot; moved: boolean } | null>(null);
+  const [hand, setHand] = useState({ x: 0, y: 0 });
   const latest = useRef({ read, onClose });
   latest.current = { read, onClose };
 
@@ -110,28 +115,34 @@ export function useParts(api: ExcalidrawImperativeAPI, id: string, alive: () => 
 
   if (!view || !el || !item || !picture) return null;
   const [left, top] = [(el.x + view.s.scrollX) * zoom, (el.y + view.s.scrollY) * zoom];
-  const under = (e: React.MouseEvent) => {
+  const under = (e: React.MouseEvent, reach?: number) => {
     const frame = area.current!.getBoundingClientRect();
-    return spotAt(spots, e.clientX - frame.left, e.clientY - frame.top);
+    return spotAt(spots, e.clientX - frame.left, e.clientY - frame.top, reach);
   };
-  const events = ({ onClick, onDrag }: Mouse): React.HTMLAttributes<HTMLDivElement> => ({
+  const events = ({ onClick, onDrag, onDrop }: Mouse): React.HTMLAttributes<HTMLDivElement> => ({
+    onPointerDown: (e) => onDrag && e.currentTarget.setPointerCapture(e.pointerId),
     onMouseDown: (e) => {
       e.preventDefault(); // a field that has the focus keeps it
-      const from = under(e);
+      const from = e.button === 0 ? under(e) : null;
       press.current = from && { from, moved: false };
     },
     onMouseMove: (e) => {
-      const spot = under(e);
-      setOver(spot);
+      if (!(e.buttons & 1)) press.current = null;
       const held = press.current;
-      if (!onDrag || !held || !spot || !(e.buttons & 1) || (!held.moved && spot.path.join() === held.from.path.join())) return;
+      const spot = under(e, held ? Infinity : undefined);
+      setOver(spot);
+      const frame = area.current!.getBoundingClientRect();
+      if (held) setHand({ x: e.clientX - frame.left, y: e.clientY - frame.top });
+      if (!onDrag || !held || !spot || (!held.moved && spot.path.join() === held.from.path.join())) return;
       held.moved = true;
       onDrag(held.from, spot);
     },
+    onMouseUp: () => press.current?.moved && onDrop?.(),
     onMouseLeave: () => setOver(null),
     onClick: (e) => {
       const spot = under(e);
       if (spot && !press.current?.moved) onClick(spot);
+      press.current = null; // a drag that comes from somewhere else isn't of this part
     },
     onWheel: (e) => document.querySelector(".excalidraw canvas.interactive")?.dispatchEvent(new WheelEvent("wheel", e.nativeEvent)),
   });
@@ -143,6 +154,7 @@ export function useParts(api: ExcalidrawImperativeAPI, id: string, alive: () => 
       <div ref={area} className="parts-area" style={{ left, top, width: el.width * zoom, height: el.height * zoom, ...(mouse ? { cursor: over ? "pointer" : "default" } : { pointerEvents: "none" }) }} {...(mouse && events(mouse))}>
         <div ref={copy} className="parts-copy" style={{ width: picture.width, height: picture.height, transform: `scale(${scale})` }} />
         {mouse && over && <span className="part-over" style={{ left: over.x - 2, top: over.y - 2, width: over.width + 4, height: over.height + 4 }} />}
+        {mouse?.carried && <span className="part-carried" style={{ left: hand.x, top: hand.y }}>{mouse.carried}</span>}
         {marks.map((m, i) => m && <span key={i} className="part-marked" style={{ left: m.x - 4, top: m.y - 4, width: m.width + 8, height: m.height + 8 }} />)}
       </div>
     ),

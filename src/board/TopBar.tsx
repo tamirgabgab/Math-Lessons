@@ -146,6 +146,7 @@ export function TopBar({
                 more("brace", "סוגר עם הסבר", "סוגר אחד גדול ליד כל הפריטים המסומנים"),
                 more("style", "העתק עיצוב", "גודל, צבע ומסגרת מהפריט המסומן לפריטים אחרים"),
                 more("word", "הורד כקובץ Word", "הטקסט והמשוואות של כל העמודים, בלי ציורים"),
+                more("copyText", "העתק ל-WhatsApp", "הפריטים המסומנים, או כל העמוד, כטקסט קריא"),
                 more("import", "ייבא שאלה מ-PDF", "סימון שאלה מתוך קובץ במחשב"),
                 ...(loadSetting("teacherWindow") ? [{ id: "teacher", icon: "window" as const, label: "פתח חלון מורה", description: "פאנל, תשובות והערות. ב-Zoom משתפים רק את חלון הלוח", onSelect: onTeacher }] : []),
                 ...(meta.isTemplate ? [] : [more("template", "שמור כתבנית", "עותק לשימוש חוזר")]),

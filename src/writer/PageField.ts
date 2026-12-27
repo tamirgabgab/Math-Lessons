@@ -1,5 +1,6 @@
 import { MathfieldElement } from "mathlive";
 import { assetUrl } from "../assetUrl";
+import { caretBox, Ghost } from "../math/ghost";
 import { fillClipboard } from "../word/clipboard";
 import { pageFromHtml } from "../word/readHtml";
 import { flipIn, isFlipKey, type Flip } from "../para/layout";
@@ -52,8 +53,11 @@ export class PageField {
   private even = false;
   private frame = 0;
   private flipped: Flip | null = null;
+  private ghost: Ghost;
 
   constructor(private root: HTMLElement, source: string, private on: PageEvents) {
+    this.ghost = new Ghost(root.parentElement!);
+    this.off.push(() => this.ghost.destroy());
     this.write(source);
     this.history = [this.source()];
     const listen = <K extends keyof HTMLElementEventMap>(type: K, f: (e: HTMLElementEventMap[K]) => void, capture = false) => {
@@ -223,6 +227,7 @@ export class PageField {
     mf.addEventListener("input", (e) => {
       e.stopPropagation();
       this.fieldChanged();
+      this.suggest(field);
     });
     mf.addEventListener("move-out", (e) => {
       const way = e.detail.direction;
@@ -231,12 +236,24 @@ export class PageField {
       if (way === "upward" || way === "downward") this.enterLine((way === "upward" ? line.previousElementSibling : line.nextElementSibling) as HTMLElement | null);
       else this.leave(field, (way === "forward") === (line.dir === "ltr") ? "after" : "before");
     });
+    for (const type of ["focus", "selection-change"] as const) mf.addEventListener(type, () => this.suggest(field));
     mf.addEventListener("blur", () => {
+      this.ghost.hide(mf);
       if (this.absOpen === field) this.absOpen = null;
     });
     mf.value = latex.replace(/\{\}/g, "\\placeholder{}"); // the empty places can be filled later
     field.append(mf);
     return field;
+  }
+
+  /** The next term of the equation before this one. Only at the end of a line, because in the middle there is something after the caret. */
+  private suggest(field: Field) {
+    if (field !== this.active) return; // MathLive tells some time later, when the caret may already be in another field
+    const only = this.lineAt(field)?.classList.contains("only");
+    this.ghost.update(only ? field.firstChild : null, () => {
+      const before = [...this.root.querySelectorAll<Field>(".pf")];
+      return before.slice(0, before.indexOf(field)).map(latexIn).reverse().find(Boolean) ?? null;
+    });
   }
 
   private fieldAt = (n: EventTarget | null) => (n instanceof Element ? (n.closest(".pf") as Field | null) : null);
@@ -530,6 +547,15 @@ export class PageField {
       this.fieldChanged();
       return true;
     }
+    if (e.key === "Tab" && !e.shiftKey && this.ghost.accept()) {
+      this.fieldChanged();
+      this.suggest(field);
+      return true;
+    }
+    if (e.key === "Tab" && !latexIn(field) && !mf.getValue()) {
+      this.removeField(field); // MathLive would leave it, and then look for it
+      return true;
+    }
     if (e.key === "Enter") {
       this.newLineAfter(field);
       return true;
@@ -776,10 +802,4 @@ function signAt(mf: MathfieldElement, about: number): number {
   const signs = [...(mf.shadowRoot?.querySelectorAll("span") ?? [])].filter((x) => !x.children.length && /^[=<>≤≥≠≈∼≡∈→⇒⟹⇔⟺⊂⊆∝≅]$/.test(x.textContent ?? "")).map((x) => x.getBoundingClientRect().left - left);
   const near = signs.sort((a, b) => Math.abs(a - about) - Math.abs(b - about))[0];
   return near !== undefined && Math.abs(near - about) < 10 ? near : about;
-}
-
-function caretBox(mf: MathfieldElement): DOMRect {
-  const caret = mf.shadowRoot?.querySelector(".ML__caret, .ML__text-caret, .ML__latex-caret, .ML__selection");
-  const box = caret?.getBoundingClientRect();
-  return box?.height ? box : mf.getBoundingClientRect();
 }

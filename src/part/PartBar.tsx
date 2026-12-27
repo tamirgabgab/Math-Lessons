@@ -7,10 +7,13 @@ import { useBarPlace } from "../board/useBarPlace";
 import { useBoardFocus, useEscape, useParts, type Spot } from "../board/useParts";
 import { plainLatex } from "../math/insertEquation";
 import { MathView } from "../math/MathView";
-import { readParts, type Range } from "../math/parts";
+import { readParts, rowAt, withoutColors, write, type Range } from "../math/parts";
 import { ParaView } from "../para/ParaView";
 import { loadSetting, saveSetting } from "../settings";
-import { partBetween, partsAt, replaceWith, work, type Changed, type PartOp } from "./work";
+import type { Outcome } from "../both/operate";
+import { crosses, moved, movingOf, takenAt, type Moving } from "./across";
+import { hasLetter, isName, nameIt } from "./name";
+import { partBetween, partsAt, replaceWith, work, type PartOp } from "./work";
 
 const OPS: { id: PartOp; label: string; title: string }[] = [
   { id: "simplify", label: "פשט ופתח סוגריים", title: "כינוס איברים, צמצום ופתיחת סוגריים בחלק המסומן בלבד" },
@@ -19,20 +22,45 @@ const OPS: { id: PartOp; label: string; title: string }[] = [
   { id: "square", label: "השלמה לריבוע", title: "ביטוי ריבועי נכתב כריבוע ועוד מספר" },
 ];
 
+/** The next line. */
+export interface PartLine {
+  latex: string;
+  /** What is new in it. */
+  ranges: Range[];
+  /** What to know about it. */
+  notes?: string[];
+}
+
 interface Props {
   api: ExcalidrawImperativeAPI;
   id: string;
+  /** What to know about the line that was just written. */
+  notes?: string[];
   /** Writes the next line. `range`: the part that was changed, in the equation itself. */
-  onAdd: (el: ExcalidrawImageElement, range: Range, next: Changed) => void;
+  onAdd: (el: ExcalidrawImageElement, range: Range, next: PartLine) => void;
   onClose: () => void;
 }
 
-/** Work on one part of an equation: a click chooses it, and the next line has only this part changed. */
-export function PartBar({ api, id, onAdd, onClose }: Props) {
+/** What moves to the other side, and the line that it makes. */
+interface Carry { latex: string; moving: Moving; next?: Outcome; error?: string; inHand?: boolean }
+function carry(latex: string, moving: Moving | null): Carry | null {
+  if (!moving) return null;
+  try {
+    return { latex, moving, next: moved(latex, moving) };
+  } catch (e) {
+    return { latex, moving, error: (e as Error).message };
+  }
+}
+
+/** Work on one part of an equation: a click chooses it, and the next line has only this part changed. A drag over the relation sign moves it. */
+export function PartBar({ api, id, notes, onAdd, onClose }: Props) {
   const bar = useRef<HTMLFormElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const [pick, setPick] = useState<{ latex: string; range: Range | null; spot: Spot; level: number } | null>(null);
   const [typed, setTyped] = useState("");
+  const [carried, setHeld] = useState<Carry | null>(null);
+  /** The part that was marked when the drag began. */
+  const start = useRef<{ from: Spot; pick: typeof pick } | null>(null);
   const [colour, setColour] = useState(loadSetting("partColor"));
   const view = useParts(api, id, () => singleSelected(api)?.id === id && api.getAppState().activeTool.type === "selection", onClose);
   useEscape(onClose);
@@ -42,11 +70,18 @@ export function PartBar({ api, id, onAdd, onClose }: Props) {
   const latex = plainLatex(view?.el) ?? "";
   // Ctrl+Z may have brought another equation back
   const range = pick?.latex === latex ? pick.range : null;
+  const held = carried?.latex === latex ? carried : null;
   const ops = useMemo(() => OPS.map((op) => ({ ...op, next: range && work(latex, range, op.id) })), [latex, range]);
-  const own = useMemo((): { next: Changed | null; error?: string } => {
+  const across = useMemo(() => range && carry(latex, movingOf(latex, range)), [latex, range]);
+  const own = useMemo((): { next: PartLine | null; error?: string } => {
     if (!range || !typed.trim()) return { next: null };
     try {
-      return { next: replaceWith(latex, range, typed) };
+      if (isName(typed) && !hasLetter(latex, typed.trim())) {
+        const { left, ...named } = nameIt(latex, range, typed);
+        return { next: { ...named, notes: left ? [`נשאר $${left}$ בשורה. ${/\\int/.test(latex) ? "באינטגרל מחליפים גם אותו ואת ה-d" : "כדי שתהיה משוואה באות אחת צריך להחליף גם אותו"}`] : [] } };
+      }
+      const { latex: line, range: at } = replaceWith(latex, range, typed);
+      return { next: { latex: line, ranges: [at] } };
     } catch (e) {
       return { next: null, error: (e as Error).message };
     }
@@ -54,41 +89,58 @@ export function PartBar({ api, id, onAdd, onClose }: Props) {
   if (!view) return null;
 
   const click = (spot: Spot) => {
+    setHeld(null);
     const steps = partsAt(readParts(latex), spot.path);
     const again = range && pick!.spot.path.join() === spot.path.join();
     const level = again ? (pick!.level + 1) % steps.length : 0;
     setPick({ latex, range: steps[level] ?? null, spot, level });
   };
   const drag = (from: Spot, to: Spot) => {
+    if (start.current?.from !== from) start.current = { from, pick };
+    if (crosses(latex, from.path, to.path)) {
+      const was = start.current.pick;
+      const moving = takenAt(latex, from.path, was?.latex === latex ? was.range : null, partsAt(readParts(latex), from.path));
+      const now = carry(latex, moving);
+      setHeld(now && { ...now, inHand: true });
+      return setPick(moving ? was : { latex, range: null, spot: from, level: 0 });
+    }
+    setHeld(null);
     const between = partBetween(readParts(latex), from.path, to.path);
     if (between) setPick({ latex, range: between, spot: from, level: -1 });
   };
-  const add = (next: Changed) => onAdd(view.el, range!, next);
-  const error = pick && !range ? "כאן אין ביטוי שאפשר לעבוד עליו. לוחצים על איבר, על סוגריים או על שבר" : typed.trim() && !range ? "קודם לוחצים על החלק במשוואה" : own.error;
+  const drop = () => { if (held?.next) move(held); else setHeld(held && { ...held, inHand: false }); };
+  const move = ({ moving, next }: Carry) => (next ? onAdd(view.el, moving.range, { latex: next.next, ranges: [], notes: next.notes }) : undefined);
+  const add = (next: PartLine) => onAdd(view.el, range!, next);
+  const shown = held?.next ? { latex: held.next.next, notes: held.next.notes } : held ? null : own.next;
+  const error = held?.error ? held.error : pick && !range ? "כאן אין ביטוי שאפשר לעבוד עליו. לוחצים על איבר, על סוגריים או על שבר" : typed.trim() && !range ? "קודם לוחצים על החלק במשוואה" : own.error;
 
   return (
     <>
-      {view.layer([range && view.boxOf(range)], { onClick: click, onDrag: drag })}
+      {view.layer([held ? view.boxOf(held.moving.range) : range && view.boxOf(range)], { onClick: click, onDrag: drag, onDrop: drop, carried: held?.inHand && <MathView latex={cut(latex, held.moving.range)} fontSize={17} /> })}
       <form ref={bar} className="context-bar substitute-bar" aria-label="פעולה על חלק" onSubmit={(e) => { e.preventDefault(); if (own.next) add(own.next); }}>
         <div className="row signs">
           {ops.map((op) => (
-            <button key={op.id} type="button" disabled={!op.next} title={op.title} onMouseDown={(e) => e.preventDefault()} onClick={() => add(op.next!)}>{op.label}</button>
+            <button key={op.id} type="button" disabled={!op.next} title={op.title} onMouseDown={(e) => e.preventDefault()} onClick={() => add({ latex: op.next!.latex, ranges: [op.next!.range] })}>{op.label}</button>
           ))}
+          <button type="button" disabled={!across} title="החלק המסומן עובר לאגף השני, והשורה מחושבת. אפשר גם לגרור אותו מעבר לסימן השווה" onMouseDown={(e) => e.preventDefault()} onClick={() => (across!.next ? move(across!) : setHeld(across))}>העבר לאגף השני</button>
           <label className="end" title="החלק נצבע בשתי השורות, כדי לראות מה השתנה">
             <input type="checkbox" checked={colour} onChange={(e) => { setColour(e.target.checked); saveSetting("partColor", e.target.checked); field.current?.focus(); }} /> צבע את החלק
           </label>
         </div>
         <div className="row">
-          <input ref={field} autoFocus dir="ltr" aria-label="ביטוי אחר במקום החלק" placeholder="2(x+3)" value={typed} onChange={(e) => setTyped(e.target.value)} />
+          <input ref={field} autoFocus dir="ltr" aria-label="ביטוי אחר או אות במקום החלק" placeholder="2(x+3) / t" value={typed} onChange={(e) => { setTyped(e.target.value); setHeld(null); }} />
           <button type="submit" disabled={!own.next}>הוסף שורה</button>
           <button type="button" onClick={onClose}>סיום</button>
         </div>
-        {own.next ? (
-          <div className="substitute-line" dir="ltr"><MathView latex={own.next.latex} fontSize={17} /></div>
+        {shown ? (
+          <div className="substitute-line" dir="ltr"><MathView latex={shown.latex} fontSize={17} /></div>
         ) : (
-          <p className="muted small">{error ? <ParaView source={error} fontSize={13} /> : range ? "בוחרים פעולה, או כותבים ביטוי ששווה לחלק המסומן" : "לחיצה בוחרת חלק, ועוד לחיצה באותו מקום מרחיבה. אפשר גם לגרור על כמה איברים"}</p>
+          <p className="muted small">{error ? <ParaView source={error} fontSize={13} /> : range ? "בוחרים פעולה, או כותבים ביטוי ששווה לחלק המסומן, או אות אחת שתחליף אותו, למשל t" : "לחיצה בוחרת חלק, ועוד לחיצה באותו מקום מרחיבה. גרירה באותו אגף בוחרת כמה איברים, וגרירה מעבר לסימן השווה מעבירה אגף"}</p>
         )}
+        {(shown?.notes ?? (pick ? [] : notes))?.map((n) => <p key={n} className="line-note small"><ParaView source={n} fontSize={13} /></p>)}
       </form>
     </>
   );
 }
+
+const cut = (latex: string, { path, from, to }: Range) => write(rowAt(readParts(withoutColors(latex)), path).slice(from, to));

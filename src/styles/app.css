@@ -402,6 +402,9 @@ button, input, select { font: inherit; color: inherit; }
 .btn.danger { background: var(--danger); border-color: var(--danger); color: var(--surface); }
 kbd { font: 12px Rubik, "Segoe UI", sans-serif; color: var(--muted); border: 1px solid var(--border); border-radius: 5px; padding: 1px 6px; white-space: nowrap; }
 .math-img { filter: var(--ink-filter); display: block; height: auto; }
+.ghost-term { position: absolute; max-width: none; opacity: 0.38; pointer-events: none; }
+.ghost-term[hidden] { display: none; }
+.small-graph { position: fixed; z-index: 1200; max-width: none; padding: 4px; background: #fff; border: 1px solid #ced4da; border-radius: 10px; pointer-events: none; }
 .tool-hint .math-img, .tool-warning .math-img, .unit-verdict .math-img { display: inline-block; vertical-align: middle; }
 
 .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 9px; padding: 2px; background: var(--raised); flex: none; }
@@ -411,6 +414,9 @@ kbd { font: 12px Rubik, "Segoe UI", sans-serif; color: var(--muted); border: 1px
 
 .chips { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .chip-btn { height: 28px; padding: 0 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); cursor: pointer; font-size: 13px; }
+.card-tags { display: flex; margin: 0; }
+.card-tags .chip { height: 22px; padding: 0 8px; font-size: 12px; }
+.tags-field { gap: 6px; }
 .chip-btn:hover { border-color: var(--primary); }
 .chip-btn.on { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); }
 
@@ -570,6 +576,7 @@ kbd { font: 12px Rubik, "Segoe UI", sans-serif; color: var(--muted); border: 1px
 .part-over, .part-marked { position: absolute; border-radius: 5px; pointer-events: none; }
 .part-over { background: color-mix(in srgb, var(--primary) 18%, transparent); }
 .part-marked { border: 1.5px dashed var(--primary); }
+.part-carried { position: absolute; transform: translate(-50%, -130%); padding: 2px 8px; background: var(--surface); border: 1px solid var(--primary); border-radius: 8px; box-shadow: var(--shadow); pointer-events: none; white-space: nowrap; }
 .calculator {
   position: absolute; z-index: 7; left: 16px; bottom: 76px; width: 344px; display: flex; flex-direction: column; gap: 8px; padding: 10px;
   background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); font-size: 14px;
@@ -738,7 +745,7 @@ math-field { background: #fff !important; filter: var(--ink-filter); }
 .matrix-size { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; margin-inline-start: 8px; }
 .matrix-size select { padding: 3px 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--raised); color: var(--text); }
 .editor-row { display: flex; gap: 10px; align-items: stretch; }
-.editor-row .eq-field-wrap { flex: 1; min-width: 0; }
+.editor-row .eq-field-wrap { position: relative; flex: 1; min-width: 0; overflow: clip; }
 .editor-row .eq-field-wrap math-field { min-height: min(var(--editor-height), 64vh - 175px); padding: 6px 12px; }
 .editor-submit { display: flex; flex-direction: column; gap: 6px; justify-content: center; }
 .editor-submit .btn { justify-content: space-between; padding: 5px 12px; }
@@ -1100,7 +1107,7 @@ button.sheet-row:hover { background: var(--primary-soft); }
 .eq-key[data-tip]:hover::after, .eq-key[data-tip]:focus-visible::after { content: attr(data-tip); position: absolute; top: calc(100% + 6px); left: 0; z-index: 40; padding: 5px 10px; white-space: pre; direction: rtl; font: 13px Rubik, Arial, sans-serif; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow); pointer-events: none; }
 .eq-keys > .eq-key:nth-last-child(-n + 4)[data-tip]:hover::after { left: auto; right: 0; }
 .writer-main { flex: 1; min-height: 0; display: flex; }
-.writer-paper { flex: 1; min-width: 0; overflow-y: auto; padding: 14px; }
+.writer-paper { position: relative; flex: 1; min-width: 0; overflow-y: auto; padding: 14px; }
 .writer-note { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; font-size: 14px; color: var(--muted); }
 /* the page is always written in the light colours of the board, and inverted with it */
 .writer-page { position: relative; min-height: 100%; box-sizing: border-box; padding: 22px 26px; background: #fff; border: 1px solid #d6d9e0; border-radius: 8px; filter: var(--ink-filter); outline: none; cursor: text; line-height: 1.7; font-family: var(--text-font, David, serif); white-space: pre-wrap; overflow-wrap: anywhere; }

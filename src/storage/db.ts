@@ -40,6 +40,8 @@ export interface BoardMeta {
   /** Overrides the student's profile for this lesson only. */
   profile?: ProfileId;
   subject: string;
+  /** The teacher's own words, for the filter on the home screen. */
+  tags?: string[];
   isTemplate: boolean;
   /** The teacher's own notes for this lesson, shown only in the teacher window. */
   notes?: string;
@@ -184,7 +186,7 @@ export async function listTrash(): Promise<BoardMeta[]> {
 }
 
 export async function createBoard(
-  fields: Pick<BoardMeta, "title" | "student" | "subject"> & { isTemplate?: boolean; studentId?: string },
+  fields: Pick<BoardMeta, "title" | "student" | "subject" | "tags"> & { isTemplate?: boolean; studentId?: string },
 ): Promise<BoardMeta> {
   const now = Date.now();
   const meta: BoardMeta = {
@@ -193,6 +195,7 @@ export async function createBoard(
     student: fields.student.trim(),
     studentId: fields.studentId,
     subject: fields.subject.trim(),
+    tags: fields.tags,
     isTemplate: fields.isTemplate ?? false,
     pageCount: 1,
     createdAt: now,
@@ -260,7 +263,7 @@ export async function indexOldBoards(): Promise<number> {
 /** Copies a board (or template) with fresh ids. */
 export async function duplicateBoard(
   id: string,
-  overrides: Partial<Pick<BoardMeta, "title" | "student" | "studentId" | "subject" | "notes" | "isTemplate">> = {},
+  overrides: Partial<Pick<BoardMeta, "title" | "student" | "studentId" | "subject" | "tags" | "notes" | "isTemplate">> = {},
 ): Promise<BoardMeta | null> {
   const source = await getBoard(id);
   if (!source) return null;
@@ -294,13 +297,14 @@ export function saveAsTemplate(boardId: string, title: string) {
 /** Starts a new lesson from a template. */
 export function createFromTemplate(
   templateId: string,
-  fields: Pick<BoardMeta, "title" | "student" | "subject" | "studentId">,
+  fields: Pick<BoardMeta, "title" | "student" | "subject" | "studentId" | "tags">,
 ) {
   return duplicateBoard(templateId, {
     title: fields.title.trim() || "שיעור ללא שם",
     student: fields.student.trim(),
     studentId: fields.studentId,
     subject: fields.subject.trim(),
+    ...(fields.tags && { tags: fields.tags }),
     isTemplate: false,
   });
 }

@@ -94,7 +94,8 @@ export function plane(f: Fn, left: number, right: number, box: Box = BOX): Plane
 
 export const clipped = (svg: string, box: Box = BOX) => `<svg x="${box.x}" y="${box.y}" width="${box.w}" height="${box.h}" viewBox="${box.x} ${box.y} ${box.w} ${box.h}">${svg}</svg>`;
 
-export function axes(p: Plane): string {
+/** `rows`: about how many marks the y axis has. */
+export function axes(p: Plane, rows = Math.max(2, Math.round(p.box.h / 58))): string {
   const { box } = p;
   const [x0, y0] = [Math.min(box.x + box.w, Math.max(box.x, p.X(0))), p.Y(0)];
   const out: string[] = [];
@@ -104,7 +105,7 @@ export function axes(p: Plane): string {
     return list;
   };
   for (const x of marks(p.left, p.right, p.step)) out.push(line([p.X(x), box.y], [p.X(x), box.y + box.h], { color: INK.grid, width: 1 }), text(p.X(x), Math.min(y0 + 14, box.y + box.h + 8), decimal(x).text, { size: 13, color: INK.soft }));
-  for (const y of marks(p.bottom, p.top, niceStep(p.top - p.bottom, Math.max(2, Math.round(box.h / 58))))) out.push(line([box.x, p.Y(y)], [box.x + box.w, p.Y(y)], { color: INK.grid, width: 1 }), text(x0 + (x0 > 60 ? -7 : 8), p.Y(y), decimal(y).text, { size: 13, color: INK.soft, anchor: x0 > 60 ? "end" : "start" }));
+  for (const y of marks(p.bottom, p.top, niceStep(p.top - p.bottom, rows))) out.push(line([box.x, p.Y(y)], [box.x + box.w, p.Y(y)], { color: INK.grid, width: 1 }), text(x0 + (x0 > 60 ? -7 : 8), p.Y(y), decimal(y).text, { size: 13, color: INK.soft, anchor: x0 > 60 ? "end" : "start" }));
   // lines first, so that the numbers stay on top of the grid
   out.sort((a, b) => Number(a.startsWith("<text")) - Number(b.startsWith("<text")));
   const grid = out.filter((s) => !s.startsWith("<text"));

@@ -19,10 +19,10 @@ export interface Changed {
   range: Range;
 }
 
-const solid = (p: Part) => p.kind !== "space";
-const edge = (p: Part | undefined) => !p || p.kind === "relation" || p.kind === "comma";
+export const solid = (p: Part) => p.kind !== "space";
+export const edge = (p: Part | undefined) => !p || p.kind === "relation" || p.kind === "comma";
 /** Where a term ends. */
-const stop = (p: Part | undefined) => edge(p) || p!.kind === "sign";
+export const stop = (p: Part | undefined) => edge(p) || p!.kind === "sign";
 /** Σ, ∫ and lim: what is written after them is a part, and they aren't. */
 const isBig = (p: Part): boolean => p.kind === "big" || /^\\(?:lim|max|min|sup|inf)/.test(p.pieces[0]) || (p.kind === "script" && p.kids[0].length > 0 && isBig(p.kids[0][0]));
 const isName = (p: Part | undefined): boolean => p !== undefined && (p.kind === "name" || (p.kind === "script" && p.kids[0][0]?.kind === "name")) && !isBig(p);
@@ -35,7 +35,7 @@ const near = (row: Row, i: number, step: 1 | -1): Part | undefined => { while (r
 const slice = (root: Row, { path, from, to }: Range) => write(rowAt(root, path).slice(from, to));
 
 /** Something that is read as one letter: f(x + h), or the sign of degrees. */
-interface Atom { fn: string; arg: Expr | null; name: string }
+export interface Atom { fn: string; arg: Expr | null; name: string }
 const LETTERS = [..."ΑΒΕΙΜΡ"];
 const DEGREE = "^{\\circ}";
 const CALL = new RegExp(String.raw`(?<!\\[a-zA-Z]*|sin|cos|tan|cot|l)${FN}(?:'|\^\{?(?:\\prime|\s|\d)+\}?|_\{?\w+\}?)*\s*(?:\\left)?\(`);
@@ -63,7 +63,7 @@ function readWith(read: (text: string) => Expr, text: string, known: Atom[]): Ex
 const named = (e: Expr, known: readonly Atom[]) => known.reduce((x, { name }, i) => substitute(x, LETTERS[i], variable(name)), e);
 
 /** The value of a part. null when it isn't an expression, such as a relation sign or the name of a function. */
-function valueOf(root: Row, range: Range, known: Atom[] = []): Expr | null {
+export function valueOf(root: Row, range: Range, known: Atom[] = []): Expr | null {
   const row = rowAt(root, range.path).slice(range.from, range.to);
   if (!row.length || row.some((p) => edge(p) || isBig(p)) || isName(row[row.length - 1])) return null;
   const latex = withoutColors(write(row));
@@ -134,7 +134,7 @@ export function partBetween(root: Row, a: readonly number[], b: readonly number[
 const minus = (t: string) => t.startsWith("-");
 
 /** The equation with something else in the place of a part. Brackets are added where the rest needs them. */
-function put(root: Row, range: Range, e: Expr, boxed: boolean): { root: Row; range: Range } {
+export function put(root: Row, range: Range, e: Expr, boxed: boolean): { root: Row; range: Range } {
   const { path, to } = range;
   const row = rowAt(root, path);
   let { from } = range;
@@ -168,7 +168,7 @@ function put(root: Row, range: Range, e: Expr, boxed: boolean): { root: Row; ran
 const isEnd = (row: Row, i: number) => row[i].pieces[0] === "d" && row[i + 1]?.kind === "letter";
 
 /** The values of what stands between the relation signs of every row around the part. Σ and ∫ cut too, because they aren't read. null for what can't be read. */
-function valuesAround(root: Row, path: readonly number[], known: Atom[]): (Expr | null)[] {
+export function valuesAround(root: Row, path: readonly number[], known: Atom[]): (Expr | null)[] {
   const out: (Expr | null)[] = [];
   for (let depth = 0; depth <= path.length; depth += 2) {
     const row = rowAt(root, path.slice(0, depth));

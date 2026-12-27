@@ -12,6 +12,7 @@ import {
   type Student,
 } from "../storage/db";
 import { findInPages, type TextMatch } from "../storage/searchText";
+import { hasTags, tagsOf } from "../storage/tags";
 import { DEFAULT_PROFILE, PROFILES } from "../profiles/profiles";
 import { actionOf, keysOf, withKeys } from "../board/keys";
 import type { Hit } from "../search/find";
@@ -48,6 +49,7 @@ export function HomeScreen({ onOpen, onOpenStudent }: { onOpen: (id: string, pag
   const [tab, setTab] = useState<Tab>(() => loadSetting("homeTab"));
   const [query, setQuery] = useState("");
   const [subject, setSubject] = useState("");
+  const [wanted, setWanted] = useState<string[]>([]);
   const [form, setForm] = useState<Form>(null);
   const [addingStudent, setAddingStudent] = useState(false);
   /** The group to open when something else led to the settings. */
@@ -113,6 +115,9 @@ export function HomeScreen({ onOpen, onOpenStudent }: { onOpen: (id: string, pag
   const lessons = useMemo(() => (boards ?? []).filter((b) => !b.isTemplate), [boards]);
   const templates = useMemo(() => (boards ?? []).filter((b) => b.isTemplate), [boards]);
   const subjects = useMemo(() => uniqueSorted((boards ?? []).map((b) => b.subject)), [boards]);
+  const tags = useMemo(() => tagsOf(boards ?? []), [boards]);
+  /** A tag that was taken off its last lesson doesn't filter any more. */
+  const chosen = wanted.filter((t) => tags.includes(t));
   const q = query.trim();
 
   const matches = useMemo(() => {
@@ -123,7 +128,7 @@ export function HomeScreen({ onOpen, onOpenStudent }: { onOpen: (id: string, pag
     }
     return found;
   }, [boards, q]);
-  const matching = (b: BoardMeta) => (!subject || b.subject === subject) && (!q || matches.has(b.id) || [b.title, b.student, b.subject].some((f) => f.includes(q)));
+  const matching = (b: BoardMeta) => (!subject || b.subject === subject) && hasTags(b, chosen) && (!q || matches.has(b.id) || [b.title, b.student, b.subject, ...(b.tags ?? [])].some((f) => f.includes(q)));
   const visibleBoards = (tab === "templates" ? templates : lessons).filter(matching);
   /** For a search in the tab of the students, which shows only names. */
   const inLessons = q ? lessons.filter((b) => matches.has(b.id)).length : 0;
@@ -146,12 +151,13 @@ export function HomeScreen({ onOpen, onOpenStudent }: { onOpen: (id: string, pag
       await updateBoardMeta(board.id, {
         title: values.title.trim() || board.title,
         subject: values.subject.trim(),
+        tags: values.tags,
         ...(board.isTemplate ? {} : link),
       });
       setForm(null);
       return refresh();
     }
-    const fields = { title: values.title.trim() || defaultTitle(), subject: values.subject, ...link };
+    const fields = { title: values.title.trim() || defaultTitle(), subject: values.subject, tags: values.tags, ...link };
     const board = values.templateId ? await createFromTemplate(values.templateId, fields) : await createBoard(fields);
     setForm(null);
     if (board) onOpen(board.id);
@@ -200,7 +206,7 @@ export function HomeScreen({ onOpen, onOpenStudent }: { onOpen: (id: string, pag
           className="search"
           type="search"
           aria-label="חיפוש"
-          placeholder={tab === "students" ? "חיפוש תלמיד" : "חיפוש לפי שם, תלמיד, נושא או מה שכתוב בשיעור"}
+          placeholder={tab === "students" ? "חיפוש תלמיד" : "חיפוש לפי שם, תלמיד, נושא, תגית או מה שכתוב בשיעור"}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
@@ -212,8 +218,15 @@ export function HomeScreen({ onOpen, onOpenStudent }: { onOpen: (id: string, pag
             ))}
           </select>
         )}
+        {tab !== "students" && tags.length > 0 && (
+          <div className="chips" role="group" aria-label="סינון לפי תגיות">
+            {tags.map((t) => (
+              <button key={t} className={`chip-btn ${chosen.includes(t) ? "on" : ""}`} aria-pressed={chosen.includes(t)} onClick={() => setWanted(chosen.includes(t) ? chosen.filter((x) => x !== t) : [...chosen, t])}>{t}</button>
+            ))}
+          </div>
+        )}
         {tab === "students" && inLessons > 0 && (
-          <button className="btn" onClick={() => { setSubject(""); openTab("lessons"); }}>
+          <button className="btn" onClick={() => { setSubject(""); setWanted([]); openTab("lessons"); }}>
             {inLessons === 1 ? `"${q}" מופיע בשיעור אחד` : `"${q}" מופיע ב-${inLessons} שיעורים`}
           </button>
         )}
@@ -267,10 +280,10 @@ export function HomeScreen({ onOpen, onOpenStudent }: { onOpen: (id: string, pag
         />
       ) : (
         <div className="empty-state">
-          {q || subject ? (
+          {q || subject || chosen.length > 0 ? (
             <>
               <p>לא נמצאו תוצאות לסינון הזה.</p>
-              <button className="btn" onClick={() => { setQuery(""); setSubject(""); }}>נקה סינון</button>
+              <button className="btn" onClick={() => { setQuery(""); setSubject(""); setWanted([]); }}>נקה סינון</button>
             </>
           ) : tab === "templates" ? (
             <p>תבנית היא שיעור שמוכן לשימוש חוזר. יוצרים אותה מתוך שיעור: תפריט "עוד" ואז "שמור כתבנית".</p>
@@ -292,12 +305,13 @@ export function HomeScreen({ onOpen, onOpenStudent }: { onOpen: (id: string, pag
           action={form.mode === "new" ? "פתח שיעור" : "שמור"}
           initial={
             form.mode === "edit"
-              ? { title: form.board.title, subject: form.board.subject, studentId: form.board.studentId ?? "" }
-              : { templateId: form.templateId ?? "", subject: templates.find((t) => t.id === form.templateId)?.subject ?? "" }
+              ? { title: form.board.title, subject: form.board.subject, tags: form.board.tags ?? [], studentId: form.board.studentId ?? "" }
+              : { templateId: form.templateId ?? "", subject: templates.find((t) => t.id === form.templateId)?.subject ?? "", tags: templates.find((t) => t.id === form.templateId)?.tags ?? [] }
           }
           showStudent={form.mode === "new" || !form.board.isTemplate}
           templates={form.mode === "new" ? templates : []}
           students={students}
+          tags={tags}
           onSubmit={submitForm}
           onCancel={() => setForm(null)}
         />

@@ -92,7 +92,7 @@ export function findAll(query: string, s: Sources): { kind: HitKind; hits: Hit[]
     {
       kind: "lesson",
       hits: s.boards
-        .map((board, i) => ({ board, i, match: findInPages(board.text, query), name: fit(query, `${board.title}`, `${board.student} ${board.subject}`) }))
+        .map((board, i) => ({ board, i, match: findInPages(board.text, query), name: fit(query, `${board.title}`, `${board.student} ${board.subject} ${board.tags?.join(" ") ?? ""}`) }))
         .filter((x) => x.match || x.name)
         .sort((a, b) => mine(b.board) + b.name - mine(a.board) - a.name || a.i - b.i)
         .slice(0, 60)

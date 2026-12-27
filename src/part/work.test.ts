@@ -1,29 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { latexToSvg } from "../math/latexToSvg";
-import { readParts, rowAt, write, type Range } from "../math/parts";
+import { readParts } from "../math/parts";
+import { all, at, find, plain } from "./parts.fixture";
 import { hasParts, partBetween, partsAt, replaceWith, work, type PartOp } from "./work";
 
 const r = String.raw;
-const plain = (s: string) => s.replace(/\\left|\\right|\\ /g, "").replace(/ (?![a-zA-Z])|(?<!\\[a-zA-Z]+) /g, "");
-const at = (latex: string, { path, from, to }: Range) => plain(write(rowAt(readParts(latex), path).slice(from, to)));
-
-/** Every part that a click anywhere in the equation can choose. */
-function all(latex: string): Range[] {
-  const root = readParts(latex);
-  const out: Range[] = [];
-  const walk = (row: ReturnType<typeof readParts>, path: number[]) => row.forEach((p, i) => {
-    out.push(...partsAt(root, [...path, i]));
-    p.kids.forEach((kid, k) => walk(kid, [...path, i, k]));
-  });
-  walk(root, []);
-  return out;
-}
-function find(latex: string, part: string): Range {
-  const range = all(latex).find((x) => at(latex, x) === part);
-  if (!range) throw new Error(`${part} isn't a part of ${latex}: ${[...new Set(all(latex).map((x) => at(latex, x)))].join(" | ")}`);
-  return range;
-}
-
 /** The equation, the part, the button, and the line under it. null: the button is off. */
 const LINES: [string, string, PartOp, string | null][] = [
   [r`\frac{x^2+6x+9}{x+3}=5`, "x^{2}+6x+9", "factor", r`\frac{(x+3)^{2}}{x+3}=5`],

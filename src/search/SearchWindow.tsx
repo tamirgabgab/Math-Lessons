@@ -161,7 +161,7 @@ function Preview({ hit: h, home, here, mine, onPick }: { hit: Hit; home: boolean
           <>
             <h4>{h.board.title}</h4>
             {/* in a lesson the student sees the screen, so the names of the others stay out */}
-            <p className="muted small">{[home || mine ? h.board.student : "", h.board.subject, h.board.isTemplate ? "תבנית" : "", formatDate(h.board.updatedAt)].filter(Boolean).join(" · ")}</p>
+            <p className="muted small">{[home || mine ? h.board.student : "", h.board.subject, ...(h.board.tags ?? []), h.board.isTemplate ? "תבנית" : "", formatDate(h.board.updatedAt)].filter(Boolean).join(" · ")}</p>
             {h.line && <p><b>עמוד {h.page}:</b> <bdi>{h.line}</bdi></p>}
             {h.board.thumbnail && <img className="search-thumb" src={h.board.thumbnail} alt="" />}
           </>

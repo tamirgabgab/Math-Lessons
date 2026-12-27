@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   createBoard,
-  db,
+  db, listBoards,
   deleteStudent,
   updateBoardMeta,
   updateStudent,
   type BoardMeta,
   type Student,
 } from "../storage/db";
+import { tagsOf } from "../storage/tags";
 import { TOPICS, topicTitle } from "../library/topics";
 import type { TopicId } from "../library/types";
 import { DEFAULT_PROFILE, PROFILES } from "../profiles/profiles";
@@ -29,6 +30,7 @@ export function StudentPage({
 }) {
   const [student, setStudent] = useState<Student | null | undefined>(undefined);
   const [lessons, setLessons] = useState<BoardMeta[]>([]);
+  const [tags, setTags] = useState<string[]>([]);
   const [notes, setNotes] = useState("");
   const [editing, setEditing] = useState(false);
   const [editBoard, setEditBoard] = useState<BoardMeta | null>(null);
@@ -39,6 +41,7 @@ export function StudentPage({
     setNotes(s?.notes ?? "");
     const boards = await db.boards.where("studentId").equals(studentId).toArray();
     setLessons(boards.filter((b) => !b.isTemplate && !b.deletedAt).sort((a, b) => b.updatedAt - a.updatedAt));
+    setTags(tagsOf(await listBoards()));
   }, [studentId]);
   useEffect(() => void refresh(), [refresh]);
 
@@ -81,7 +84,7 @@ export function StudentPage({
   };
 
   const saveBoard = async (values: BoardFormValues) => {
-    if (editBoard) await updateBoardMeta(editBoard.id, { title: values.title.trim() || editBoard.title, subject: values.subject.trim() });
+    if (editBoard) await updateBoardMeta(editBoard.id, { title: values.title.trim() || editBoard.title, subject: values.subject.trim(), tags: values.tags });
     setEditBoard(null);
     await refresh();
   };
@@ -160,7 +163,7 @@ export function StudentPage({
         />
       )}
       {editBoard && (
-        <BoardForm title="פרטי השיעור" action="שמור" initial={editBoard} showStudent={false} templates={[]} students={[]} onSubmit={saveBoard} onCancel={() => setEditBoard(null)} />
+        <BoardForm title="פרטי השיעור" action="שמור" initial={editBoard} showStudent={false} templates={[]} students={[]} tags={tags} onSubmit={saveBoard} onCancel={() => setEditBoard(null)} />
       )}
     </div>
   );

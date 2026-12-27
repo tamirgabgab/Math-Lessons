@@ -5,6 +5,7 @@ import { getMathData, redrawEquation } from "../math/insertEquation";
 import { paint, readParts, write, type Range } from "../math/parts";
 import { selectionKey, type Compared } from "../part/ChangesView";
 import { changesBetween } from "../part/diff";
+import { givenIn } from "../part/name";
 import { loadSetting } from "../settings";
 import { isEditable } from "./boardItems";
 import { isBrace } from "./braceActions";
@@ -95,6 +96,30 @@ export function deleteLines(api: ExcalidrawImperativeAPI): boolean {
   if ([...gone].some((el) => el.boundElements?.some((x) => !ids.has(x.id)))) return false;
   shift(api, page.units, new Map([...closeGaps(page.items, new Set(chosen.map((x) => x.id)))].map(([id, up]) => [id, -up])), gone);
   return true;
+}
+
+/** The LaTeX of the equations above an item in its column, the nearest first. */
+function* equationsAbove({ units, items }: ReturnType<typeof pageOf>, id: string) {
+  const own = [...units].find(([, els]) => els.some((el) => el.id === id))?.[0];
+  for (let above = own && nextLine(items, own, -1); above; above = nextLine(items, above, -1)) {
+    const math = getMathData(lineOf(units.get(above)!));
+    if (math) yield math.latex;
+  }
+}
+/** The equation that a new one goes on from, or the one above an equation that is changed. */
+export function equationAbove(api: ExcalidrawImperativeAPI, existing?: string): string | null {
+  const page = pageOf(api);
+  if (existing) return equationsAbove(page, existing).next().value ?? null;
+  const chosen = chosenOf(api, page);
+  return chosen.length === 1 ? (getMathData(lineOf(page.units.get(chosen[0].id)!))?.latex ?? null) : null;
+}
+/** What a letter stands for, t = x², in the nearest line above that says it. */
+export function givenAbove(api: ExcalidrawImperativeAPI, id: string): ReturnType<typeof givenIn> {
+  for (const latex of equationsAbove(pageOf(api), id)) {
+    const given = givenIn(latex);
+    if (given) return given;
+  }
+  return null;
 }
 
 /** What changed between the two selected equations, or between the selected one and the one above it. A string says why there is nothing to show. */

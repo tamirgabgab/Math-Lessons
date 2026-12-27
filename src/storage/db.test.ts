@@ -183,7 +183,7 @@ describe("boards", () => {
   });
 
   it("templates are copies without the student, and lessons made from them are independent", async () => {
-    const lesson = await createBoard({ title: "נגזרות", student: "דני", subject: "חדו\"א" });
+    const lesson = await createBoard({ title: "נגזרות", student: "דני", subject: "חדו\"א", tags: ["חזרה"] });
     const content = (await getBoard(lesson.id))!.content;
     content.pages[0].elements = [image("e1", "f1")];
     content.files = { f1: file("f1") };
@@ -192,11 +192,14 @@ describe("boards", () => {
     const tpl = (await saveAsTemplate(lesson.id, "תבנית נגזרות"))!;
     expect(tpl.isTemplate).toBe(true);
     expect(tpl.student).toBe("");
+    expect(tpl.tags).toEqual(["חזרה"]);
     expect(tpl.id).not.toBe(lesson.id);
 
     const fromTpl = (await createFromTemplate(tpl.id, { title: "נגזרות — רוני", student: "רוני", subject: "" }))!;
     expect(fromTpl.isTemplate).toBe(false);
     expect(fromTpl.student).toBe("רוני");
+    expect(fromTpl.tags).toEqual(["חזרה"]);
+    expect((await createFromTemplate(tpl.id, { title: "", student: "", subject: "", tags: [] }))!.tags).toEqual([]);
     const copy = (await getBoard(fromTpl.id))!.content;
     expect(copy.pages[0].elements).toHaveLength(1);
     expect(copy.pages[0].id).not.toBe(content.pages[0].id);

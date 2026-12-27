@@ -15,7 +15,7 @@ export type BoardAction =
   | "tidy" | "space" | "letter" | "frame" | "brace" | "stamps" | "link" | "style" | "repeat" | "zoom"
   | "select" | "pen" | "marker" | "eraser" | "laser" | Shape
   | "present" | "fullscreen" | "knowledge" | "theme"
-  | "search" | "tools" | "help" | "settings" | "pdf" | "word" | "template";
+  | "search" | "tools" | "help" | "settings" | "pdf" | "word" | "copyText" | "template";
 /** The shapes of the pen bar. The ids are the names that Excalidraw has for its tools. */
 export const SHAPES = ["rectangle", "ellipse", "diamond", "arrow", "line", "text", "image", "hand"] as const;
 export type Shape = (typeof SHAPES)[number];
@@ -99,6 +99,7 @@ export const ACTIONS: Record<BoardAction, ActionInfo> = {
   settings: { title: "הגדרות", about: "גדלים, צבעים, קיצורים, PDF וגיבוי", icon: "settings", group: MORE },
   pdf: { title: "הורד PDF", about: "כל העמודים, לשליחה לתלמיד או להדפסה", icon: "download", group: MORE },
   word: { title: "הורד כקובץ Word", about: "הטקסט והמשוואות של כל העמודים", icon: "file", group: MORE },
+  copyText: { title: "העתק ל-WhatsApp", about: "הפריטים המסומנים, או כל העמוד, כטקסט קריא: x² - 5x + 6 = 0", icon: "copy", group: MORE },
   template: { title: "שמור כתבנית", about: "עותק של השיעור לשימוש חוזר", icon: "star", group: MORE },
 };
 
