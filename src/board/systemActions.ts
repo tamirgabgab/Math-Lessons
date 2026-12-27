@@ -1,10 +1,10 @@
 import { CaptureUpdateAction, convertToExcalidrawElements, newElementWith } from "@excalidraw/excalidraw";
 import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawElement, ExcalidrawImageElement } from "@excalidraw/excalidraw/element/types";
-import { getMathData, renderEquation, type EquationValue } from "../math/insertEquation";
+import { getMathData, renderEquation, signAt, type EquationValue, type MathData } from "../math/insertEquation";
 import { rowsOf, systemOf } from "../math/parts";
 import { loadSetting } from "../settings";
-import { withRoom } from "./changeItems";
+import { withPlace, withRoom } from "./changeItems";
 import { freed, selectionWith } from "./inkActions";
 import { ensureVisible, isNote } from "./sceneUtils";
 import { addFile, redrawn } from "./svgElement";
@@ -12,7 +12,7 @@ import { boxOf, unitsOf } from "./units";
 
 /** Lines that become one system, a system that becomes lines, and a long line in two rows. Each is one step of undo, and what is under the item moves down when it needs the room. */
 
-function put(api: ExcalidrawImperativeAPI, elements: ExcalidrawElement[], ids: readonly string[]) {
+export function put(api: ExcalidrawImperativeAPI, elements: ExcalidrawElement[], ids: readonly string[]) {
   api.updateScene({ elements, appState: selectionWith(elements, new Set(ids)) as AppState, captureUpdate: CaptureUpdateAction.IMMEDIATELY });
   api.addFiles([]); // draws the new picture now, and not half a second later
   ensureVisible(api, elements.filter((el) => ids.includes(el.id)));
@@ -44,6 +44,17 @@ export function joinLines(api: ExcalidrawImperativeAPI, lines: readonly Excalidr
   put(api, withRoom(scene, new Map([[first.id, next]])), [first.id]);
 }
 
+/** New equations in a column, from this height down. */
+export function column(api: ExcalidrawImperativeAPI, rows: readonly EquationValue[], from: { y: number; scale: number; x: (data: MathData) => number }): ExcalidrawElement[] {
+  let { y } = from;
+  return convertToExcalidrawElements(rows.map((row) => {
+    const { rendered, data } = renderEquation(row);
+    const [top, height] = [y, rendered.height * from.scale];
+    y += height + loadSetting("lineGap");
+    return { type: "image" as const, fileId: addFile(api, rendered.svg), x: from.x(data), y: top, width: rendered.width * from.scale, height, status: "saved" as const, customData: data };
+  }));
+}
+
 /** The rows of a system as equations of their own. */
 export function splitSystem(api: ExcalidrawImperativeAPI, el: ExcalidrawImageElement) {
   const math = getMathData(el)!;
@@ -52,15 +63,22 @@ export function splitSystem(api: ExcalidrawImperativeAPI, el: ExcalidrawImageEle
   const first = redraw(api, el, { latex, fontSize, color, number });
   const scale = el.width / math.baseWidth;
   const x = first.x + (getMathData(first)!.lead ?? 0) * scale;
-  let y = first.y + first.height;
-  const more = convertToExcalidrawElements(rest.map((row) => {
-    const { rendered, data } = renderEquation({ latex: row, fontSize, color });
-    const top = y + loadSetting("lineGap");
-    y = top + rendered.height * scale;
-    return { type: "image" as const, fileId: addFile(api, rendered.svg), x, y: top, width: rendered.width * scale, height: rendered.height * scale, status: "saved" as const, customData: data };
-  }));
-  const room = withRoom(api.getSceneElementsIncludingDeleted(), new Map([[el.id, newElementWith(first, { height: y - first.y })]]));
+  const more = column(api, rest.map((row) => ({ latex: row, fontSize, color })), { y: first.y + first.height + loadSetting("lineGap"), scale, x: () => x });
+  const all = boxOf([first, ...more]);
+  const room = withRoom(api.getSceneElementsIncludingDeleted(), new Map([[el.id, newElementWith(first, { height: all.y + all.height - first.y })]]));
   put(api, [...room.map((old) => (old.id === el.id ? first : old)), ...more], [el.id, ...more.map((m) => m.id)]);
+}
+
+/** Lines that come out of an equation, right under it, each with its relation sign under the one above. The last one is selected, to go on from it. */
+export function addUnder(api: ExcalidrawImperativeAPI, el: ExcalidrawImageElement, lines: readonly string[]) {
+  const math = getMathData(el)!;
+  const scale = el.width / math.baseWidth;
+  const sign = signAt(math);
+  const more = column(api, lines.map((latex) => ({ latex, fontSize: math.fontSize, color: math.color })), {
+    y: el.y + el.height + loadSetting("lineGap"), scale,
+    x: (data) => { const own = signAt(data); return el.x + (sign === null || own === null ? (math.lead ?? 0) : sign - own) * scale; },
+  });
+  put(api, [...withPlace(api.getSceneElementsIncludingDeleted(), boxOf(more), loadSetting("lineGap")), ...more], [more.at(-1)!.id]);
 }
 
 /** A long equation in two rows, or in one again. */

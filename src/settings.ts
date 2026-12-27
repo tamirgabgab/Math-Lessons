@@ -80,6 +80,8 @@ export interface Settings {
   liveParagraph: boolean;
   /** The next term of the line above, in grey while an equation is written. Tab writes it. */
   nextTerm: boolean;
+  /** After an equation is dropped on another one, also the line where it's multiplied out. */
+  joinSimplify: boolean;
   /** Digits after the point in the decimal value that is added beside an exact one. */
   decimals: number;
   /** The column of the pages shows only their numbers. */
@@ -183,6 +185,7 @@ export const DEFAULTS: Settings = {
   paragraphHeight: 90,
   liveParagraph: true,
   nextTerm: true,
+  joinSimplify: false,
   decimals: 3,
   pagesFolded: false,
   itemBar: ["edit", "graph", "solve", "substitute", "operate", "back", "reduce", "next", "break", "split"],

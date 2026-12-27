@@ -27,7 +27,11 @@ export function hasCorners(scene: readonly ExcalidrawElement[], el: ExcalidrawEl
   return (el.type === "line" || el.type === "arrow") && !el.customData?.arc && el.points.length <= MOST && (el.points.length < 3 || !el.roundness);
 }
 
-const labelsOf = (scene: readonly ExcalidrawElement[], shape: ExcalidrawElement) => (shape.groupIds.length ? scene.filter((el) => !el.isDeleted && labelOf(el) && el.groupIds[0] === shape.groupIds[0]) : []);
+/** The place of the components of an arrow, which `vectorActions` draws. They are a group with it like its labels, but nobody writes there. */
+export const COMPONENTS = "vector";
+/** Everything that is a group with a shape: its labels, and the components of an arrow. */
+export const matesOf = (scene: readonly ExcalidrawElement[], shape: ExcalidrawElement) => (shape.groupIds.length ? scene.filter((el) => !el.isDeleted && labelOf(el) && el.groupIds[0] === shape.groupIds[0]) : []);
+const labelsOf = (scene: readonly ExcalidrawElement[], shape: ExcalidrawElement) => matesOf(scene, shape).filter((el) => labelOf(el)!.at !== COMPONENTS);
 /** What is written on a shape, by the place. */
 export const labelsOn = (scene: readonly ExcalidrawElement[], shape: ExcalidrawElement) => new Map(labelsOf(scene, shape).map((el) => [labelOf(el)!.at, labelOf(el)!.text]));
 
@@ -53,7 +57,8 @@ export function setLabels(api: ExcalidrawImperativeAPI, id: string, changes: Lab
   const gone = old.filter((el) => redrawn.has(labelOf(el)!.at));
   const made = [...redrawn].flatMap((at) => (now.has(at) ? elementsOf(now.get(at)!, shape).map((el) => ({ el, label: { at, text: after.get(at)! } })) : []));
   // the group of the labels begins with the first one, and ends with the last
-  const groupIds = !old.length ? [crypto.randomUUID(), ...shape.groupIds] : made.length || gone.length < old.length ? shape.groupIds : shape.groupIds.slice(1);
+  const mates = matesOf(scene, shape).length;
+  const groupIds = !mates ? [crypto.randomUUID(), ...shape.groupIds] : made.length || gone.length < mates ? shape.groupIds : shape.groupIds.slice(1);
   const data = { note: true, ...(isInk(shape) ? { ink: true } : {}) };
   const elements = scene.flatMap((el) => {
     if (gone.includes(el)) return [newElementWith(el, { isDeleted: true })];

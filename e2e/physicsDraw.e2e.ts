@@ -71,6 +71,9 @@ test("forces on a block on a slope: directions, components, equations, and they 
   await page.mouse.move(cx + 60, cy - 40, { steps: 8 });
   await page.mouse.up();
   await expect.poll(async () => (await forces(page)).map((f, i) => Math.round((f.el.x - before[i].el.x) / 10))).toEqual([6, 6, 6]);
+  // the components of an arrow that was drawn by hand are another tool
+  await expect(page.locator(".context-bar")).toBeVisible();
+  await expect(page.locator(".context-bar").getByRole("button", { name: /^(רכיבים|שקול)/ })).toHaveCount(0);
   await itemAction(page, "ערוך כוחות");
   await expect(page.locator(".label-dot")).toHaveCount(3);
 });

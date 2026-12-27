@@ -90,7 +90,7 @@ export function readAnswer(latex: string, isLetter: (full: string) => boolean = 
 
 /** A paragraph that begins another exercise, or a part of one. */
 export const startsExercise = (source: string) => /(?:^|\n)\s*(?:[א-ת]['׳]?[.)]|\(?\d+[.)]|תרגיל|שאלה|דוגמה|סעיף|פתר|מצא|חשב|נתו)|אין פתרון/.test(source);
-const NONE_FOUND = /אין פתרון|\\(?:emptyset|varnothing)/;
+export const NONE_FOUND = /אין פתרון|\\(?:emptyset|varnothing)/;
 
 const flat = (tex: string) => tex.replace(/\\left|\\right|[\s{}]/g, "");
 /** x−1=−3 under |x−1|=3, or x+3=0 under (x−2)(x+3)=0: one case of an equation that is higher. */

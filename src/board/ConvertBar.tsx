@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawImageElement } from "@excalidraw/excalidraw/element/types";
 import { getMathData } from "../math/insertEquation";
@@ -14,6 +15,8 @@ export function convertTo(latex: string, typed: string): string {
 /** 72 km/h to m/s: the unit is clicked or typed, and the way there goes under the line. */
 export function ConvertBar({ api, id, onAdd, onClose }: { api: ExcalidrawImperativeAPI; id: string; onAdd: (el: ExcalidrawImageElement, typed: string) => void; onClose: () => void }) {
   const quantity = quantityIn(getMathData(api.getSceneElements().find((el) => el.id === id))?.latex ?? "");
+  // the page may have changed under the bar
+  useEffect(() => { if (!quantity) onClose(); });
   if (!quantity) return null;
   const units = unitsFor(quantity);
   return (

@@ -304,12 +304,28 @@ function opened(e: Expr): Expr {
   return total(terms.length ? terms : [num(0)]);
 }
 
-/** A side after the substitution: what it looks like before the calculation, and its value. */
-function work(s: Side, values: ReadonlyMap<string, Expr>, shown: ReadonlyMap<string, Value>) {
-  let e = s.e;
-  // all together: with x=y, y=x nothing is replaced twice
+/** All together: with x=y, y=x nothing is replaced twice. */
+function filled(e: Expr, values: ReadonlyMap<string, Expr>): Expr {
   for (const k of values.keys()) e = substitute(e, k, variable(`#${k}`));
   for (const [k, v] of values) e = substitute(e, `#${k}`, v);
+  return e;
+}
+/** The line after a substitution with everything multiplied out: 5x²+4x−9=0. From the second power on it's compared with zero. null: only numbers are left. */
+export function opening({ sides, rel }: Read, values: ReadonlyMap<string, Value>): string | null {
+  const own = new Map([...values].map(([k, v]) => [k, v.e]));
+  const [a, b] = sides.map((s) => filled(s.e, own));
+  if (!rel || !b || ![a, b].some((e) => lettersIn(e).length)) return null;
+  const all = bin("-", a, b);
+  const p = rel === "=" ? polynomial(all, lettersIn(all)) : null;
+  const powers = [...(p ?? [])].filter(([, c]) => Math.abs(c) > 1e-12).map(([k]) => k.split(",").reduce((s, x) => s + Number(x), 0));
+  if (Math.max(0, ...powers) < 2) return `${toNotebook(opened(a))}${rel}${rel.startsWith("\\") ? " " : ""}${toNotebook(opened(b))}`;
+  const left = toNotebook(opened(all));
+  return `${left.startsWith("-") ? toNotebook(opened(bin("-", b, a))) : left}=0`;
+}
+
+/** A side after the substitution: what it looks like before the calculation, and its value. */
+function work(s: Side, values: ReadonlyMap<string, Expr>, shown: ReadonlyMap<string, Value>) {
+  const e = filled(s.e, values);
   const plugged = put(s.tex, shown);
   if (lettersIn(e).length) {
     return { plugged, value: null, result: toNotebook([...values.values()].some(isSum) ? opened(e) : tidy(e)), about: false };

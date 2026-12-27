@@ -915,6 +915,7 @@ button.sheet-row:hover { background: var(--primary-soft); }
 .tool-section h4 { font-size: 13px; }
 .tool-section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .tool-section-head .chip-btn { flex: none; }
+.graph-tangent h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .graph-points h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .graph-points h3 span { display: inline-flex; align-items: center; gap: 4px; }
 .graph-points > button { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 38px; padding: 5px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); cursor: pointer; text-align: start; }
@@ -1236,6 +1237,8 @@ button.sheet-row:hover { background: var(--primary-soft); }
 .pinned-corner { position: absolute; right: 0; bottom: 0; width: 22px; height: 22px; cursor: nwse-resize; touch-action: none; }
 .pinned-corner::after { content: ""; position: absolute; right: 4px; bottom: 4px; width: 7px; height: 7px; border: solid var(--muted); border-width: 0 2px 2px 0; }
 .straight-view { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4; pointer-events: none; }
+.join-target { position: absolute; z-index: 4; direction: ltr; pointer-events: none; border-radius: 8px; outline: 2.5px dashed var(--primary); outline-offset: 5px; background: color-mix(in srgb, var(--primary) 12%, transparent); }
+.join-target span { position: absolute; left: 0; bottom: calc(100% + 10px); padding: 3px 10px; border-radius: 8px; background: var(--primary); color: var(--on-primary); font-size: 13px; white-space: nowrap; }
 .straight-view path { fill: none; stroke: var(--primary); stroke-width: 2.5; stroke-dasharray: 7 5; }
 .space-tool { position: absolute; inset: 0; z-index: 7; cursor: row-resize; touch-action: none; user-select: none; }
 .space-line { position: absolute; inset-inline: 0; height: 0; border-top: 2px dashed var(--primary); pointer-events: none; }
@@ -1330,3 +1333,7 @@ button.sheet-row:hover { background: var(--primary-soft); }
 .overview-page.drop-before::before, .overview-page.drop-after::after { content: ""; position: absolute; top: 0; bottom: 34px; width: 4px; border-radius: 2px; background: var(--primary); }
 .overview-page.drop-before::before { inset-inline-start: -13px; }
 .overview-page.drop-after::after { inset-inline-end: -13px; }
+.vector-bar .row { flex-wrap: wrap; gap: 6px 12px; }
+.vector-bar label { display: flex; align-items: center; gap: 4px; font-size: 13px; }
+.vector-bar input { flex: none; width: 74px; }
+.vector-bar select { padding: 4px 6px; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 7px; }

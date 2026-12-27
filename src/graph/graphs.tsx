@@ -1,3 +1,4 @@
+import type { Point } from "../board/placement";
 import { CaptureUpdateAction, convertToExcalidrawElements, newElementWith } from "@excalidraw/excalidraw";
 import { loadSetting, saveSetting } from "../settings";
 import type { AppState, BinaryFileData, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
@@ -355,7 +356,7 @@ export function thawGraph(api: ExcalidrawImperativeAPI, el: ExcalidrawElement) {
 }
 
 interface DesmosState {
-  graph?: { viewport?: { xmin: number; xmax: number } };
+  graph?: { viewport?: { xmin: number; xmax: number; ymin?: number; ymax?: number } };
   expressions?: { list?: DesmosItem[] };
 }
 
@@ -409,6 +410,11 @@ export function readGraph(api: ExcalidrawImperativeAPI, key: string): DesmosItem
 /** Which part of the x-axis is seen in a graph. */
 export const seenIn = (key: string) => windowOf(key)?.calculator?.getState().graph?.viewport ?? { xmin: -10, xmax: 10 };
 
+/** The next click on the graph gives its place, instead of doing what it does in Desmos. null: it's not waited for any more. */
+export const pickOn = (key: string, done: ((at: Point) => void) | null) => void (picking = done && { key, done });
+/** Kept here and not in the graph, which loads again when it moves beside the board. */
+let picking: { key: string; done: (at: Point) => void } | null = null;
+
 /** Changes, adds and removes rows by their id. Everything else in the graph stays as it is. */
 export function changeGraph(key: string, seed: GraphSeed) {
   const live = windowOf(key)?.calculator;
@@ -421,6 +427,7 @@ export function changeGraph(key: string, seed: GraphSeed) {
       ...(e.color ? { color: e.color } : {}),
       ...(e.label && (e.fixed || !known.has(e.id)) ? { label: e.label, showLabel: true } : {}),
       ...(e.fixed ? { dragMode: "NONE" } : {}),
+      ...(e.hidden ? { hidden: true } : {}),
       ...(e.slider ? { sliderBounds: { min: String(e.slider.min), max: String(e.slider.max), step: e.slider.step ? String(e.slider.step) : "" } } : {}),
     });
   }
@@ -456,6 +463,9 @@ declare global {
       theme: () => Theme;
       /** Esc was pressed inside the full-screen graph. */
       closeFocus?: () => void;
+      /** The next click is waited for, and this is its place. */
+      isPicking: (key: string) => boolean;
+      picked: (key: string, at: Point) => void;
     };
   }
 }
@@ -467,6 +477,12 @@ export function installGgbBridge(getApi: () => ExcalidrawImperativeAPI | null) {
 
   window.mlGgbBridge = {
     theme: currentTheme,
+    isPicking: (key) => picking?.key === key,
+    picked(key, at) {
+      const done = picking?.key === key && picking.done;
+      picking = null;
+      if (done) done(at);
+    },
     getInitial(key) {
       const data = getGraphData(find(key));
       return data ? { engine: engineOf(data), app: data.app, base64: data.base64, state: data.state, seed: data.seed, pending: data.pending, covered: answersHidden() } : null;

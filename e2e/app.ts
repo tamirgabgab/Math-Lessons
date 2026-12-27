@@ -13,6 +13,7 @@ export const FAKE_DESMOS = `window.Desmos = { GraphingCalculator(el) {
     HelperExpression: () => ({ observe() {}, unobserve() {}, numericValue: 1 }),
     observeEvent(_, f) { changed.push(f); },
     asyncScreenshot(_, f) { f(null); },
+    pixelsToMath: ({ x, y }) => ({ x: (x - 300) / 30, y: (150 - y) / 30 }),
     resize() {}, updateSettings() {}, setMathBounds() {},
   };
 } };`;
