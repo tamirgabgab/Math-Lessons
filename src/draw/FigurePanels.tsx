@@ -9,6 +9,7 @@ import type { Answer } from "./answers";
 import { abs, algebraic, buildGauss, parseComplex, polarForm, roots, type Complex, type GaussConfig } from "./complex";
 import { buildGeometry, GEOMETRY } from "./geometry";
 import { equals, nice, readNumber } from "./nice";
+import { NOTHING, type Inside } from "./inside";
 import { buildSolid, SOLIDS, type SolidKind } from "./solids";
 import { buildUnitCircle, generalSolution, partner, trigValues, type SameValue } from "./unitCircle";
 import { attempt, Check, Choice, Field, Pick, Preview, Problem, useKept } from "./ui";
@@ -40,14 +41,16 @@ export function SolidsPanel({ board, onClose, editing }: ToolProps) {
   const [w, setW] = useKept<string>("solids.w", "100");
   const [d, setD] = useKept<string>("solids.d", "100");
   const [h, setH] = useKept<string>("solids.h", "100");
+  // the lines and the angles belong to the figure that is changed, and a new one starts without them
+  const [inside, setInside] = useKept<Inside>("solids.inside", NOTHING, editing ? null : NOTHING);
   const four = useFourUnits();
   const solid = SOLIDS.find((s) => s.kind === kind)!;
   const round = solid.tag !== undefined;
-  const figure = useMemo(() => buildSolid({ kind, letters: names, vectors, height, size: { w: +w, d: +d, h: +h } }), [kind, names, vectors, height, w, d, h]);
+  const figure = useMemo(() => buildSolid({ kind, letters: names, vectors, height, size: { w: +w, d: +d, h: +h }, inside }), [kind, names, vectors, height, w, d, h, inside]);
   return (
     <ToolPanel title="גופים במרחב" onClose={onClose} footer={<button className="btn primary" onClick={() => board.diagram(figure)}>{editing ? "עדכן את הסרטוט" : "הוסף את הסרטוט"}</button>}>
       <Preview skeletons={figure} />
-      <Choice label="הגוף" value={kind} onChange={(v) => { setKind(v); setNames(""); }} options={SOLIDS.filter((s) => !four || s.tag === undefined).map((s) => [s.kind, s.tag ? `${s.title} (${s.tag})` : s.title] as const)} />
+      <Choice label="הגוף" value={kind} onChange={(v) => { setKind(v); setNames(""); setInside(NOTHING); }} options={SOLIDS.filter((s) => !four || s.tag === undefined).map((s) => [s.kind, s.tag ? `${s.title} (${s.tag})` : s.title] as const)} />
       <Field label={`אותיות, לפי הסדר (${solid.letters.split(" ").length})`} value={names} onChange={setNames} hint={solid.letters} />
       <div className="tool-row">
         <Pick label={round ? "רדיוס" : "רוחב"} value={w} onChange={setW} options={SIZES} />

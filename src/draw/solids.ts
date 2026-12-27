@@ -1,4 +1,5 @@
 import { COLORS, text, type Skeleton } from "../probability/shapes";
+import { drawInside, facesOf, isFlat, NOTHING, refreshed, sizesOf, verticesOf, type Body, type Inside } from "./inside";
 import { add, arc, arrow, centroid, letters, point, polyline, seg, sideLabel, vertexLabel, type P } from "./figures";
 
 export type SolidKind = "box" | "prism" | "pyramid" | "tetrahedron" | "cylinder" | "cone" | "sphere";
@@ -22,17 +23,67 @@ export interface SolidConfig {
   height: boolean;
   /** Width, depth, height in drawing units (100 = medium). */
   size: { w: number; d: number; h: number };
+  /** Lines and angles that were added on the board. Only in a body with flat faces. */
+  inside?: Inside;
 }
 
 /** Depth goes up and to the right, so the hidden vertex is the back-left one at the bottom. */
 const project = (x: number, y: number, z: number): P => [x + 0.5 * y, -z - 0.38 * y];
 
-export function buildSolid({ kind, letters: input, vectors, height, size }: SolidConfig): Skeleton[] {
-  const { w, d, h } = { w: size.w * 2.4, d: size.d * 1.8, h: size.h * 2 };
-  const names = letters(input, SOLIDS.find((s) => s.kind === kind)!.letters);
+const EDGES: Partial<Record<SolidKind, { solid: string[]; hidden: string[] }>> = {
+  box: { solid: ["01", "12", "04", "15", "26", "45", "56", "67", "74"], hidden: ["23", "30", "37"] },
+  prism: { solid: ["01", "03", "14", "34", "45", "53"], hidden: ["02", "12", "25"] },
+  pyramid: { solid: ["01", "12", "04", "14", "24"], hidden: ["23", "30", "34"] },
+  tetrahedron: { solid: ["01", "12", "03", "13", "23"], hidden: ["02"] },
+};
+export const lettersOf = ({ kind, letters: typed }: Pick<SolidConfig, "kind" | "letters">) => letters(typed, SOLIDS.find((s) => s.kind === kind)!.letters);
+const scaled = ({ size }: SolidConfig) => ({ w: size.w * 2.4, d: size.d * 1.8, h: size.h * 2 });
+
+/** A body with flat faces, in the picture and in space. Sizes that can't be are ignored: `problemOf` says what is wrong with them. */
+export function bodyOf(config: SolidConfig): Body {
+  const { kind, height } = config;
+  const { w, d, h } = scaled(config);
+  const names = lettersOf(config);
+  const real = (() => { try { return verticesOf(config, sizesOf(config, names)); } catch { return verticesOf(config, null); } })();
+  let ps: P[];
+  if (kind === "tetrahedron") {
+    // the front vertex is B; the edge AC runs behind it
+    const base: P[] = [[0, 0], [w * 0.42, d * 0.55], [w, -d * 0.08]];
+    // the top is over the foot of the height, where it is in the real base. A foot outside the base would take the top far away, so it stops at the side
+    const [, [a], [x, y], [ox, oy]] = real;
+    const t = oy / y;
+    const s = (ox - t * x) / a;
+    const parts = [1 - s - t, s, t].map((k) => Math.max(0, k));
+    const all = parts.reduce((m, k) => m + k);
+    ps = [...base, add([0, 1].map((i) => base.reduce((m, p, k) => m + (p[i] * parts[k]) / all, 0)) as unknown as P, [0, -h * 1.25])];
+  } else if (kind === "prism") ps = [0, h].flatMap((z) => [project(0, 0, z), project(w, 0, z), project(w * 0.45, d * 1.3, z)]);
+  else {
+    const at = (z: number) => [project(0, 0, z), project(w, 0, z), project(w, d, z), project(0, d, z)];
+    ps = [...at(0), ...(kind === "box" ? at(h) : [project(w / 2, d / 2, h * 1.25)])];
+  }
+  const { solid, hidden } = EDGES[kind]!;
+  return { names, ps, real, edges: [...solid, ...hidden], hidden, faces: facesOf(kind), height: height && kind !== "box" && kind !== "prism" };
+}
+/** What keeps the sizes from being used, or that some are missing. null when the values can be shown. */
+export function problemOf(config: SolidConfig): string | null {
+  try {
+    const typed = sizesOf(config, lettersOf(config));
+    if (!typed) return "כותבים את כל המידות, ואז לחיצה על קו או על זווית מגלה כמה היא";
+    verticesOf(config, typed);
+    return null;
+  } catch (e) {
+    return (e as Error).message;
+  }
+}
+
+export function buildSolid(config: SolidConfig): Skeleton[] {
+  const { kind, vectors, height, inside = NOTHING } = config;
+  const { w, h } = scaled(config);
+  const names = lettersOf(config);
   const out: Skeleton[] = [];
-  const edges = (ps: P[], solid: string[], hidden: string[], moved: Record<number, P> = {}) => {
-    const draw = (list: string[], dashed: boolean) => list.forEach((e) => out.push(seg(ps[parseInt(e[0], 36)], ps[parseInt(e[1], 36)], { dashed, width: dashed ? 1 : 2 })));
+  const edges = (ps: P[], moved: Record<number, P> = {}) => {
+    const { solid, hidden } = EDGES[kind]!;
+    const draw = (list: string[], dashed: boolean) => list.forEach((e) => out.push(seg(ps[Number(e[0])], ps[Number(e[1])], { dashed, width: dashed ? 1 : 2 })));
     draw(hidden, true);
     draw(solid, false);
     const c = centroid(ps);
@@ -47,32 +98,15 @@ export function buildSolid({ kind, letters: input, vectors, height, size }: Soli
     });
   };
 
-  if (kind === "box") {
-    const ps = [project(0, 0, 0), project(w, 0, 0), project(w, d, 0), project(0, d, 0), project(0, 0, h), project(w, 0, h), project(w, d, h), project(0, d, h)];
-    edges(ps, ["01", "12", "04", "15", "26", "45", "56", "67", "74"], ["23", "30", "37"], { 3: [-14, -14], 5: [16, 14] });
-    uvw(ps[0], [ps[1], ps[3], ps[4]]);
-  } else if (kind === "prism") {
-    const ps = [project(0, 0, 0), project(w, 0, 0), project(w * 0.45, d * 1.3, 0), project(0, 0, h), project(w, 0, h), project(w * 0.45, d * 1.3, h)];
-    edges(ps, ["01", "03", "14", "34", "45", "53"], ["02", "12", "25"], { 2: [-14, -14] });
-    uvw(ps[0], [ps[1], ps[2], ps[3]]);
-  } else if (kind === "pyramid") {
-    const base = [project(0, 0, 0), project(w, 0, 0), project(w, d, 0), project(0, d, 0)];
-    const o = project(w / 2, d / 2, 0);
-    const s = project(w / 2, d / 2, h * 1.25);
-    edges([...base, s], ["01", "12", "04", "14", "24"], ["23", "30", "34"]);
-    if (height) {
-      out.push(seg(base[0], base[2], { dashed: true, width: 1 }), seg(base[1], base[3], { dashed: true, width: 1 }), seg(s, o, { dashed: true, width: 2, color: COLORS.sets[1] }));
-      out.push(point(o), text(o[0] + 6, o[1] + 18, "O", { size: 20 }));
-    }
-    uvw(base[0], [base[1], base[3], s]);
-  } else if (kind === "tetrahedron") {
-    // the front vertex is B; the edge AC runs behind it
-    const base: P[] = [[0, 0], [w * 0.42, d * 0.55], [w, -d * 0.08]];
-    const o = centroid(base);
-    const s = add(o, [0, -h * 1.25]);
-    edges([...base, s], ["01", "12", "03", "13", "23"], ["02"]);
-    if (height) out.push(seg(s, o, { dashed: true, color: COLORS.sets[1] }), point(o), text(o[0] + 16, o[1], "O", { size: 20 }));
-    uvw(base[0], [base[1], base[2], s]);
+  if (isFlat(kind)) {
+    const body = bodyOf(config);
+    const { ps } = body;
+    const last = ps.length - 1;
+    edges(ps, kind === "box" ? { 3: [-14, -14], 5: [16, 14] } : kind === "prism" ? { 2: [-14, -14] } : {});
+    uvw(ps[0], (kind === "box" ? [1, 3, 4] : kind === "prism" ? [1, 2, 3] : kind === "pyramid" ? [1, 3, last] : [1, 2, last]).map((i) => ps[i]));
+    // the height itself is one of the lines inside
+    if (body.height && kind === "pyramid") out.push(seg(ps[0], ps[2], { dashed: true, width: 1 }), seg(ps[1], ps[3], { dashed: true, width: 1 }));
+    out.push(...drawInside(body, refreshed(body, inside), problemOf(config) === null));
   } else {
     const r = w / 2;
     const ry = r * 0.3;

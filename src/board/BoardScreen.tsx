@@ -100,6 +100,7 @@ import { listOf } from "../graph/list";
 import { boardRows, type BoardRow } from "../graph/toBoard";
 import { restoreKept } from "../draw/ui";
 import { CircuitTool } from "../circuit/CircuitTool";
+import { InsideTool } from "../draw/InsideTool";
 import { selectCircuit, showCircuit } from "../circuit/circuitActions";
 import { ForceTool } from "../forces/ForceTool";
 import { fieldsOf, OWN_TOOL } from "../sim/edit";
@@ -140,7 +141,7 @@ import { addUnder, breakLine, joinLines, putUnder, selectedEquations, splitSyste
 import { BraceBar } from "./BraceBar";
 import { BrushTool } from "./BrushTool";
 import { ContextBar, type ContextAction } from "./ContextBar";
-import { arrowActions, contextActions } from "./contextActions";
+import { arrowActions, dynamicActions, contextActions } from "./contextActions";
 import { insertAxes } from "./axesActions";
 import { AxesBars } from "./AxesBars";
 import { equationOf } from "./axesEquation";
@@ -712,8 +713,8 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   const [brush, setBrush] = useState<Look | null>(null);
   const typing = substituting ?? converting ?? resolving ?? tabling ?? operating ?? bar?.ids.join() ?? parting ?? compared?.selected ?? bracing?.ids.join() ?? null;
   const [labelling, setLabelling] = useState<string[] | null>(null);
-  /** The forces, or the circuit with this group, are being drawn on the board. */
-  const [physics, setPhysics] = useState<"forces" | { circuit: string; fresh: boolean } | null>(null);
+  /** The forces, the circuit with this group or the lines inside a body are being drawn on the board. */
+  const [physics, setPhysics] = useState<"forces" | { circuit: string; fresh: boolean } | { body: string } | null>(null);
   /** The tree that a probability is being read from. */
   const [branching, setBranching] = useState<string | null>(null);
   const inHand = stamping !== null || brush !== null || labelling !== null || branching !== null || physics !== null;
@@ -1063,7 +1064,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     arrowsIn(items)
       ? arrowActions(arrowsIn(items)!, { resultant: addSum, forces: startForces })
       : !items.some(isEditable)
-      ? items.some(customKind) ? aligning() : []
+      ? [...(api ? dynamicActions(api, items, boardActions.simulation) : []), ...(items.some(customKind) ? aligning() : [])]
       : [
           items.some(isBrace)
             ? { id: "brace", label: "מתח את הסוגר על כולם", icon: "brace", title: "הסוגר המסומן נפתח על כל הפריטים המסומנים", onSelect: braceSelected }
@@ -1747,6 +1748,8 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
       tool: openTool,
       simulation: boardActions.simulation,
       editFigure,
+      // a panel that edits this body holds it as it was, and would write that back
+      inside: (body) => { if (tool?.replace === body) setTool(null); takePhysics({ body }); },
       editGraph,
       graphRows: bringRows,
       graphPoints: (id) => setTool({ id: "graphs", key: Date.now(), replace: id, on: "points" }),
@@ -1993,12 +1996,14 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           {api && labelling && !editor && <LabelTool key={`labels-${page.id}`} api={api} ids={labelling} onClose={() => setLabelling(null)} />}
           {api && branching && !editor && <PickTool key={`${page.id} ${branching}`} api={api} groupId={branching} onClose={() => setBranching(null)} />}
           {api && physics === "forces" && !editor && <ForceTool key={`forces-${page.id}`} api={api} onEquations={(list) => { setPhysics(null); insertSafely((a) => insertEquations(a, list)); }} onClose={() => setPhysics(null)} />}
-          {api && physics && physics !== "forces" && !editor && (
+          {api && physics && typeof physics === "object" && "body" in physics && !editor && <InsideTool key={`${physics.body}-${page.id}`} api={api} groupId={physics.body} onClose={(done) => { setPhysics(null); if (done) { selectCircuit(api, physics.body); focusBoard(); } }} />}
+          {api && physics && typeof physics === "object" && "circuit" in physics && !editor && (
             <CircuitTool
               key={`${physics.circuit}-${page.id}`}
               api={api}
               groupId={physics.circuit}
               fresh={physics.fresh}
+              board={boardActions}
               onClose={(done) => { setPhysics(null); if (done) { selectCircuit(api, physics.circuit); focusBoard(); } }}
               onSteps={({ subject, task, values }) => { setPhysics(null); restoreKept({ "circuits.subject": subject, "circuits.task": task, "circuits.values": values }); openTool("circuits"); setTimeout(() => showCircuit(api, physics.circuit), 100); }}
             />

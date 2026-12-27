@@ -1,21 +1,23 @@
 import { useEffect, useReducer, useRef, useState, type PointerEvent as Pointer } from "react";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { focusBoard, leaveField, leaveOnEnter, passWheel, scenePoint, useInHand } from "../board/overlay";
+import type { BoardActions } from "../board/boardActions";
 import type { Point } from "../board/placement";
 import { answersHidden } from "../settings";
 import { toast } from "../ui/dialogs";
 import { Icon } from "../ui/icons";
 import { changed, drawn, dropped, flipped, KINDS, moved, partAt, route, without, type Circuit, type Kind, type Part, type Place, type Spot } from "./circuit";
-import { readCircuit, solved, straighten, writeCircuit } from "./circuitActions";
+import { readCircuit, selectCircuit, solved, straighten, writeCircuit } from "./circuitActions";
 import { answerPlace, STEP } from "./picture";
 import { isAc, stepsOf, type Steps } from "./solve";
+import { TimeWindow } from "./TimeWindow";
 
 type Drag = { kind: Kind; from: Spot; at: Place; to: Place } | { part: Part; at: Place; to: Place };
 const nearest = (p: Place): Spot => [Math.round(p[0]), Math.round(p[1])];
 const far = (p: Place, q: Place) => Math.hypot(p[0] - q[0], p[1] - q[1]) > 0.25;
 
 /** A circuit that is drawn on the board: parts from the bar, wires from point to point, and the solution on the drawing itself. */
-export function CircuitTool({ api, groupId, fresh, onSteps, onClose }: { api: ExcalidrawImperativeAPI; groupId: string; /** It isn't on the board yet. */ fresh: boolean; onSteps: (steps: Steps) => void; onClose: (done: boolean) => void }) {
+export function CircuitTool({ api, groupId, fresh, board, onSteps, onClose }: { api: ExcalidrawImperativeAPI; groupId: string; board: BoardActions; /** It isn't on the board yet. */ fresh: boolean; onSteps: (steps: Steps) => void; onClose: (done: boolean) => void }) {
   const [kind, setKind] = useState<Kind | null>(fresh ? "V" : null);
   const [chosen, setChosen] = useState<number | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -23,6 +25,8 @@ export function CircuitTool({ api, groupId, fresh, onSteps, onClose }: { api: Ex
   const [, redraw] = useReducer((n: number) => n + 1, 0);
   /** The part that was added now, and waits for its value. */
   const [added, setAdded] = useState<number | null>(null);
+  /** The switch that is moved at t = 0, while the window of time is open. */
+  const [timed, setTimed] = useState<number | null>(null);
   const field = useRef<HTMLInputElement>(null);
   useInHand(api, () => (api.getAppState().activeTool.type !== "selection" ? onClose(false) : drag ? setDrag(null) : chosen !== null ? setChosen(null) : kind ? setKind(null) : onClose(false)));
   useEffect(() => {
@@ -37,6 +41,8 @@ export function CircuitTool({ api, groupId, fresh, onSteps, onClose }: { api: Ex
   const { circuit, origin, scale } = here;
   const current = circuit.parts.find((p) => p.id === chosen) ?? null;
   const { answers, error } = solved(circuit);
+  const mover = circuit.parts.find((p) => p.id === timed && p.kind === "S");
+  const switches = circuit.parts.filter((p) => p.kind === "S");
   const covered = answers ? circuit.parts.filter((p) => answers.of.has(p.id) && !circuit.seen.includes(p.id)) : [];
   const write = (next: Circuit) => writeCircuit(api, groupId, next, readCircuit(api, groupId));
   /** Runs a change that may not fit, and says why. */
@@ -96,7 +102,7 @@ export function CircuitTool({ api, groupId, fresh, onSteps, onClose }: { api: Ex
     const hit = partAt(circuit, at);
     // with a part in the hand a click on another one still chooses it, and a click on a wire puts the new part in it
     if (kind && kind !== "W" && (!hit || hit.kind === "W")) return add(tried(() => dropped(circuit, kind, at)));
-    if (hit?.kind === "S") change(hit.id, { open: !hit.open });
+    if (hit?.kind === "S") { change(hit.id, { open: !hit.open }); if (mover) setTimed(hit.id); }
     setChosen(hit?.id ?? null);
   };
 
@@ -145,7 +151,15 @@ export function CircuitTool({ api, groupId, fresh, onSteps, onClose }: { api: Ex
     if (circuit.solved) return write({ ...circuit, solved: false, seen: [] });
     const { answers, error } = solved({ ...circuit, solved: true });
     if (!answers) return toast(error);
+    setTimed(null);
     write({ ...circuit, solved: true, seen: answersHidden() ? [] : [...answers.of.keys()] });
+  };
+  /** The numbers of the steady state go away: in time there are others in their place. */
+  const inTime = () => {
+    if (mover) return setTimed(null);
+    if (circuit.solved) write({ ...circuit, solved: false, seen: [] });
+    setKind(null);
+    setTimed((switches.find((p) => p.id === chosen) ?? switches[0]).id);
   };
   const steps = () => {
     const found = tried(() => stepsOf(circuit));
@@ -175,6 +189,7 @@ export function CircuitTool({ api, groupId, fresh, onSteps, onClose }: { api: Ex
         const at = px([(p.a[1] === p.b[1] ? x : x + 14) / STEP, (y + 4) / STEP]);
         return <button key={p.id} type="button" className="circuit-ask" style={{ left: at.x, top: at.y }} title="לחיצה מגלה את הזרם והמתח" aria-label={`גלה את התשובה של ${p.name || KINDS[p.kind].title}`} onMouseDown={leaveField} onClick={() => write({ ...circuit, seen: [...circuit.seen, p.id] })} onWheel={passWheel}>?</button>;
       })}
+      {mover && <TimeWindow key={mover.id} circuit={circuit} mover={mover} board={board} px={px} onMove={() => change(mover.id, { open: !mover.open })} onWay={() => selectCircuit(api, groupId)} onClose={() => { setTimed(null); focusBoard(); }} />}
       <div className="hand-bar wide" role="toolbar" aria-label="מעגל חשמלי" onMouseDown={leaveField}>
         <button type="button" className={kind ? "" : "on"} aria-pressed={!kind} title="לחיצה בוחרת רכיב, וגרירה מזיזה אותו" onClick={() => setKind(null)}>בחירה</button>
         {(Object.keys(KINDS) as Kind[]).map((k) => (
@@ -204,6 +219,7 @@ export function CircuitTool({ api, groupId, fresh, onSteps, onClose }: { api: Ex
           <span className="hand-row">
             <button type="button" className={circuit.solved ? "on" : ""} aria-pressed={circuit.solved} title="הזרמים והמתחים נכתבים על הציור" onClick={solve}>{circuit.solved ? "הסתר פתרון" : "פתור"}</button>
             {covered.length > 0 && <button type="button" onClick={() => write({ ...circuit, seen: [...answers!.of.keys()] })}>גלה הכול</button>}
+            {switches.length > 0 && !isAc(circuit) && circuit.parts.some((p) => p.kind === "C" || p.kind === "L") && <button type="button" className={mover ? "on" : ""} aria-pressed={Boolean(mover)} title="הזרם והמתח מרגע שהמפסק זז, עם גרף ומחוון של זמן" onClick={inTime}>בזמן</button>}
             <button type="button" title="פותח את הכלי של המעגלים, עם המעגל הזה" onClick={steps}>פתור בצעדים</button>
             {error && <span className="hint" role="status">{error}</span>}
           </span>

@@ -6,6 +6,8 @@ import type { ExcalidrawElement, ExcalidrawImageElement } from "@excalidraw/exca
 import { axesUnder } from "./axesEquation";
 import { hasForces } from "../forces/forceActions";
 import { GEOMETRY } from "../draw/geometry";
+import { isFlat } from "../draw/inside";
+import { fromDrawing, isWorth } from "../geo/fromDrawing";
 import { buildDynamic } from "../geo/templates";
 import { graphExpressions } from "../graph/fromLatex";
 import { engineOf, getFrozenGraph, getGraphData, thawGraph } from "../graph/graphs";
@@ -40,7 +42,7 @@ import { givenAbove, solutionLines } from "./lineActions";
 import { currentSource } from "./oldTools";
 import { getPhotoData, setPhotoColors } from "./photoActions";
 import { withKeys } from "./keys";
-import { hasCorners } from "./labelActions";
+import { hasCorners, shapesOf } from "./labelActions";
 import { gotoOf } from "./links";
 import { isLong } from "./systemActions";
 import { holdsIntegral } from "../substitute/integral";
@@ -60,6 +62,8 @@ interface Handlers {
   tool: (id: ToolId) => void;
   simulation: BoardActions["simulation"];
   editFigure: (groupId: string, source: FigureSource) => void;
+  /** Lines and angles inside a body. */
+  inside: (groupId: string) => void;
   editGraph: (id: string) => void;
   /** Writes the functions of a graph on the board. */
   graphRows: (id: string) => void;
@@ -157,6 +161,12 @@ export const arrowActions = (arrows: ExcalidrawElement[], on: Pick<Handlers, "re
   { id: "forces", label: "משוואות כוחות", icon: "both", title: "ΣFx ו-ΣFy לפי השמות והזוויות שנכתבו ב'רכיבים'. בכל ציר בוחרים שיווי משקל או תאוצה", onSelect: () => on.forces(arrows) },
 ];
 
+/** For shapes that were drawn, one or several that are selected together. */
+export function dynamicActions(api: ExcalidrawImperativeAPI, items: readonly ExcalidrawElement[], simulation: Handlers["simulation"]): ContextAction[] {
+  const shapes = shapesOf(api.getSceneElements(), items);
+  return isWorth(shapes) ? [{ id: "dynamic", label: "פתח כדינמי", icon: "play", title: "מוסיף ליד הציור עותק שאפשר לגרור את הקודקודים שלו. האותיות, הגבהים, התיכונים וחוצי הזווית עוברים", onSelect: () => simulation("geo", { doc: JSON.stringify(fromDrawing(shapes)) }) }] : [];
+}
+
 /** Whether one item has buttons: an item of ours, a shape that gets names, or a drawing on empty axes. */
 export const hasActions = (api: ExcalidrawImperativeAPI, el: ExcalidrawElement) => Boolean(el.customData || hasCorners(api.getSceneElements(), el) || axesUnder(api, el));
 
@@ -175,7 +185,7 @@ export function contextActions(api: ExcalidrawImperativeAPI, el: ExcalidrawEleme
   const arrows = isEditable(el) ? [] : selected.filter(isArrow);
   const components: ContextAction[] = arrowsIn(arrows) ? arrowActions(arrows, on) : arrows.length ? [{ id: "components", label: "רכיבים", icon: "ruler", title: "גודל וזווית לחץ, והרכיבים שלו על הצירים. עובד גם על צירים מוטים", onSelect: () => on.components(arrows[0]) }] : [];
   const drawn: ContextAction[] = axesUnder(api, el) ? [{ id: "axes-equation", label: "משוואה מהציור", icon: "function", title: "מזהה ישר, מעגל או פרבולה, מיישר את הציור לנקודות עגולות וכותב ליד הצירים את המשוואה, מכוסה", onSelect: () => on.equation(el) }] : [];
-  return [...actionsOf(api, el, on), ...drawn, ...components, ...forces, ...labels, ...style, link, ...ink, zoom];
+  return [...actionsOf(api, el, on), ...drawn, ...components, ...forces, ...labels, ...(isEditable(el) ? [] : dynamicActions(api, selected, on.simulation)), ...style, link, ...ink, zoom];
 }
 
 function actionsOf(api: ExcalidrawImperativeAPI, el: ExcalidrawElement, on: Handlers): ContextAction[] {
@@ -250,6 +260,7 @@ function actionsOf(api: ExcalidrawImperativeAPI, el: ExcalidrawElement, on: Hand
   }
   if (figure && source && (source.tool === "prob" || source.tool === "wires" || hasPanel(source.tool))) {
     const actions: ContextAction[] = [{ id: "figure", label: "ערוך ציור", icon: "edit", title: "פותח את הכלי עם הנתונים של הציור הזה", onSelect: () => on.editFigure(figure.groupId, source) }];
+    if (source.tool === "solids" && isFlat(String(source.config["solids.kind"]))) actions.push({ id: "inside", label: "קווים וזוויות בגוף", icon: "ruler", title: "אלכסונים, גבהים וזוויות עם פאה, בלחיצה על הקודקודים. עם מידות אפשר גם לגלות אורכים וזוויות", onSelect: () => on.inside(figure.groupId) });
     if (figure.elements.some(branchOf)) actions.push({ id: "branches", label: "חישוב מהענפים", icon: "plus", title: "לוחצים על ענפים בעץ, והמכפלה והסכום נכתבים מתחת. גם הסתברות מותנית", onSelect: () => on.branches(figure.groupId) });
     if (figure.elements.some(cellOf)) actions.push({ id: "branches", label: "חישוב מהתאים", icon: "plus", title: "לוחצים על תאים בטבלה, וההסתברות נכתבת מתחת. גם הסתברות מותנית", onSelect: () => on.branches(figure.groupId) });
     const { config } = source;

@@ -9,14 +9,14 @@ import { plainName } from "../math/names";
 export interface Reading { V: Cx | null; I: Cx }
 export interface Readings { ac: boolean; of: ReadonlyMap<number, Reading> }
 
-const closed = (p: Part) => p.kind === "S" && !p.open;
+export const isClosed = (p: Part) => p.kind === "S" && !p.open;
 const isSource = (kind: Kind) => kind === "V" || kind === "E" || kind === "I";
 export const isAc = (circuit: Circuit) => circuit.parts.some((p) => p.kind === "E");
 
-/** The numbers of the circuit. Throws a message for the teacher about what is missing. */
-function numbersOf(circuit: Circuit): { w: number; value: (p: Part) => number; phase: (p: Part) => number } {
+/** The numbers of the circuit. Throws a message for the teacher about what is missing. `alone`: it may have no source, when a capacitor is full at the start. */
+export function numbersOf(circuit: Circuit, alone = false): { w: number; value: (p: Part) => number; phase: (p: Part) => number } {
   const ac = isAc(circuit);
-  if (!circuit.parts.some((p) => isSource(p.kind))) throw new Error("אין מקור במעגל. מוסיפים סוללה או מקור זרם");
+  if (!alone && !circuit.parts.some((p) => isSource(p.kind))) throw new Error("אין מקור במעגל. מוסיפים סוללה או מקור זרם");
   if (ac && circuit.parts.some((p) => p.kind === "V")) throw new Error("יש במעגל גם סוללה וגם מקור חילופין. פותרים מעגל עם סוג אחד של מקורות");
   const values = new Map<number, number>();
   for (const p of circuit.parts) {
@@ -38,9 +38,9 @@ function numbersOf(circuit: Circuit): { w: number; value: (p: Part) => number; p
   return { w, value: (p) => values.get(p.id)!, phase: phaseOf };
 }
 
-interface Edge { from: string; to: string; Z: Cx; E: Cx; I: Cx | null }
+export interface Edge { from: string; to: string; Z: Cx; E: Cx; I: Cx | null }
 /** Solves every connected part of a network by itself. `ground` is the node that is zero, where it is. */
-function solveAll(edges: readonly Edge[], ground: string): { V: Map<string, Cx>; I: Cx[]; island: Map<string, string> } | null {
+export function solveAll(edges: readonly Edge[], ground: string): { V: Map<string, Cx>; I: Cx[]; island: Map<string, string> } | null {
   const island = new Map<string, string>();
   for (const e of edges) for (const x of [e.from, e.to]) island.set(x, x);
   for (const e of edges) { const [p, q] = [island.get(e.from)!, island.get(e.to)!]; if (p !== q) for (const [x, i] of island) if (i === q) island.set(x, p); }
@@ -58,12 +58,12 @@ function solveAll(edges: readonly Edge[], ground: string): { V: Map<string, Cx>;
   return { V, I, island };
 }
 
-const NONE = "למעגל אין פתרון. בודקים אם יש קצר (מקור מתח שמחובר בחוט לעצמו, או שתי סוללות שונות במקביל), או מקור זרם שהמעגל שלו פתוח";
+export const NONE = "למעגל אין פתרון. בודקים אם יש קצר (מקור מתח שמחובר בחוט לעצמו, או שתי סוללות שונות במקביל), או מקור זרם שהמעגל שלו פתוח";
 /** Every current and every voltage. In direct current a capacitor is full and an inductor is a wire. Throws a message for the teacher. */
 export function readings(circuit: Circuit): Readings {
   const { w, value, phase } = numbersOf(circuit);
   const source = (p: Part) => polar(value(p), phase(p));
-  const at = nodesOf(circuit.parts, closed);
+  const at = nodesOf(circuit.parts, isClosed);
   const live = circuit.parts.filter((p) => p.kind !== "W" && p.kind !== "S" && p.kind !== "U");
   const caps = w ? [] : live.filter((p) => p.kind === "C");
   const active = live.filter((p) => !caps.includes(p));
@@ -92,11 +92,11 @@ export function readings(circuit: Circuit): Readings {
 
 // ---------- to the tool that solves in steps ----------
 
-interface Chain { from: string; to: string; items: { part: Part; sign: 1 | -1 }[] }
+export interface Chain { from: string; to: string; items: { part: Part; sign: 1 | -1 }[] }
 const turned = (c: Chain): Chain => ({ from: c.to, to: c.from, items: [...c.items].reverse().map((i) => ({ ...i, sign: i.sign === 1 ? -1 : 1 })) });
 /** The parts that current can go through, without what hangs on one end. A meter of current is a wire here, and when there is no current (`still`) a resistor is one too. */
-function chainsOf(circuit: Circuit, still: boolean): { chains: Chain[]; at: (s: Spot) => string } {
-  const at = nodesOf(circuit.parts, (p) => closed(p) || p.kind === "A" || (still && "RBL".includes(p.kind)));
+export function chainsOf(circuit: Circuit, still: boolean): { chains: Chain[]; at: (s: Spot) => string } {
+  const at = nodesOf(circuit.parts, (p) => isClosed(p) || p.kind === "A" || (still && "RBL".includes(p.kind)));
   let chains = circuit.parts.filter((p) => !"WSAU".includes(p.kind)).map((p): Chain => ({ from: at(p.a), to: at(p.b), items: [{ part: p, sign: 1 }] })).filter((c) => c.from !== c.to);
   const ends = (x: string) => chains.filter((c) => c.from === x || c.to === x).length;
   for (let before = -1; before !== chains.length; ) {
@@ -115,7 +115,7 @@ export function short(v: number): string {
 }
 
 /** Resistors and lamps with one battery, in series and in parallel: 4+(6||3). null for another kind of circuit. */
-function network(chains: readonly Chain[], value: (p: Part) => number, only: readonly Kind[]): { expr: string; emf: number } | null {
+export function network(chains: readonly Chain[], value: (p: Part) => number, only: readonly Kind[]): { expr: string; emf: number } | null {
   const sources = chains.filter((c) => isSource(c.items[0].part.kind));
   if (sources.length !== 1 || sources[0].items[0].part.kind !== "V" || chains.some((c) => c !== sources[0] && !only.includes(c.items[0].part.kind))) return null;
   const { from: top, to: low } = sources[0];

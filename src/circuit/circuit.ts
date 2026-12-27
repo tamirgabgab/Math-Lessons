@@ -191,7 +191,7 @@ export function moved(circuit: Circuit, part: Part, dx: number, dy: number): Cir
 }
 
 /** The value as a number. null when it isn't one, and then the circuit is only a drawing. */
-export function valueOf({ kind, value }: Part): number | null {
+export function valueOf({ kind, value }: Pick<Part, "kind" | "value"> & Partial<Part>): number | null {
   const s = value.replace(/\s/g, "").replace(/,/g, ".").replace(kind === "V" || kind === "E" ? /V$/i : kind === "I" ? /A$/ : kind === "C" ? /F$/ : kind === "L" ? /H$/ : /(Ω|Ω|ohm|אוהם)$/i, "");
   return readSi(s);
 }
