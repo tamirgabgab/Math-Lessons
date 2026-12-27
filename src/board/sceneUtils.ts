@@ -150,7 +150,7 @@ export function selectedOf(elements: readonly ExcalidrawElement[], selected: App
   if (ids.length === 0) return null;
   const chosen = elements.filter((el) => ids.includes(el.id) && (ids.length === 1 || !isNote(el)));
   if (chosen.length !== 1) return null;
-  return ids.length === 1 || ["math", "para", "ggb", "photo", "sim"].includes((chosen[0].customData as { kind?: string } | undefined)?.kind ?? "") ? chosen[0] : null;
+  return ids.length === 1 || elements.some((el) => ids.includes(el.id) && el.customData?.label?.at) || ["math", "para", "ggb", "photo", "sim"].includes((chosen[0].customData as { kind?: string } | undefined)?.kind ?? "") ? chosen[0] : null;
 }
 export const singleSelected = (api: ExcalidrawImperativeAPI) => selectedOf(api.getSceneElements(), api.getAppState().selectedElementIds);
 

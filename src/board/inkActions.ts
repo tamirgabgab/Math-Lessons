@@ -8,7 +8,7 @@ import { along, around, cutOut, hostOf, INK_TYPES, outline, scaled, touches, typ
 import { withGoto } from "./links";
 import { scenePoint } from "./overlay";
 import type { Point } from "./placement";
-import { boxOf } from "./units";
+import { boxOf, unitsOf } from "./units";
 
 /**
  * What is drawn on an item sticks to it. The two become one group, like an equation with its notes, so moving, resizing, copying
@@ -22,7 +22,7 @@ export const isInk = (el: ExcalidrawElement) => Boolean((el.customData as { ink?
 const HOSTS = new Set(["math", "para", "ggb", "photo", "sim"]);
 
 /** The line that an element draws, in the scene. */
-function lineOf(el: ExcalidrawElement): InkPoint[] {
+export function lineOf(el: ExcalidrawElement): InkPoint[] {
   const pressures = "pressures" in el ? el.pressures : [];
   const points: InkPoint[] = "points" in el ? el.points.map(([x, y], i) => ({ x: el.x + x, y: el.y + y, ...(i in pressures ? { p: pressures[i] } : {}) })) : outline(el.type as "rectangle", el);
   if (!el.angle) return points;
@@ -72,7 +72,9 @@ function stick(api: ExcalidrawImperativeAPI, ids: ReadonlySet<string>) {
   const hosts = [...items].map(([id, els]): Host => ({ id, box: boxOf(els) }));
   const next = new Map<string, Partial<ExcalidrawElement>>();
   for (const el of scene) {
-    if (!ids.has(el.id) || el.groupIds.length || el.customData) continue;
+    // names that are already on the shape go with it
+    const names = el.groupIds.length ? scene.filter((x) => x.customData?.label && x.groupIds.join() === el.groupIds.join()) : [];
+    if (!ids.has(el.id) || el.groupIds.length > names.length || el.customData) continue;
     const id = hostOf({ type: el.type as InkType, points: lineOf(el) }, hosts);
     const host = id && items.get(id);
     if (!host) continue;
@@ -84,7 +86,7 @@ function stick(api: ExcalidrawImperativeAPI, ids: ReadonlySet<string>) {
       groupIds = [crypto.randomUUID()];
       for (const x of host) next.set(x.id, { groupIds: [...has(x), ...groupIds] });
     }
-    next.set(el.id, { groupIds, customData: { note: true, ink: true } });
+    for (const x of [el, ...names]) next.set(x.id, { groupIds: [...x.groupIds, ...groupIds], customData: { ...x.customData, note: true, ink: true } });
   }
   // it was taken out of its group: just a drawing again
   for (const el of scene) if (isInk(el) && !el.groupIds.length) next.set(el.id, { groupIds: [], customData: undefined });
@@ -132,6 +134,12 @@ const together = (scene: Scene, el: ExcalidrawElement) => scene.filter((x) => !x
 /** How many drawings are on this item. */
 export const inkOn = (api: ExcalidrawImperativeAPI, el: ExcalidrawElement) => together(api.getSceneElements(), el).filter(isInk).length;
 
+/** A drawing that isn't on these items any more. The names on a shape go on being a group with it. */
+export function freed(ink: ExcalidrawElement, hosts: Scene): ExcalidrawElement {
+  const shared = ink.groupIds.findIndex((g) => hosts.some((el) => el.groupIds.includes(g)));
+  const { note: _, ink: __, ...data } = ink.customData ?? {};
+  return newElementWith(ink, { groupIds: ink.groupIds.slice(0, shared < 0 ? undefined : shared), customData: data.label ? { note: true, label: data.label } : Object.keys(data).length ? data : undefined });
+}
 /** The drawings of an item stay where they are, and don't follow it any more. */
 export function releaseInk(api: ExcalidrawImperativeAPI, el: ExcalidrawElement) {
   const unit = together(api.getSceneElements(), el);
@@ -142,10 +150,29 @@ export function releaseInk(api: ExcalidrawImperativeAPI, el: ExcalidrawElement) 
   const group = el.groupIds.at(-1);
   const elements = api.getSceneElementsIncludingDeleted().map((x) => {
     if (!unit.some((u) => u.id === x.id)) return x;
-    if (isInk(x)) return newElementWith(x, { groupIds: [], customData: undefined });
+    if (isInk(x)) return freed(x, [el]);
     return alone ? newElementWith(x, { groupIds: x.groupIds.filter((g) => g !== group) }) : x;
   });
   api.updateScene({ elements, appState: selectionWith(elements, new Set([el.id])) as AppState, captureUpdate: CaptureUpdateAction.IMMEDIATELY });
+}
+
+/** Drawn by hand, with the drawing instruments or straightened, and what is written on such a shape. Not a part of an equation or of a ready figure. */
+const byHand = (el: ExcalidrawElement) => isInk(el) || Boolean(el.customData?.label) || (INK_TYPES.has(el.type) && !kindOf(el) && !el.customData?.note);
+
+/** Takes away everything that was drawn by hand on the page, or only on the selected items. Says how many units went, and if it was only the selected ones. */
+export function clearInk(api: ExcalidrawImperativeAPI): { gone: number; some: boolean } {
+  const { selectedElementIds } = api.getAppState();
+  const all = [...unitsOf(api.getSceneElements()).values()];
+  const chosen = all.filter((els) => els.some((el) => selectedElementIds[el.id]));
+  const drawn = (chosen.length ? chosen : all).map((els) => (els.some((el) => el.locked) ? [] : els.every(byHand) ? els : els.filter(isInk))).filter((els) => els.length);
+  const gone = new Set(drawn.flat().map((el) => el.id));
+  const elements = api.getSceneElementsIncludingDeleted().map((el) => {
+    if (gone.has(el.id)) return newElementWith(el, { isDeleted: true });
+    // an arrow that is gone doesn't hold what it pointed at
+    return el.boundElements?.some((b) => gone.has(b.id)) ? newElementWith(el, { boundElements: el.boundElements.filter((b) => !gone.has(b.id)) }) : el;
+  });
+  if (gone.size) api.updateScene({ elements, appState: selectionWith(elements, new Set(Object.keys(selectedElementIds))) as AppState, captureUpdate: CaptureUpdateAction.IMMEDIATELY });
+  return { gone: drawn.length, some: chosen.length > 0 };
 }
 
 /** The drawings of items whose letters have another size now. `next` holds the items that changed, and gets the drawings too. */
@@ -163,7 +190,7 @@ export function withInk(scene: Scene, next: ReadonlyMap<string, ExcalidrawElemen
     for (const ink of together(scene, old).filter(isInk)) {
       const { x, y } = scaled(ink, from, k);
       const points = "points" in ink ? { points: ink.points.map(([a, b]) => [a * k, b * k]) } : {};
-      out.set(ink.id, newElementWith(ink, { x, y, width: ink.width * k, height: ink.height * k, ...points } as object));
+      out.set(ink.id, newElementWith(ink, { x, y, width: ink.width * k, height: ink.height * k, ...points, ...("fontSize" in ink ? { fontSize: ink.fontSize * k } : {}) } as object));
     }
   }
   return out;
@@ -285,6 +312,9 @@ export function useInkEraser(api: ExcalidrawImperativeAPI | null, wrap: React.Re
         if (!under.has(el.id) || spared.has(el.id) || (part && [el, ...together(scene, el)].some((x) => HOSTS.has(kindOf(x) ?? "")))) continue;
         for (const x of [el, ...together(scene, el), ...scene.filter((t) => ("containerId" in t && t.containerId === el.id) || t.frameId === el.id)]) gone.add(x.id);
       }
+      // the names go with their shape
+      const shapes = scene.filter((el) => (gone.has(el.id) || g.cut.has(el.id)) && !el.customData?.label);
+      for (const el of scene) if (el.customData?.label && shapes.some((x) => x.groupIds[0] === el.groupIds[0])) gone.add(el.id);
       if (gone.size || g.cut.size) show(g, true);
     };
     box.addEventListener("pointerdown", down, true);

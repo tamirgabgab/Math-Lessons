@@ -240,9 +240,9 @@ export const readParts = (latex: string): Row => new Reader(latex).row();
 const glue = (a: string, b: string) => (/\\[a-zA-Z]+$/.test(a) && /^[a-zA-Z]/.test(b) ? `${a} ${b}` : a + b);
 
 /** Back to LaTeX. `wrap` may add something around each part; without it, neighbours of one colour are written together. */
-export function write(row: Row, wrap?: (tex: string, part: Part, path: number[]) => string, path: number[] = []): string {
+export function write(row: Row, wrap?: (tex: string, part: Part, path: number[]) => string, path: number[] = [], from = 0, to = row.length): string {
   let out = "";
-  for (let i = 0; i < row.length; i++) {
+  for (let i = from; i < to; i++) {
     const { color } = row[i];
     let tex = "";
     do {
@@ -251,7 +251,7 @@ export function write(row: Row, wrap?: (tex: string, part: Part, path: number[])
       let one = part.pieces[0];
       part.kids.forEach((kid, k) => (one = glue(glue(one, write(kid, wrap, [...here, k])), part.pieces[k + 1])));
       tex = glue(tex, wrap ? wrap(one, part, here) : one);
-    } while (color && row[i + 1]?.color === color && ++i);
+    } while (color && i + 1 < to && row[i + 1].color === color && ++i);
     out = glue(out, color ? `\\textcolor{${color}}{${tex}}` : tex);
   }
   return out;
@@ -351,11 +351,11 @@ export function ladder(root: Row, target: readonly number[]): Range[] {
   return out;
 }
 
-/** The equation with an id on every part, so that a click on the picture can tell which part it is. The place of everything stays. */
-export function withIds(latex: string, prefix: string): string {
+/** The equation with an id on every part, so that a click on the picture can tell which part it is. The place of everything stays. `at`: it's drawn in two rows. */
+export function withIds(latex: string, prefix: string, at?: number): string {
   try {
     const root = readParts(latex);
-    return write(root, (tex, part, path) => {
+    const wrap = (tex: string, part: Part, path: number[]) => {
       // around these an id would change the space before them, or the place of an index
       const loose = part.kind === "bracket" && !part.pieces[0].startsWith("\\");
       // the two signs of a bracket get an id each, so that a mark on it covers them. Before a power it's the whole power that has one
@@ -365,7 +365,8 @@ export function withIds(latex: string, prefix: string): string {
         return `${sign(open, "mathopen")}${tex.slice(open.length, tex.length - end.length)}${sign(end, "mathclose")}`;
       }
       return solid(part) && tex && !loose && !(isPrimed(part) && isBase(root, path)) ? `\\cssId{${prefix}${path.join("-")}}{${tex}}` : tex;
-    });
+    };
+    return at ? inRows(root, at, wrap) : write(root, wrap);
   } catch {
     return `\\cssId{${prefix}}{${latex}}`;
   }
@@ -381,6 +382,17 @@ export function withoutColors(latex: string): string {
   }
 }
 
+/** The place of the first relation sign, after an arrow at the start. -1: there is none. */
+function relationIn(row: Row): number {
+  const arrow = (p: Part) => ARROWS.has(p.pieces[0]);
+  let at = row.findIndex((p) => p.kind === "relation");
+  if (at >= 0 && arrow(row[at]) && !row.slice(0, at).some(solid)) {
+    const next = row.findIndex((p, i) => i > at && p.kind === "relation" && !arrow(p));
+    if (next > 0) at = next;
+  }
+  return at;
+}
+
 /** The two sides of the first relation sign that isn't inside something: "x+1" and "=5". An arrow at the start goes with the left side. */
 export function atRelation(latex: string): { left: string; right: string; gap: boolean } | null {
   let row: Row;
@@ -389,14 +401,72 @@ export function atRelation(latex: string): { left: string; right: string; gap: b
   } catch {
     return null;
   }
-  const arrow = (p: Part) => ARROWS.has(p.pieces[0]);
-  let at = row.findIndex((p) => p.kind === "relation");
-  if (at >= 0 && arrow(row[at]) && !row.slice(0, at).some(solid)) {
-    const next = row.findIndex((p, i) => i > at && p.kind === "relation" && !arrow(p));
-    if (next > 0) at = next;
-  }
+  const at = relationIn(row);
   if (at < 0) return null;
   const left = row.slice(0, at);
   const last = left.filter(solid).at(-1);
   return { left: write(left), right: write(row.slice(at)), gap: last !== undefined && last.kind !== "relation" };
 }
+
+// ---------- a long equation in two rows ----------
+
+/** Where the second row may begin: before a relation sign, or before a + or − between two terms. `sign` says that the first relation sign stays in the first row. */
+export function breaksOf(latex: string): { at: number; relation: boolean; sign: boolean }[] {
+  let row: Row;
+  try {
+    row = readParts(latex);
+  } catch {
+    return [];
+  }
+  const first = relationIn(row);
+  // an absolute value with plain bars isn't one part
+  const isBar = (p: Part): boolean => (p.kind === "script" ? p.kids[0].some(isBar) : /^(\||\\[lr]?vert)$/i.test(p.pieces.join("").trim()));
+  const inBars = (at: number) => row.slice(0, at).filter(isBar).length % 2 > 0;
+  const term = (p?: Part): boolean => !!p && (p.kind === "script" ? term(p.kids[0].at(-1)) : ["letter", "number", "bracket", "other"].includes(p.kind));
+  return row.flatMap((p, at) => ((p.kind === "relation" || p.kind === "sign") && !inBars(at) && term(row.slice(0, at).filter(solid).at(-1)) && row.slice(at + 1).some(solid) ? [{ at, relation: p.kind === "relation", sign: first >= 0 && at > first }] : []));
+}
+
+/** The second row begins under the first relation sign, or after it when a + begins the row. */
+function inRows(root: Row, at: number, wrap?: Parameters<typeof write>[1]): string {
+  const rel = relationIn(root);
+  const part = (from: number, to: number) => write(root, wrap, [], from, to);
+  const [first, second] = rel < 0 || at <= rel
+    ? [`&${part(0, at)}`, String.raw`&\qquad{}${part(at, root.length)}`]
+    : [`${part(0, rel)}&${part(rel, at)}`, root[at].kind === "relation" ? `&${part(at, root.length)}` : String.raw`&\phantom{{}={}}${part(at, root.length)}`];
+  return String.raw`\begin{aligned}${first}\\${second}\end{aligned}`;
+}
+export const inTwoRows = (latex: string, at: number) => inRows(readParts(latex), at);
+
+// ---------- a system of equations ----------
+
+const ROWS = /^\\begin\{(?:cases|dcases|aligned|align\*?|alignedat|gathered|gather\*?|split|array)\}/;
+
+/** The rows of a system with a brace, or of lines that are written as one block. null: it's something else, such as a function by cases or a matrix. */
+export function rowsOf(latex: string): string[] | null {
+  let all: Row;
+  try {
+    all = readParts(latex).filter(solid);
+  } catch {
+    return null;
+  }
+  const paintIn = (row: Row, color?: string): Row => (color ? row.map((p) => ({ ...p, color: p.color ?? color })) : row);
+  let braced = false;
+  if (all.length === 1 && all[0].pieces.join() === "\\left\\{,\\right.") {
+    all = paintIn(all[0].kids[0].filter(solid), all[0].color);
+    braced = true;
+  }
+  const [block] = all;
+  if (all.length !== 1 || !ROWS.test(block.pieces[0]) || (block.pieces[0].startsWith("\\begin{array") && !braced)) return null;
+  const between = block.pieces[0].includes("cases") ? "\\quad " : "";
+  const rows = [""];
+  block.kids.forEach((kid, i) => {
+    const cell = write(paintIn(kid, block.color));
+    const mark = i ? block.pieces[i] : "";
+    if (mark.startsWith("\\\\")) rows.push(cell);
+    else rows[rows.length - 1] += rows[rows.length - 1] && cell ? between + cell : cell;
+  });
+  const full = rows.filter((r) => r.trim()).map((r) => r.replace(/^\s*\{\}(?=\[)/, ""));
+  return full.length > 1 ? full : null;
+}
+/** Several equations under each other after one brace. A system among them gives its rows. After a new row a "[" would be read as its height. */
+export const systemOf = (lines: readonly string[]) => String.raw`\begin{cases}${lines.flatMap((x) => rowsOf(x) ?? [x]).map((x) => x.replace(/^\s*(?=\[)/, "{}")).join(String.raw`\\`)}\end{cases}`;

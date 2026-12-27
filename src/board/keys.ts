@@ -13,7 +13,7 @@ export type BoardAction =
   | "addPage" | "duplicatePage" | "deletePage" | "nextPage" | "prevPage" | "overview" | "squares" | "lines" | "dots" | "plain"
   | "nextLine" | "prevLine" | "lineDown" | "lineUp" | "part" | "changes"
   | "tidy" | "space" | "letter" | "frame" | "brace" | "stamps" | "link" | "pin" | "toPage" | "style" | "repeat" | "zoom"
-  | "select" | "pen" | "marker" | "eraser" | "laser" | Shape
+  | "select" | "pen" | "marker" | "eraser" | "clearInk" | "laser" | Shape
   | "present" | "fullscreen" | "knowledge" | "theme"
   | "search" | "tools" | "help" | "settings" | "pdf" | "word" | "copyText" | "template";
 /** The shapes of the pen bar. The ids are the names that Excalidraw has for its tools. */
@@ -79,6 +79,7 @@ export const ACTIONS: Record<BoardAction, ActionInfo> = {
   pen: { title: "עט", icon: "pen", group: PENS, keys: "P" },
   marker: { title: "מרקר", icon: "marker", group: PENS, keys: "U" },
   eraser: { title: "מחק", about: "גומי", icon: "eraser", group: PENS, keys: "E" },
+  clearInk: { title: "מחק את כתב היד", about: "כל מה שצויר ביד בעמוד, או רק על הפריטים המסומנים. משוואות, פסקאות, תמונות וגרפים נשארים", icon: "eraser", group: PENS, keys: "Alt+6" },
   laser: { title: "מצביע לייזר", icon: "laser", group: PENS, keys: "K" },
 
   rectangle: { title: "מלבן", about: "עם Shift: ריבוע", icon: "rect", group: DRAW, keys: "R" },

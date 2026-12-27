@@ -7,7 +7,7 @@ import { engineOf, getFrozenGraph, getGraphData, thawGraph } from "../graph/grap
 import { holdsMatrix } from "../linalg/input";
 import { getMathData, type EquationValue } from "../math/insertEquation";
 import { colorable } from "../math/colorable";
-import { withoutColors } from "../math/parts";
+import { breaksOf, rowsOf, withoutColors } from "../math/parts";
 import { canOperate } from "../both/operate";
 import { bringBack, unknownOf } from "../part/name";
 import { hasParts } from "../part/work";
@@ -29,7 +29,9 @@ import { givenAbove } from "./lineActions";
 import { currentSource } from "./oldTools";
 import { getPhotoData, setPhotoColors } from "./photoActions";
 import { withKeys } from "./keys";
+import { hasCorners } from "./labelActions";
 import { gotoOf } from "./links";
+import { isLong } from "./systemActions";
 import { hasPanel } from "./ToolHost";
 
 /** What the board does when an action is chosen. */
@@ -52,6 +54,14 @@ interface Handlers {
   substitute: (el: ExcalidrawElement) => void;
   /** The same operation on both sides. */
   operate: (el: ExcalidrawElement) => void;
+  /** Two rows, or one again. */
+  breakLine: (el: ExcalidrawImageElement) => void;
+  /** The rows of a system become equations. */
+  split: (el: ExcalidrawImageElement) => void;
+  /** Takes away what is drawn on the item. */
+  wipe: () => void;
+  /** Names and sizes on shapes. */
+  labels: (ids: string[]) => void;
   /** Works on one part of the equation. */
   part: (el: ExcalidrawElement) => void;
   /** The next line, with the old letter in the place of a new one. */
@@ -99,8 +109,10 @@ export function contextActions(api: ExcalidrawImperativeAPI, el: ExcalidrawEleme
   const zoom: ContextAction = { id: "zoom", label: on.close ? "חזור לתצוגה הקודמת" : "התקרב", icon: "zoom", small: isEditable(el), title: withKeys(on.close ? "חזור לתצוגה הקודמת" : "הפריט ממלא את המסך, ואפשר להמשיך לכתוב. לחיצה נוספת או Esc מחזירים", "zoom"), onSelect: () => on.zoom(el) };
   const style: ContextAction[] = isEditable(el) || isBrace(el) ? [{ id: "style", label: "העתק עיצוב", icon: "brush", small: isEditable(el), title: withKeys("העתק עיצוב: גודל, צבע ומסגרת לפריטים אחרים", "style"), onSelect: () => on.style(el) }] : [];
   const link: ContextAction = { id: "link", label: gotoOf(el) ? "ערוך קישור" : "קישור", icon: "link", small: isEditable(el), title: withKeys(gotoOf(el) ? "לאן הקישור מוביל, או הסרה שלו" : "קישור לעמוד אחר, או לפריט מסוים בו", "link"), onSelect: () => on.link(el) };
-  const ink: ContextAction[] = inkOn(api, el) ? [{ id: "ink", label: "נתק את הכתב", icon: "unlink", small: isEditable(el), title: "מה שצויר על הפריט נשאר במקום, ולא זז איתו יותר", onSelect: () => releaseInk(api, el) }] : [];
-  return [...actionsOf(api, el, on), ...style, link, ...ink, zoom];
+  const ink: ContextAction[] = inkOn(api, el) ? [{ id: "ink", label: "נתק את הכתב", icon: "unlink", small: isEditable(el), title: "מה שצויר על הפריט נשאר במקום, ולא זז איתו יותר", onSelect: () => releaseInk(api, el) }, { id: "wipe", label: "מחק את הכתב", icon: "eraser", small: isEditable(el), title: withKeys("מוחק את מה שצויר על הפריט, והפריט עצמו נשאר", "clearInk"), onSelect: on.wipe }] : [];
+  const shapes = isEditable(el) ? [] : api.getSceneElements().filter((x, _, scene) => api.getAppState().selectedElementIds[x.id] && hasCorners(scene, x)).map((x) => x.id);
+  const labels: ContextAction[] = shapes.length ? [{ id: "labels", label: "שמות ומידות", icon: "text", title: "לוחצים על קודקוד, על צלע או על זווית, וכותבים A, ‏5 או α", onSelect: () => on.labels(shapes) }] : [];
+  return [...actionsOf(api, el, on), ...labels, ...style, link, ...ink, zoom];
 }
 
 function actionsOf(api: ExcalidrawImperativeAPI, el: ExcalidrawElement, on: Handlers): ContextAction[] {
@@ -125,6 +137,8 @@ function actionsOf(api: ExcalidrawImperativeAPI, el: ExcalidrawElement, on: Hand
       if (back) actions.push({ id: "back", label: `החזר את ${unknownOf(given.as)}`, icon: "undo", title: "כותב בשורה מתחת את הביטוי שהאות החליפה, לפי השורה שלמעלה", onSelect: () => on.back(el, back) });
       if (/[<>]|\\(?:le|ge|ne)/.test(latex) && onLine(latex)) actions.push({ id: "line", label: "על ציר", icon: "bars", title: "מצייר את התחום על ציר מספרים", onSelect: () => on.tool("numberline") });
       if (holdsMatrix(latex)) actions.push({ id: "reduce", label: "פתח בדירוג", icon: "matrix", title: "דירוג, פתרון המערכת וחקירת פרמטר, צעד אחר צעד", onSelect: () => on.tool("rowreduce") });
+      if (math.broken || (isLong(el) && breaksOf(latex).length)) actions.push({ id: "break", label: math.broken ? "חבר לשורה אחת" : "שבור שורה", icon: "nextLine", title: math.broken ? "המשוואה חוזרת לשורה אחת" : "המשוואה נכתבת בשתי שורות, וההמשך מיושר מתחת. היא נשארת משוואה אחת", onSelect: () => on.breakLine(el) });
+      if (rowsOf(latex)) actions.push({ id: "split", label: "פרק לשורות", icon: "list", title: "כל שורה במערכת נעשית משוואה נפרדת", onSelect: () => on.split(el) });
       actions.push({
         id: "next",
         label: "שורה הבאה",

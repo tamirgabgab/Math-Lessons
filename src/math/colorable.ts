@@ -24,7 +24,7 @@ export function colorable(el: ExcalidrawElement | null | undefined): Colorable |
   if (math)
     return {
       formulas: [math.latex],
-      picture: () => renderEquation({ ...math, latex: mark(math.latex, 0) }).rendered,
+      picture: () => renderEquation(math, "p0_").rendered,
       change: (api, _, latex) => upsertEquation(api, { ...math, latex }, image),
     };
   const para = getParaData(el);

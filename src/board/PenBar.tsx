@@ -20,6 +20,7 @@ export function PenBar({
   onPen,
   onMarker,
   onEraser,
+  onClear,
   onLaser,
   onShape,
   instruments,
@@ -32,6 +33,7 @@ export function PenBar({
   onPen: (pen: Pen) => void;
   onMarker: () => void;
   onEraser: () => void;
+  onClear: () => void;
   onLaser: () => void;
   onShape: (shape: Shape) => void;
   /** The ruler, the compass and the protractor are out. */
@@ -94,7 +96,7 @@ export function PenBar({
           sections={[{ items: [
             { id: "whole", label: "קו שלם", description: "נגיעה מוחקת את כל הקו או הפריט", icon: "eraser", on: !loadSetting("eraserPart"), onSelect: () => { saveSetting("eraserPart", false); onEraser(); } },
             { id: "part", label: "רק מה שעוברים עליו", description: "קו נחתך, וחץ או צורה נמחקים שלמים. משוואות ופסקאות לא נמחקות", icon: "eraser", on: loadSetting("eraserPart"), onSelect: () => { saveSetting("eraserPart", true); onEraser(); } },
-          ] }]}
+          ] }, { items: [{ id: "clear", label: ACTIONS.clearInk.title, description: "כל מה שצויר ביד בעמוד, או רק על הפריטים המסומנים", icon: "trash", shortcut: keysOf("clearInk"), onSelect: onClear }] }]}
         />
       </span>
       {button("laser", withKeys("מצביע לייזר", "laser"), onLaser, <Icon name="laser" />)}

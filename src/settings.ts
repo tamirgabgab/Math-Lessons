@@ -182,7 +182,7 @@ export const DEFAULTS: Settings = {
   liveParagraph: true,
   nextTerm: true,
   pagesFolded: false,
-  itemBar: ["edit", "graph", "solve", "substitute", "operate", "back", "reduce", "next"],
+  itemBar: ["edit", "graph", "solve", "substitute", "operate", "back", "reduce", "next", "break", "split"],
   homeTab: "students",
 
   pageBackground: "squares",

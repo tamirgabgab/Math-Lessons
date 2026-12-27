@@ -120,7 +120,9 @@ import { contentKey, customKind, isEditable, isKnownEmbed, isTypingTarget, rende
 import { addBrace, bracedItems, changeBrace, getBraceData, isBrace, useBraces } from "./braceActions";
 import type { Closed } from "./closed";
 import { forgetClosed, keepClosed, readClosed } from "./closedDraft";
-import { useInk, useInkEraser } from "./inkActions";
+import { clearInk, useInk, useInkEraser } from "./inkActions";
+import { LabelTool } from "./LabelTool";
+import { breakLine, joinLines, selectedEquations, splitSystem } from "./systemActions";
 import { BraceBar } from "./BraceBar";
 import { BrushTool } from "./BrushTool";
 import { ContextBar, type ContextAction } from "./ContextBar";
@@ -667,7 +669,8 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   /** The style that every click on an item gives it. */
   const [brush, setBrush] = useState<Look | null>(null);
   const typing = substituting ?? operating ?? parting ?? compared?.selected ?? bracing?.ids.join() ?? null;
-  const inHand = stamping !== null || brush !== null;
+  const [labelling, setLabelling] = useState<string[] | null>(null);
+  const inHand = stamping !== null || brush !== null || labelling !== null;
   const { remember, watch, repeat } = useRepeat(api);
   useBraces(api);
   useInk(api);
@@ -805,6 +808,12 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     const left = stayed ? stayed === 1 ? " פריט אחד נשאר במקום, כי יש עליו ציור ביד." : ` ${stayed} פריטים נשארו במקום, כי יש עליהם ציור ביד.` : "";
     toast(moved ? `העמוד סודר.${left} Ctrl+Z מחזיר.` : `אין מה לסדר בעמוד.${left}`);
   };
+  const wipe = () => {
+    if (!api) return;
+    const { gone, some } = clearInk(api);
+    if (!gone) return toast(some ? "אין כתב יד על מה שמסומן. בלי סימון נמחק כתב היד של כל העמוד." : "אין כתב יד בעמוד הזה.");
+    toast(`${some ? "כתב היד נמחק רק ממה שמסומן." : "כתב היד בעמוד נמחק."} Ctrl+Z מחזיר.`);
+  };
   const toggleFrame = (el: ExcalidrawElement | null) => {
     const math = getMathData(el);
     if (!math) return toast("מסמנים קודם את המשוואה של התשובה, ואז מוסיפים מסגרת.");
@@ -814,6 +823,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   const emptyHands = () => {
     setStamping(null);
     setBrush(null);
+    setLabelling(null);
     setSpacing(false);
     setBracing(null);
     setColouring(null);
@@ -888,6 +898,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
             ? { id: "brace", label: "מתח את הסוגר על כולם", icon: "brace", title: "הסוגר המסומן נפתח על כל הפריטים המסומנים", onSelect: braceSelected }
             : { id: "brace", label: "סוגר עם הסבר", icon: "brace", title: withKeys("סוגר אחד גדול ליד כל הפריטים המסומנים, עם טקסט", "brace"), onSelect: braceSelected },
           ...(items.filter((el) => !isNote(el)).length === 2 && items.every((el) => isNote(el) || (getMathData(el) && !el.angle)) ? [{ id: "changes", label: "מה השתנה", icon: "marker" as const, title: withKeys("מסמן בשתי המשוואות את האיברים שהשתנו", "changes"), onSelect: compare }] : []),
+          ...(selectedEquations(items) ? [{ id: "join", label: "חבר למערכת", icon: "brace" as const, title: "המשוואות המסומנות נעשות מערכת אחת עם סוגר מסולסל", onSelect: () => insertSafely((a) => joinLines(a, selectedEquations(items)!)) }] : []),
           { id: "tidy", label: "סדר", icon: "tidy", title: withKeys("רווחים שווים וסימני = זה מתחת לזה, רק בפריטים המסומנים", "tidy"), onSelect: tidyUp },
           ...aligning(),
           { id: "copyText", label: "העתק ל-WhatsApp", icon: "copy", title: "הטקסט והמשוואות המסומנים, כטקסט קריא", onSelect: () => copyAsText() },
@@ -1083,6 +1094,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
       await freezeGraph(api, id);
       const { currentItemStrokeColor: color, currentItemStrokeWidth: width } = { ...api.getAppState(), ...highlighterPrevRef.current };
       activatePen({ color, width });
+      focusBoard(); // the button that was clicked is gone
     } catch (e) {
       toast((e as Error).message, "error");
     }
@@ -1399,6 +1411,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     pen: hold("freedraw"),
     marker: activateHighlighter,
     eraser: hold("eraser"),
+    clearInk: wipe,
     laser: hold("laser"),
     ...(Object.fromEntries(SHAPES.map((s) => [s, hold(s)])) as Record<Shape, () => void>),
     present: () => void togglePresenting(false),
@@ -1530,6 +1543,10 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
       colour: (item) => setColouring(item.id),
       substitute: (item) => setSubstituting(item.id),
       part: startPart,
+      breakLine: (item) => insertSafely((a) => breakLine(a, item)),
+      split: (item) => insertSafely((a) => splitSystem(a, item)),
+      wipe,
+      labels: (ids) => { emptyHands(); closeEditor(); setLabelling(ids); },
       back: (item, next) => insertSafely((a) => { addLine(a, item, { next }); }),
       operate: (item) => setOperating(item.id),
       number: toggleNumber,
@@ -1582,6 +1599,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           { id: "paste", label: "הדבק כאן", icon: "copy", shortcut: "Ctrl+V", onSelect: () => void paste(client) },
           item("copyText", "העתק את העמוד ל-WhatsApp", () => copyAsText(true)),
           item("space", "רווח מכאן ולמטה", () => { closeEditor(); emptyHands(); setSpacing(client.y); }),
+          item("clearInk", "מחק את כתב היד בעמוד", wipe),
         ],
       },
       { items: [{ id: "canvas", label: "עוד פעולות של הלוח", icon: "more", onSelect: () => openCanvasMenu(client) }] },
@@ -1665,7 +1683,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           />
         )}
         <div className="canvas-column">
-        <div className="canvas-wrap" ref={canvasRef} data-selected={selectedKind ?? (shownTool ? "tool" : undefined)} data-shapes={loadSetting("shapesBar") ? "" : undefined} onDoubleClickCapture={onDoubleClickCapture} onContextMenuCapture={onContextMenuCapture}>
+        <div className="canvas-wrap" ref={canvasRef} data-selected={selectedKind ?? (labelling ? "labels" : shownTool ? "tool" : undefined)} data-shapes={loadSetting("shapesBar") ? "" : undefined} onDoubleClickCapture={onDoubleClickCapture} onContextMenuCapture={onContextMenuCapture}>
           {api && page.background !== "plain" && !isCanvasGrid(page.background) && <PageBackdrop key={`behind-${page.id}`} api={api} background={page.background} sizes={{ grid: loadSetting("gridSize"), ruled: loadSetting("ruledSize") }} />}
           <Excalidraw
             key={page.id}
@@ -1720,6 +1738,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           {api && spacing !== false && <SpaceTool key={`space-${page.id}`} api={api} at={spacing === true ? undefined : spacing} onClose={() => setSpacing(false)} />}
           {api && stamping && !editor && <StampTool onUse={() => rememberStamp(stamping, true)} key={`stamp-${page.id}`} api={api} stamp={stamping} onStamp={setStamping} onClose={() => setStamping(null)} />}
           {api && brush && !editor && <BrushTool key={`brush-${page.id}`} api={api} look={brush} onUse={() => remember((a, items) => applyLook(a, items, brush))} onClose={() => setBrush(null)} />}
+          {api && labelling && !editor && <LabelTool key={`labels-${page.id}`} api={api} ids={labelling} onClose={() => setLabelling(null)} />}
           <PenBar
             stamps={stampSections}
             instruments={instruments}
@@ -1729,6 +1748,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
             onPen={activatePen}
             onMarker={activateHighlighter}
             onEraser={() => api?.setActiveTool({ type: "eraser" })}
+            onClear={wipe}
             onLaser={() => api?.setActiveTool({ type: "laser" })}
             onShape={(shape) => hold(shape)()}
           >

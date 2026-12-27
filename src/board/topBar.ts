@@ -22,7 +22,7 @@ const SHORT: Partial<Record<ActionId, string>> = {
   addPage: "עמוד חדש", deletePage: "מחק עמוד", overview: "עמודים", squares: "משבצות", lines: "שורות", dots: "נקודות", plain: "חלק",
   nextLine: "שורה הבאה", prevLine: "שורה קודמת", lineDown: "הורד שורה", lineUp: "העלה שורה", part: "פעולה על חלק", changes: "מה השתנה",
   tidy: "סדר", space: "רווח", letter: "החלף אות", frame: "מסגרת", brace: "סוגר", link: "קישור", style: "עיצוב", repeat: "שוב", zoom: "התקרב",
-  select: "בחירה", laser: "לייזר", text: "טקסט", present: "לוח נקי", knowledge: "ידע", theme: "כהה/בהיר",
+  select: "בחירה", clearInk: "מחק כתב", laser: "לייזר", text: "טקסט", present: "לוח נקי", knowledge: "ידע", theme: "כהה/בהיר",
   search: "חיפוש", help: "קיצורים", pdf: "PDF", word: "Word", copyText: "ל-WhatsApp", template: "תבנית",
   "tool:steps": "בצעדים", "tool:calculator": "מחשבון", "tool:instruments": "מכשירים", "tool:compare": "השוואה", "tool:axes": "צירים",
   "tool:study": "חקירה", "tool:chance": "הסתברות", "tool:analytic": "אנליטית", "tool:graphs": "גרפים מוכנים", "tool:prob": "עץ וטבלה",

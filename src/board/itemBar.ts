@@ -13,6 +13,8 @@ export const ITEM_BUTTONS: { id: string; title: string; icon: IconName }[] = [
   { id: "line", title: "על ציר", icon: "bars" },
   { id: "reduce", title: "פתח בדירוג", icon: "matrix" },
   { id: "next", title: "שורה הבאה", icon: "nextLine" },
+  { id: "break", title: "שבור שורה", icon: "nextLine" },
+  { id: "split", title: "פרק לשורות", icon: "list" },
   { id: "number", title: "מספר", icon: "hash" },
   { id: "frame", title: "מסגרת", icon: "frame" },
   { id: "colour", title: "צבע חלקים", icon: "marker" },
@@ -22,6 +24,7 @@ export const ITEM_BUTTONS: { id: string; title: string; icon: IconName }[] = [
   { id: "style", title: "העתק עיצוב", icon: "brush" },
   { id: "link", title: "קישור", icon: "link" },
   { id: "ink", title: "נתק את הכתב", icon: "unlink" },
+  { id: "wipe", title: "מחק את הכתב", icon: "eraser" },
   { id: "zoom", title: "התקרב", icon: "zoom" },
 ];
 

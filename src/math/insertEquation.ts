@@ -8,7 +8,7 @@ import { latexToSvg } from "./latexToSvg";
 import { dressed } from "../board/numbers";
 import { loadSetting, type FrameStyle } from "../settings";
 import { startOf } from "../writer/even";
-import { atRelation, withoutColors } from "./parts";
+import { atRelation, breaksOf, inTwoRows, readParts, withIds, withoutColors, write } from "./parts";
 
 export interface EquationValue {
   latex: string;
@@ -22,6 +22,8 @@ export interface EquationValue {
   from?: string;
   /** The frame of a final answer. */
   frame?: FrameStyle;
+  /** Drawn in two rows. The LaTeX is still one line, and the place is found again when it changes. */
+  broken?: boolean;
 }
 
 /** What a new equation starts with. */
@@ -50,25 +52,46 @@ export function isMathElement(el: ExcalidrawElement | null | undefined): el is E
   return getMathData(el) !== null;
 }
 
+/** Where the second row of an equation begins: the rows should be as even as they can, and an = is a better place than a +. null: it can't be broken. */
+export function breakOf(latex: string): ReturnType<typeof breaksOf>[number] | null {
+  const width = (tex: string) => latexToSvg(tex, { fontSize: 100, color: "#000" }).width;
+  const all = breaksOf(latex);
+  if (!all.length) return null;
+  const [whole, left] = [width(latex), atRelation(latex)?.left];
+  const indent = left ? width(left) : 0;
+  const longest = ({ at, relation, sign }: (typeof all)[number]) => {
+    const first = width(write(readParts(latex), undefined, [], 0, at));
+    return Math.max(first, whole - first + (sign ? indent : 200)) * (relation && sign ? 0.75 : 1);
+  };
+  return all.map((b) => [longest(b), b] as const).reduce((a, b) => (b[0] < a[0] ? b : a))[1];
+}
+/** The LaTeX that is drawn. `ids`: with an id on every part. */
+function written({ latex, broken }: Pick<EquationValue, "latex" | "broken">, ids?: string): string {
+  const at = broken ? breakOf(latex)?.at : undefined;
+  return ids !== undefined ? withIds(latex, ids, at) : at ? inTwoRows(latex, at) : latex;
+}
+
 /** The picture of an equation, and what its element remembers. */
-export function renderEquation({ latex, fontSize, color, number, mark, from, frame }: EquationValue) {
+export function renderEquation({ latex, fontSize, color, number, mark, from, frame, broken }: EquationValue, ids?: string) {
   const draw = (tex: string) => latexToSvg(tex, { fontSize, color, pixelScale: PIXEL_SCALE });
-  const { full, tail } = dressed(latex, { number, mark, from });
+  const drawn = written({ latex, broken }, ids);
+  const { full, tail } = dressed(drawn, { number, mark, from });
   const bare = draw(full);
   const before = full === tail ? 0 : bare.width - draw(tail).width;
-  const rendered = frame ? framed(bare, frame, { fontSize, color, from: before, to: mark ? before + draw(latex).width : bare.width, scale: PIXEL_SCALE }) : bare;
+  const rendered = frame ? framed(bare, frame, { fontSize, color, from: before, to: mark ? before + draw(drawn).width : bare.width, scale: PIXEL_SCALE }) : bare;
   const lead = before + ((rendered as { shift?: number }).shift ?? 0);
-  const data: MathData = { kind: "math", latex, fontSize, color, baseWidth: rendered.width, ...(number ? { number } : {}), ...(mark ? { mark } : {}), ...(from ? { from } : {}), ...(frame ? { frame } : {}), ...(lead ? { lead } : {}) };
+  const data: MathData = { kind: "math", latex, fontSize, color, baseWidth: rendered.width, ...(number ? { number } : {}), ...(mark ? { mark } : {}), ...(from ? { from } : {}), ...(frame ? { frame } : {}), ...(broken ? { broken } : {}), ...(lead ? { lead } : {}) };
   return { rendered, data };
 }
 
 /** How far the relation sign of an equation is from its left side, at scale 1. null: it has none. */
-export function signAt({ latex, fontSize, lead = 0 }: Pick<MathData, "latex" | "fontSize" | "lead">): number | null {
+export function signAt({ latex, fontSize, lead = 0, broken }: Pick<MathData, "latex" | "fontSize" | "lead" | "broken">): number | null {
+  if (broken && breakOf(latex)?.sign === false) return null;
   const at = atRelation(withoutColors(latex));
   return at && lead + startOf({ group: 0, left: at.left, gap: at.gap }, fontSize);
 }
 
-const startsAt = (d: MathData) => latexToSvg(dressed(d.latex, d).full, { fontSize: d.fontSize, color: d.color });
+const startsAt = (d: MathData) => latexToSvg(dressed(written(d), d).full, { fontSize: d.fontSize, color: d.color });
 /** How far down a picture has to move so that what is written stays on its line. */
 function lowered(old: MathData, data: MathData): number {
   const [a, b] = [startsAt(old), startsAt(data)];
@@ -78,7 +101,7 @@ function lowered(old: MathData, data: MathData): number {
 /** Adds a new equation (under the selected element, or on free space), or re-renders an existing one, which keeps its number and its frame. */
 export function upsertEquation(api: ExcalidrawImperativeAPI, input: EquationValue, existing?: ExcalidrawImageElement) {
   const old = existing && getMathData(api.getSceneElements().find((el) => el.id === existing.id) ?? existing);
-  const { rendered, data } = renderEquation({ ...(old ? { number: old.number, mark: old.mark, from: old.from, frame: old.frame } : {}), ...input });
+  const { rendered, data } = renderEquation({ ...(old ? { number: old.number, mark: old.mark, from: old.from, frame: old.frame, broken: old.broken } : {}), ...input });
   return upsertSvg(api, rendered, data, existing, "left", { down: old && old.latex === data.latex && old.fontSize === data.fontSize ? lowered(old, data) : 0 });
 }
 

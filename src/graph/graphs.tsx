@@ -304,13 +304,12 @@ export function getFrozenGraph(el: ExcalidrawElement | null | undefined): Frozen
   return el?.type === "image" && data?.kind === "photo" && data.graph ? data : null;
 }
 
-/** Puts `next` where the element was, and hides the element. One undo brings it back. */
+/** Puts `next` in the place of the element. It's still the same one for what is drawn on it, for its pin, for links and for braces. One undo brings it back. */
 function swapElement(api: ExcalidrawImperativeAPI, id: string, next: ExcalidrawElement, select: boolean) {
-  // what is drawn on it stays with it
-  const elements = api.getSceneElementsIncludingDeleted().flatMap((e) => (e.id === id ? [newElementWith(e, { isDeleted: true }), { ...next, groupIds: e.groupIds }] : e));
+  const elements = api.getSceneElementsIncludingDeleted().map((e) => (e.id === id ? newElementWith({ ...next, id, index: e.index, groupIds: e.groupIds, version: e.version } as ExcalidrawElement, { boundElements: e.boundElements }, true) : e));
   api.updateScene({
     elements,
-    appState: (select ? selectionWith(elements, new Set([next.id])) : { selectedElementIds: {}, selectedGroupIds: {} }) as AppState,
+    appState: (select ? selectionWith(elements, new Set([id])) : { selectedElementIds: {}, selectedGroupIds: {} }) as AppState,
     captureUpdate: CaptureUpdateAction.IMMEDIATELY,
   });
 }
@@ -335,6 +334,8 @@ export async function freezeGraph(api: ExcalidrawImperativeAPI, id: string): Pro
   const bar = 28 * scale;
   const [width, height] = [Math.round(place.width / scale), Math.round((place.height - bar) / scale)];
   const png = await take(width, height);
+  // clicked twice, or taken away in the meantime
+  if (!getGraphData(api.getSceneElements().find((e) => e.id === id))) return;
   dockGraph(null);
   const fileId = crypto.randomUUID() as FileId;
   api.addFiles([{ id: fileId, dataURL: wrapRaster(png, width * 2, height * 2) as BinaryFileData["dataURL"], mimeType: "image/svg+xml", created: Date.now() }]);
