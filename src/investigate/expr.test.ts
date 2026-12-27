@@ -3,6 +3,10 @@ import { derive, evaluate, parseExpr, toGgb } from "./expr";
 import { checkLimit, findRoots, guessLimit, recognize, samplePoints } from "./numeric";
 
 const at = (s: string, x: number) => evaluate(parseExpr(s), { x });
+it("reads sec and csc", () => {
+  expect(at("sec(x)", 1)).toBeCloseTo(1 / Math.cos(1));
+  expect(at("csc²(2x)", 1)).toBeCloseTo(1 / Math.sin(2) ** 2);
+});
 
 describe("expression tree", () => {
   it("reads our syntax and the CAS output", () => {

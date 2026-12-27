@@ -37,7 +37,7 @@ export function simplify(e: Expr, env: Env): Expr {
     const x = go(e.args[0]);
     if (e.fn === "abs") {
       const y = evaluate(x, env);
-      return y > 0 ? x : y < 0 ? go(neg(x)) : call("abs", x);
+      return y > 0 ? x : y < 0 ? go(neg(x)) : call("abs", x.t === "neg" ? x.a : x);
     }
     if (e.fn === "ln") {
       const w = isExp(x);
@@ -81,7 +81,13 @@ export function simplify(e: Expr, env: Env): Expr {
       continue;
     }
     const g = factorsOf(base);
-    c *= g.c ** i.power;
+    // √(−x) is √|x| where x is negative, and stays as it is when the sign isn't known
+    const minus = g.c < 0 && !Number.isInteger(i.power);
+    if (minus && !(evaluate(build(1, g.items), env) < 0)) {
+      push(base, i.power);
+      continue;
+    }
+    c *= (minus ? -g.c : g.c) ** i.power;
     for (const j of g.items) {
       // (y²)^(1/2) = |y|, and the sign of y is known
       const negative = !Number.isInteger(i.power) && evaluate(j.base, env) < 0;

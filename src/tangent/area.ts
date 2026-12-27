@@ -1,3 +1,4 @@
+import { barZeros, hasBars, opened } from "../analysis/absolute";
 import { exact } from "../analysis/exact";
 import { integrate } from "../analysis/integrate";
 import { quad } from "../analysis/quadrature";
@@ -274,10 +275,22 @@ export function solveArea(ask: AreaAsk): Drawn {
     return restore(forms.sort((a, b) => tex(a).length - tex(b).length)[0] ?? raw);
   }
 
-  function total(pieces: Piece[]): { value: number; answer: string } {
+  /** |x| is another function on each side of its corner, so a piece is cut there. */
+  function apart(p: Piece): Piece[] {
+    const corners = (barZeros(bin("-", p.top, p.bottom), v) ?? []).filter((c) => c.value > p.a.value + 1e-9 && c.value < p.b.value - 1e-9);
+    if (corners.length) notes.tell(`הביטוי שבערך המוחלט מחליף סימן ב-$${v}=${corners.map((c) => tex(c.expr)).join(",\\ ")}$, ולכן מחלקים שם את השטח.`);
+    const ends = sortRoots([p.a, ...corners, p.b]);
+    return ends.slice(1).map((b, i) => {
+      const [top, bottom] = [p.top, p.bottom].map((e) => (hasBars(e) ? opened(e, v, (ends[i].value + b.value) / 2) : e));
+      return { ...p, a: ends[i], b, top, bottom };
+    });
+  }
+  function total(whole: Piece[]): { value: number; answer: string } {
+    const pieces = whole.flatMap(apart);
     numbers = pieces.flatMap((p) => [p.a.expr, p.b.expr]);
     const values = pieces.map((p, i) => one(p, pieces.length > 1 ? `S_${i + 1}` : "S"));
     const value = values.reduce((t, x) => t + x, 0);
+    if (!Number.isFinite(value)) throw new NoWay("לא הצלחתי לחשב את השטח הזה");
     const E = number0(value);
     if (pieces.length > 1) notes.aside("השטח כולו", `S=${pieces.map((_, i) => `S_${i + 1}`).join("+")}${E.exact ? "=" : "\\approx "}${E.latex}`);
     verified &&= Number.isFinite(value) && value > 0 && Math.abs(slices(pieces) - value) < 2e-4 * (1 + value);

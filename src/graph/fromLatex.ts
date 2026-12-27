@@ -6,7 +6,7 @@ import type { GraphSeed } from "./seed";
 export type GraphExpression = GraphSeed["expressions"][number];
 
 const UNREADABLE = "את הביטוי הזה אי אפשר להציג בגרף. אפשר לסמן פונקציה, משוואה או נקודה";
-const NAMES: Record<string, string> = { α: "\\alpha ", β: "\\beta ", γ: "\\gamma ", δ: "\\delta ", ε: "\\epsilon ", θ: "\\theta ", λ: "\\lambda ", μ: "\\mu ", ρ: "\\rho ", σ: "\\sigma ", φ: "\\phi ", ω: "\\omega " };
+export const NAMES: Record<string, string> = { α: "\\alpha ", β: "\\beta ", γ: "\\gamma ", δ: "\\delta ", ε: "\\epsilon ", θ: "\\theta ", λ: "\\lambda ", μ: "\\mu ", ρ: "\\rho ", σ: "\\sigma ", φ: "\\phi ", ω: "\\omega " };
 const write = (e: Expr) => toLatex(e).replace(/[α-ω]/g, (c) => NAMES[c] ?? c);
 const letter = (name: string) => name.replace(/[α-ω]/g, (c) => NAMES[c]?.trim() ?? c);
 

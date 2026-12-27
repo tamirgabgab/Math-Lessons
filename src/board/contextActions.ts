@@ -8,6 +8,7 @@ import { GEOMETRY } from "../draw/geometry";
 import { buildDynamic } from "../geo/templates";
 import { graphExpressions } from "../graph/fromLatex";
 import { engineOf, getFrozenGraph, getGraphData, thawGraph } from "../graph/graphs";
+import { rowsIn } from "../linalg/rowOps";
 import { holdsMatrix } from "../linalg/input";
 import { getMathData, type EquationValue } from "../math/insertEquation";
 import { colorable } from "../math/colorable";
@@ -41,6 +42,8 @@ import { withKeys } from "./keys";
 import { hasCorners } from "./labelActions";
 import { gotoOf } from "./links";
 import { isLong } from "./systemActions";
+import { holdsIntegral } from "../substitute/integral";
+import { branchOf } from "./TreeTool";
 import { arrowsIn, isArrow } from "./vectorActions";
 import { hasPanel } from "./ToolHost";
 
@@ -60,6 +63,10 @@ interface Handlers {
   graphRows: (id: string) => void;
   graphPoints: (id: string) => void;
   graphTangent: (id: string) => void;
+  /** Areas that are put on a graph by a click. */
+  graphArea: (id: string) => void;
+  /** A calculation from the branches of a tree. */
+  branches: (groupId: string) => void;
   cases: (el: ExcalidrawImageElement) => void;
   unite: (el: ExcalidrawElement) => void;
   signs: (el: ExcalidrawImageElement, full: boolean) => void;
@@ -77,6 +84,10 @@ interface Handlers {
   tablePoints: (groupId: string, latex: string, to: "axes" | "graph") => void;
   /** The same operation on both sides. */
   operate: (el: ExcalidrawElement) => void;
+  /** An operation on the rows of a matrix. */
+  rows: (el: ExcalidrawElement) => void;
+  /** A substitution in an integral. */
+  change: (el: ExcalidrawElement) => void;
   /** Two rows, or one again. */
   breakLine: (el: ExcalidrawImageElement) => void;
   /** The rows of a system become equations. */
@@ -87,6 +98,8 @@ interface Handlers {
   components: (el: ExcalidrawElement) => void;
   /** The sum of arrows. */
   resultant: (arrows: ExcalidrawElement[]) => void;
+  /** ΣF on each axis. */
+  forces: (arrows: ExcalidrawElement[]) => void;
   /** Names and sizes on shapes. */
   labels: (ids: string[]) => void;
   /** Works on one part of the equation. */
@@ -131,7 +144,11 @@ const onLine = (latex: string) => {
   }
 };
 
-export const resultantAction = (onSelect: () => void): ContextAction => ({ id: "resultant", label: "שקול", icon: "plus", title: "סכום החצים. כשהגודל והזווית של כולם ידועים, גם הדרך נכתבת מתחת", onSelect });
+/** For several arrows that are selected together. */
+export const arrowActions = (arrows: ExcalidrawElement[], on: Pick<Handlers, "resultant" | "forces">): ContextAction[] => [
+  { id: "resultant", label: "שקול", icon: "plus", title: "סכום החצים. כשהגודל והזווית של כולם ידועים, גם הדרך נכתבת מתחת", onSelect: () => on.resultant(arrows) },
+  { id: "forces", label: "משוואות כוחות", icon: "both", title: "ΣFx ו-ΣFy לפי השמות והזוויות שנכתבו ב'רכיבים'. בכל ציר בוחרים שיווי משקל או תאוצה", onSelect: () => on.forces(arrows) },
+];
 
 /** Floating actions for the selected item. Every one of them can also be seen from close. */
 export function contextActions(api: ExcalidrawImperativeAPI, el: ExcalidrawElement, on: Handlers): ContextAction[] {
@@ -146,7 +163,7 @@ export function contextActions(api: ExcalidrawImperativeAPI, el: ExcalidrawEleme
   const forces: ContextAction[] = hasForces(selected) ? [{ id: "forces", label: "ערוך כוחות", icon: "arrow", title: "כיוון, אורך, רכיבים ומשוואות הכוחות", onSelect: () => on.tool("forces") }] : [];
   // forces on a photo are one group with it, and only the photo is what is selected
   const arrows = isEditable(el) ? [] : selected.filter(isArrow);
-  const components: ContextAction[] = arrowsIn(arrows) ? [resultantAction(() => on.resultant(arrows))] : arrows.length ? [{ id: "components", label: "רכיבים", icon: "ruler", title: "גודל וזווית לחץ, והרכיבים שלו על הצירים. עובד גם על צירים מוטים", onSelect: () => on.components(arrows[0]) }] : [];
+  const components: ContextAction[] = arrowsIn(arrows) ? arrowActions(arrows, on) : arrows.length ? [{ id: "components", label: "רכיבים", icon: "ruler", title: "גודל וזווית לחץ, והרכיבים שלו על הצירים. עובד גם על צירים מוטים", onSelect: () => on.components(arrows[0]) }] : [];
   return [...actionsOf(api, el, on), ...components, ...forces, ...labels, ...style, link, ...ink, zoom];
 }
 
@@ -176,6 +193,8 @@ function actionsOf(api: ExcalidrawImperativeAPI, el: ExcalidrawElement, on: Hand
       const back = given && bringBack(latex, given);
       if (back) actions.push({ id: "back", label: `החזר את ${unknownOf(given.as)}`, icon: "undo", title: "כותב בשורה מתחת את הביטוי שהאות החליפה, לפי השורה שלמעלה", onSelect: () => on.back(el, back) });
       if (/[<>]|\\(?:le|ge|ne)/.test(latex) && onLine(latex)) actions.push({ id: "line", label: "על ציר", icon: "bars", title: "מצייר את התחום על ציר מספרים", onSelect: () => on.tool("numberline") });
+      if (rowsIn(latex)) actions.push({ id: "rows", label: "פעולת שורה", icon: "matrix", title: "כותבים R2-3R1, והמטריצה הבאה מחושבת ונכתבת לידה", onSelect: () => on.rows(el) });
+      if (holdsIntegral(latex)) actions.push({ id: "change", label: "הצבה באינטגרל", icon: "swap", title: "כותבים u=x^2+1, ומתחת נכתבים du, האינטגרל החדש והגבולות החדשים", onSelect: () => on.change(el) });
       if (holdsMatrix(latex)) actions.push({ id: "reduce", label: "פתח בדירוג", icon: "matrix", title: "דירוג, פתרון המערכת וחקירת פרמטר, צעד אחר צעד", onSelect: () => on.tool("rowreduce") });
       if (math.broken || (isLong(el) && breaksOf(latex).length)) actions.push({ id: "break", label: math.broken ? "חבר לשורה אחת" : "שבור שורה", icon: "nextLine", title: math.broken ? "המשוואה חוזרת לשורה אחת" : "המשוואה נכתבת בשתי שורות, וההמשך מיושר מתחת. היא נשארת משוואה אחת", onSelect: () => on.breakLine(el) });
       if (rowsOf(latex)) actions.push({ id: "split", label: "פרק לשורות", icon: "list", title: "כל שורה במערכת נעשית משוואה נפרדת", onSelect: () => on.split(el) });
@@ -219,6 +238,7 @@ function actionsOf(api: ExcalidrawImperativeAPI, el: ExcalidrawElement, on: Hand
   }
   if (figure && source && (source.tool === "prob" || source.tool === "wires" || hasPanel(source.tool))) {
     const actions: ContextAction[] = [{ id: "figure", label: "ערוך ציור", icon: "edit", title: "פותח את הכלי עם הנתונים של הציור הזה", onSelect: () => on.editFigure(figure.groupId, source) }];
+    if (figure.elements.some(branchOf)) actions.push({ id: "branches", label: "חישוב מהענפים", icon: "plus", title: "לוחצים על ענפים בעץ, והמכפלה והסכום נכתבים מתחת. גם הסתברות מותנית", onSelect: () => on.branches(figure.groupId) });
     const { config } = source;
     const template = source.tool === "geometry" ? GEOMETRY.find((g) => g.id === config["geometry.id"]) : undefined;
     if (template)
@@ -234,7 +254,7 @@ function actionsOf(api: ExcalidrawImperativeAPI, el: ExcalidrawElement, on: Hand
   const graph = getGraphData(el);
   if (graph && engineOf(graph) === "desmos")
     return [
-      ...(graph.app === "graphing" ? [{ id: "functions", label: "ערוך פונקציות", icon: "edit" as const, title: "רשימת הפונקציות והמחוונים של הגרף, בעברית", onSelect: () => on.editGraph(el.id) }, { id: "points", label: "נקודות חשובות", icon: "pin" as const, title: "חיתוכים, קיצון ופיתול. הערכים מכוסים, ולחיצה מציגה נקודה בגרף", onSelect: () => on.graphPoints(el.id) }, { id: "tangent", label: "משיק ונורמל", icon: "function" as const, title: "לוחצים על נקודה בגרף והישר מופיע בה. את הנקודה אפשר לגרור", onSelect: () => on.graphTangent(el.id) }] : []),
+      ...(graph.app === "graphing" ? [{ id: "functions", label: "ערוך פונקציות", icon: "edit" as const, title: "רשימת הפונקציות והמחוונים של הגרף, בעברית", onSelect: () => on.editGraph(el.id) }, { id: "points", label: "נקודות חשובות", icon: "pin" as const, title: "חיתוכים, קיצון ופיתול. הערכים מכוסים, ולחיצה מציגה נקודה בגרף", onSelect: () => on.graphPoints(el.id) }, { id: "tangent", label: "משיק ונורמל", icon: "function" as const, title: "לוחצים על נקודה בגרף והישר מופיע בה. את הנקודה אפשר לגרור", onSelect: () => on.graphTangent(el.id) }, { id: "area", label: "שטח", icon: "graph" as const, title: "לוחצים בין גרף לציר, או בין שני גרפים. האזור נצבע, והאינטגרל שלו נכתב בלוח", onSelect: () => on.graphArea(el.id) }] : []),
       { id: "to-board", label: "פונקציות ללוח", icon: "function", title: "כותב בלוח, כמשוואות, את הפונקציות שבגרף", onSelect: () => on.graphRows(el.id) },
     ];
   if (getFrozenGraph(el))

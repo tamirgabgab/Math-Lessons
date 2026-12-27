@@ -42,7 +42,8 @@ export function lettersIn(e: Expr): string[] {
   return e.t === "call" ? [...new Set(e.args.flatMap(lettersIn))] : [];
 }
 
-const map = (e: Expr, f: (e: Expr) => Expr): Expr => f(e.t === "neg" ? { ...e, a: map(e.a, f) } : e.t === "bin" ? { ...e, a: map(e.a, f), b: map(e.b, f) } : e.t === "call" ? { ...e, args: e.args.map((x) => map(x, f)) } : e);
+/** The tree again, with f on every part from the leaves up. */
+export const map = (e: Expr, f: (e: Expr) => Expr): Expr => f(e.t === "neg" ? { ...e, a: map(e.a, f) } : e.t === "bin" ? { ...e, a: map(e.a, f), b: map(e.b, f) } : e.t === "call" ? { ...e, args: e.args.map((x) => map(x, f)) } : e);
 const TURN = /^(sin|cos|tan|cot)$/;
 const BACK = /^a(sin|cos|tan)$/;
 

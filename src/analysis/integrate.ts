@@ -19,8 +19,8 @@ export interface Antiderivative {
 }
 
 /** e with every g written as u. null when some x is left. */
-function inTerms(e: Expr, g: Expr, v: string): Expr | null {
-  const u = variable("u");
+export function inTerms(e: Expr, g: Expr, v: string, name = "u"): Expr | null {
+  const u = variable(name);
   const go = (x: Expr): Expr | null => {
     if (key(x) === key(g)) return u;
     if (isConstant(x, v)) return x;

@@ -1,4 +1,5 @@
 import { COLORS, dot, estimateTextWidth, line, text, type Anchor, type Skeleton } from "./shapes";
+import type { Branch } from "./branches";
 import { formatProb, multiplyAll, parseProb, sumAll, isOne, type ProbValue } from "./fraction";
 
 export type TreeDirection = "ltr" | "rtl" | "ttb";
@@ -138,7 +139,8 @@ export function buildTree(config: TreeConfig): Skeleton[] {
     const endV = spread.get(b.path)!;
     const a = toXY(startU, startV);
     const z = toXY(endU, endV);
-    out.push(line(a.x, a.y, z.x, z.y));
+    // so that a click on the board can calculate with it
+    out.push({ ...line(a.x, a.y, z.x, z.y), customData: { branch: { path: b.path, label: b.label, prob: probs[b.path] ?? "" } satisfies Branch } });
 
     // node label just past the end of its branch
     if (horizontal) {
