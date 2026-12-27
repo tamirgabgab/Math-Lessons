@@ -33,7 +33,7 @@ export const inside = (p: Piece, x: number) =>
 export const contains = (pieces: readonly Piece[], x: number) => pieces.some((p) => inside(p, x));
 
 /** The pieces of the line where `holds` is true, when it can change only at the given points. */
-function piecesOf(points: readonly { value: number; tex: string }[], holds: (x: number) => boolean): Piece[] {
+export function piecesOf(points: readonly { value: number; tex: string }[], holds: (x: number) => boolean): Piece[] {
   const gaps = between(points.map((p) => ({ expr: num(p.value), value: p.value })));
   const out: Piece[] = [];
   let open: Piece | null = null;
@@ -53,7 +53,7 @@ function piecesOf(points: readonly { value: number; tex: string }[], holds: (x: 
   return out;
 }
 
-const plain = (roots: readonly Root[]) => sortRoots(roots).map((r) => ({ value: r.value, tex: r.approx ? String(Number(r.value.toFixed(3))) : tex(r.expr) }));
+export const plain = (roots: readonly Root[]) => sortRoots(roots).map((r) => ({ value: r.value, tex: r.approx ? String(Number(r.value.toFixed(3))) : tex(r.expr) }));
 
 /** What all the rows have in common, or everything that at least one of them has. */
 export function combine(rows: readonly Row[], mode: Mode): Piece[] {
@@ -113,7 +113,7 @@ export function readRows(latex: string): { v: string; rows: Row[]; domain?: bool
   if (!source) throw new NoWay("כותבים כאן אי־שוויון, למשל $x^2-4\\le 0$, או פונקציה כדי למצוא את תחום ההגדרה שלה");
   const real = /^([a-zA-Z])\s*\\in\s*\\mathbb\s*\{?R\}?$/.exec(source);
   if (real) return { v: real[1], rows: [{ name: source, pieces: [{ from: null, to: null }] }] };
-  const choices = source.split(/\\lor(?![a-zA-Z])|\\vee(?![a-zA-Z])/);
+  const choices = source.split(/\\lor(?![a-zA-Z])|\\vee(?![a-zA-Z])|\\text\{\s*או\s*\}/);
   if (choices.length > 1) {
     const all = choices.map((s) => readRows(s.replace(/^(?:\\ |\s)+|(?:\\ |\s|\\)+$/g, "")));
     if (all.some((x) => x.v !== all[0].v)) throw new NoWay("כל התחומים צריכים להיות של אותו משתנה");

@@ -3,6 +3,7 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawElement, ExcalidrawImageElement } from "@excalidraw/excalidraw/element/types";
 import { ensureVisible, placeNewItem } from "../board/sceneUtils";
 import { addFile, PIXEL_SCALE, redrawn, upsertSvg, type FileStore } from "../board/svgElement";
+import type { CaseMark } from "../cases/columns";
 import { framed, roomOf } from "./frame";
 import { latexToSvg } from "./latexToSvg";
 import { dressed } from "../board/numbers";
@@ -24,6 +25,8 @@ export interface EquationValue {
   frame?: FrameStyle;
   /** Drawn in two rows. The LaTeX is still one line, and the place is found again when it changes. */
   broken?: boolean;
+  /** Its part in an equation that was divided into cases. */
+  case?: CaseMark;
 }
 
 /** What a new equation starts with. */
@@ -72,7 +75,7 @@ function written({ latex, broken }: Pick<EquationValue, "latex" | "broken">, ids
 }
 
 /** The picture of an equation, and what its element remembers. */
-export function renderEquation({ latex, fontSize, color, number, mark, from, frame, broken }: EquationValue, ids?: string) {
+export function renderEquation({ latex, fontSize, color, number, mark, from, frame, broken, case: part }: EquationValue, ids?: string) {
   const draw = (tex: string) => latexToSvg(tex, { fontSize, color, pixelScale: PIXEL_SCALE });
   const drawn = written({ latex, broken }, ids);
   const { full, tail } = dressed(drawn, { number, mark, from });
@@ -80,7 +83,7 @@ export function renderEquation({ latex, fontSize, color, number, mark, from, fra
   const before = full === tail ? 0 : bare.width - draw(tail).width;
   const rendered = frame ? framed(bare, frame, { fontSize, color, from: before, to: mark ? before + draw(drawn).width : bare.width, scale: PIXEL_SCALE }) : bare;
   const lead = before + ((rendered as { shift?: number }).shift ?? 0);
-  const data: MathData = { kind: "math", latex, fontSize, color, baseWidth: rendered.width, ...(number ? { number } : {}), ...(mark ? { mark } : {}), ...(from ? { from } : {}), ...(frame ? { frame } : {}), ...(broken ? { broken } : {}), ...(lead ? { lead } : {}) };
+  const data: MathData = { kind: "math", latex, fontSize, color, baseWidth: rendered.width, ...(number ? { number } : {}), ...(mark ? { mark } : {}), ...(from ? { from } : {}), ...(frame ? { frame } : {}), ...(broken ? { broken } : {}), ...(part ? { case: part } : {}), ...(lead ? { lead } : {}) };
   return { rendered, data };
 }
 
@@ -101,7 +104,7 @@ function lowered(old: MathData, data: MathData): number {
 /** Adds a new equation (under the selected element, or on free space), or re-renders an existing one, which keeps its number and its frame. */
 export function upsertEquation(api: ExcalidrawImperativeAPI, input: EquationValue, existing?: ExcalidrawImageElement) {
   const old = existing && getMathData(api.getSceneElements().find((el) => el.id === existing.id) ?? existing);
-  const { rendered, data } = renderEquation({ ...(old ? { number: old.number, mark: old.mark, from: old.from, frame: old.frame, broken: old.broken } : {}), ...input });
+  const { rendered, data } = renderEquation({ ...(old ? { number: old.number, mark: old.mark, from: old.from, frame: old.frame, broken: old.broken, case: old.case } : {}), ...input });
   return upsertSvg(api, rendered, data, existing, "left", { down: old && old.latex === data.latex && old.fontSize === data.fontSize ? lowered(old, data) : 0 });
 }
 

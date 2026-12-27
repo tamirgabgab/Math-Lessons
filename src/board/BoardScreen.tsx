@@ -122,7 +122,10 @@ import type { Closed } from "./closed";
 import { forgetClosed, keepClosed, readClosed } from "./closedDraft";
 import { clearInk, useInk, useInkEraser } from "./inkActions";
 import { LabelTool } from "./LabelTool";
-import { breakLine, joinLines, selectedEquations, splitSystem } from "./systemActions";
+import { signsOf } from "../study/signs";
+import { splitCases, uniteCases } from "./caseActions";
+import { JoinDrag } from "./JoinDrag";
+import { addUnder, breakLine, joinLines, selectedEquations, splitSystem } from "./systemActions";
 import { BraceBar } from "./BraceBar";
 import { BrushTool } from "./BrushTool";
 import { ContextBar, type ContextAction } from "./ContextBar";
@@ -1591,6 +1594,9 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
       decimals: toggleDecimals,
       convert: (item) => setConverting(item.id),
       part: startPart,
+      cases: (item) => insertSafely((a) => splitCases(a, item)),
+      unite: (item) => insertSafely((a) => { const left = uniteCases(a, item); if (left) toast(left); }),
+      signs: (item, full) => insertSafely((a) => addUnder(a, item, [signsOf(plainLatex(item)!, full)])),
       breakLine: (item) => insertSafely((a) => breakLine(a, item)),
       split: (item) => insertSafely((a) => splitSystem(a, item)),
       wipe,
@@ -1764,6 +1770,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           {api && compared && !editor && <ChangesView key={compared.lines.map((x) => x.id).join()} api={api} {...compared} onKeep={() => insertSafely((a) => { keepChanges(a, compared, partColor()); setCompared(null); })} onClose={() => setCompared(null)} />}
           {api && <SmallGraph api={api} />}
           {api && <Straighten api={api} />}
+          {api && !inHand && !colouring && <JoinDrag api={api} />}
           {api && !presenting && loadSetting("sheetLines") && <SheetLines key={`sheets-${page.id}`} api={api} first={pages.slice(0, pageIndex).every((p) => p.elements.every((el) => el.isDeleted))} />}
           {api && page.pin && <PinnedItem key={page.pin} api={api} id={page.pin} theme={theme} onClose={() => setPin()} />}
           {api && <RefLinks api={api} known={numbers} isPage={isPage} onJump={(n) => void jumpTo(n)} onPage={(n) => isPage(n) && void jump(n - 1)} />}

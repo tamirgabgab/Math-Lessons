@@ -9,7 +9,8 @@ import { loadSetting } from "../settings";
 import type { Page } from "../storage/db";
 import { getBraceData, redrawBrace } from "./braceActions";
 import { withInk } from "./inkActions";
-import { pushDown } from "./space";
+import type { Box } from "./placement";
+import { beside, bottom, pushDown } from "./space";
 import { redrawn, type FileStore } from "./svgElement";
 import { boxOf, unitsOf } from "./units";
 
@@ -48,7 +49,16 @@ export function withRoom(scene: Scene, changed: ReadonlyMap<string, ExcalidrawEl
     const after = boxOf(els.map((el) => next.get(el.id) ?? el));
     return { id, box, grow: after.y + after.height - box.y - box.height };
   });
-  const down = pushDown(items);
+  return lowered(scene, units, pushDown(items), next);
+}
+/** The scene with an empty place for new lines: what is under it goes down, and only as much as it must. */
+export function withPlace(scene: Scene, place: Box, gap: number): ExcalidrawElement[] {
+  const units = unitsOf(scene.filter((el) => !el.isDeleted));
+  const items = [...units].map(([id, els]) => ({ id, box: boxOf(els), grow: 0 }));
+  const top = Math.min(...items.filter(({ box }) => box.y >= place.y - 4 && beside(box, place)).map(({ box }) => box.y));
+  return lowered(scene, units, pushDown([{ id: "", box: { ...place, height: 0 }, grow: Math.max(0, bottom(place) + gap - top) }, ...items]));
+}
+function lowered(scene: Scene, units: ReturnType<typeof unitsOf>, down: ReadonlyMap<string, number>, next: ReadonlyMap<string, ExcalidrawElement> = new Map()): ExcalidrawElement[] {
   const home = new Map([...units].flatMap(([key, els]) => els.map((el) => [el.id, key] as const)));
   return scene.map((old) => {
     const el = next.get(old.id) ?? old;

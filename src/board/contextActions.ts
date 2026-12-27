@@ -1,3 +1,6 @@
+import { casesOf } from "../cases/cases";
+import { hasSigns } from "../study/signs";
+import { canJoin } from "./caseActions";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawElement, ExcalidrawImageElement } from "@excalidraw/excalidraw/element/types";
 import { GEOMETRY } from "../draw/geometry";
@@ -51,6 +54,9 @@ interface Handlers {
   /** Writes the functions of a graph on the board. */
   graphRows: (id: string) => void;
   graphPoints: (id: string) => void;
+  cases: (el: ExcalidrawImageElement) => void;
+  unite: (el: ExcalidrawElement) => void;
+  signs: (el: ExcalidrawImageElement, full: boolean) => void;
   editSim: (el: ExcalidrawElement) => void;
   colour: (el: ExcalidrawElement) => void;
   /** Puts a number in a letter of the equation. */
@@ -151,6 +157,13 @@ function actionsOf(api: ExcalidrawImperativeAPI, el: ExcalidrawElement, on: Hand
       if (holdsMatrix(latex)) actions.push({ id: "reduce", label: "פתח בדירוג", icon: "matrix", title: "דירוג, פתרון המערכת וחקירת פרמטר, צעד אחר צעד", onSelect: () => on.tool("rowreduce") });
       if (math.broken || (isLong(el) && breaksOf(latex).length)) actions.push({ id: "break", label: math.broken ? "חבר לשורה אחת" : "שבור שורה", icon: "nextLine", title: math.broken ? "המשוואה חוזרת לשורה אחת" : "המשוואה נכתבת בשתי שורות, וההמשך מיושר מתחת. היא נשארת משוואה אחת", onSelect: () => on.breakLine(el) });
       if (rowsOf(latex)) actions.push({ id: "split", label: "פרק לשורות", icon: "list", title: "כל שורה במערכת נעשית משוואה נפרדת", onSelect: () => on.split(el) });
+      if (!el.angle && casesOf(latex)) actions.push({ id: "cases", label: "פצל למקרים", icon: "columns", title: "כל מקרה בטור משלו מתחת למשוואה, למשל ‎x - 2 = 0 ליד ‎x + 3 = 0", onSelect: () => on.cases(el) });
+      if (canJoin(api, el)) actions.push({ id: "unite", label: "אחד את המקרים", icon: "both", title: "השורות האחרונות של כל הטורים נכתבות יחד: ‎x = 4 או ‎x = -2. תשובה שלא מתאימה לתנאי של המקרה שלה נופלת", onSelect: () => on.unite(el) });
+      if (hasSigns(latex))
+        actions.push(
+          { id: "signs", label: "טבלת סימנים", icon: "table", title: "הנקודות, הסימנים והחיצים, כטבלה מתחת לשורה", onSelect: () => on.signs(el, true) },
+          { id: "signsEmpty", label: "טבלה ריקה", icon: "table", title: "אותה טבלה רק עם הנקודות. את הסימנים ממלאים עם התלמיד", onSelect: () => on.signs(el, false) },
+        );
       actions.push({
         id: "next",
         label: "שורה הבאה",
