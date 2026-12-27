@@ -45,7 +45,7 @@ import { currentSource } from "./oldTools";
 import { rememberTool, toggleFavourite, useToolMemory } from "./toolMemory";
 import { toolGroups, toolInfo } from "./tools";
 import { DeletedPages } from "./DeletedPages";
-import { keepFocus, scenePoint } from "./overlay";
+import { focusBoard, keepFocus, scenePoint } from "./overlay";
 import { Flash, GotoMarks } from "./GotoMarks";
 import { LinkDialog } from "./LinkDialog";
 import { gotoOf, withGoto, type Goto } from "./links";
@@ -54,7 +54,7 @@ import { PagesOverview, type PagesActions } from "./PagesOverview";
 import { unitsOf } from "./units";
 import { PagesPanel } from "./PagesPanel";
 import { PartsColoring } from "./PartsColoring";
-import { elementAtClientPoint, ensureVisible, isTaken, selectedOf, singleSelected } from "./sceneUtils";
+import { elementAtClientPoint, ensureVisible, isNote, isTaken, selectedOf, singleSelected } from "./sceneUtils";
 import { HereMark, HereMenu, openCanvasMenu, PASSED, type Here } from "./HereMenu";
 import { pasteAt } from "./pasteAt";
 import type { Point } from "./placement";
@@ -101,7 +101,7 @@ import { useWordClipboard } from "../word/useWordClipboard";
 import { exportBoardPdf } from "../export/exportPdf";
 import { toggleTheme, useTheme } from "../theme/theme";
 import { askConfirm, askText, toast } from "../ui/dialogs";
-import { Icon } from "../ui/icons";
+import { Icon, type IconName } from "../ui/icons";
 import type { MenuItem, MenuSection } from "../ui/Menu";
 import { useSettingsVersion } from "../useSettings";
 import { canvasLook, isCanvasGrid } from "./background";
@@ -143,7 +143,8 @@ import { isStamp, stampSelected, stampTargets } from "./stampActions";
 import { allStamps, type Stamp } from "./stamps";
 import { StampTool } from "./StampTool";
 import { useCloseUp } from "./useCloseUp";
-import { tidyPage } from "./tidyPage";
+import type { Align } from "./align";
+import { alignSelected, selectedItems, tidyPage } from "./tidyPage";
 import { TopBar, type SaveState } from "./TopBar";
 import { usePresenting } from "./usePresenting";
 import { useBoardLock, type BoardLock } from "./useBoardLock";
@@ -248,7 +249,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   const [tool, setTool] = useState<OpenTool | null>(null);
   const [focusGraph, setFocusGraph] = useState<{ id: string; app: GgbApp } | null>(null);
   const [focusSim, setFocusSim] = useState<string | null>(null);
-  const [selectedKind, setSelectedKind] = useState<ReturnType<typeof customKind>>(null);
+  const [selectedKind, setSelectedKind] = useState<ReturnType<typeof customKind> | "many">(null);
   const [selectedLatex, setSelectedLatex] = useState<string | null>(null);
   const [pdfOpen, setPdfOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
@@ -416,7 +417,8 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
       if (beside && !elements.some((e) => e.id === beside && !e.isDeleted)) queueMicrotask(() => dockGraph(null));
 
       const selected = selectedOf(elements, appState.selectedElementIds);
-      setSelectedKind(customKind(selected));
+      const several = selected ? [] : elements.filter((el) => !el.isDeleted && appState.selectedElementIds[el.id]);
+      setSelectedKind(customKind(selected) ?? (several.length > 1 && several.every((el) => isNote(el) || customKind(el)) ? "many" : null));
       setSelectedLatex(plainLatex(selected));
 
       // a pasted picture follows the board's colours unless the teacher asked otherwise
@@ -661,7 +663,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
 
   const closeEditor = () => {
     setEditor(null);
-    document.querySelector<HTMLElement>(".excalidraw-container")?.focus(); // keyboard shortcuts go back to the board
+    focusBoard(); // keyboard shortcuts go back to the board
   };
 
   /** An editor went away with something that isn't on the board. */
@@ -789,14 +791,31 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     closeEditor();
     setBrush(look);
   };
+  const aligning = (): ContextAction[] => {
+    const items = api ? selectedItems(api) : [];
+    if (!api || items.length < 2) return [];
+    const button = (how: Align, label: string, icon: IconName, title = label): ContextAction => ({
+      id: how, label, icon, title, small: true,
+      onSelect: () => { if (!alignSelected(api, how)) toast("הפריטים כבר מסודרים כך."); },
+    });
+    return [
+      button("right", "יישר לימין", "alignRight"),
+      button("center", "יישר למרכז", "alignCenter"),
+      button("left", "יישר לשמאל", "alignLeft"),
+      ...(items.filter((i) => typeof i.sign === "number").length > 1 ? [button("sign", "יישר לפי סימן =", "solve", "סימני = זה מתחת לזה, לפי השורה העליונה. הרווחים לא משתנים")] : []),
+      button("gaps", "רווחים שווים", "gaps", "אותו רווח בין כל הפריטים, בין הראשון לאחרון"),
+      button("row", "על שורה אחת", "alignRow", "כל הפריטים באותו גובה, זה ליד זה"),
+    ];
+  };
   const actionsForMany = (items: ExcalidrawElement[]): ContextAction[] =>
     !items.some(isEditable)
-      ? []
+      ? items.some(customKind) ? aligning() : []
       : [
           items.some(isBrace)
             ? { id: "brace", label: "מתח את הסוגר על כולם", icon: "brace", title: "הסוגר המסומן נפתח על כל הפריטים המסומנים", onSelect: braceSelected }
             : { id: "brace", label: "סוגר עם הסבר", icon: "brace", title: withKeys("סוגר אחד גדול ליד כל הפריטים המסומנים, עם טקסט", "brace"), onSelect: braceSelected },
           { id: "tidy", label: "סדר", icon: "tidy", title: withKeys("רווחים שווים וסימני = זה מתחת לזה, רק בפריטים המסומנים", "tidy"), onSelect: tidyUp },
+          ...aligning(),
         ];
   const toggleCloseUp = (el: ExcalidrawElement | null) => {
     if (close) back();
@@ -1067,7 +1086,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
 
   const closeTool = () => {
     setTool(null);
-    document.querySelector<HTMLElement>(".excalidraw-container")?.focus();
+    focusBoard();
   };
 
   /** Runs an insertion and shows its error, if any, instead of failing silently. */
@@ -1462,6 +1481,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
             <ContextBar
               api={api}
               actionsForMany={actionsForMany}
+              onArrange={() => setSettingsOpen("bar")}
               actionsFor={(el) =>
                 contextActions(api, el, {
                   edit: openEditorFor,
@@ -1490,9 +1510,9 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
               }
             />
           )}
-          {calculator && <Calculator onInsert={(latex) => boardActions.equation(latex)} onClose={() => { setCalculator(false); document.querySelector<HTMLElement>(".excalidraw-container")?.focus(); }} />}
+          {calculator && <Calculator onInsert={(latex) => boardActions.equation(latex)} onClose={() => { setCalculator(false); focusBoard(); }} />}
           {api && !colouring && <AxesBars api={api} onEdit={(id, config) => { restoreKept({ "axes.edited": config }); setTool({ id: "axes", key: Date.now(), replace: id }); }} />}
-          {api && instruments && !colouring && <Instruments key={`instruments-${page.id}`} api={api} onClose={() => { setInstruments(false); document.querySelector<HTMLElement>(".excalidraw-container")?.focus(); }} />}
+          {api && instruments && !colouring && <Instruments key={`instruments-${page.id}`} api={api} onClose={() => { setInstruments(false); focusBoard(); }} />}
           {close && <button className="btn small close-up" onClick={back} title="חזרה בדיוק למקום שממנו התקרבת"><Icon name="zoom" size={16} /> חזור לתצוגה הקודמת (Esc)</button>}
           {api && here && <HereMark api={api} at={here.at} />}
           {api && spacing !== false && <SpaceTool key={`space-${page.id}`} api={api} at={spacing === true ? undefined : spacing} onClose={() => setSpacing(false)} />}
@@ -1542,11 +1562,13 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           <ParagraphEditor
             key={editor.key}
             initial={editor.initial}
-            editing={Boolean(editor.existing)}
+            api={api}
+            board={canvasRef.current}
+            existing={editor.existing}
             unsaved={editor.unsaved}
             onLost={onLost}
             onBringBack={bringBack}
-            onSubmit={(value, mode) => onEditorSubmit((api, existing) => upsertParagraph(api, value, existing), mode)}
+            onSubmit={(value, mode, corner) => onEditorSubmit((api, existing) => upsertParagraph(api, value, existing, corner), mode)}
             onCancel={closeEditor}
           />
         )}

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { elementsOf, newLesson } from "./app";
+import { elementsOf, itemAction, newLesson } from "./app";
 
 type Data = { kind?: string; latex?: string; source?: string; note?: boolean; page?: object } | undefined;
 const dataOf = async (page: Page, title: string) => (await elementsOf(page, title)).filter((e) => !e.isDeleted).map((e) => e.customData as Data);
@@ -19,7 +19,7 @@ const part = (page: Page, id: string) =>
 test("clicks colour a part, one more click takes in what is around it, and a note points at it", async ({ page }) => {
   await newLesson(page, "צבעים");
   await equation(page, "y=(3x+1)^4");
-  await page.getByRole("button", { name: "צבע חלקים" }).click();
+  await itemAction(page, "צבע חלקים");
   await expect(page.getByRole("toolbar", { name: "צביעת חלקים" })).toBeVisible();
   const latex = async () => (await dataOf(page, "צבעים")).find((d) => d?.kind === "math")?.latex;
 
@@ -37,7 +37,7 @@ test("clicks colour a part, one more click takes in what is around it, and a not
   // the equation and its note are selected together, and it's still an equation
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "פתור בצעדים" }).or(page.getByRole("button", { name: "הצג בגרף" })).first()).toBeVisible();
-  await page.getByRole("button", { name: "צבע חלקים" }).click();
+  await itemAction(page, "צבע חלקים");
   await page.getByRole("button", { name: "נקה הכול" }).click();
   await expect.poll(latex).not.toContain("textcolor");
 });

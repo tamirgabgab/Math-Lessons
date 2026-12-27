@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
-import { addPage, addParagraph, elementsOf, expect, newLesson, pick, screenBox, stored, test } from "./app";
+import { addPage, addParagraph, elementsOf, expect, itemAction, newLesson, pick, screenBox, stored, test } from "./app";
 
 const TITLE = "שיעור בדיקה";
 
@@ -91,7 +91,7 @@ test("a frame around the answer, and back", async ({ page }) => {
   await equation(page, "x=2");
   await expect.poll(async () => (await saved(page)).length).toBe(1);
   const [plain] = await saved(page);
-  await page.locator(".context-bar button", { hasText: "מסגרת" }).click();
+  await itemAction(page, "מסגרת");
   await expect.poll(async () => (await saved(page))[0].customData!.frame).toBe("box");
   const [framed] = await saved(page);
   expect(framed.width).toBeGreaterThan(plain.width);

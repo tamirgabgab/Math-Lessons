@@ -11,50 +11,68 @@ import { INK_TYPES } from "./ink";
 import { isInk } from "./inkActions";
 import { isStamp } from "./stampActions";
 import { boxOf, piecesOf, unitsOf } from "./units";
-import { tidy, type TidyItem } from "./tidy";
+import { align, type Align } from "./align";
+import { tidy, type Move, type TidyItem } from "./tidy";
 
 const touch = (a: Box, b: Box) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height + 8;
+
+const units = (api: ExcalidrawImperativeAPI) => unitsOf(api.getSceneElements().filter((el) => !isBrace(el))); // a brace goes after its items by itself
+
+function itemOf(id: string, els: readonly ExcalidrawElement[]): TidyItem {
+  const box = boxOf(els);
+  const own = els.filter((el) => !isNote(el));
+  const math = own.length === 1 ? getMathData(own[0]) : null;
+  const sign = math && signAt(math);
+  return { id, box, ...(math ? { sign: sign === null ? null : own[0].x - box.x + (sign * own[0].width) / math.baseWidth, opens: atRelation(withoutColors(math.latex))?.left === "" } : {}) };
+}
+
+/** Moves whole items, in one step of undo. */
+function move(api: ExcalidrawImperativeAPI, units: ReadonlyMap<string, ExcalidrawElement[]>, moves: ReadonlyMap<string, Move>) {
+  if (!moves.size) return;
+  const home = new Map([...units].flatMap(([key, els]) => els.map((el) => [el.id, key] as const)));
+  api.updateScene({
+    elements: api.getSceneElementsIncludingDeleted().map((el) => {
+      const by = !el.isDeleted && moves.get(home.get(el.id) ?? "");
+      return by ? newElementWith(el, { x: el.x + by.dx, y: el.y + by.dy }) : el;
+    }),
+    captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+  });
+}
+
+/** The selected items that can be lined up. */
+export function selectedItems(api: ExcalidrawImperativeAPI): TidyItem[] {
+  const { selectedElementIds } = api.getAppState();
+  return [...units(api)].filter(([, els]) => els.some((el) => selectedElementIds[el.id]) && !els.some((el) => el.locked)).map(([id, els]) => itemOf(id, els));
+}
+/** Lines up the selected items. Says how many moved. */
+export function alignSelected(api: ExcalidrawImperativeAPI, how: Align): number {
+  const moves = align(selectedItems(api), how, { line: loadSetting("tidyLine"), part: loadSetting("itemGap") });
+  move(api, units(api), moves);
+  return moves.size;
+}
 
 /**
  * Puts the selected items in order, or the whole page when less than two are selected. Drawings by hand stay where they are,
  * and so does what was drawn on. Returns how many moved, and how many stayed because of a drawing.
  */
 export function tidyPage(api: ExcalidrawImperativeAPI): { moved: number; stayed: number } {
-  // a brace goes after its items by itself
-  const units = unitsOf(api.getSceneElements().filter((el) => !isBrace(el)));
+  const all = units(api);
   // a stamp that is alone was put on something
   const drawing = (els: readonly ExcalidrawElement[]) => els.every(isStamp) || els.some((el) => el.locked || el.angle) || els.every((el) => (INK_TYPES.has(el.type) && (!el.customData || isInk(el))) || el.type === "frame" || ("containerId" in el && el.containerId));
-  const ink = [...units.values()].filter(drawing).map((els) => ({ els, pieces: piecesOf(els) }));
+  const ink = [...all.values()].filter(drawing).map((els) => ({ els, pieces: piecesOf(els) }));
   const { selectedElementIds } = api.getAppState();
-  const chosen = [...units].filter(([, els]) => !drawing(els) && els.some((el) => selectedElementIds[el.id]));
+  const chosen = [...all].filter(([, els]) => !drawing(els) && els.some((el) => selectedElementIds[el.id]));
   const some = chosen.length > 1 ? new Set(chosen.map(([key]) => key)) : null;
   let stayed = 0;
 
-  const items = [...units].map(([id, els]): TidyItem => {
-    const box = boxOf(els);
-    if (drawing(els)) return { id, box, fixed: true, pieces: piecesOf(els) };
+  const items = [...all].map(([id, els]): TidyItem => {
+    if (drawing(els)) return { id, box: boxOf(els), fixed: true, pieces: piecesOf(els) };
     const own = els.filter((el) => !isNote(el));
-    const math = own.length === 1 ? getMathData(own[0]) : null;
     const marked = ink.some(({ pieces }) => pieces.some((p) => own.some((el) => touch(boxOf([el]), p))));
     if (marked && (!some || some.has(id))) stayed++;
-    const sign = math && signAt(math);
-    return {
-      id,
-      box,
-      fixed: marked || (some !== null && !some.has(id)),
-      ...(math ? { sign: sign === null ? null : own[0].x - box.x + (sign * own[0].width) / math.baseWidth, opens: atRelation(withoutColors(math.latex))?.left === "" } : {}),
-    };
+    return { ...itemOf(id, els), fixed: marked || (some !== null && !some.has(id)) };
   });
   const moves = tidy(items, { line: loadSetting("tidyLine"), part: loadSetting("tidyPart") });
-  if (moves.size) {
-    const home = new Map([...units].flatMap(([key, els]) => els.map((el) => [el.id, key] as const)));
-    api.updateScene({
-      elements: api.getSceneElementsIncludingDeleted().map((el) => {
-        const move = !el.isDeleted && moves.get(home.get(el.id) ?? "");
-        return move ? newElementWith(el, { x: el.x + move.dx, y: el.y + move.dy }) : el;
-      }),
-      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
-    });
-  }
+  move(api, all, moves);
   return { moved: moves.size, stayed };
 }

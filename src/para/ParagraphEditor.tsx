@@ -1,11 +1,17 @@
 import { pageFromHtml } from "../word/readHtml";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+import type { ExcalidrawImageElement } from "@excalidraw/excalidraw/element/types";
+import type { Point } from "../board/placement";
+import { loadSetting } from "../settings";
 import { svgToDataURL } from "../math/latexToSvg";
 import type { SubmitMode } from "../math/EquationEditor";
 import { BringBack, useUnsaved, type Closed } from "../board/closed";
 import { EditorDock, SizeAndColor } from "../ui/EditorDock";
 import { paraDefaults, type ParagraphValue } from "./insertParagraph";
 import { FLIP_TITLE, flipIn, isFlipKey, type Flip } from "./layout";
+import { LiveParagraph, type ParaPicture } from "./LiveParagraph";
 import { formulaSpans, parseParagraph } from "./parse";
 import { renderParagraph } from "./renderParagraph";
 import { sectionKey, withoutEmptyEnd } from "./sections";
@@ -23,17 +29,24 @@ let last: { style: ReturnType<typeof paraDefaults>; from: string } | null = null
 const lastStyle = () => (last?.from === JSON.stringify(paraDefaults()) ? last.style : paraDefaults());
 
 export function ParagraphEditor({
+  api,
+  board,
   initial,
-  editing,
+  existing,
   unsaved,
   onSubmit,
   onCancel,
   onLost,
   onBringBack,
 }: {
+  api: ExcalidrawImperativeAPI | null;
+  /** What lies over the canvas goes in it. */
+  board: HTMLElement | null;
   initial?: Partial<ParagraphValue>;
-  editing: boolean;
-  onSubmit: (value: ParagraphValue, mode: SubmitMode) => void;
+  /** The paragraph that is being changed. */
+  existing?: ExcalidrawImageElement;
+  /** `corner`: the free place where it was seen while it was written. */
+  onSubmit: (value: ParagraphValue, mode: SubmitMode, corner?: Point) => void;
   onCancel: () => void;
   /** `initial` was typed before, and isn't on the board. */
   unsaved?: boolean;
@@ -47,7 +60,10 @@ export function ParagraphEditor({
     const start = lastStyle();
     return { fontSize: initial?.fontSize ?? start.fontSize, color: initial?.color ?? start.color, width: initial?.width ?? start.width };
   });
-  const [preview, setPreview] = useState<{ url: string; width: number } | null>(null);
+  const [preview, setPreview] = useState<ParaPicture | null>(null);
+  const drawn = useRef(0);
+  const place = useRef<Point | null>(null);
+  const live = loadSetting("liveParagraph");
   const [error, setError] = useState<string | null>(null);
   const slash = useSlashMenu({ ref, value: source, onChange: setSource, context: "para" });
 
@@ -61,7 +77,9 @@ export function ParagraphEditor({
   }, []);
 
   useEffect(() => {
+    // it's drawn also in the middle of fast typing
     const t = setTimeout(() => {
+      drawn.current = Date.now();
       if (!source.trim()) {
         setPreview(null);
         setError(null);
@@ -69,12 +87,12 @@ export function ParagraphEditor({
       }
       try {
         const r = renderParagraph(parseParagraph(source), { ...style, pixelScale: 2 });
-        setPreview({ url: svgToDataURL(r.svg), width: r.width });
+        setPreview({ url: svgToDataURL(r.svg), width: r.width, height: r.height });
         setError(null);
       } catch (e) {
         setError((e as Error).message); // the last good preview stays while a formula is half typed
       }
-    }, 150);
+    }, Math.max(0, drawn.current + 150 - Date.now()));
     return () => clearTimeout(t);
   }, [source, style]);
 
@@ -116,7 +134,8 @@ export function ParagraphEditor({
       return setError((e as Error).message);
     }
     last = { style, from: JSON.stringify(paraDefaults()) };
-    onSubmit({ source: withoutEmptyEnd(source).trimStart(), ...style }, mode);
+    onSubmit({ source: withoutEmptyEnd(source).trimStart(), ...style }, mode, (live && !existing && place.current) || undefined);
+    place.current = null;
     known.current = source.trim();
     if (mode === "next") {
       setSource("");
@@ -126,7 +145,9 @@ export function ParagraphEditor({
 
   return (
     <EditorDock
-      title={editing ? "עריכת פסקה" : "פסקה חדשה"}
+      className="para-dock"
+      height="paragraphHeight"
+      title={existing ? "עריכת פסקה" : "פסקה חדשה"}
       onClose={onCancel}
       tools={
         <>
@@ -190,16 +211,18 @@ export function ParagraphEditor({
           />
           {slash.menu}
         </div>
-        <div className="para-preview" aria-label="תצוגה מקדימה">
-          {preview ? <img className="math-img" src={preview.url} alt="" style={{ width: preview.width }} /> : <span className="muted small">כאן מופיעה הפסקה כמו שתיראה בלוח</span>}
+        {!live && (
+          <div className="para-preview" aria-label="תצוגה מקדימה">
+            {preview ? <img className="math-img" src={preview.url} alt="" style={{ width: preview.width }} /> : <span className="muted small">כאן מופיעה הפסקה כמו שתיראה בלוח</span>}
+          </div>
+        )}
+        <div className="editor-submit">
+          <button className="btn primary" onClick={() => submit("done")}>{existing ? "עדכן" : "הוסף ללוח"} <kbd dir="ltr">Ctrl+Enter</kbd></button>
+          <button className="btn" onClick={() => submit("next")}>הוסף והמשך <kbd dir="ltr">Ctrl+Shift+Enter</kbd></button>
         </div>
       </div>
-      <div className="editor-foot">
-        {error && <span className="eq-error" role="alert">{error}</span>}
-        <span className="spacer" />
-        <button className="btn" onClick={() => submit("next")}>הוסף והמשך <kbd dir="ltr">Ctrl+Shift+Enter</kbd></button>
-        <button className="btn primary" onClick={() => submit("done")}>{editing ? "עדכן" : "הוסף ללוח"} <kbd dir="ltr">Ctrl+Enter</kbd></button>
-      </div>
+      {error && <div className="eq-error" role="alert">{error}</div>}
+      {live && api && board && preview && createPortal(<LiveParagraph api={api} picture={preview} existing={existing} place={place} />, board)}
     </EditorDock>
   );
 }

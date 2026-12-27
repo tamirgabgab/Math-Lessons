@@ -7,6 +7,7 @@ import { ParaView } from "../para/ParaView";
 import { selectedOf } from "./sceneUtils";
 import { boxOf } from "./units";
 import { useBarPlace } from "./useBarPlace";
+import { focusBoard } from "./overlay";
 
 interface Props<T> {
   api: ExcalidrawImperativeAPI;
@@ -55,7 +56,7 @@ export function LineBar<T>({ api, id, title, label, initial, placeholder, work, 
   }, [api, id]);
 
   // the keyboard goes back to the board, for Ctrl+Z, unless the bar went on to the next line
-  useEffect(() => () => { if (!document.activeElement?.closest(".substitute-bar")) document.querySelector<HTMLElement>(".excalidraw-container")?.focus(); }, []);
+  useEffect(() => () => { if (!document.activeElement?.closest(".substitute-bar")) focusBoard(); }, []);
 
   const el = view?.el;
   useBarPlace(api, ref, () => (el ? boxOf([el]) : null));

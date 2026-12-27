@@ -177,6 +177,7 @@ export function EquationEditor({
   return (
     <EditorDock
       className="eq-dock"
+      height="equationHeight"
       title={editing ? "עריכת משוואה" : "משוואה חדשה"}
       onClose={onCancel}
       tools={

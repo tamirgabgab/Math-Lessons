@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Icon } from "./icons";
+import { editorStyle, PanelEdge, type EditorHeight } from "./PanelEdge";
 
 export const FONT_SIZES = [
   { label: "קטן", value: 18 },
@@ -18,12 +19,13 @@ export const COLORS = [
   { value: "#f08c00", name: "כתום" },
 ];
 
-/** Editor panel under the board: the board stays visible while writing. */
-export function EditorDock({ title, tools, onClose, children, className = "" }: { title: string; tools?: ReactNode; onClose: () => void; children: ReactNode; className?: string }) {
+/** Editor panel under the board: the board stays visible while writing. `height`: the setting that its upper edge changes. */
+export function EditorDock({ title, tools, height, onClose, children, className = "" }: { title: string; tools?: ReactNode; height: EditorHeight; onClose: () => void; children: ReactNode; className?: string }) {
   return (
     <section
       className={`editor-dock ${className}`}
       aria-label={title}
+      style={editorStyle(height)}
       onKeyDown={(e) => {
         if (e.key === "Escape" && !e.defaultPrevented) {
           e.preventDefault();
@@ -32,6 +34,7 @@ export function EditorDock({ title, tools, onClose, children, className = "" }: 
         e.stopPropagation();
       }}
     >
+      <PanelEdge of={height} title="גובה העורך" />
       <header className="editor-head">
         <h2>{title}</h2>
         {tools}

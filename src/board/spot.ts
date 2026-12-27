@@ -13,6 +13,8 @@ export function setSpot(api: object, at: Spot | null, used: () => void = () => {
   if (at) waiting.set(api, { at, used });
   else waiting.delete(api);
 }
+/** The place that waits, without using it. */
+export const waitingSpot = (api: object): Spot | null => waiting.get(api)?.at ?? null;
 export function takeSpot(api: object): Spot | null {
   const spot = waiting.get(api);
   if (!spot) return null;

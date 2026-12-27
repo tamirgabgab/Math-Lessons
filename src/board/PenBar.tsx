@@ -3,6 +3,7 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { loadSetting, saveSetting } from "../settings";
 import { Icon } from "../ui/icons";
 import { Menu, type MenuSection } from "../ui/Menu";
+import { keepFocus, pressUndo } from "./overlay";
 import { ACTIONS, keysOf, SHAPES, withKeys, type Shape } from "./keys";
 
 const NAMES: Record<string, string> = { "#1e1e1e": "שחור", "#1971c2": "כחול", "#e03131": "אדום", "#2f9e44": "ירוק" };
@@ -92,6 +93,9 @@ export function PenBar({
       )}
       <button className={`icon-btn ${instruments ? "on" : ""}`} aria-pressed={instruments} title={withKeys("סרגל, מחוגה ומד־זווית", "tool:instruments")} aria-label="מכשירי שרטוט" onClick={onInstruments}><Icon name="ruler" /></button>
       <Menu name="stamps" title={withKeys("חותמות: ליד השורה המסומנת, או בלחיצה על הלוח", "stamps")} className="icon-btn" button={<Icon name="stamp" />} sections={stamps} />
+      <span className="divider" />
+      <button className="icon-btn" title="בטל (Ctrl+Z)" aria-label="בטל" onMouseDown={keepFocus} onClick={() => pressUndo()}><Icon name="undo" /></button>
+      <button className="icon-btn" title="החזר (Ctrl+Shift+Z)" aria-label="החזר" onMouseDown={keepFocus} onClick={() => pressUndo(true)}><Icon name="redo" /></button>
       {children}
     </div>
   );

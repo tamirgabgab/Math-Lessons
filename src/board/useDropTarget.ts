@@ -2,7 +2,7 @@ import { useEffect, useRef, type RefObject } from "react";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { loadSetting } from "../settings";
 import { setDropTarget } from "./drag";
-import { scenePoint } from "./overlay";
+import { focusBoard, scenePoint } from "./overlay";
 import { joinAt, type Point } from "./placement";
 import { isNote } from "./sceneUtils";
 import { setSpot } from "./spot";
@@ -36,7 +36,7 @@ export function useDropTarget(api: ExcalidrawImperativeAPI | null, board: RefObj
         setSpot(api, { ...scenePoint(api, { clientX: at.x, clientY: at.y }), middle: true, join: (line && joinOf(at)) || undefined });
         run();
         setSpot(api, null);
-        document.querySelector<HTMLElement>(".excalidraw-container")?.focus();
+        focusBoard();
       },
     });
     return () => setDropTarget(null);
