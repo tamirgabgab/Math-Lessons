@@ -7,8 +7,7 @@ test("text in the wrong keyboard language is fixed, and comes back", async ({ pa
   await newLesson(page, TITLE);
   await page.keyboard.press("Alt+t");
   const box = words(page);
-  await box.waitFor();
-  await page.waitForTimeout(100);
+  await expect(box).toBeFocused();
   await page.keyboard.type("נתון $x+a$ akuo fuko");
   await page.keyboard.press("Alt+9");
   await expect(box).toHaveValue("נתון $x+a$ שלום כולם");
@@ -25,8 +24,7 @@ test("sections go on by themselves in a paragraph", async ({ page }) => {
   await newLesson(page, TITLE);
   await page.keyboard.press("Alt+t");
   const box = words(page);
-  await box.waitFor();
-  await page.waitForTimeout(100);
+  await expect(box).toBeFocused();
   await page.keyboard.type("א. נתונה הפונקציה $f(x)=x^2-4$");
   await page.keyboard.press("Enter");
   await page.keyboard.press("Tab");
