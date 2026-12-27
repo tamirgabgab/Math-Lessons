@@ -22,7 +22,7 @@ export function PresentBar({ pageIndex, pageCount, toolOpen, knowledgeOpen, grap
       <span className="divider" />
       <button className="icon-btn" onClick={onEquation} title={withKeys("משוואה", "equation")} aria-label="משוואה"><SigmaIcon /></button>
       <Menu title={withKeys("גרף", "graph")} className="icon-btn" button={<Icon name="graph" />} sections={[{ items: graphItems }]} />
-      <Menu name="tools" title="כלים" className={`icon-btn ${toolOpen ? "on" : ""}`} button={<Icon name="tools" />} wide search="חיפוש כלי" sections={toolSections} />
+      <Menu name="tools" title="כלים" className={`icon-btn ${toolOpen ? "on" : ""}`} button={<Icon name="tools" />} tabs search="חיפוש כלי" sections={toolSections} />
       <button className={`icon-btn ${knowledgeOpen ? "on" : ""}`} aria-pressed={knowledgeOpen} onClick={onKnowledge} title="נוסחאות, משפטים ושיטות" aria-label="ידע"><Icon name="book" /></button>
       <span className="divider" />
       <button className="icon-btn" onClick={() => onPage(pageIndex - 1)} disabled={pageIndex === 0} title={withKeys("עמוד קודם", "prevPage")} aria-label="עמוד קודם"><Icon name="back" /></button>

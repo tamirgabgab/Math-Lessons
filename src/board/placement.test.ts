@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findFreeSpot, lineBelow, overlaps, notePlace } from "./placement";
+import { findFreeSpot, joinAt, lineBelow, overlaps, notePlace } from "./placement";
 
 const view = { x: 0, y: 0, width: 1200, height: 700 };
 const boxAt = (c: { x: number; y: number }, width: number, height: number) => ({
@@ -35,6 +35,28 @@ describe("lineBelow", () => {
   });
   it("gives up when the spot is taken", () => {
     expect(lineBelow(prev, [prev, { x: 100, y: 160, width: 50, height: 50 }], 150, 40)).toBeNull();
+  });
+  it("goes above it too", () => {
+    expect(lineBelow(prev, [prev], 150, 40, { side: "above", align: "right" })).toEqual({ x: 150, y: 42 });
+  });
+});
+
+describe("joinAt", () => {
+  const first = { id: "a", x: 100, y: 100, width: 200, height: 40 };
+  const second = { id: "b", x: 100, y: 158, width: 200, height: 40 };
+  const lines = [first, second];
+  it("goes on under the last line, and above the first", () => {
+    expect(joinAt({ x: 150, y: 220 }, lines, lines)).toEqual({ id: "b", side: "below" });
+    expect(joinAt({ x: 320, y: 190 }, lines, lines)).toEqual({ id: "b", side: "below" });
+    expect(joinAt({ x: 150, y: 70 }, lines, lines)).toEqual({ id: "a", side: "above" });
+  });
+  it("stays free far from the lines, beside them and between two that are close", () => {
+    expect(joinAt({ x: 150, y: 270 }, lines, lines)).toBeNull();
+    expect(joinAt({ x: 400, y: 180 }, lines, lines)).toBeNull();
+    expect(joinAt({ x: 150, y: 149 }, lines, lines)).toBeNull();
+  });
+  it("doesn't go on what is already there", () => {
+    expect(joinAt({ x: 150, y: 220 }, lines, [...lines, { id: "c", x: 90, y: 210, width: 60, height: 60 }])).toBeNull();
   });
 });
 

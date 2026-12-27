@@ -1,36 +1,24 @@
 import { useEffect, useRef, useState } from "react";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { ParaView } from "../para/ParaView";
-import { placeBar } from "./ContextBar";
 import { boxOf } from "./units";
+import { useBarPlace } from "./useBarPlace";
 
-/** The explanation beside a brace: one field under the items. Without text it's only a brace. */
+/** The explanation beside a brace: one field. Without text it's only a brace. */
 export function BraceBar({ api, ids, initial, onDone, onClose }: { api: ExcalidrawImperativeAPI; /** The items, or the brace that is being changed. */ ids: readonly string[]; initial?: string; onDone: (source: string) => void; onClose: () => void }) {
   const ref = useRef<HTMLFormElement>(null);
   const [text, setText] = useState(initial ?? "");
-  const read = () => {
+  useBarPlace(api, ref, () => {
     const items = api.getSceneElements().filter((el) => ids.includes(el.id));
-    if (!items.length) return null;
-    const { x, y, width, height } = boxOf(items);
-    return placeBar(api.getAppState(), [x, y, x + width, y + height], ref.current?.offsetWidth ?? 420);
-  };
-  const [place, setPlace] = useState(read);
-  useEffect(() => {
-    const update = () => setPlace(read());
-    update();
-    const off = [api.onChange(update), api.onScrollChange(() => queueMicrotask(update))];
-    return () => off.forEach((f) => f());
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [api, ids]);
+    return items.length ? boxOf(items) : null;
+  });
   // the keyboard goes back to the board, for Ctrl+Z
   useEffect(() => () => { if (!document.activeElement?.closest(".substitute-bar")) document.querySelector<HTMLElement>(".excalidraw-container")?.focus(); }, []);
-  if (!place) return null;
   return (
     <form
       ref={ref}
       className="context-bar substitute-bar"
       aria-label="הסבר ליד סוגר"
-      style={{ left: place.x, top: place.y }}
       onSubmit={(e) => {
         e.preventDefault();
         onDone(text.trim());

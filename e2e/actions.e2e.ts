@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import type { Download, Page } from "@playwright/test";
-import { boardReady, addPage, addParagraph, elementsOf, expect, newLesson, pick, test } from "./app";
+import { addPage, addParagraph, boardReady, elementsOf, expect, newLesson, pick, screenBox, test } from "./app";
 
 const TITLE = "שיעור בדיקה";
 const editor = (page: Page) => page.locator(".canvas-column textarea").last();
@@ -26,8 +26,8 @@ test("Enter and a double click open the selected item, and editing replaces it",
   const sources = async () => (await elementsOf(page, TITLE)).map((e) => e.customData?.source);
   await expect.poll(sources).toEqual(["שני"]);
 
-  const bar = (await page.locator(".context-bar").boundingBox())!;
-  await page.mouse.dblclick(bar.x + bar.width / 2, bar.y - 30);
+  const box = await screenBox(page, (await elementsOf(page, TITLE))[0]);
+  await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2);
   await expect(editor(page)).toHaveValue("שני");
 });
 

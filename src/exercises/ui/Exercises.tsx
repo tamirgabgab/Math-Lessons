@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { draggable } from "../../board/drag";
 import { topicTitle } from "../../library/topics";
 import type { LibraryItem, TopicId } from "../../library/types";
 import { ParaView } from "../../para/ParaView";
@@ -49,7 +50,7 @@ export function ExerciseCard({ exercise, onInsert, onEdit }: { exercise: Exercis
         <span className="spacer" />
         {onEdit && <button className="icon-btn small" onClick={() => onEdit(questionItem(e))} title="פתח בעורך לפני ההוספה" aria-label="פתח את התרגיל בעורך"><Icon name="edit" size={15} /></button>}
       </header>
-      <div className="exercise-text"><ParaView source={e.question} fontSize={14} /></div>
+      <div className="exercise-text" {...draggable(() => onInsert(questionItem(e)))}><ParaView source={e.question} fontSize={14} /></div>
       {again?.hasSimilar(exercise.id) && (
         <div className="exercise-similar">
           <button className="chip-btn" title="אותו תרגיל עם מספרים אחרים, והפתרון מחושב מחדש" onClick={similar}><Icon name="again" size={14} /> תרגיל דומה</button>
@@ -64,8 +65,8 @@ export function ExerciseCard({ exercise, onInsert, onEdit }: { exercise: Exercis
       </div>
       {shown > 0 && (
         <section className="exercise-solution" aria-label="הפתרון">
-          {e.solution.slice(0, shown).map((s) => <ParaView key={s} source={s} fontSize={14} />)}
-          {shown === all && <button className="btn small" onClick={() => onInsert(solutionItem(e))}><Icon name="plus" size={15} /> הוסף את הפתרון ללוח</button>}
+          {e.solution.slice(0, shown).map((s) => <div key={s} {...draggable(() => onInsert({ ...solutionItem(e), body: s }))}><ParaView source={s} fontSize={14} /></div>)}
+          {shown === all && <button className="btn small" {...draggable(() => onInsert(solutionItem(e)))} onClick={() => onInsert(solutionItem(e))}><Icon name="plus" size={15} /> הוסף את הפתרון ללוח</button>}
         </section>
       )}
     </article>

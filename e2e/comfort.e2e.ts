@@ -253,6 +253,8 @@ test("the teacher arranges the top bar", async ({ page }) => {
   const bar = page.locator(".topbar");
   await pick(page, "עוד פעולות", "סדר את הסרגל הזה");
   const settings = page.locator(".settings-dialog");
+  // it's at the end of the bar, and moves to the middle
+  await settings.getByRole("button", { name: "הסר מהסרגל: מחשבון מדעי" }).first().click();
   await settings.getByRole("searchbox").fill("מחשבון");
   await settings.getByRole("button", { name: "הוסף לסרגל: מחשבון מדעי" }).click();
   await settings.getByRole("button", { name: "הסר מהסרגל: פסקה" }).first().click();

@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
-import { addPage, addParagraph, elementsOf, expect, newLesson, pick, stored, test } from "./app";
+import { addPage, addParagraph, elementsOf, expect, newLesson, pick, screenBox, stored, test } from "./app";
 
 const TITLE = "שיעור בדיקה";
 
@@ -70,13 +70,11 @@ test("space in the middle of a page moves everything under the line, in one step
   await expect.poll(async () => (await saved(page)).length).toBe(3);
   const before = await saved(page);
   const box = (await page.locator(".canvas-wrap").boundingBox())!;
-  const between = (await page.locator(".context-bar").boundingBox())!;
   await page.keyboard.press("Alt+j");
   const tool = page.locator(".space-tool");
   await expect(tool).toBeVisible();
-  // the bar is right under the last equation, so its top tells where the scene is on the screen
-  const last = before[2];
-  const y = between.y - 10 - (last.y + last.height) + (before[1].y + before[1].height + last.y) / 2;
+  const [, second, last] = await Promise.all(before.map((e) => screenBox(page, e)));
+  const y = (second.y + second.height + last.y) / 2;
   await page.mouse.move(box.x + 120, y);
   await page.mouse.down();
   await page.mouse.move(box.x + 120, y + 100, { steps: 5 });
