@@ -202,8 +202,9 @@ test("the right button on an empty place adds an item exactly there, and opens t
   expect(Math.abs(line.y - (e.y + 320))).toBeLessThan(5);
   await page.keyboard.press("Escape");
 
-  // on an item it's the menu of the canvas at once
+  // an item has a menu of its own, and the one of the canvas is behind its last row
   await page.mouse.click(e.x, e.y, { button: "right" });
+  await page.getByRole("menu", { name: "פעולות על הפריט" }).getByRole("menuitem", { name: "עוד פעולות" }).click();
   await expect(page.locator(".excalidraw .context-menu")).toBeVisible();
   await expect(menu).toBeHidden();
 });

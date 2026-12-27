@@ -1,6 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { MathView } from "../../math/MathView";
 import { Icon } from "../../ui/icons";
+import { useFloating, type Place } from "../../ui/useFloating";
 import { calculate, lineOf, shorter, type Result } from "../calc";
 
 /** What each button writes. A caret stands where the cursor goes, and "" is a button of its own. */
@@ -15,7 +16,7 @@ const KEYS: [label: string, text: string, title?: string][] = [
 interface Line { typed: string; degrees: boolean; result: Result }
 
 // one calculator for the whole visit: closing it, or going to another page, loses nothing
-const kept = { typed: "", degrees: true, history: [] as Line[], place: null as { x: number; y: number } | null };
+const kept = { typed: "", degrees: true, history: [] as Line[], place: null as Place | null };
 
 /** The floating calculator. It stays open over the board, also while presenting. */
 export function Calculator({ onInsert, onClose }: { onInsert: (latex: string) => void; onClose: () => void }) {
@@ -25,8 +26,7 @@ export function Calculator({ onInsert, onClose }: { onInsert: (latex: string) =>
   const [place, setPlace] = useState(kept.place);
   const [asked, setAsked] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  const box = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ dx: number; dy: number } | null>(null);
+  const { box, header } = useFloating(setPlace);
   /** Where the cursor goes after a button wrote something. */
   const caret = useRef<number | null>(null);
   useLayoutEffect(() => {
@@ -45,22 +45,6 @@ export function Calculator({ onInsert, onClose }: { onInsert: (latex: string) =>
   } catch (e) {
     error = e instanceof Error ? e.message : "";
   }
-
-  // the window stays inside the board when the board gets smaller
-  useEffect(() => {
-    const parent = box.current?.offsetParent;
-    if (!parent) return;
-    const fit = () => setPlace((p) => p && inside(p.x, p.y));
-    const o = new ResizeObserver(fit);
-    o.observe(parent);
-    return () => o.disconnect();
-  }, []);
-  const inside = (x: number, y: number) => {
-    const el = box.current;
-    const parent = el?.offsetParent;
-    if (!el || !parent) return { x, y };
-    return { x: Math.max(4, Math.min(parent.clientWidth - el.offsetWidth - 4, x)), y: Math.max(4, Math.min(parent.clientHeight - el.offsetHeight - 4, y)) };
-  };
 
   const write = (text: string) => {
     const el = input.current;
@@ -112,17 +96,7 @@ export function Calculator({ onInsert, onClose }: { onInsert: (latex: string) =>
         onClose();
       }}
     >
-      <header
-        onPointerDown={(e) => {
-          if ((e.target as Element).closest("button")) return;
-          const [r, p] = [box.current!.getBoundingClientRect(), box.current!.offsetParent!.getBoundingClientRect()];
-          drag.current = { dx: e.clientX - r.left + p.left, dy: e.clientY - r.top + p.top };
-          e.currentTarget.setPointerCapture(e.pointerId);
-        }}
-        onPointerMove={(e) => drag.current && setPlace(inside(e.clientX - drag.current.dx, e.clientY - drag.current.dy))}
-        onPointerUp={() => (drag.current = null)}
-        onPointerCancel={() => (drag.current = null)}
-      >
+      <header {...header}>
         <h2>מחשבון</h2>
         <div className="seg" role="group" aria-label="יחידת הזווית">
           <button className={degrees ? "on" : ""} aria-pressed={degrees} onClick={() => setDegrees(true)}>מעלות</button>

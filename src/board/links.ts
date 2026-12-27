@@ -36,6 +36,13 @@ export function relinked<T extends WithData>(elements: readonly T[], ids: Readon
   });
 }
 
+/** Items that moved to another page and have new ids there (`items`): a link to one of them leads there. */
+export function followed<T extends WithData>(elements: readonly T[], items: ReadonlyMap<string, string>, from: string, to: string): readonly T[] {
+  const moved = (el: T): Goto | null => { const at = gotoOf(el); const item = at?.page === from && items.get(at.item ?? ""); return item ? { page: to, item } : null; };
+  if (!elements.some(moved)) return elements;
+  return elements.map((el) => { const at = moved(el); return at ? { ...el, customData: { ...el.customData, goto: at } } : el; });
+}
+
 /** Every "עמוד 3" in a text, also "בעמוד 3" and "עמ' 3". A page of a book isn't one of ours. */
 export const pageMentions = (text: string): { n: number; from: number; to: number }[] =>
   [...text.matchAll(/(?<![א-ת])([ובלמהשכ]{0,2})(עמוד|עמ['׳]) ?(\d{1,2})(?![\d]|[.,:]\d)(?! (?:ב|של ה)(?:ספר|חוברת|שאלון|מחברת))/g)].map((m) => ({ n: Number(m[3]), from: m.index + m[1].length, to: m.index + m[0].length }));

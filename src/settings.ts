@@ -55,6 +55,8 @@ export interface Settings {
   stamps: string[];
   /** What is drawn on an item moves with it. */
   stickInk: boolean;
+  /** Resting at the end of a line of the pen makes it a straight shape. */
+  straighten: boolean;
   /** Work on a part of an equation colours the part in both lines. */
   partColor: boolean;
   /** Deleting an equation or a paragraph brings what is under it to its place. */
@@ -121,6 +123,8 @@ export interface Settings {
   pdfHeader: boolean;
   pdfNumbers: boolean;
   pdfBackground: boolean;
+  /** A line on the board where the PDF begins another sheet. */
+  sheetLines: boolean;
   /** Seconds from the last change until the lesson is saved. */
   saveDelay: number;
   trashDays: number;
@@ -161,6 +165,7 @@ export const DEFAULTS: Settings = {
   frameStyle: "box",
   stamps: [],
   stickInk: true,
+  straighten: true,
   partColor: false,
   closeGaps: true,
   eraserPart: false,
@@ -199,6 +204,7 @@ export const DEFAULTS: Settings = {
   pdfHeader: true,
   pdfNumbers: true,
   pdfBackground: false,
+  sheetLines: true,
   saveDelay: 1,
   trashDays: 30,
   backupKeep: 14,

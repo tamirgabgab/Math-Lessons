@@ -32,19 +32,19 @@ export function LinkDialog({ pages, current, files, now, onChoose, onClose }: { 
         <Target key={chosen.id} page={chosen} files={files} now={now?.page === chosen.id ? now.item : undefined} onItem={(item) => onChoose({ page: chosen.id, item })} />
       ) : (
         <div className="link-pages">
-          {pages.map((p, i) => <PageButton key={p.id} page={p} index={i} current={i === current} files={files} onClick={() => setPage(i)} />)}
+          {pages.map((p, i) => <PageButton key={p.id} page={p} index={i} note={i === current ? "העמוד הזה" : undefined} files={files} onClick={() => setPage(i)} />)}
         </div>
       )}
     </Modal>
   );
 }
 
-function PageButton({ page, index, current, files, onClick }: { page: Page; index: number; current: boolean; files: BinaryFiles; onClick: () => void }) {
+export function PageButton({ page, index, note, files, onClick }: { page: Page; index: number; note?: string; files: BinaryFiles; onClick: () => void }) {
   const { url } = usePagePicture(page, files, 640);
   return (
     <button type="button" className="link-page" onClick={onClick}>
       <span className="overview-picture">{url ? <img src={url} alt="" /> : <span className="muted small">עמוד ריק</span>}</span>
-      <span>{pageTitle(page, index)}{current && " (העמוד הזה)"}</span>
+      <span>{pageTitle(page, index)}{note && ` (${note})`}</span>
     </button>
   );
 }

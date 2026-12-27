@@ -64,6 +64,9 @@ interface Handlers {
   zoom: (el: ExcalidrawElement) => void;
   /** A click on the item leads to another page, or to an item in it. */
   link: (el: ExcalidrawElement) => void;
+  /** The item stays on the screen in a small window, or doesn't any more. */
+  pin: () => void;
+  pinned: boolean;
   /** The lesson is in physics, so a formula has units. */
   physics: boolean;
   /** The board is close to an item now. */
@@ -168,6 +171,7 @@ function actionsOf(api: ExcalidrawImperativeAPI, el: ExcalidrawElement, on: Hand
   if (photo) {
     const toOriginal = photo.colors === "board";
     return [
+      { id: "pin", label: on.pinned ? "הסר נעיצה" : "נעץ", icon: "pin", title: withKeys("השאלה נשארת על המסך בחלון קטן, גם כשגוללים את העמוד", "pin"), onSelect: on.pin },
       {
         id: "colors",
         icon: "image",
