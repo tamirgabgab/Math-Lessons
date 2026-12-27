@@ -11,6 +11,8 @@ export interface GraphSeed {
     open?: boolean;
     /** A point that is only shown: it can't be dragged, and its label is always ours. */
     fixed?: boolean;
+    /** In the list of the graph, but not drawn. */
+    hidden?: boolean;
     slider?: GraphSlider;
   }[];
   /** Ids to take out, when an existing graph is changed. */

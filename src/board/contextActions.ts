@@ -38,6 +38,7 @@ import { withKeys } from "./keys";
 import { hasCorners } from "./labelActions";
 import { gotoOf } from "./links";
 import { isLong } from "./systemActions";
+import { isArrow } from "./vectorActions";
 import { hasPanel } from "./ToolHost";
 
 /** What the board does when an action is chosen. */
@@ -54,6 +55,7 @@ interface Handlers {
   /** Writes the functions of a graph on the board. */
   graphRows: (id: string) => void;
   graphPoints: (id: string) => void;
+  graphTangent: (id: string) => void;
   cases: (el: ExcalidrawImageElement) => void;
   unite: (el: ExcalidrawElement) => void;
   signs: (el: ExcalidrawImageElement, full: boolean) => void;
@@ -74,6 +76,8 @@ interface Handlers {
   split: (el: ExcalidrawImageElement) => void;
   /** Takes away what is drawn on the item. */
   wipe: () => void;
+  /** The components of an arrow. */
+  components: (el: ExcalidrawElement) => void;
   /** Names and sizes on shapes. */
   labels: (ids: string[]) => void;
   /** Works on one part of the equation. */
@@ -126,7 +130,8 @@ export function contextActions(api: ExcalidrawImperativeAPI, el: ExcalidrawEleme
   const ink: ContextAction[] = inkOn(api, el) ? [{ id: "ink", label: "נתק את הכתב", icon: "unlink", small: isEditable(el), title: "מה שצויר על הפריט נשאר במקום, ולא זז איתו יותר", onSelect: () => releaseInk(api, el) }, { id: "wipe", label: "מחק את הכתב", icon: "eraser", small: isEditable(el), title: withKeys("מוחק את מה שצויר על הפריט, והפריט עצמו נשאר", "clearInk"), onSelect: on.wipe }] : [];
   const shapes = isEditable(el) ? [] : api.getSceneElements().filter((x, _, scene) => api.getAppState().selectedElementIds[x.id] && hasCorners(scene, x)).map((x) => x.id);
   const labels: ContextAction[] = shapes.length ? [{ id: "labels", label: "שמות ומידות", icon: "text", title: "לוחצים על קודקוד, על צלע או על זווית, וכותבים A, ‏5 או α", onSelect: () => on.labels(shapes) }] : [];
-  return [...actionsOf(api, el, on), ...labels, ...style, link, ...ink, zoom];
+  const components: ContextAction[] = isArrow(el) ? [{ id: "components", label: "רכיבים", icon: "ruler", title: "גודל וזווית לחץ, והרכיבים שלו על הצירים. עובד גם על צירים מוטים", onSelect: () => on.components(el) }] : [];
+  return [...actionsOf(api, el, on), ...components, ...labels, ...style, link, ...ink, zoom];
 }
 
 function actionsOf(api: ExcalidrawImperativeAPI, el: ExcalidrawElement, on: Handlers): ContextAction[] {
@@ -206,7 +211,7 @@ function actionsOf(api: ExcalidrawImperativeAPI, el: ExcalidrawElement, on: Hand
   const graph = getGraphData(el);
   if (graph && engineOf(graph) === "desmos")
     return [
-      ...(graph.app === "graphing" ? [{ id: "functions", label: "ערוך פונקציות", icon: "edit" as const, title: "רשימת הפונקציות והמחוונים של הגרף, בעברית", onSelect: () => on.editGraph(el.id) }, { id: "points", label: "נקודות חשובות", icon: "pin" as const, title: "חיתוכים, קיצון ופיתול. הערכים מכוסים, ולחיצה מציגה נקודה בגרף", onSelect: () => on.graphPoints(el.id) }] : []),
+      ...(graph.app === "graphing" ? [{ id: "functions", label: "ערוך פונקציות", icon: "edit" as const, title: "רשימת הפונקציות והמחוונים של הגרף, בעברית", onSelect: () => on.editGraph(el.id) }, { id: "points", label: "נקודות חשובות", icon: "pin" as const, title: "חיתוכים, קיצון ופיתול. הערכים מכוסים, ולחיצה מציגה נקודה בגרף", onSelect: () => on.graphPoints(el.id) }, { id: "tangent", label: "משיק ונורמל", icon: "function" as const, title: "לוחצים על נקודה בגרף והישר מופיע בה. את הנקודה אפשר לגרור", onSelect: () => on.graphTangent(el.id) }] : []),
       { id: "to-board", label: "פונקציות ללוח", icon: "function", title: "כותב בלוח, כמשוואות, את הפונקציות שבגרף", onSelect: () => on.graphRows(el.id) },
     ];
   if (getFrozenGraph(el))

@@ -108,3 +108,98 @@ test("a sign table under a derivative, full or empty", async ({ page }) => {
   expect((await lines(page)).join()).not.toContain(r`\searrow`);
   await shot(page, "signs-empty");
 });
+
+test("a tangent by a click on the graph, and its equation on the board", async ({ page }) => {
+  await equation(page, "y=x^2");
+  await itemAction(page, "הצג בגרף");
+  const frame = page.frameLocator("iframe.graph-frame");
+  await expect(frame.locator("#calc")).toContainText("y=x^{2}");
+  const graph = page.locator(".context-bar");
+  await graph.getByRole("button", { name: "משיק ונורמל" }).click();
+  const panel = page.getByRole("complementary", { name: "משיק ונורמל בגרף" });
+  await expect(panel.getByRole("button", { name: "מחכה ללחיצה על הגרף…" })).toBeVisible();
+  const scale = await frame.locator("#calc").evaluate((e) => [e.getBoundingClientRect().width, e.clientWidth]);
+  expect(scale[0]).toBeGreaterThan(0);
+  // (1, 1) of the fake graph
+  await frame.locator("#calc").click({ position: { x: 330, y: 120 } });
+  await expect(frame.locator("#calc")).toContainText("x_{t1}=1");
+  await shot(page, "tangent");
+  await panel.getByRole("button", { name: "החלף לנורמל" }).click();
+  await expect(frame.locator("#calc")).toContainText("=0");
+  await panel.getByRole("button", { name: "החלף למשיק" }).click();
+  await panel.getByRole("button", { name: "משוואה ללוח" }).click();
+  await expect.poll(async () => (await lines(page)).map(plain)).toContain("y=2x-1");
+  await panel.getByRole("button", { name: "מחק" }).click();
+  await expect(frame.locator("#calc")).not.toContainText("t1");
+  await expect(frame.locator("#calc")).toContainText("y=x^{2}");
+});
+
+const texts = async (page: Page) => (await elementsOf(page, T)).filter((e) => e.type === "text").map((e) => (e as unknown as { text: string }).text).sort();
+const arrows = async (page: Page) => (await elementsOf(page, T)).filter((e) => e.type === "arrow");
+async function arrow(page: Page, [x1, y1]: number[], [x2, y2]: number[]) {
+  await page.keyboard.press("a");
+  await page.mouse.move(x1, y1);
+  await page.mouse.down();
+  await page.mouse.move((x1 + x2) / 2, (y1 + y2) / 2, { steps: 4 });
+  await page.mouse.move(x2, y2, { steps: 4 });
+  await page.mouse.up();
+}
+
+test("a drawn arrow gets its components, and several arrows their sum", async ({ page }) => {
+  const bar = page.locator(".vector-bar");
+  const components = page.locator(".context-bar").getByRole("button", { name: "רכיבים" });
+  await arrow(page, [500, 400], [660, 300]);
+  await components.click();
+  await expect(bar.getByLabel("שם")).toHaveValue("F");
+  await bar.getByLabel("גודל").press("Enter");
+  await expect.poll(() => texts(page)).toEqual(["F", "F cos α", "F sin α", "α"]);
+  expect(await arrows(page)).toHaveLength(3);
+  await shot(page, "vector-letters");
+  // the numbers come instead of the letters, and nothing is left from before
+  await components.click();
+  await bar.getByLabel("גודל").fill("10 N");
+  await bar.getByLabel("זווית", { exact: true }).fill("30");
+  await shot(page, "vector-bar");
+  await bar.getByLabel("גודל").press("Enter");
+  await expect.poll(() => texts(page)).toEqual(["30°", "F = 10 N", "F cos 30° = 8.66 N", "F sin 30° = 5 N"]);
+  expect(await arrows(page)).toHaveLength(3);
+  const [first] = await arrows(page);
+  expect(Math.atan2(first.height, first.width)).toBeCloseTo(Math.PI / 6);
+  await shot(page, "vector-numbers");
+  await page.keyboard.press("Control+z");
+  await expect.poll(() => texts(page)).toContain("F cos α");
+  await page.keyboard.press("Control+Shift+z");
+  await expect.poll(() => texts(page)).toContain("30°");
+
+  // a second one from the same point, and the sum of the two
+  await page.keyboard.press("Escape");
+  await arrow(page, [500, 400], [350, 400]);
+  await components.click();
+  await expect(bar.getByLabel("שם")).toHaveValue("F_1");
+  await bar.getByLabel("גודל").fill("5 N");
+  await bar.getByLabel("גודל").press("Enter");
+  await expect.poll(() => texts(page)).toContain("F₁ = 5 N");
+  await page.keyboard.press("Control+a");
+  const sum = page.locator(".context-bar").getByRole("button", { name: "שקול" });
+  await sum.click();
+  await expect.poll(async () => (await elementsOf(page, T)).flatMap((e) => (e.customData?.latex ? [plain(String(e.customData.latex))] : []))).toEqual([r`R_x=10\cos30^\circ-5=3.66\,\textN`, r`R_y=10\sin30^\circ=5\,\textN`, r`R=\sqrtR_x^2+R_y^2=\sqrt3.66^2+5^2=6.2\,\textN`, r`\tan\theta=|\fracR_yR_x|=1.37\\Rightarrow\\theta=53.79^\circ`]);
+  expect(await texts(page)).toContain("R = 6.2 N");
+  await page.keyboard.press("Escape");
+  await shot(page, "vector-sum");
+});
+
+test("a weight on an inclined plane is divided along it", async ({ page }) => {
+  await arrow(page, [600, 250], [601, 450]);
+  await page.locator(".context-bar").getByRole("button", { name: "רכיבים" }).click();
+  const bar = page.locator(".vector-bar");
+  await bar.getByLabel("שם").fill("mg");
+  await bar.getByLabel("זווית", { exact: true }).fill("30");
+  await bar.getByLabel("הטיית הצירים").fill("30");
+  await expect(bar.getByLabel("הזווית עם")).toHaveValue("y");
+  await bar.getByRole("button", { name: "צייר רכיבים" }).click();
+  await expect.poll(() => texts(page)).toEqual(["30°", "mg", "mg cos 30°", "mg sin 30°"]);
+  await shot(page, "vector-plane");
+  await page.locator(".context-bar").getByRole("button", { name: "רכיבים" }).click();
+  await bar.getByRole("button", { name: "הסר רכיבים" }).click();
+  await expect.poll(async () => (await elementsOf(page, T)).map((e) => e.type)).toEqual(["arrow"]);
+});

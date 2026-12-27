@@ -1,12 +1,12 @@
 import { hasVariable } from "../analysis/poly";
-import { evaluate, num, substitute, variable } from "../investigate/expr";
+import { evaluate, num, substitute, variable, type Expr } from "../investigate/expr";
 import { readFunction } from "../investigate/investigate";
 import { Notes, tex } from "../steps/common";
 import { readCondition } from "../piecewise/read";
 import type { Root } from "../steps/sets";
 import { pointTex, readFun, valueAt, zerosOf } from "../study/base";
 import { study } from "../study/study";
-import { isMark, type DesmosItem } from "./list";
+import type { DesmosItem } from "./list";
 import type { GraphSeed } from "./seed";
 import { boardRows } from "./toBoard";
 
@@ -30,7 +30,7 @@ export interface PointGroup {
 
 /** Where a function is looked at. `open`: ends that aren't in it. */
 interface Within { from: string; to: string; closed: true; ends: [number, number]; open: number[] }
-interface View { xmin: number; xmax: number }
+export interface View { xmin: number; xmax: number }
 
 /** Waves meet the axis forever, so with them only what is seen is looked at. shortcut: at most 40 units of it. */
 function seen({ xmin, xmax }: View): Within {
@@ -82,11 +82,12 @@ export function drawnFor(points: readonly MarkedPoint[], shown: ReadonlySet<stri
   return out;
 }
 
-/** What the functions of a graph have, with the values that the sliders have now. `skipped`: rows that aren't a function of x that we can read. */
-export function pointsOf(items: readonly DesmosItem[], view: View, inflections: boolean): { groups: PointGroup[]; skipped: string[] } {
-  const zero: Root = { expr: num(0), value: 0 };
+/** A function of the graph, in x, and where it's drawn. */
+export interface GraphFunction { id: string; latex: string; f: Expr; constant: boolean; within: Within | null }
+/** The functions of a graph, with the values that the sliders have now. `skipped`: rows that aren't a function of x that we can read. */
+export function functionsOf(items: readonly DesmosItem[], view: View): { read: GraphFunction[]; skipped: string[] } {
   const skipped: string[] = [];
-  const read = boardRows(items.filter((x) => !isMark(x.id))).flatMap(({ letters, values = letters }) => {
+  const read = boardRows(items).flatMap(({ id, letters, values = letters }) => {
     // a point or a line x = 2 has nothing to look for
     if (/^\s*(?:[A-Z]\w?)?(?:\\left)?\(.*,.*\)\s*$/.test(values) || /^\s*x\s*=\s*-?[\d.]+\s*$/.test(values)) return [];
     try {
@@ -97,12 +98,19 @@ export function pointsOf(items: readonly DesmosItem[], view: View, inflections: 
       const input = readFunction(named);
       if (input.parameters.length) throw new Error();
       const f = substitute(input.expr, input.v, variable("x"));
-      return [{ latex: values, f, constant: !hasVariable(f), within: condition ? rangeIn(condition, input.v, view) : input.trig ? seen(view) : null }];
+      return [{ id, latex: values, f, constant: !hasVariable(f), within: condition ? rangeIn(condition, input.v, view) : input.trig ? seen(view) : null }];
     } catch {
       skipped.push(values);
       return [];
     }
   });
+  return { read, skipped };
+}
+
+/** What the functions of a graph have. */
+export function pointsOf(items: readonly DesmosItem[], view: View, inflections: boolean): { groups: PointGroup[]; skipped: string[] } {
+  const zero: Root = { expr: num(0), value: 0 };
+  const { read, skipped } = functionsOf(items, view);
   const groups: PointGroup[] = [];
   for (const { latex, f, within, constant } of read) {
     try {

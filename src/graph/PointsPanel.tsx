@@ -3,7 +3,7 @@ import { MathView } from "../math/MathView";
 import { answersHidden } from "../settings";
 import { toast } from "../ui/dialogs";
 import { ToolPanel } from "../ui/ToolPanel";
-import { isMark, type DesmosItem } from "./list";
+import { isPoint, type DesmosItem } from "./list";
 import { drawnFor, pointsOf } from "./points";
 import type { GraphSeed } from "./seed";
 
@@ -13,7 +13,7 @@ export function PointsPanel({ read, change, inflections, onClose }: { read: () =
   const { groups, skipped } = useMemo(() => pointsOf(now.items, now.view, inflections), [now, inflections]);
   const all = groups.flatMap((g) => g.points);
   /** The points that are on the graph, with their labels. */
-  const marks = useRef(new Map(now.items.flatMap((x) => (isMark(x.id) ? [[x.id!, x.label]] : []))));
+  const marks = useRef(new Map(now.items.flatMap((x) => (isPoint(x.id) ? [[x.id!, x.label]] : []))));
   const [shown, setShown] = useState<ReadonlySet<string>>(() => new Set(all.filter((p) => marks.current.has(p.id) && marks.current.get(p.id) === p.expression.label).map((p) => p.key)));
   const allShown = all.length > 0 && all.every((p) => shown.has(p.key));
   const show = (keys: ReadonlySet<string>) => {

@@ -88,6 +88,7 @@ import {
   flushGraphs,
   type GgbApp,
   changeGraph,
+  pickOn,
   readGraph,
   seenIn,
   type GraphData,
@@ -152,6 +153,8 @@ import { RefLinks } from "./RefLinks";
 import { withDecimals } from "../calc/decimals";
 import { substitution } from "../substitute/substitute";
 import { SubstituteBar } from "./SubstituteBar";
+import { addResultant, arrowsIn } from "./vectorActions";
+import { VectorBar } from "./VectorBar";
 import { ConvertBar, convertTo } from "./ConvertBar";
 import { Instruments } from "../instruments/Instruments";
 import { MoveDialog } from "./MoveDialog";
@@ -172,6 +175,7 @@ import { useBoardLock, type BoardLock } from "./useBoardLock";
 import { onEquations, useRepeat } from "./useRepeat";
 import { pens, widthOf, type Pen } from "./pens";
 import { PointsPanel } from "../graph/PointsPanel";
+import { TangentPanel } from "../graph/TangentPanel";
 import { BUILTIN } from "../library/content";
 import { formulasOf } from "../library/search";
 import { useRightEdge } from "./useRightEdge";
@@ -208,8 +212,8 @@ interface OpenTool {
   replace?: string;
   /** The graph that the tool made and goes on changing. */
   linked?: string;
-  /** The important points of the graph `replace`, and not its functions. */
-  points?: boolean;
+  /** What is done with the graph `replace`, when it isn't its functions: the important points, or tangents. */
+  on?: "points" | "tangent";
 }
 
 interface BoardProps {
@@ -661,6 +665,8 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   /** The equation that a number is being put in. */
   const [substituting, setSubstituting] = useState<string | null>(null);
   const [converting, setConverting] = useState<string | null>(null);
+  /** The arrow that gets its components. */
+  const [resolving, setResolving] = useState<string | null>(null);
   /** The equation that an operation is being done on both of its sides. */
   const [operating, setOperating] = useState<string | null>(null);
   /** The equation that one part of it is being worked on. */
@@ -674,7 +680,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   const [stamping, setStamping] = useState<Stamp | null>(null);
   /** The style that every click on an item gives it. */
   const [brush, setBrush] = useState<Look | null>(null);
-  const typing = substituting ?? converting ?? operating ?? parting ?? compared?.selected ?? bracing?.ids.join() ?? null;
+  const typing = substituting ?? converting ?? resolving ?? operating ?? parting ?? compared?.selected ?? bracing?.ids.join() ?? null;
   const [labelling, setLabelling] = useState<string[] | null>(null);
   const inHand = stamping !== null || brush !== null || labelling !== null;
   const { remember, watch, repeat } = useRepeat(api);
@@ -868,6 +874,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     setColouring(null);
     setSubstituting(null);
     setConverting(null);
+    setResolving(null);
     setOperating(null);
     setParting(null);
     setCompared(null);
@@ -938,7 +945,9 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     return answer ? [{ id: "check", label: "בדוק פתרונות", icon: "check", title: "מציב כל פתרון במשוואה השנייה שמסומנת", onSelect: () => checkSolutions(answer, equation) }] : [];
   };
   const actionsForMany = (items: ExcalidrawElement[]): ContextAction[] =>
-    !items.some(isEditable)
+    arrowsIn(items)
+      ? [{ id: "resultant", label: "שקול", icon: "plus", title: "סכום החצים. כשהגודל והזווית של כולם ידועים, גם הדרך נכתבת מתחת", onSelect: () => insertSafely((a) => { if (!addResultant(a, items)) toast("השקול צויר לפי אורך החצים. כדי לקבל מספרים, כותבים גודל לכל חץ בכפתור 'רכיבים'."); }) }]
+      : !items.some(isEditable)
       ? items.some(customKind) ? aligning() : []
       : [
           items.some(isBrace)
@@ -1586,7 +1595,8 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
       editFigure,
       editGraph,
       graphRows: bringRows,
-      graphPoints: (id) => setTool({ id: "graphs", key: Date.now(), replace: id, points: true }),
+      graphPoints: (id) => setTool({ id: "graphs", key: Date.now(), replace: id, on: "points" }),
+      graphTangent: (id) => setTool({ id: "graphs", key: Date.now(), replace: id, on: "tangent" }),
       editSim,
       colour: (item) => setColouring(item.id),
       substitute: (item) => setSubstituting(item.id),
@@ -1600,6 +1610,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
       breakLine: (item) => insertSafely((a) => breakLine(a, item)),
       split: (item) => insertSafely((a) => splitSystem(a, item)),
       wipe,
+      components: (item) => { emptyHands(); closeEditor(); setResolving(item.id); },
       labels: (ids) => { emptyHands(); closeEditor(); setLabelling(ids); },
       back: (item, next) => insertSafely((a) => { addLine(a, item, { next }); }),
       operate: (item) => setOperating(item.id),
@@ -1765,6 +1776,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           {api && colouring && !editor && <PartsColoring key={colouring} api={api} id={colouring} onClose={() => setColouring(null)} />}
           {api && substituting && !editor && !colouring && <SubstituteBar key={substituting} api={api} id={substituting} onAdd={addSubstitution} onClose={() => setSubstituting(null)} />}
           {api && converting && !editor && !colouring && <ConvertBar key={converting} api={api} id={converting} onAdd={addConversion} onClose={() => setConverting(null)} />}
+          {api && resolving && !editor && !colouring && <VectorBar key={resolving} api={api} id={resolving} onClose={() => setResolving(null)} />}
           {api && operating && !editor && !colouring && <OperateBar key={operating} api={api} id={operating} numbers={numbers()} onAdd={addOperation} onClear={(el) => insertSafely((a) => { upsertEquation(a, { ...getMathData(el)!, mark: undefined }, el); })} onClose={() => setOperating((now) => (now === operating ? null : now)) /* the bar may already be at the next line */} />}
           {api && parting && !editor && !colouring && <PartBar key={parting} api={api} id={parting} notes={partNotes} onAdd={addPart} onClose={() => setParting((now) => (now === parting ? null : now))} />}
           {api && compared && !editor && <ChangesView key={compared.lines.map((x) => x.id).join()} api={api} {...compared} onKeep={() => insertSafely((a) => { keepChanges(a, compared, partColor()); setCompared(null); })} onClose={() => setCompared(null)} />}
@@ -1866,7 +1878,9 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
         )}
         {tool && (
           <div style={{ display: shownTool && editor?.kind !== "page" ? "contents" : "none" }}>
-            {tool.points && tool.replace && api ? (
+            {tool.on === "tangent" && tool.replace && api ? (
+              <TangentPanel key={tool.key} read={() => ({ items: readGraph(api, tool.replace!), view: seenIn(tool.replace!) })} change={(seed) => changeGraph(tool.replace!, seed)} pick={(done) => pickOn(tool.replace!, done)} onLine={(latex) => insertSafely((a) => insertEquations(a, [latex]))} onClose={closeTool} />
+            ) : tool.on && tool.replace && api ? (
               <PointsPanel key={tool.key} read={() => ({ items: readGraph(api, tool.replace!), view: seenIn(tool.replace!) })} change={(seed) => changeGraph(tool.replace!, seed)} inflections={profileId !== "u4"} onClose={closeTool} />
             ) : <ToolHost profile={profileId} linked={tool.linked} key={tool.key} id={tool.id} selected={tool.selected} editing={Boolean(tool.replace)} board={toolActions} onClose={closeTool} />}
           </div>

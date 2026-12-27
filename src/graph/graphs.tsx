@@ -1,3 +1,4 @@
+import type { Point } from "../board/placement";
 import { CaptureUpdateAction, convertToExcalidrawElements, newElementWith } from "@excalidraw/excalidraw";
 import { loadSetting, saveSetting } from "../settings";
 import type { AppState, BinaryFileData, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
@@ -119,6 +120,7 @@ interface GraphWindow {
   applySeed?: (seed: GraphSeed) => void;
   takePicture?: (width: number, height: number) => Promise<string>;
   flushSave?: () => void;
+  pickPoint?: (done: ((at: Point) => void) | null) => void;
 }
 const frameOf = (key: string) => document.querySelector<HTMLIFrameElement>(`iframe.graph-frame[data-key="${CSS.escape(key)}"]`);
 const windowOf = (key: string) => (frameOf(key)?.contentWindow ?? null) as GraphWindow | null;
@@ -354,8 +356,10 @@ export function thawGraph(api: ExcalidrawImperativeAPI, el: ExcalidrawElement) {
   swapElement(api, el.id, embedElement({ x: el.x + (el.width - width) / 2, y: el.y + el.height - height, width, height, link: LINKS.desmos, data: keepGoto(el, frozen.graph as unknown as Record<string, unknown>) }), true);
 }
 
+const NOT_LOADED = "הגרף עוד לא נטען. אפשר לנסות שוב כשהוא מופיע על המסך";
+
 interface DesmosState {
-  graph?: { viewport?: { xmin: number; xmax: number } };
+  graph?: { viewport?: { xmin: number; xmax: number; ymin?: number; ymax?: number } };
   expressions?: { list?: DesmosItem[] };
 }
 
@@ -409,10 +413,17 @@ export function readGraph(api: ExcalidrawImperativeAPI, key: string): DesmosItem
 /** Which part of the x-axis is seen in a graph. */
 export const seenIn = (key: string) => windowOf(key)?.calculator?.getState().graph?.viewport ?? { xmin: -10, xmax: 10 };
 
+/** The next click on the graph gives its place, instead of doing what it does in Desmos. null: it's not waited for any more. */
+export function pickOn(key: string, done: ((at: Point) => void) | null) {
+  const pick = windowOf(key)?.pickPoint;
+  if (!pick && done) throw new Error(NOT_LOADED);
+  pick?.(done);
+}
+
 /** Changes, adds and removes rows by their id. Everything else in the graph stays as it is. */
 export function changeGraph(key: string, seed: GraphSeed) {
   const live = windowOf(key)?.calculator;
-  if (!live) throw new Error("הגרף עוד לא נטען. אפשר לנסות שוב כשהוא מופיע על המסך");
+  if (!live) throw new Error(NOT_LOADED);
   const known = new Set((live.getState().expressions?.list ?? []).map((e) => e.id));
   for (const id of seed.removed ?? []) if (known.has(id)) live.removeExpression({ id });
   for (const e of seed.expressions) {
@@ -421,6 +432,7 @@ export function changeGraph(key: string, seed: GraphSeed) {
       ...(e.color ? { color: e.color } : {}),
       ...(e.label && (e.fixed || !known.has(e.id)) ? { label: e.label, showLabel: true } : {}),
       ...(e.fixed ? { dragMode: "NONE" } : {}),
+      ...(e.hidden ? { hidden: true } : {}),
       ...(e.slider ? { sliderBounds: { min: String(e.slider.min), max: String(e.slider.max), step: e.slider.step ? String(e.slider.step) : "" } } : {}),
     });
   }

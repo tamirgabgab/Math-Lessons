@@ -20,6 +20,7 @@
       #status button { margin-top: 10px; padding: 4px 14px; }
       button { font: inherit; border: 1px solid var(--border); border-radius: 8px; background: var(--raised); color: var(--text); cursor: pointer; }
       button:hover { border-color: var(--primary); }
+      .picking #calc, .picking #calc * { cursor: crosshair !important; }
       :focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
       /* sliders and values under the graph, big enough to follow over Zoom */
       #bar { flex: none; direction: rtl; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; padding: 8px 12px; border-top: 1px solid var(--border); }
@@ -179,7 +180,7 @@
             var out = [];
             calc.getExpressions().forEach(function (e) {
               var m = NUMBER.exec(e.latex || "");
-              if (!m) return;
+              if (!m || /^tangent:/.test(e.id)) return;
               var made = seed.expressions.filter(function (x, i) { return idOf(x, i) === e.id; })[0];
               var own = made ? made.slider : null;
               if (made && !own) return; // a constant of the tool, such as the ends of the interval
@@ -299,6 +300,28 @@
           }
           refreshBar();
           if (typeof calc.observeEvent === "function") calc.observeEvent("change", refreshBar);
+
+          /** The next click on the graph paper is a place that the board asked for. A drag still moves the graph. */
+          var picking = null;
+          var from = null;
+          var paperAt = function (e) {
+            var box = el.getBoundingClientRect();
+            var at = { x: e.clientX - box.left, y: e.clientY - box.top };
+            var paper = calc.graphpaperBounds && calc.graphpaperBounds.pixelCoordinates;
+            return !paper || (at.x >= paper.left && at.x <= paper.right && at.y >= paper.top && at.y <= paper.bottom) ? at : null;
+          };
+          window.pickPoint = function (done) {
+            picking = done;
+            document.documentElement.classList.toggle("picking", !!done);
+          };
+          el.addEventListener("pointerdown", function (e) { from = picking && e.button === 0 && !e.target.closest("button, input, .dcg-btn") ? paperAt(e) : null; }, true);
+          el.addEventListener("pointerup", function (e) {
+            var at = from && paperAt(e);
+            if (!at || !picking || Math.abs(at.x - from.x) + Math.abs(at.y - from.y) > 6) return;
+            var done = picking;
+            window.pickPoint(null);
+            done(calc.pixelsToMath(at));
+          }, true);
 
           if (params.get("focus")) {
             // capture phase: Desmos keeps some keys to itself

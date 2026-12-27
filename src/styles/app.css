@@ -914,6 +914,7 @@ button.sheet-row:hover { background: var(--primary-soft); }
 .tool-section h4 { font-size: 13px; }
 .tool-section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .tool-section-head .chip-btn { flex: none; }
+.graph-tangent h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .graph-points h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .graph-points h3 span { display: inline-flex; align-items: center; gap: 4px; }
 .graph-points > button { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 38px; padding: 5px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); cursor: pointer; text-align: start; }
@@ -1319,3 +1320,7 @@ button.sheet-row:hover { background: var(--primary-soft); }
 .overview-page.drop-before::before, .overview-page.drop-after::after { content: ""; position: absolute; top: 0; bottom: 34px; width: 4px; border-radius: 2px; background: var(--primary); }
 .overview-page.drop-before::before { inset-inline-start: -13px; }
 .overview-page.drop-after::after { inset-inline-end: -13px; }
+.vector-bar .row { flex-wrap: wrap; gap: 6px 12px; }
+.vector-bar label { display: flex; align-items: center; gap: 4px; font-size: 13px; }
+.vector-bar input { flex: none; width: 74px; }
+.vector-bar select { padding: 4px 6px; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 7px; }
