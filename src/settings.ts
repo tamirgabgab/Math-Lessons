@@ -50,6 +50,9 @@ export interface Settings {
   stamps: string[];
   /** What is drawn on an item moves with it. */
   stickInk: boolean;
+  /** Excalidraw's own bar of shapes, above the board. */
+  shapesBar: boolean;
+  lastShape: string;
 
   // ---------- what is around the board ----------
   /** The buttons of the top bar, in the middle and at the end: see board/topBar.ts. */
@@ -134,8 +137,10 @@ export const DEFAULTS: Settings = {
   frameStyle: "box",
   stamps: [],
   stickInk: true,
+  shapesBar: false,
+  lastShape: "rectangle",
 
-  topBar: { main: ["equation", "paragraph", "writer", "graph"], side: ["knowledge", "theme", "pdf"] },
+  topBar: { main: ["equation", "paragraph", "writer", "graph"], side: ["knowledge", "tool:calculator", "pdf"] },
   knowledgeWidth: 364,
   toolWidth: 400,
 

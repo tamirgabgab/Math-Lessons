@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import type { ToolProps } from "../board/boardActions";
 import { need } from "../draw/nice";
-import { attempt, Field, Problem, useKept } from "../draw/ui";
+import { attempt, Field, Problem, SimPreview, useKept } from "../draw/ui";
 import { readTerm } from "../analysis/series";
 import { useFormula } from "../analysis/ui/useFormula";
 import { svgToDataURL } from "../math/latexToSvg";
@@ -116,7 +116,7 @@ export function SimsPanel({ board, onClose, selected, editing }: ToolProps) {
         </>
       )}
       {error && <Problem text={error} />}
-      {picture && <img className="sim-preview" src={picture} alt={`תצוגה מקדימה: ${sim.title}`} />}
+      {picture && <SimPreview src={picture} alt={`תצוגה מקדימה: ${sim.title}`} add={!editing && (() => board.simulation(id, value ?? undefined))} />}
     </ToolPanel>
   );
 }

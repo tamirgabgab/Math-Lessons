@@ -21,7 +21,7 @@ describe("keys", () => {
   it("no two actions share keys", () => {
     const used = ACTION_IDS.map((id) => keysOf(id, {})).filter(Boolean);
     expect(new Set(used).size).toBe(used.length);
-    for (const id of ACTION_IDS) if (keysOf(id, {}) && !["select", "pen", "eraser", "laser", "text"].includes(id)) expect(problemWith(id, keysOf(id, {}), {}), id).toBeNull();
+    for (const id of ACTION_IDS) if (keysOf(id, {}) && !isCanvasKey(id, {})) expect(problemWith(id, keysOf(id, {}), {}), id).toBeNull();
   });
   it("reads keys", () => {
     expect(comboOf(press("KeyT", "cas"))).toBe("Ctrl+Alt+Shift+T");
@@ -46,7 +46,8 @@ describe("keys", () => {
   });
   it("keys that can't be taken, and keys that do something else", () => {
     expect(problemWith("tidy", "Ctrl+Z", {})).toEqual({ kind: "taken" });
-    expect(problemWith("tidy", "R", {})?.kind).toBe("covers");
+    expect(problemWith("tidy", "F", {})?.kind).toBe("covers");
+    expect(problemWith("tidy", "R", {})).toEqual({ kind: "used", by: "rectangle" });
     expect(problemWith("tidy", "Alt+9", {})).toBeNull();
   });
   it("a pen with other keys: the old key stops, the new one works", () => {

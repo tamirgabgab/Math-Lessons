@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { BoardActions } from "../board/boardActions";
+import { draggable } from "../board/drag";
 import type { Answer } from "../draw/answers";
 import { ParaView } from "../para/ParaView";
 import { answersHidden } from "../settings";
@@ -21,7 +22,7 @@ export function AnswerList({ title, answers, board, resetKey }: { title: string;
         <article key={a.id} className="answer-row">
           <h4>{a.title}</h4>
           {shown.has(a.id) ? (
-            <div className="answer-text"><ParaView source={a.answer} /></div>
+            <div className="answer-text" {...draggable(() => board.paragraph(`**${a.title}**\n${a.answer}`))}><ParaView source={a.answer} /></div>
           ) : (
             <button className="answer-hidden" onClick={() => setShown(new Set([...shown, a.id]))}>חשוף את התשובה</button>
           )}

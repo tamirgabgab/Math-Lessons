@@ -56,16 +56,34 @@ export function findFreeSpot(view: Box, content: readonly Box[], width: number, 
   return candidates[0] ?? center;
 }
 
-/** The spot right under the previous line, or null when something is already there. */
+/** A line of the board that a dragged item will go on from. */
+export interface Join { id: string; side: "below" | "above" }
+
+/** The line that a dragged item belongs to when it's let go here: right under it or right above it, if that place is free. Otherwise it stays where it was let go. */
+export function joinAt(at: Point, lines: readonly (Box & { id: string })[], content: readonly (Box & { id: string })[], gap = 18, reach = 40): Join | null {
+  let best: { join: Join; far: number } | null = null;
+  for (const line of lines) {
+    if (at.x < line.x - reach || at.x > line.x + line.width + reach) continue;
+    const below = at.y > line.y + line.height / 2;
+    const far = below ? at.y - line.y - line.height : line.y - at.y;
+    if (far > gap + reach) continue;
+    const strip = { x: line.x, y: below ? line.y + line.height + gap / 2 : line.y - gap / 2 - 28, width: line.width, height: 28 };
+    if (content.some((b) => b.id !== line.id && overlaps(b, strip))) continue;
+    if (!best || Math.abs(far) < best.far) best = { join: { id: line.id, side: below ? "below" : "above" }, far: Math.abs(far) };
+  }
+  return best?.join ?? null;
+}
+
+/** The spot right under the previous line (or right above it), or null when something is already there. */
 export function lineBelow(
   prev: Box,
   content: readonly Box[],
   width: number,
   height: number,
-  { align = "left", gap = 18, x: start }: { align?: "left" | "right"; gap?: number; x?: number } = {},
+  { align = "left", gap = 18, x: start, side = "below" }: { align?: "left" | "right"; gap?: number; x?: number; side?: Join["side"] } = {},
 ): Point | null {
   const x = start ?? (align === "right" ? prev.x + prev.width - width : prev.x);
-  const box = { x, y: prev.y + prev.height + gap, width, height };
+  const box = { x, y: side === "above" ? prev.y - gap - height : prev.y + prev.height + gap, width, height };
   return content.some((b) => b !== prev && overlaps(box, b)) ? null : { x: box.x, y: box.y };
 }
 

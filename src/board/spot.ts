@@ -1,16 +1,19 @@
-import type { Point } from "./placement";
+import type { Join, Point } from "./placement";
+
+/** `middle`: the item is held by its middle, as when it's dragged. `join`: it goes on from this line. */
+export interface Spot extends Point { middle?: boolean; join?: Join }
 
 /**
- * A place that was chosen on the board with the right button. The first item that is added goes there, exactly,
+ * A place that was chosen on the board, with the right button or by dragging something there. The first item that is added goes there, exactly,
  * and the ones after it find their place as always. Kept by the canvas, so another page doesn't know about it.
  */
-const waiting = new WeakMap<object, { at: Point; used: () => void }>();
+const waiting = new WeakMap<object, { at: Spot; used: () => void }>();
 
-export function setSpot(api: object, at: Point | null, used: () => void = () => {}) {
+export function setSpot(api: object, at: Spot | null, used: () => void = () => {}) {
   if (at) waiting.set(api, { at, used });
   else waiting.delete(api);
 }
-export function takeSpot(api: object): Point | null {
+export function takeSpot(api: object): Spot | null {
   const spot = waiting.get(api);
   if (!spot) return null;
   waiting.delete(api);

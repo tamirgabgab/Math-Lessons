@@ -1,15 +1,15 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { getCommonBounds } from "@excalidraw/excalidraw";
 import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawImageElement } from "@excalidraw/excalidraw/element/types";
 import { colorable } from "../math/colorable";
 import { ladder, paint, readParts, withoutColors, write, type Range } from "../math/parts";
 import { COLORS } from "../ui/EditorDock";
 import { Icon } from "../ui/icons";
-import { placeBar } from "./ContextBar";
 import { addNote } from "./notes";
 import type { Box } from "./placement";
 import { selectedOf } from "./sceneUtils";
+import { boxOf } from "./units";
+import { useBarPlace } from "./useBarPlace";
 
 /** A part on the screen, relative to the corner of the picture. */
 interface Spot extends Box { formula: number; path: number[] }
@@ -106,6 +106,9 @@ export function PartsColoring({ api, id, onClose }: { api: ExcalidrawImperativeA
     );
   }, [picture, scale]);
 
+  // with its notes
+  const group = el?.groupIds.at(-1);
+  useBarPlace(api, bar, () => (el ? boxOf(group ? api.getSceneElements().filter((e) => e.groupIds.includes(group)) : [el]) : null));
   if (!view || !el || !item || !picture) return null;
 
   const live = pick && item.formulas[pick.spot.formula] === pick.result ? pick : null;
@@ -139,8 +142,6 @@ export function PartsColoring({ api, id, onClose }: { api: ExcalidrawImperativeA
 
   const left = (el.x + view.s.scrollX) * zoom;
   const top = (el.y + view.s.scrollY) * zoom;
-  const group = el.groupIds.at(-1);
-  const place = placeBar(view.s, getCommonBounds(group ? api.getSceneElements().filter((e) => e.groupIds.includes(group)) : [el]), bar.current?.offsetWidth ?? 420, true);
   const add = () => {
     if (!note?.trim() || !marked) return;
     const part = { x: el.x + marked.x / zoom, y: el.y + marked.y / zoom, width: marked.width / zoom, height: marked.height / zoom };
@@ -169,8 +170,7 @@ export function PartsColoring({ api, id, onClose }: { api: ExcalidrawImperativeA
         {over && <span className="part-over" style={{ left: over.x - 2, top: over.y - 2, width: over.width + 4, height: over.height + 4 }} />}
         {marked && <span className="part-marked" style={{ left: marked.x - 4, top: marked.y - 4, width: marked.width + 8, height: marked.height + 8 }} />}
       </div>
-      {place && (
-        <div ref={bar} className="context-bar parts-bar" role="toolbar" aria-label="צביעת חלקים" style={{ left: place.x, top: place.y }}>
+        <div ref={bar} className="context-bar parts-bar" role="toolbar" aria-label="צביעת חלקים">
           {note === null ? (
             <>
               <div className="swatches" role="radiogroup" aria-label="צבע">
@@ -191,8 +191,7 @@ export function PartsColoring({ api, id, onClose }: { api: ExcalidrawImperativeA
             </form>
           )}
         </div>
-      )}
-      {!pick && place && <p className="parts-hint" style={{ left: left + (el.width * zoom) / 2, top: top + el.height * zoom + 12 }}>לחיצה צובעת, ועוד לחיצה באותו מקום מרחיבה</p>}
+      {!pick && <p className="parts-hint" style={{ left: left + (el.width * zoom) / 2, top: top + el.height * zoom + 12 }}>לחיצה צובעת, ועוד לחיצה באותו מקום מרחיבה</p>}
     </>
   );
 }

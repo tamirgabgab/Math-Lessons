@@ -51,7 +51,7 @@ import { HypothesisPanel } from "../stats/ui/HypothesisPanel";
 import { IntervalPanel } from "../stats/ui/IntervalPanel";
 import { JointPanel } from "../stats/ui/JointPanel";
 import { TransformPanel } from "../stats/ui/TransformPanel";
-import { KeptScope } from "../draw/ui";
+import { KeptScope, PreviewDrag } from "../draw/ui";
 import { DynamicPanel } from "../geo/DynamicPanel";
 import { GraphsPanel } from "../graph/GraphsPanel";
 import { GraphLinksContext, linksFrom } from "../graph/GraphButton";
@@ -177,7 +177,10 @@ export function ToolHost({ id, board, linked, profile, ...props }: ToolProps & {
       <PanelNote.Provider value={props.editing && id !== "sims" && id !== "graphs" ? "הכלי נפתח מציור שעל הלוח. הוספה של ציור תחליף אותו. כדי להוסיף ציור נפרד, פותחים את הכלי מהתפריט." : null}>
         <GraphLinksContext.Provider value={links}>
           <ProfileContext.Provider value={profile}>
-            <Panel board={actions} {...props} />
+            {/* in a tool that changes a figure of the board there is nothing to put elsewhere */}
+            <PreviewDrag.Provider value={props.editing ? null : actions.diagram}>
+              <Panel board={actions} {...props} />
+            </PreviewDrag.Provider>
           </ProfileContext.Provider>
         </GraphLinksContext.Provider>
       </PanelNote.Provider>

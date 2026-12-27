@@ -12,9 +12,12 @@ export type BoardAction =
   | "equation" | "equationWord" | "paragraph" | "writer" | "graph" | "graph3" | "graphBeside" | "import"
   | "addPage" | "duplicatePage" | "deletePage" | "nextPage" | "prevPage" | "overview" | "squares" | "lines" | "dots" | "plain"
   | "tidy" | "space" | "letter" | "frame" | "brace" | "stamps" | "link" | "style" | "zoom"
-  | "select" | "pen" | "marker" | "eraser" | "laser" | "text"
+  | "select" | "pen" | "marker" | "eraser" | "laser" | Shape
   | "present" | "fullscreen" | "knowledge" | "theme"
   | "search" | "tools" | "help" | "settings" | "pdf" | "word" | "template";
+/** The shapes of the pen bar. The ids are the names that Excalidraw has for its tools. */
+export const SHAPES = ["rectangle", "ellipse", "diamond", "arrow", "line", "text", "image", "hand"] as const;
+export type Shape = (typeof SHAPES)[number];
 export type ActionId = BoardAction | `tool:${ToolId}`;
 
 export interface ActionInfo {
@@ -29,7 +32,7 @@ export interface ActionInfo {
   quiet?: boolean;
 }
 
-const [ADD, PAGES, EDIT, PENS, VIEW, MORE] = ["הוספה ללוח", "עמודים", "סידור ועריכה", "עטים", "תצוגה", "כללי"];
+const [ADD, PAGES, EDIT, PENS, DRAW, VIEW, MORE] = ["הוספה ללוח", "עמודים", "סידור ועריכה", "עטים", "צורות", "תצוגה", "כללי"];
 
 export const ACTIONS: Record<BoardAction, ActionInfo> = {
   equation: { title: "משוואה", about: "פותח את עורך המשוואות", icon: "function", group: ADD, keys: "M" },
@@ -67,7 +70,15 @@ export const ACTIONS: Record<BoardAction, ActionInfo> = {
   marker: { title: "מרקר", icon: "marker", group: PENS, keys: "U" },
   eraser: { title: "מחק", about: "גומי", icon: "eraser", group: PENS, keys: "E" },
   laser: { title: "מצביע לייזר", icon: "laser", group: PENS, keys: "K" },
-  text: { title: "טקסט חופשי", icon: "text", group: PENS, keys: "T" },
+
+  rectangle: { title: "מלבן", about: "עם Shift: ריבוע", icon: "rect", group: DRAW, keys: "R" },
+  ellipse: { title: "אליפסה", about: "עם Shift: עיגול", icon: "ellipse", group: DRAW, keys: "O" },
+  diamond: { title: "מעוין", icon: "diamond", group: DRAW, keys: "D" },
+  arrow: { title: "חץ", about: "גרירה לחץ ישר, לחיצות לחץ עם פינות", icon: "arrow", group: DRAW, keys: "A" },
+  line: { title: "קו", about: "גרירה לקו ישר, לחיצות לקו שבור", icon: "line", group: DRAW, keys: "L" },
+  text: { title: "טקסט חופשי", icon: "text", group: DRAW, keys: "T" },
+  image: { title: "תמונה מהמחשב", icon: "image", group: DRAW },
+  hand: { title: "הזזת הלוח", about: "גוררים את הלוח עצמו. גם Space וגרירה", icon: "hand", group: DRAW, keys: "H" },
 
   present: { title: "לוח נקי בלי סרגלים", about: "בתוך החלון, ושוב כדי להחזיר הכול", icon: "present", group: VIEW, keys: "Alt+C" },
   fullscreen: { title: "הצג במסך מלא", about: "מצב הצגה לשיתוף מסך", icon: "present", group: VIEW },
@@ -141,7 +152,7 @@ export function actionOf(e: Pressed, custom: Custom = loadSetting("shortcuts")):
 }
 
 /** Keys of the canvas itself for the pens. When the teacher gives a pen other keys, the old ones have to stop working. */
-const CANVAS: BoardAction[] = ["select", "pen", "eraser", "laser", "text"];
+const CANVAS: BoardAction[] = ["select", "pen", "eraser", "laser", "rectangle", "ellipse", "diamond", "arrow", "line", "text", "hand"];
 export const isCanvasKey = (id: ActionId, custom: Custom = loadSetting("shortcuts")) => CANVAS.includes(id as BoardAction) && keysOf(id, custom) === defaultKeys(id);
 export const isRetired = (e: Pressed, custom: Custom = loadSetting("shortcuts")) => {
   const combo = comboOf(e);
@@ -153,7 +164,7 @@ export const isRetired = (e: Pressed, custom: Custom = loadSetting("shortcuts"))
 /** Copying, undo and the tabs of the browser: taking these would hurt. */
 const TAKEN = new Set(["C", "X", "V", "Z", "Y", "A", "T", "N", "W", "R", "Shift+Z", "Shift+T", "Shift+N", "Shift+W", "Shift+V"].map((x) => `Ctrl+${x}`));
 const DRAWING: Record<string, string> = {
-  R: "מלבן", D: "מעוין", O: "אליפסה", A: "חץ", L: "קו", F: "מסגרת", H: "גרירת הלוח", I: "דגימת צבע",
+  F: "מסגרת", I: "דגימת צבע",
   "Ctrl+D": "שכפול", "Ctrl+G": "קיבוץ", "Ctrl+S": "שמירה", "Ctrl+B": "מודגש", "Ctrl+F": "חיפוש בלוח", "Alt+S": "הצמדה לפריטים", "Alt+D": "שורת הכתובת", "Alt+F": "תפריט הדפדפן", "Alt+E": "תפריט הדפדפן",
   ...Object.fromEntries("1234567890".split("").map((d) => [d, "כלי ציור"])),
 };

@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useFormula } from "../../analysis/ui/useFormula";
 import type { ToolProps } from "../../board/boardActions";
-import { attempt, Field, Pick, Problem, useKept } from "../../draw/ui";
+import { attempt, Field, Pick, Problem, SimPreview, useKept } from "../../draw/ui";
 import { svgToDataURL } from "../../math/latexToSvg";
 import { simPicture } from "../../sim";
 import { tripleState } from "../../sim/triple";
@@ -57,7 +57,7 @@ export function TriplePanel({ board, onClose, selected }: ToolProps) {
       {error && <Problem text={error} />}
       {value && (
         <Solution answer={value.answer} board={board}>
-          <img className="sim-preview" src={value.url} alt={`ציור: ${own.title}`} />
+          <SimPreview src={value.url} alt={`ציור: ${own.title}`} add={() => board.picture(value.picture)} />
           <div className="tool-row">
             <button className="btn small" onClick={() => board.picture(value.picture)}>הוסף את הציור</button>
             <button className="btn small" onClick={() => board.simulation("triple", value.state)}>הוסף הדמיה של הגוף</button>

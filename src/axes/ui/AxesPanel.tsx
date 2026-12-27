@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import type { ToolProps } from "../../board/boardActions";
-import { attempt, Check, Field, Problem, useKept } from "../../draw/ui";
+import { attempt, Check, Field, Problem, SimPreview, useKept } from "../../draw/ui";
 import { svgToDataURL } from "../../math/latexToSvg";
 import { MathInput } from "../../math/MathInput";
 import { compile } from "../../sim/plane";
@@ -55,7 +55,7 @@ export function AxesPanel({ board, onClose, selected, editing }: ToolProps) {
         <p className="tool-hint">אפשר להשאיר ריק. על הלוח משרטטים על הצירים בעט, ואז "הצג את הגרף" שם את הגרף המדויק מעל השרטוט. המחק מוחק רק את מה ששורטט ביד.</p>
       </div>
       {error && <Problem text={error} />}
-      {picture && <img className="sim-preview" src={picture} alt="תצוגה מקדימה: מערכת צירים" />}
+      {picture && <SimPreview src={picture} alt="תצוגה מקדימה: מערכת צירים" add={!editing && (() => board.axes(config))} />}
       {value && written(config).length > 0 && <Check label="הצג גם את הפונקציות, רק כאן" value={peek} onChange={setPeek} />}
     </ToolPanel>
   );

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from "react";
 import type { BoardActions } from "../../board/boardActions";
+import { draggable } from "../../board/drag";
 import { attempt, Check, Choice, Pick, useKept } from "../../draw/ui";
 import { MathView } from "../../math/MathView";
 import { ParaView } from "../../para/ParaView";
@@ -145,6 +146,11 @@ export function StepList({ title, steps, board, explained = false }: { title: st
     setDone(to);
     setSeen(Math.max(seen, to));
   };
+  /** A step that was dragged to the board. When it was the next one, the button goes on after it. */
+  const drop = (i: number) => {
+    void addSteps(board, [steps[i]], why);
+    if (i === done) setDone(i + 1);
+  };
   const left = steps.length - done;
   return (
     <section className="tool-section" aria-label={title}>
@@ -162,7 +168,7 @@ export function StepList({ title, steps, board, explained = false }: { title: st
       {seen > 0 && (
         <ol className="lin-steps">
           {steps.slice(0, seen).map((s, i) => (
-            <li key={i} className={i < done ? "done" : undefined}>
+            <li key={i} className={i < done ? "done" : undefined} {...draggable(() => drop(i))}>
               {s.why && <p className="tool-hint"><ParaView source={s.why} fontSize={13} /></p>}
               {s.latex ? <div className="lin-formula" dir="ltr"><MathView latex={s.latex} fontSize={15} /></div> : <ParaView source={s.text ?? ""} fontSize={14} />}
             </li>

@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import type { ToolProps } from "../../board/boardActions";
-import { attempt, Choice, Problem, useKept } from "../../draw/ui";
+import { attempt, Choice, Problem, SimPreview, useKept } from "../../draw/ui";
 import { svgToDataURL } from "../../math/latexToSvg";
 import { MathInput } from "../../math/MathInput";
 import { answersHidden } from "../../settings";
@@ -60,7 +60,7 @@ export function NumberlinePanel({ board, onClose, selected, editing }: ToolProps
       </div>
       <Choice label="מה מסמנים" value={mode} onChange={setMode} options={[["and", "חיתוך (וגם)"], ["or", "איחוד (או)"], ["none", "רק את התחומים"]]} />
       {error && <Problem text={error} />}
-      {picture && <img className="sim-preview" src={picture} alt="תצוגה מקדימה: ציר מספרים" />}
+      {picture && <SimPreview src={picture} alt="תצוגה מקדימה: ציר מספרים" add={!editing && (() => state && board.simulation("numberline", state))} />}
       <p className="tool-hint">על הלוח: גוררים קצה, ולחיצה על עיגול הופכת אותו ממלא לריק. החיתוך מוסתר עד שלוחצים עליו.</p>
     </ToolPanel>
   );
