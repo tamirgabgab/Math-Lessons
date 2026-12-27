@@ -26,6 +26,17 @@ const FORMULAS = [
   String.raw`\cancel{x}+\underbrace{a+b}_{c}`,
 ];
 
+describe("sections", () => {
+  const source = "א. מצא $x$\n\t(1) חשב\nב. שרטט";
+  it("are written with their marks, and a plain list keeps Word's numbers", () => {
+    const xml = (s: string) => docxParts([{ source: s }]).find((f) => f.name === "word/document.xml")!.text;
+    for (const mark of ["א.", "(1)", "ב."]) expect(xml(source)).toContain(`${mark}</w:t></w:r><w:r><w:tab/>`);
+    expect(xml(source)).not.toContain("w:numPr");
+    expect(xml("1. מצא\n2. חשב")).toContain("w:numPr");
+    expect(wordHtml([{ source }])).toMatch(/margin-right:54pt;text-indent:-30pt'>\(1\)&nbsp;/);
+  });
+});
+
 describe("Word's equations", () => {
   it.each(FORMULAS)("%s comes back as it was", (latex) => {
     for (const target of ["docx", "html"] as const) {

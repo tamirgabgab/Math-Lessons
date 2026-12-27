@@ -3,7 +3,8 @@ import { latexToSvg, type RenderedMath } from "../math/latexToSvg";
 import { evenLines, startOf } from "../writer/even";
 import { pageMentions } from "../board/links";
 import { mentions } from "../board/numbers";
-import type { Block, Inline } from "./parse";
+import { isPlainList, type Block, type Inline } from "./parse";
+import { labelOf } from "./sections";
 
 /** The number of an equation or of a page that the text mentions, and where it is in the picture. */
 export interface Mention { n: number; page?: true; x: number; y: number; width: number; height: number }
@@ -27,6 +28,8 @@ const CSS = `
 .p>*{margin:0 0 .45em}.p>*:last-child{margin-bottom:0}
 .p h1{font-size:1.4em;font-weight:600}.p h2{font-size:1.18em;font-weight:600}
 .p ul,.p ol{padding:0 1.5em 0 0}.p li{margin:0 0 .2em}
+.p .i{display:flex;margin:0 0 .2em}.p .k{flex:none;min-width:1.6em}.p .k+div{min-width:0}.p .s{padding-right:1.6em}.p .s .k{min-width:2em}
+.p [dir=ltr] .s{padding:0 0 0 1.6em}
 .p b{font-weight:600}.p .d{direction:ltr;text-align:center;margin:.35em 0 .6em}
 .p .e{display:inline-block;text-align:left}.p .e>div{margin:0 0 .4em}.p .e>:last-child{margin:0}
 .p [dir=ltr]{direction:ltr;text-align:left}.p ul[dir=ltr],.p ol[dir=ltr]{padding:0 0 0 1.5em}
@@ -81,6 +84,7 @@ export function paragraphHtml(blocks: readonly (Block & { dir?: "ltr" })[], { fo
       }
       if (b.t === "heading") return `<h${b.level}${dir}>${line(b.inlines)}</h${b.level}>`;
       if (b.t === "para") return `<div${dir}>${line(b.inlines)}</div>`;
+      if (!isPlainList(b)) return `<div${dir}>${b.items.map((x, i) => `<div class="i${b.marks![i].deep ? " s" : ""}"><span class="k">${labelOf(b.marks![i])}</span><div>${line(x)}</div></div>`).join("")}</div>`;
       const tag = b.ordered ? "ol" : "ul";
       return `<${tag}${dir}>${b.items.map((i) => `<li>${line(i)}</li>`).join("")}</${tag}>`;
     })
@@ -108,7 +112,7 @@ export function renderParagraph(blocks: readonly (Block & { dir?: "ltr" })[], op
   const refs: Mention[] = [];
   const texts = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
   for (let node = texts.nextNode(); node; node = texts.nextNode()) {
-    if (node.parentElement?.closest("svg")) continue;
+    if (node.parentElement?.closest("svg, .k")) continue; // (1) before a section isn't an equation
     const text = node.nodeValue ?? "";
     for (const { from, to, ...found } of [...mentions(text), ...pageMentions(text).map((m) => ({ ...m, page: true as const }))]) {
       const range = document.createRange();

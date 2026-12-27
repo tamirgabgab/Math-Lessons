@@ -818,7 +818,16 @@ button.sheet-row:hover { background: var(--primary-soft); }
 .rich { display: block; font-family: var(--text-font, inherit); font-size: 15px; line-height: 1.6; }
 .rich > * { margin: 0 0 0.4em; }
 .rich ul, .rich ol { padding: 0 1.3em 0 0; }
+.graph-rows ul { list-style: none; margin: 0; padding: 0; max-height: 50vh; overflow: auto; }
+.graph-rows li + li { border-top: 1px solid var(--border); }
+.graph-rows li label { display: flex; align-items: center; gap: 12px; padding: 10px 2px; cursor: pointer; }
+.graph-rows li input { flex: none; }
+.graph-rows li img { max-width: 100%; min-width: 0; margin-inline-start: auto; }
 .rich li { margin: 0 0 0.2em; }
+.rich .i { display: flex; margin: 0 0 0.2em; }
+.rich .k { flex: none; min-width: 1.6em; }
+.rich .k + div { min-width: 0; }
+.rich .s { padding-inline-start: 1.6em; }
 .rich b { font-weight: 600; }
 .rich h1, .rich h2 { font-size: 1.1em; }
 .rich .d { direction: ltr; text-align: center; overflow-x: auto; }
@@ -1029,6 +1038,7 @@ button.sheet-row:hover { background: var(--primary-soft); }
 .writer-note { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; font-size: 14px; color: var(--muted); }
 /* the page is always written in the light colours of the board, and inverted with it */
 .writer-page { position: relative; min-height: 100%; box-sizing: border-box; padding: 22px 26px; background: #fff; border: 1px solid #d6d9e0; border-radius: 8px; filter: var(--ink-filter); outline: none; cursor: text; line-height: 1.7; font-family: var(--text-font, David, serif); white-space: pre-wrap; overflow-wrap: anywhere; }
+.writer-page, .para-input { tab-size: 3; }
 .writer-page:focus-within { border-color: #9aa3b5; }
 .writer-page[data-empty]::before { content: attr(data-hint); position: absolute; top: 24px; right: 30px; color: #767c8a; font: 16px Rubik, Arial, sans-serif; line-height: 2; pointer-events: none; }
 .writer-page .ln { min-height: 1.7em; }

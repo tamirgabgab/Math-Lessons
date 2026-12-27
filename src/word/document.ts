@@ -1,5 +1,6 @@
 import { latexToMathML } from "../math/latexToSvg";
-import { parseParagraph, type Inline } from "../para/parse";
+import { isPlainList, parseParagraph, type Inline } from "../para/parse";
+import { labelOf, type Mark } from "../para/sections";
 import { evenLines } from "../writer/even";
 import { directionOf, parsePage, type Align, type PageBlock } from "../writer/source";
 import { encode } from "./markup";
@@ -56,8 +57,12 @@ function blockXml(b: Part, t: WordText): string {
   const align = t.page?.align ?? "center";
   if (b.t === "even") return `<w:p>${oMathPara(b.rows, "docx", align, color)}</w:p>`;
   if (b.t === "display") return `<w:p>${oMathPara([b.latex], "docx", align, color)}</w:p>`;
-  const p = (inlines: readonly Inline[], extra = "") => `<w:p><w:pPr>${extra}${rightToLeft(b, inlines) ? "<w:bidi/>" : ""}</w:pPr>${inlines.map((x) => runXml(x, color)).join("")}</w:p>`;
+  const p = (inlines: readonly Inline[], extra = "", mark?: Mark) => {
+    const label = mark ? `<w:ind w:left="${mark.deep ? 1080 : 480}" w:hanging="${mark.deep ? 600 : 480}"/>` : "";
+    return `<w:p><w:pPr>${extra}${rightToLeft(b, inlines) ? "<w:bidi/>" : ""}${label}</w:pPr>${mark ? `${runXml({ t: "text", v: labelOf(mark) }, color)}<w:r><w:tab/></w:r>` : ""}${inlines.map((x) => runXml(x, color)).join("")}</w:p>`;
+  };
   if (b.t === "heading") return p(b.inlines, `<w:pStyle w:val="Heading${b.level}"/>`);
+  if (b.t === "list" && !isPlainList(b)) return b.items.map((x, i) => p(x, "", b.marks![i])).join("");
   if (b.t === "list") return b.items.map((x) => p(x, `<w:numPr><w:ilvl w:val="0"/><w:numId w:val="${b.ordered ? 2 : 1}"/></w:numPr>`)).join("");
   return p(b.inlines);
 }
@@ -99,11 +104,13 @@ function blockHtml(b: Part, t: WordText): string {
   }
   const inside = (inlines: readonly Inline[]) =>
     inlines.map((x) => (x.t === "math" ? both(oMath(x.latex, "html", color), [x.latex], false) : `${x.bold ? "<b>" : ""}${encode(x.v).replace(/\n/g, "<br>")}${x.bold ? "</b>" : ""}`)).join("");
-  const el = (tag: string, inlines: readonly Inline[]) => {
+  const el = (tag: string, inlines: readonly Inline[], mark?: Mark) => {
     const rtl = rightToLeft(b, inlines);
-    return `<${tag} dir=${rtl ? "RTL" : "LTR"} style='${css}${rtl ? ";text-align:right;direction:rtl;unicode-bidi:embed" : ""}'>${inside(inlines)}</${tag}>`;
+    const indent = mark ? `;margin-${rtl ? "right" : "left"}:${mark.deep ? 54 : 24}pt;text-indent:-${mark.deep ? 30 : 24}pt` : "";
+    return `<${tag} dir=${rtl ? "RTL" : "LTR"} style='${css}${rtl ? ";text-align:right;direction:rtl;unicode-bidi:embed" : ""}${indent}'>${mark ? `${labelOf(mark)}&nbsp;&nbsp;` : ""}${inside(inlines)}</${tag}>`;
   };
   if (b.t === "heading") return el(`h${b.level}`, b.inlines);
+  if (b.t === "list" && !isPlainList(b)) return b.items.map((x, i) => el("p", x, b.marks![i])).join("\n");
   if (b.t === "list") return `<${b.ordered ? "ol" : "ul"} dir=${(b as { dir?: string }).dir === "ltr" ? "LTR" : "RTL"}>${b.items.map((x) => el("li", x)).join("")}</${b.ordered ? "ol" : "ul"}>`;
   return el("p", b.inlines);
 }

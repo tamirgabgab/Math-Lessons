@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { paraDefaults, renderPara, type ParagraphValue } from "../para/insertParagraph";
+import { FLIP_TITLE } from "../para/layout";
+import { withoutEmptyEnd } from "../para/sections";
 import { loadSetting, saveSetting } from "../settings";
 import { askConfirm, toast } from "../ui/dialogs";
 import { SizeAndColor } from "../ui/EditorDock";
@@ -62,7 +64,7 @@ export function WriterPanel({ initial, editingId, onSubmit, onClose }: {
   const submit = () => {
     source.current = field.current?.source() ?? source.current;
     if (!source.current.trim()) return setError("הדף עדיין ריק");
-    const value: ParagraphValue = { source: source.current.replace(/\s+$/, ""), fontSize: style.fontSize, color: style.color, width: initial?.width ?? paraDefaults().width, page: { align: style.align, ...(style.even ? {} : { even: false }) } };
+    const value: ParagraphValue = { source: withoutEmptyEnd(source.current), fontSize: style.fontSize, color: style.color, width: initial?.width ?? paraDefaults().width, page: { align: style.align, ...(style.even ? {} : { even: false }) } };
     try {
       renderPara(value); // validate before adding
     } catch (e) {
@@ -74,7 +76,7 @@ export function WriterPanel({ initial, editingId, onSubmit, onClose }: {
   };
 
   const toWord = (run: (texts: WordText[]) => void) => {
-    const text = (field.current?.source() ?? source.current).replace(/\s+$/, "");
+    const text = withoutEmptyEnd(field.current?.source() ?? source.current);
     if (!text.trim()) return setError("הדף עדיין ריק");
     run([{ source: text, color: style.color, page: { align: style.align, even: style.even } }]);
   };
@@ -243,6 +245,7 @@ export function WriterPanel({ initial, editingId, onSubmit, onClose }: {
           saveSetting("pageLegend", !legend);
         }}>מקרא קיצורים</button>
         <button className="chip-btn" onMouseDown={noBlur} onClick={() => field.current?.toggle()} title="מעבר בין טקסט למשוואה">טקסט / משוואה <kbd dir="ltr">Alt+=</kbd></button>
+        <button className="chip-btn" title={FLIP_TITLE} onMouseDown={noBlur} onClick={() => field.current?.flip()}>תקן שפה</button>
         <span className="seg" role="group" aria-label="Word">
           <button onMouseDown={noBlur} title="כל הדף נכנס ללוח ההעתקה. ב-Word מדביקים עם Ctrl+V, והמשוואות נשארות משוואות" onClick={() => toWord((t) => {
             if (copyForWord(t)) toast("הועתק. ב-Word: Ctrl+V");

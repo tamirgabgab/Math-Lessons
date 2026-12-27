@@ -5,8 +5,10 @@ import type { SubmitMode } from "../math/EquationEditor";
 import { BringBack, useUnsaved, type Closed } from "../board/closed";
 import { EditorDock, SizeAndColor } from "../ui/EditorDock";
 import { paraDefaults, type ParagraphValue } from "./insertParagraph";
-import { parseParagraph } from "./parse";
+import { FLIP_TITLE, flipIn, isFlipKey, type Flip } from "./layout";
+import { formulaSpans, parseParagraph } from "./parse";
 import { renderParagraph } from "./renderParagraph";
+import { sectionKey, withoutEmptyEnd } from "./sections";
 import { useSlashMenu } from "./SlashMenu";
 
 const WIDTHS = [
@@ -80,6 +82,32 @@ export function ParagraphEditor({
   const known = useRef(unsaved ? "" : (initial?.source ?? "").trim());
   useUnsaved(() => (source.trim() && source.trim() !== known.current ? { kind: "para", value: { source, ...style } } : null), onLost);
 
+  /** Another text in the box, as if it was typed: Ctrl+Z takes it back. */
+  const rewrite = (value: string, at: number) => {
+    const box = ref.current!;
+    const old = box.value;
+    let from = 0;
+    while (from < old.length && old[from] === value[from]) from++;
+    let end = 0;
+    while (end < Math.min(old.length, value.length) - from && old[old.length - 1 - end] === value[value.length - 1 - end]) end++;
+    if (value !== old) {
+      box.setSelectionRange(from, old.length - end);
+      const text = value.slice(from, value.length - end);
+      document.execCommand(text ? "insertText" : "delete", false, text);
+    }
+    box.setSelectionRange(at, at);
+  };
+
+  const flipped = useRef<Flip | null>(null);
+  const flip = () => {
+    const box = ref.current!;
+    box.focus();
+    const f = flipIn(box.value, box.selectionStart, box.selectionEnd, formulaSpans(box.value), flipped.current);
+    if (!f) return;
+    rewrite(box.value.slice(0, f.from) + f.text + box.value.slice(f.to), f.to);
+    flipped.current = f;
+  };
+
   const submit = (mode: SubmitMode) => {
     if (!source.trim()) return setError("אין עדיין טקסט להוסיף");
     try {
@@ -88,7 +116,7 @@ export function ParagraphEditor({
       return setError((e as Error).message);
     }
     last = { style, from: JSON.stringify(paraDefaults()) };
-    onSubmit({ source: source.trim(), ...style }, mode);
+    onSubmit({ source: withoutEmptyEnd(source).trimStart(), ...style }, mode);
     known.current = source.trim();
     if (mode === "next") {
       setSource("");
@@ -106,6 +134,7 @@ export function ParagraphEditor({
             נוסחה בין <code dir="ltr">$ $</code> · סימנים ותבניות עם <code dir="ltr">/</code> · הדגשה עם <code dir="ltr">** **</code>
           </span>
           <BringBack kind="para" onClick={onBringBack} />
+          <button className="chip-btn" title={FLIP_TITLE} onMouseDown={(e) => e.preventDefault()} onClick={flip}>תקן שפה</button>
           <span className="spacer" />
           <SizeAndColor
             fontSize={style.fontSize}
@@ -143,8 +172,20 @@ export function ParagraphEditor({
               if (slash.onKeyDown(e)) return;
               if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
                 e.preventDefault();
-                submit(e.shiftKey ? "next" : "done");
+                return submit(e.shiftKey ? "next" : "done");
               }
+              if (isFlipKey(e)) {
+                e.preventDefault();
+                return flip();
+              }
+              const box = e.currentTarget;
+              const key = e.key === "Tab" && e.shiftKey ? "Shift+Tab" : e.key;
+              if (e.ctrlKey || e.metaKey || e.altKey || e.nativeEvent.isComposing || box.selectionStart !== box.selectionEnd) return;
+              if (key !== "Enter" && key !== "Tab" && key !== "Shift+Tab" && key !== "Backspace" && key !== " ") return;
+              const next = sectionKey(box.value, box.selectionStart, key);
+              if (!next) return;
+              e.preventDefault();
+              rewrite(next.value, next.at);
             }}
           />
           {slash.menu}

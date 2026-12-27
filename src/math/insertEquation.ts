@@ -1,6 +1,8 @@
+import { CaptureUpdateAction, convertToExcalidrawElements } from "@excalidraw/excalidraw";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawElement, ExcalidrawImageElement } from "@excalidraw/excalidraw/element/types";
-import { PIXEL_SCALE, redrawn, upsertSvg, type FileStore } from "../board/svgElement";
+import { ensureVisible, placeNewItem } from "../board/sceneUtils";
+import { addFile, PIXEL_SCALE, redrawn, upsertSvg, type FileStore } from "../board/svgElement";
 import { framed, roomOf } from "./frame";
 import { latexToSvg } from "./latexToSvg";
 import { dressed } from "../board/numbers";
@@ -78,6 +80,25 @@ export function upsertEquation(api: ExcalidrawImperativeAPI, input: EquationValu
   const old = existing && getMathData(api.getSceneElements().find((el) => el.id === existing.id) ?? existing);
   const { rendered, data } = renderEquation({ ...(old ? { number: old.number, mark: old.mark, from: old.from, frame: old.frame } : {}), ...input });
   return upsertSvg(api, rendered, data, existing, "left", { down: old && old.latex === data.latex && old.fontSize === data.fontSize ? lowered(old, data) : 0 });
+}
+
+/** Several new equations, one under the other, in one step of undo. */
+export function insertEquations(api: ExcalidrawImperativeAPI, list: readonly string[]) {
+  const all = list.map((latex) => renderEquation({ latex, ...equationDefaults() }));
+  const gap = loadSetting("lineGap");
+  const at = placeNewItem(api, Math.max(...all.map((x) => x.rendered.width)), all.reduce((s, x) => s + x.rendered.height + gap, -gap));
+  let y = at.y;
+  const items = convertToExcalidrawElements(all.map(({ rendered, data }) => {
+    const top = y;
+    y += rendered.height + gap;
+    return { type: "image" as const, fileId: addFile(api, rendered.svg), x: at.x, y: top, width: rendered.width, height: rendered.height, status: "saved" as const, customData: data };
+  }));
+  api.updateScene({
+    elements: [...api.getSceneElementsIncludingDeleted(), ...items],
+    appState: { selectedElementIds: Object.fromEntries(items.map((el) => [el.id, true as const])) },
+    captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+  });
+  ensureVisible(api, items);
 }
 
 /** The element with another equation in it, on the same line. An equation of another size keeps its top. */
