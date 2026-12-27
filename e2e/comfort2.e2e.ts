@@ -70,6 +70,12 @@ test("the buttons of an item are always at the bottom, and go up only when the i
 
 test("shapes are in the pen bar, and the old bar comes back from the settings", async ({ page }) => {
   await expect(page.locator(".shapes-section")).toBeHidden();
+  // also when the board is narrow and gets the phone layout
+  await page.keyboard.press("Alt+w");
+  await expect(page.locator(".excalidraw--mobile")).toBeVisible();
+  await expect(page.locator('[data-testid="toolbar-rectangle"]')).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".excalidraw--mobile")).toHaveCount(0);
   const pens = page.locator(".pen-bar");
   await pens.getByRole("button", { name: "צורות" }).click();
   await page.getByRole("menuitem", { name: /^חץ/ }).click();
