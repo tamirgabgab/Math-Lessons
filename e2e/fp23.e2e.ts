@@ -252,4 +252,9 @@ test("forces on a photo are added while only the photo is what is selected", asy
   await expect.poll(() => texts(page)).toEqual(["R", "θ"]);
   const [own, ...all] = (await elementsOf(page, T)).filter((e) => e.customData?.kind === "photo" || e.type === "arrow").map((e) => (e as unknown as { groupIds: string[] }).groupIds.at(-1));
   expect(new Set([own, ...all]).size).toBe(1);
+  // one of them alone, by a double click
+  await page.mouse.click(420, 640);
+  await page.mouse.dblclick(x + 60, y);
+  await page.locator(".context-bar").getByRole("button", { name: "רכיבים" }).click();
+  await expect(page.locator(".vector-bar")).toBeVisible();
 });

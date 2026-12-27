@@ -61,7 +61,7 @@ export function spotsOf(line: readonly Point[]): LabelSpot[] {
 }
 
 /** The left upper corner of a text of this size. */
-export function textPlace({ from, way, off }: LabelSpot, width: number, height: number): Point {
+export function textPlace({ from, way, off }: Pick<LabelSpot, "from" | "way" | "off">, width: number, height: number): Point {
   const c = plus(from, way, off + (Math.abs(way.x) * width) / 2 + (Math.abs(way.y) * height) / 2);
   return { x: c.x - width / 2, y: c.y - height / 2 };
 }
