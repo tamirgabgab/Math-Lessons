@@ -627,6 +627,8 @@ kbd { font: 12px Rubik, "Segoe UI", sans-serif; color: var(--muted); border: 1px
 .canvas-wrap[data-selected] .App-menu__left, .canvas-wrap[data-selected] .HintViewer { display: none; }
 /* the shapes are in the pen bar */
 .canvas-wrap:not([data-shapes]) .shapes-section { display: none; }
+/* the same in the phone layout, which a narrow board gets, for example beside the writing page */
+.canvas-wrap:not([data-shapes]) .excalidraw--mobile .App-top-bar { display: none; }
 /* the knowledge panel replaces Excalidraw's shape library */
 .excalidraw .default-sidebar-trigger { display: none; }
 /* the slider's value bubble is placed from the left */
