@@ -18,7 +18,7 @@ export type SettingRow = Base & (
   | { kind: "colors"; key: "penColors" | "graphColors"; each: string }
 );
 export interface SettingSection { title: string; rows: SettingRow[] }
-export type GroupId = "view" | "writing" | "board" | "keys" | "output" | "data";
+export type GroupId = "view" | "bar" | "writing" | "board" | "keys" | "output" | "data";
 export interface SettingGroup {
   id: GroupId;
   title: string;
@@ -37,8 +37,13 @@ export const GROUPS: SettingGroup[] = [
       { kind: "switch", key: "invertImages", title: "התאם צילומי מסך לרקע כהה", hint: "צילום לבן שמודבק ללוח הופך לכהה. ב-PDF הוא נשאר לבן" },
       { kind: "switch", key: "panelOpen", title: "פתח שיעור עם פאנל הידע", hint: "כשכבוי, פאנל הנוסחאות נפתח רק בלחיצה" },
       { kind: "switch", key: "teacherWindow", title: "חלון מורה נפרד", hint: "מוסיף לתפריט של הלוח חלון עם פאנל הידע, התשובות וההערות. ב-Zoom משתפים רק את חלון הלוח" },
+    ] },
+    { title: "רוחב הפאנלים", rows: [
+      { kind: "number", key: "knowledgeWidth", title: "פאנל הידע", hint: "אפשר גם לגרור את השוליים של הפאנל בשיעור" },
+      { kind: "number", key: "toolWidth", title: "פאנל הכלים", hint: "רוחב אחד לכל הכלים" },
     ] }],
   },
+  { id: "bar", title: "סרגל עליון", icon: "columns", about: "הכפתורים שמעל הלוח. גוררים כדי לשנות סדר, ומוסיפים או מסירים כל פעולה וכל כלי.", sections: [], also: ["topBar"] },
   {
     id: "writing", title: "כתיבה ועטים", icon: "pen", about: "ממה מתחילים משוואה, פסקה וקו חדשים. מה שכבר על הלוח לא משתנה.",
     sections: [
@@ -63,6 +68,7 @@ export const GROUPS: SettingGroup[] = [
         { kind: "color", key: "markerColor", title: "צבע המרקר" },
         { kind: "number", key: "markerWidth", title: "עובי המרקר" },
         { kind: "number", key: "markerOpacity", title: "אטימות המרקר", unit: "%", hint: "ככל שהיא נמוכה יותר, רואים טוב יותר את מה שמתחת" },
+        { kind: "switch", key: "stickInk", title: "הצמד כתב יד לפריט שמתחתיו", hint: "ציור על משוואה או על גרף זז, משתנה בגודל ונמחק יחד איתם. לפריט המסומן יש כפתור שמנתק" },
       ] },
     ],
   },
@@ -120,4 +126,4 @@ export const GROUPS: SettingGroup[] = [
 export const keysOfGroup = (g: SettingGroup): (keyof Settings)[] => [...(g.also ?? []), ...g.sections.flatMap((s) => s.rows.map((r) => r.key))];
 
 /** Kept by the app itself, and not a choice in the settings. */
-export const HIDDEN: (keyof Settings)[] = ["recentTools", "favouriteTools", "symbolCodes", "pageDraft"];
+export const HIDDEN: (keyof Settings)[] = ["recentTools", "favouriteTools", "symbolCodes", "pageDraft", "closedDraft"];

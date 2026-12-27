@@ -1,7 +1,7 @@
 import { test as base, expect, type BrowserContext, type Page } from "@playwright/test";
 
 /** Stands in for Desmos, so that the tests don't depend on the internet. */
-const FAKE_DESMOS = `window.Desmos = { GraphingCalculator(el) {
+export const FAKE_DESMOS = `window.Desmos = { GraphingCalculator(el) {
   let list = []; const changed = [];
   const show = () => { el.textContent = list.map((x) => x.latex).join(" | "); };
   return {

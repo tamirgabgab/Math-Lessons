@@ -2,6 +2,7 @@ import { CaptureUpdateAction, convertToExcalidrawElements, newElementWith } from
 import type { BinaryFileData, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawImageElement, FileId } from "@excalidraw/excalidraw/element/types";
 import { svgToDataURL } from "../math/latexToSvg";
+import { withInk } from "./inkActions";
 import { keepGoto } from "./links";
 import { ensureVisible, placeNewItem } from "./sceneUtils";
 
@@ -57,7 +58,8 @@ export function upsertSvg(
   if (existing) {
     const current = (elements.find((el) => el.id === existing.id) ?? existing) as ExcalidrawImageElement;
     const next = redrawn(api, current, rendered, data, align, down);
-    api.updateScene({ elements: elements.map((el) => (el.id === existing.id ? next : el)), captureUpdate: CaptureUpdateAction.IMMEDIATELY });
+    const changed = withInk(elements, new Map([[current.id, next]]));
+    api.updateScene({ elements: elements.map((el) => changed.get(el.id) ?? el), captureUpdate: CaptureUpdateAction.IMMEDIATELY });
     return existing.id;
   }
 

@@ -15,7 +15,7 @@ interface Drag {
 }
 
 /** A line over the page. Dragging it moves everything under it, up or down, in one step of undo. */
-export function SpaceTool({ api, onClose }: { api: ExcalidrawImperativeAPI; onClose: () => void }) {
+export function SpaceTool({ api, at, onClose }: { api: ExcalidrawImperativeAPI; /** Height on the screen where the line waits. */ at?: number; onClose: () => void }) {
   const layer = useRef<HTMLDivElement>(null);
   const [line, setLine] = useState<number | null>(null);
   const [moved, setMoved] = useState<number | null>(null);
@@ -38,6 +38,11 @@ export function SpaceTool({ api, onClose }: { api: ExcalidrawImperativeAPI; onCl
     setMoved(null);
     if (d) api.updateScene({ elements: d.before, captureUpdate: CaptureUpdateAction.NEVER });
   };
+
+  useEffect(() => {
+    if (at !== undefined) setLine(local(at));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const close = useRef(onClose);
   close.current = onClose;

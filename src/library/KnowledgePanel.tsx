@@ -10,6 +10,7 @@ import { itemsOf, tabOf } from "../profiles/scope";
 import type { Student } from "../storage/db";
 import type { SimId, SimState } from "../sim/types";
 import { Icon } from "../ui/icons";
+import { PanelEdge, panelStyle } from "../ui/PanelEdge";
 import { BUILTIN } from "./content";
 import { LibraryCard } from "./LibraryCard";
 import { searchLibrary } from "./search";
@@ -174,7 +175,8 @@ export function KnowledgePanel({
   const topics = topicId && tab?.topics.includes(topicId) ? [topicId] : (tab?.topics ?? []);
 
   return (
-    <aside className="library-panel" aria-label="פאנל ידע">
+    <aside className="library-panel" aria-label="פאנל ידע" style={panelStyle("knowledgeWidth")}>
+      <PanelEdge of="knowledgeWidth" title="רוחב פאנל הידע" />
       <div className="lib-search">
         <Icon name="search" size={16} />
         <input

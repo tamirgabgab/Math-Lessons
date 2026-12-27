@@ -2,6 +2,7 @@ import { pageFromHtml } from "../word/readHtml";
 import { useEffect, useRef, useState } from "react";
 import { svgToDataURL } from "../math/latexToSvg";
 import type { SubmitMode } from "../math/EquationEditor";
+import { BringBack, useUnsaved, type Closed } from "../board/closed";
 import { EditorDock, SizeAndColor } from "../ui/EditorDock";
 import { paraDefaults, type ParagraphValue } from "./insertParagraph";
 import { parseParagraph } from "./parse";
@@ -22,13 +23,21 @@ const lastStyle = () => (last?.from === JSON.stringify(paraDefaults()) ? last.st
 export function ParagraphEditor({
   initial,
   editing,
+  unsaved,
   onSubmit,
   onCancel,
+  onLost,
+  onBringBack,
 }: {
   initial?: Partial<ParagraphValue>;
   editing: boolean;
   onSubmit: (value: ParagraphValue, mode: SubmitMode) => void;
   onCancel: () => void;
+  /** `initial` was typed before, and isn't on the board. */
+  unsaved?: boolean;
+  /** The editor was closed with something that isn't on the board. */
+  onLost: (typed: Closed) => void;
+  onBringBack: () => void;
 }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   const [source, setSource] = useState(initial?.source ?? "");
@@ -67,6 +76,10 @@ export function ParagraphEditor({
     return () => clearTimeout(t);
   }, [source, style]);
 
+  /** What is already on the board. */
+  const known = useRef(unsaved ? "" : (initial?.source ?? "").trim());
+  useUnsaved(() => (source.trim() && source.trim() !== known.current ? { kind: "para", value: { source, ...style } } : null), onLost);
+
   const submit = (mode: SubmitMode) => {
     if (!source.trim()) return setError("אין עדיין טקסט להוסיף");
     try {
@@ -76,6 +89,7 @@ export function ParagraphEditor({
     }
     last = { style, from: JSON.stringify(paraDefaults()) };
     onSubmit({ source: source.trim(), ...style }, mode);
+    known.current = source.trim();
     if (mode === "next") {
       setSource("");
       ref.current?.focus();
@@ -91,6 +105,7 @@ export function ParagraphEditor({
           <span className="muted small">
             נוסחה בין <code dir="ltr">$ $</code> · סימנים ותבניות עם <code dir="ltr">/</code> · הדגשה עם <code dir="ltr">** **</code>
           </span>
+          <BringBack kind="para" onClick={onBringBack} />
           <span className="spacer" />
           <SizeAndColor
             fontSize={style.fontSize}

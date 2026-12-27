@@ -11,6 +11,7 @@ import { matrixLatex } from "../para/slashCommands";
 import { QuickSolvePanel } from "../solve/QuickSolvePanel";
 import { getCas } from "../solve/cas";
 import { loadSetting, saveSetting } from "../settings";
+import { BringBack, useUnsaved, type Closed } from "../board/closed";
 import { EditorDock, SizeAndColor } from "../ui/EditorDock";
 import { Icon } from "../ui/icons";
 
@@ -39,14 +40,22 @@ function cleanLatex(mf: MathfieldElement): string {
 export function EquationEditor({
   initial,
   editing,
+  unsaved,
   onSubmit,
   onCancel,
+  onLost,
+  onBringBack,
 }: {
   initial?: Partial<EquationValue>;
   /** An existing equation is being changed (otherwise a new one is written). */
   editing: boolean;
+  /** `initial` was typed before, and isn't on the board. */
+  unsaved?: boolean;
   onSubmit: (value: EquationValue, mode: SubmitMode) => void;
   onCancel: () => void;
+  /** The editor was closed with something that isn't on the board. */
+  onLost: (typed: Closed) => void;
+  onBringBack: () => void;
 }) {
   const mfRef = useRef<MathfieldElement>(null);
   const codeRef = useRef<HTMLTextAreaElement>(null);
@@ -83,6 +92,13 @@ export function EquationEditor({
     return sourceRef.current === "latex" ? latexText.trim() : cleanLatex(mf);
   };
 
+  /** What is already on the board, in any of its spellings: the visual field writes it in its own way. */
+  const known = useRef(new Set(unsaved ? [] : [(initial?.latex ?? "").trim()]));
+  useUnsaved(() => {
+    const latex = mfRef.current ? currentLatex() : latexText.trim();
+    return latex && !known.current.has(latex) ? { kind: "math", value: { latex, fontSize, color } } : null;
+  }, onLost);
+
   const submit = (mode: SubmitMode) => {
     const latex = currentLatex();
     if (!latex) return setError("אין עדיין משוואה להוסיף");
@@ -92,6 +108,7 @@ export function EquationEditor({
       return setError(`אי אפשר להציג את המשוואה: ${(e as Error).message}`);
     }
     onSubmit({ latex, fontSize, color }, mode);
+    known.current.add(latex);
     if (mode === "next") {
       // keep the expression, with the caret at its end, ready for the next step
       mfRef.current?.focus();
@@ -108,6 +125,7 @@ export function EquationEditor({
     mf.smartFence = true;
     mf.inlineShortcuts = { ...mf.inlineShortcuts, ...EXTRA_SHORTCUTS };
     mf.value = initial?.latex ?? "";
+    if (!unsaved) known.current.add(cleanLatex(mf));
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Enter" && !e.ctrlKey && !e.altKey) {
         e.preventDefault();
@@ -177,6 +195,7 @@ export function EquationEditor({
               </button>
             ))}
           </div>
+          <BringBack kind="math" onClick={onBringBack} />
           <span className="spacer" />
           <SizeAndColor fontSize={fontSize} color={color} onSize={setFontSize} onColor={setColor} />
           <button className={`chip-btn ${codeOpen ? "on" : ""}`} aria-pressed={codeOpen} onClick={() => {

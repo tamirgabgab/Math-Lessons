@@ -29,6 +29,8 @@ export interface Settings {
   pageLegend: boolean;
   /** What is on the writing page and not yet on the board. `key` is the element that is being changed, or "new". */
   pageDraft: { key?: string; source?: string };
+  /** An equation or a paragraph that was closed before it was added: see board/closed.ts. */
+  closedDraft: object;
 
   // ---------- writing and pens: what a new item starts with ----------
   equationSize: number;
@@ -46,6 +48,15 @@ export interface Settings {
   frameStyle: FrameStyle;
   /** The teacher's own stamps, a short text each. */
   stamps: string[];
+  /** What is drawn on an item moves with it. */
+  stickInk: boolean;
+
+  // ---------- what is around the board ----------
+  /** The buttons of the top bar, in the middle and at the end: see board/topBar.ts. */
+  topBar: { main: string[]; side: string[] };
+  /** The knowledge panel, and all the tools, in pixels. */
+  knowledgeWidth: number;
+  toolWidth: number;
 
   // ---------- the board ----------
   /** The background of the first page of a new lesson. */
@@ -108,6 +119,7 @@ export const DEFAULTS: Settings = {
   symbolCodes: {},
   pageLegend: true,
   pageDraft: {},
+  closedDraft: {},
 
   equationSize: 28,
   equationColor: "#1e1e1e",
@@ -121,6 +133,11 @@ export const DEFAULTS: Settings = {
   markerOpacity: 40,
   frameStyle: "box",
   stamps: [],
+  stickInk: true,
+
+  topBar: { main: ["equation", "paragraph", "writer", "graph"], side: ["knowledge", "theme", "pdf"] },
+  knowledgeWidth: 364,
+  toolWidth: 400,
 
   pageBackground: "squares",
   gridSize: 20,
@@ -159,6 +176,8 @@ export const LIMITS: { [K in keyof Settings as Settings[K] extends number ? K : 
   markerWidth: { min: 1, max: 20, step: 1 },
   // the pen bar knows the marker by its opacity
   markerOpacity: { min: 10, max: 90, step: 5 },
+  knowledgeWidth: { min: 320, max: 900, step: 4 },
+  toolWidth: { min: 320, max: 900, step: 4 },
   gridSize: { min: 10, max: 60, step: 5 },
   ruledSize: { min: 20, max: 120, step: 5 },
   lineGap: { min: 0, max: 100, step: 2 },
@@ -191,6 +210,7 @@ function fits<K extends keyof Settings>(key: K, value: unknown): value is Settin
   if (key === "pageBackground") return ["squares", "lines", "dots", "plain"].includes(value as string);
   if (key === "frameStyle") return ["box", "color", "double"].includes(value as string);
   if (key === "stamps") return (value as unknown[]).every((x) => typeof x === "string");
+  if (key === "topBar") return ["main", "side"].every((zone) => { const list = (value as Record<string, unknown>)[zone]; return Array.isArray(list) && list.every((x) => typeof x === "string"); });
   return true;
 }
 

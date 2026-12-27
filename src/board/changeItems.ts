@@ -8,6 +8,7 @@ import { formulaSpans } from "../para/parse";
 import { loadSetting } from "../settings";
 import type { Page } from "../storage/db";
 import { getBraceData, redrawBrace } from "./braceActions";
+import { withInk } from "./inkActions";
 import { pushDown } from "./space";
 import { redrawn, type FileStore } from "./svgElement";
 import { boxOf, unitsOf } from "./units";
@@ -39,7 +40,8 @@ function changed(store: FileStore, scene: Scene, change: { math?: (d: EquationVa
 }
 
 /** The scene with the items that changed. When one of them grew, what is under it moves down. */
-export function withRoom(scene: Scene, next: ReadonlyMap<string, ExcalidrawElement>): ExcalidrawElement[] {
+export function withRoom(scene: Scene, changed: ReadonlyMap<string, ExcalidrawElement>): ExcalidrawElement[] {
+  const next = withInk(scene, changed);
   const units = unitsOf(scene.filter((el) => !el.isDeleted));
   const items = [...units].map(([id, els]) => {
     const box = boxOf(els);

@@ -45,7 +45,7 @@ import { currentSource } from "./oldTools";
 import { rememberTool, toggleFavourite, useToolMemory } from "./toolMemory";
 import { toolGroups, toolInfo } from "./tools";
 import { DeletedPages } from "./DeletedPages";
-import { keepFocus } from "./overlay";
+import { keepFocus, scenePoint } from "./overlay";
 import { Flash, GotoMarks } from "./GotoMarks";
 import { LinkDialog } from "./LinkDialog";
 import { gotoOf, withGoto, type Goto } from "./links";
@@ -54,7 +54,11 @@ import { PagesOverview, type PagesActions } from "./PagesOverview";
 import { unitsOf } from "./units";
 import { PagesPanel } from "./PagesPanel";
 import { PartsColoring } from "./PartsColoring";
-import { elementAtClientPoint, ensureVisible, selectedOf, singleSelected } from "./sceneUtils";
+import { elementAtClientPoint, ensureVisible, isTaken, selectedOf, singleSelected } from "./sceneUtils";
+import { HereMark, HereMenu, openCanvasMenu, PASSED, type Here } from "./HereMenu";
+import { pasteAt } from "./pasteAt";
+import type { Point } from "./placement";
+import { setSpot } from "./spot";
 import { EquationEditor, type SubmitMode } from "../math/EquationEditor";
 import { addLine, equationDefaults, getMathData, plainLatex, upsertEquation, type EquationValue } from "../math/insertEquation";
 import { getParaData, paraDefaults, upsertParagraph, type ParagraphValue } from "../para/insertParagraph";
@@ -103,6 +107,9 @@ import { CARRIED_KEYS, defaultAppState, marker } from "./boardDefaults";
 import { restyle, wouldChange, type ApplyKey } from "./changeItems";
 import { contentKey, customKind, isEditable, isKnownEmbed, isTypingTarget, renderEmbed, simTitle } from "./boardItems";
 import { addBrace, bracedItems, changeBrace, getBraceData, isBrace, useBraces } from "./braceActions";
+import type { Closed } from "./closed";
+import { forgetClosed, keepClosed, readClosed } from "./closedDraft";
+import { useInk, useInkEraser } from "./inkActions";
 import { BraceBar } from "./BraceBar";
 import { BrushTool } from "./BrushTool";
 import { ContextBar, type ContextAction } from "./ContextBar";
@@ -119,7 +126,7 @@ import { sheetItem } from "../library/sheets/types";
 import type { Hit } from "../search/find";
 import { take } from "../search/handoff";
 import type { Outcome } from "../both/operate";
-import { keysOf, withKeys, type ActionId, type BoardAction } from "./keys";
+import { ACTIONS, keysOf, withKeys, type ActionId, type BoardAction } from "./keys";
 import { LetterDialog } from "./LetterDialog";
 import type { Look } from "./look";
 import { lookOf } from "./lookActions";
@@ -162,7 +169,7 @@ const styleOf = (api: ExcalidrawImperativeAPI, id: string) => {
 /** A place in the lesson that a link was followed from. */
 interface Stop { page: string; view: Pick<AppState, "scrollX" | "scrollY" | "zoom"> }
 
-type EditorState = { key: number; existing?: ExcalidrawImageElement } & (
+type EditorState = { key: number; existing?: ExcalidrawImageElement; /** It was typed before, and isn't on the board. */ unsaved?: boolean } & (
   | { kind: "math"; initial?: Partial<EquationValue> }
   | { kind: "para"; initial?: Partial<ParagraphValue> }
   | { kind: "page"; initial?: ParagraphValue }
@@ -608,7 +615,12 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   };
 
   // ---------- tools ----------
-  const [spacing, setSpacing] = useState(false);
+  /** A number: the line waits at this height of the screen. */
+  const [spacing, setSpacing] = useState<boolean | number>(false);
+  /** The menu of an empty place. */
+  const [hereMenu, setHereMenu] = useState<Here | null>(null);
+  /** The place that the next item goes to, and what was opened for it. */
+  const [here, setHere] = useState<{ at: Point; by: "editor" | "tool" } | null>(null);
   const [lettersOpen, setLettersOpen] = useState(false);
   /** The equation whose parts are being coloured. */
   const [colouring, setColouring] = useState<string | null>(null);
@@ -627,6 +639,8 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   const typing = substituting ?? operating ?? bracing?.ids.join() ?? null;
   const inHand = stamping !== null || brush !== null;
   useBraces(api);
+  useInk(api);
+  useInkEraser(api, canvasRef);
   const openEquationEditor = useCallback((initial?: Partial<EquationValue>) => {
     setEditor({ key: Date.now(), kind: "math", initial });
   }, []);
@@ -646,6 +660,39 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     setEditor(null);
     document.querySelector<HTMLElement>(".excalidraw-container")?.focus(); // keyboard shortcuts go back to the board
   };
+
+  /** An editor went away with something that isn't on the board. */
+  const onLost = (typed: Closed) => {
+    keepClosed(typed, { board: boardId, existing: editor?.existing?.id });
+    if (goneRef.current) return; // the whole lesson was closed: the next editor offers it
+    toast(typed.kind === "math" ? "המשוואה נסגרה בלי להיכנס ללוח." : "הפסקה נסגרה בלי להיכנס ללוח.", "info", { label: "החזר", run: () => bringBackRef.current() });
+  };
+  /** What is typed in the editor now is kept in its turn. */
+  const bringBack = () => {
+    const draft = readClosed();
+    if (!draft) return;
+    forgetClosed();
+    const existing = draft.board === boardId ? apiRef.current?.getSceneElements().find((el) => el.id === draft.existing) : undefined;
+    setEditor({ key: Date.now(), unsaved: true, ...(isEditable(existing) ? { existing } : {}), ...(draft.kind === "math" ? { kind: "math", initial: draft.value } : { kind: "para", initial: draft.value }) });
+  };
+  const goneRef = useRef(false);
+  useLayoutEffect(() => {
+    goneRef.current = false;
+    return () => void (goneRef.current = true);
+  }, []);
+  const bringBackRef = useRef(bringBack);
+  bringBackRef.current = bringBack;
+
+  const leaveHere = () => {
+    if (apiRef.current) setSpot(apiRef.current, null);
+    setHere(null);
+  };
+  // the place is only for what was opened there
+  useEffect(() => {
+    if (!here) return;
+    if (here.by === "editor" ? !editor : editor || (!tool && !probDialog)) leaveHere();
+  }, [here, editor, tool, probDialog]);
+  useEffect(() => setHere(null), [api]);
 
   const onEditorSubmit = (insert: (api: ExcalidrawImperativeAPI, existing?: ExcalidrawImageElement) => void, mode: SubmitMode) => {
     const api = apiRef.current;
@@ -1091,6 +1138,34 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     if (!isStamp(el)) openEditorFor(el);
   };
 
+  // the right button on an empty place opens our menu, and what is chosen there goes to that place
+  const onContextMenuCapture = (e: React.MouseEvent) => {
+    if (!api || PASSED.has(e.nativeEvent) || !(e.target instanceof HTMLCanvasElement)) return;
+    const s = api.getAppState();
+    // a finger or a pen that rests while drawing
+    if (["touch", "pen"].includes((e.nativeEvent as PointerEvent).pointerType) && e.button !== 2 && s.activeTool.type !== "selection") return;
+    const scene = scenePoint(api, e);
+    if (s.editingTextElement || isTaken(api, scene)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (s.contextMenu) api.updateScene({ appState: { contextMenu: null }, captureUpdate: CaptureUpdateAction.NEVER });
+    setHereMenu({ client: { x: e.clientX, y: e.clientY }, scene });
+  };
+  const openHere = (at: Point, by: "editor" | "tool", open: () => void) => {
+    if (!api) return;
+    setSpot(api, at, () => setHere(null));
+    setHere({ at, by });
+    open();
+  };
+  const paste = async (at: Point) => {
+    try {
+      if (!(await pasteAt(at))) toast("אין מה להדביק: לוח ההעתקה ריק.");
+    } catch (e) {
+      console.error(e);
+      toast("הדפדפן לא נתן לקרוא את לוח ההעתקה. אפשר לאשר לאתר גישה, או להדביק עם Ctrl+V.", "error");
+    }
+  };
+
   useWordClipboard(api);
   // ---------- actions, from the keyboard and from the search ----------
   const selectedNow = () => {
@@ -1127,7 +1202,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     dots: () => setBackground("dots"),
     plain: () => setBackground("plain"),
     tidy: tidyUp,
-    space: () => { closeEditor(); const on = spacing; emptyHands(); setSpacing(!on); },
+    space: () => { closeEditor(); const on = spacing !== false; emptyHands(); setSpacing(!on); },
     letter: () => setLettersOpen(true),
     frame: () => toggleFrame(selectedNow()),
     brace: braceSelected,
@@ -1237,6 +1312,28 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     { title: "אחרונים", chips: true, items: recent.filter(offered).map(toolItem) },
     ...groups.map((g) => ({ title: g.title, main: g.main, items: g.tools.map(toolItem) })),
   ].filter((s) => s.items.length > 0);
+  const hereSections = ({ client, scene }: Here): MenuSection[] => {
+    const item = (id: BoardAction, label: string, onSelect: () => void): MenuItem => ({ id, label, icon: ACTIONS[id].icon, shortcut: keysOf(id), onSelect });
+    return [
+      {
+        title: "הוספה במקום הזה",
+        items: [
+          item("equation", "משוואה", () => openHere(scene, "editor", () => openEquationEditor())),
+          item("paragraph", "פסקה", () => openHere(scene, "editor", () => openParagraphEditor())),
+          item("writer", "דף משוואות", () => openHere(scene, "editor", openWriter)),
+          item("graph", "גרף", () => { if (api) { setSpot(api, scene); addGraph(); } }),
+        ],
+      },
+      { title: "כלים אחרונים", items: recent.filter(offered).map((id) => ({ ...toolItem(id), description: undefined, star: undefined, onSelect: () => openHere(scene, "tool", () => openTool(id)) })) },
+      {
+        items: [
+          { id: "paste", label: "הדבק כאן", icon: "copy", shortcut: "Ctrl+V", onSelect: () => void paste(client) },
+          item("space", "רווח מכאן ולמטה", () => { closeEditor(); emptyHands(); setSpacing(client.y); }),
+        ],
+      },
+      { items: [{ id: "canvas", label: "עוד פעולות של הלוח", icon: "more", onSelect: () => openCanvasMenu(client) }] },
+    ].filter((s) => s.items.length > 0) as MenuSection[];
+  };
   const toggleKnowledge = () => {
     if (shownTool) setTool(null);
     showPanel(shownTool ? true : !panelShown);
@@ -1291,23 +1388,10 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           onExit={() => void exit()}
           onRename={(title) => void renameBoard(title)}
           onProfile={(id) => void setLessonProfile(id)}
-          onEquation={() => openEquationEditor()}
-          onParagraph={() => openParagraphEditor()}
-          onWriter={openWriter}
-          onKnowledge={toggleKnowledge}
-          onTidy={tidyUp}
-          onSpace={() => runAction("space")}
-          onLetter={() => runAction("letter")}
-          onBrace={() => runAction("brace")}
-          onStyle={() => runAction("style")}
-          onWord={() => void exportWord()}
-          onPdf={() => void exportPdf()}
-          onImport={() => setPdfOpen(true)}
+          run={runAction}
+          offered={offered}
           onTeacher={showTeacherWindow}
-          onTemplate={() => void saveTemplate()}
-          onSettings={() => setSettingsOpen(true)}
-          onShortcuts={() => setShortcutsOpen(true)}
-          onPresent={() => void togglePresenting(true)}
+          onArrange={() => setSettingsOpen("bar")}
         />
       )}
 
@@ -1328,7 +1412,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           />
         )}
         <div className="canvas-column">
-        <div className="canvas-wrap" ref={canvasRef} data-selected={selectedKind ?? (shownTool ? "tool" : undefined)} onDoubleClickCapture={onDoubleClickCapture}>
+        <div className="canvas-wrap" ref={canvasRef} data-selected={selectedKind ?? (shownTool ? "tool" : undefined)} onDoubleClickCapture={onDoubleClickCapture} onContextMenuCapture={onContextMenuCapture}>
           {api && page.background !== "plain" && !isCanvasGrid(page.background) && <PageBackdrop key={`behind-${page.id}`} api={api} background={page.background} sizes={{ grid: loadSetting("gridSize"), ruled: loadSetting("ruledSize") }} />}
           <Excalidraw
             key={page.id}
@@ -1396,7 +1480,8 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           {api && !colouring && <AxesBars api={api} onEdit={(id, config) => { restoreKept({ "axes.edited": config }); setTool({ id: "axes", key: Date.now(), replace: id }); }} />}
           {api && instruments && !colouring && <Instruments key={`instruments-${page.id}`} api={api} onClose={() => { setInstruments(false); document.querySelector<HTMLElement>(".excalidraw-container")?.focus(); }} />}
           {close && <button className="btn small close-up" onClick={back} title="חזרה בדיוק למקום שממנו התקרבת"><Icon name="zoom" size={16} /> חזור לתצוגה הקודמת (Esc)</button>}
-          {api && spacing && <SpaceTool key={`space-${page.id}`} api={api} onClose={() => setSpacing(false)} />}
+          {api && here && <HereMark api={api} at={here.at} />}
+          {api && spacing !== false && <SpaceTool key={`space-${page.id}`} api={api} at={spacing === true ? undefined : spacing} onClose={() => setSpacing(false)} />}
           {api && stamping && !editor && <StampTool key={`stamp-${page.id}`} api={api} stamp={stamping} onStamp={setStamping} onClose={() => setStamping(null)} />}
           {api && brush && !editor && <BrushTool key={`brush-${page.id}`} api={api} look={brush} onClose={() => setBrush(null)} />}
           <PenBar
@@ -1431,6 +1516,9 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
             key={editor.key}
             initial={editor.initial}
             editing={Boolean(editor.existing)}
+            unsaved={editor.unsaved}
+            onLost={onLost}
+            onBringBack={bringBack}
             onSubmit={(value, mode) => onEditorSubmit((api, existing) => upsertEquation(api, value, existing), mode)}
             onCancel={closeEditor}
           />
@@ -1440,6 +1528,9 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
             key={editor.key}
             initial={editor.initial}
             editing={Boolean(editor.existing)}
+            unsaved={editor.unsaved}
+            onLost={onLost}
+            onBringBack={bringBack}
             onSubmit={(value, mode) => onEditorSubmit((api, existing) => upsertParagraph(api, value, existing), mode)}
             onCancel={closeEditor}
           />
@@ -1479,6 +1570,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
         )}
       </div>
 
+      {hereMenu && <HereMenu here={hereMenu} sections={hereSections(hereMenu)} onClose={() => setHereMenu(null)} />}
       {snippetDialog && (
         <SnippetDialog
           {...snippetDialog}

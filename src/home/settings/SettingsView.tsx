@@ -6,6 +6,7 @@ import { Icon } from "../../ui/icons";
 import { useSettingsVersion } from "../../useSettings";
 import { FontChoice } from "../FontChoice";
 import { BackupRows, DesmosKey } from "./DataRows";
+import { BarRows } from "./BarRows";
 import { KeyRows } from "./KeyRows";
 import { GROUPS, keysOfGroup, type GroupId } from "./rows";
 import { Reset, SettingLine } from "./SettingRows";
@@ -54,6 +55,7 @@ export function SettingsView({ onRestored, start, apply }: { onRestored?: () => 
             <FontChoice />
           </section>
         )}
+        {id === "bar" && <BarRows />}
         {id === "keys" && <KeyRows />}
         {id === "data" && <BackupRows onRestored={onRestored} />}
         {group.sections.map((s) => (

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Icon, type IconName } from "./icons";
 
@@ -65,21 +65,56 @@ export function Menu({
   name?: string;
 }) {
   const buttonRef = useRef<HTMLButtonElement>(null);
-  const listRef = useRef<HTMLDivElement>(null);
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
   const open = anchor !== null;
+  return (
+    <>
+      <button
+        ref={buttonRef}
+        data-menu={name}
+        className={className}
+        title={title}
+        aria-label={title}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setAnchor(open ? null : buttonRef.current!.getBoundingClientRect())}
+      >
+        {button}
+      </button>
+      {open && (
+        <Dropdown
+          anchor={anchor}
+          sections={sections}
+          wide={wide}
+          search={search}
+          onClose={(refocus) => {
+            setAnchor(null);
+            if (refocus) buttonRef.current?.focus();
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+/** The menu itself, under a button or at a point of the screen. `onClose` says if the keyboard should go back to where it was. */
+export function Dropdown({ anchor, sections, wide = false, search, label, onClose }: {
+  anchor: DOMRect;
+  sections: MenuSection[];
+  wide?: boolean;
+  search?: string;
+  label?: string;
+  onClose: (refocus: boolean) => void;
+}) {
+  const listRef = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
   const shown = filterSections(sections, query);
   const hasMain = sections.some((s) => s.main);
-
-  const close = (refocus = true) => {
-    setAnchor(null);
-    if (refocus) buttonRef.current?.focus();
-  };
+  const latest = useRef(onClose);
+  latest.current = onClose;
+  const close = (refocus = true) => latest.current(refocus);
 
   useEffect(() => {
-    if (!open) return;
-    setQuery("");
     const items = () => [...(listRef.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled):not(.menu-star)") ?? [])];
     (listRef.current?.querySelector("input") ?? items()[0])?.focus();
     const onKey = (e: KeyboardEvent) => {
@@ -113,80 +148,70 @@ export function Menu({
       window.removeEventListener("resize", onResize);
       window.removeEventListener("keydown", onKey, true);
     };
-  }, [open]);
+  }, []);
+
+  // a menu at a point is as long as it is, and moves up when it doesn't fit under the point
+  const point = anchor.width === 0;
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (point && list) list.style.top = `${Math.max(8, Math.min(anchor.top, window.innerHeight - list.offsetHeight - 8))}px`;
+  }, [anchor, point]);
 
   // keep the menu inside the window whichever side the button is on
   const place = (r: DOMRect) =>
     r.right > 340 ? { right: window.innerWidth - r.right } : { left: Math.max(8, r.left), right: "auto" };
 
   // a button at the bottom of the screen opens its menu upwards
-  const vertical = (r: DOMRect) => (r.top > window.innerHeight / 2 ? { top: "auto", bottom: window.innerHeight - r.top + 6 } : { top: r.bottom + 6 });
+  const vertical = (r: DOMRect) => (point ? { top: r.top } : r.top > window.innerHeight / 2 ? { top: "auto", bottom: window.innerHeight - r.top + 6 } : { top: r.bottom + 6 });
 
-  return (
+  return createPortal(
     <>
-      <button
-        ref={buttonRef}
-        data-menu={name}
-        className={className}
-        title={title}
-        aria-label={title}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setAnchor(open ? null : buttonRef.current!.getBoundingClientRect())}
-      >
-        {button}
-      </button>
-      {open &&
-        createPortal(
-          <>
-            <div className="menu-overlay" onClick={() => close(false)} />
-            <div ref={listRef} className={`dropdown ${wide ? "wide" : ""}`} role="menu" dir="rtl" style={{ position: "fixed", ...vertical(anchor), ...place(anchor) }}>
-              {search && (
-                <label className="dropdown-search">
-                  <Icon name="search" size={16} />
-                  <input value={query} placeholder={search} aria-label={search} onChange={(e) => setQuery(e.target.value)} />
-                </label>
-              )}
-              {shown.length === 0 && <div className="dropdown-group">לא נמצא "{query.trim()}". אפשר לנסות מילה אחרת.</div>}
-              {shown.map((s, i) => (
-                <div key={s.title ?? i} className={`dropdown-section ${s.main ? "main" : ""} ${s.chips ? "chips-row" : ""}`}>
-                  {s.title && <div className="dropdown-group">{s.title}</div>}
-                  {s.items.map((item) => {
-                    const button = (
-                    <button
-                      key={item.id}
-                      role="menuitem"
-                      disabled={item.disabled}
-                      title={s.chips || (hasMain && !s.main) ? item.description : undefined}
-                      onClick={() => {
-                        close(false);
-                        item.onSelect();
-                      }}
-                    >
-                      {item.icon && <Icon name={item.icon} />}
-                      <span className="dropdown-label">
-                        {item.label}
-                        {item.description && !s.chips && (!hasMain || s.main) && <small>{item.description}</small>}
-                      </span>
-                      {item.shortcut && !s.chips && <kbd dir="ltr">{item.shortcut}</kbd>}
-                    </button>
-                    );
-                    const { star } = item;
-                    if (!star || s.chips) return button;
-                    const label = `${star.on ? "הסר מהמועדפים" : "הוסף למועדפים"}: ${item.label}`;
-                    return (
-                      <div className="menu-row" key={item.id}>
-                        {button}
-                        <button className={`menu-star ${star.on ? "on" : ""}`} tabIndex={-1} aria-pressed={star.on} aria-label={label} title={label} onClick={star.toggle}><Icon name="star" size={16} /></button>
-                      </div>
-                    );
-                  })}
-                </div>
-              ))}
-            </div>
-          </>,
-          document.body,
+      <div className="menu-overlay" onClick={() => close(false)} />
+      <div ref={listRef} className={`dropdown ${wide ? "wide" : ""}`} role="menu" aria-label={label} dir="rtl" style={{ position: "fixed", ...vertical(anchor), ...place(anchor) }}>
+        {search && (
+          <label className="dropdown-search">
+            <Icon name="search" size={16} />
+            <input value={query} placeholder={search} aria-label={search} onChange={(e) => setQuery(e.target.value)} />
+          </label>
         )}
-    </>
+        {shown.length === 0 && <div className="dropdown-group">לא נמצא "{query.trim()}". אפשר לנסות מילה אחרת.</div>}
+        {shown.map((s, i) => (
+          <div key={s.title ?? i} className={`dropdown-section ${s.main ? "main" : ""} ${s.chips ? "chips-row" : ""}`}>
+            {s.title && <div className="dropdown-group">{s.title}</div>}
+            {s.items.map((item) => {
+              const button = (
+              <button
+                key={item.id}
+                role="menuitem"
+                disabled={item.disabled}
+                title={s.chips || (hasMain && !s.main) ? item.description : undefined}
+                onClick={() => {
+                  close(false);
+                  item.onSelect();
+                }}
+              >
+                {item.icon && <Icon name={item.icon} />}
+                <span className="dropdown-label">
+                  {item.label}
+                  {item.description && !s.chips && (!hasMain || s.main) && <small>{item.description}</small>}
+                </span>
+                {item.shortcut && !s.chips && <kbd dir="ltr">{item.shortcut}</kbd>}
+              </button>
+              );
+              const { star } = item;
+              if (!star || s.chips) return button;
+              const label = `${star.on ? "הסר מהמועדפים" : "הוסף למועדפים"}: ${item.label}`;
+              return (
+                <div className="menu-row" key={item.id}>
+                  {button}
+                  <button className={`menu-star ${star.on ? "on" : ""}`} tabIndex={-1} aria-pressed={star.on} aria-label={label} title={label} onClick={star.toggle}><Icon name="star" size={16} /></button>
+                </div>
+              );
+            })}
+          </div>
+        ))}
+      </div>
+    </>,
+    document.body,
   );
 }

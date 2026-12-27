@@ -7,11 +7,11 @@ import { loadSetting } from "../settings";
 import { isNote } from "./sceneUtils";
 import type { Box } from "./placement";
 import { isBrace } from "./braceActions";
+import { INK_TYPES } from "./ink";
+import { isInk } from "./inkActions";
 import { isStamp } from "./stampActions";
 import { boxOf, piecesOf, unitsOf } from "./units";
 import { tidy, type TidyItem } from "./tidy";
-
-const DRAWN = new Set(["freedraw", "line", "arrow", "rectangle", "ellipse", "diamond"]);
 
 const touch = (a: Box, b: Box) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height + 8;
 
@@ -23,7 +23,7 @@ export function tidyPage(api: ExcalidrawImperativeAPI): { moved: number; stayed:
   // a brace goes after its items by itself
   const units = unitsOf(api.getSceneElements().filter((el) => !isBrace(el)));
   // a stamp that is alone was put on something
-  const drawing = (els: readonly ExcalidrawElement[]) => els.every(isStamp) || els.some((el) => el.locked || el.angle) || els.every((el) => (DRAWN.has(el.type) && !el.customData) || el.type === "frame" || ("containerId" in el && el.containerId));
+  const drawing = (els: readonly ExcalidrawElement[]) => els.every(isStamp) || els.some((el) => el.locked || el.angle) || els.every((el) => (INK_TYPES.has(el.type) && (!el.customData || isInk(el))) || el.type === "frame" || ("containerId" in el && el.containerId));
   const ink = [...units.values()].filter(drawing).map((els) => ({ els, pieces: piecesOf(els) }));
   const { selectedElementIds } = api.getAppState();
   const chosen = [...units].filter(([, els]) => !drawing(els) && els.some((el) => selectedElementIds[el.id]));

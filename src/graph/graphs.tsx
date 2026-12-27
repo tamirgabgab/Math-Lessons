@@ -18,6 +18,7 @@ import { mergeExpressions, type GraphExpression } from "./fromLatex";
 import type { DesmosItem } from "./list";
 import type { GraphSeed } from "./seed";
 import { keepGoto } from "../board/links";
+import { selectionWith } from "../board/inkActions";
 import { ensureVisible, viewBox } from "../board/sceneUtils";
 import { findFreeSpot, overlaps, type Box } from "../board/placement";
 
@@ -305,9 +306,11 @@ export function getFrozenGraph(el: ExcalidrawElement | null | undefined): Frozen
 
 /** Puts `next` where the element was, and hides the element. One undo brings it back. */
 function swapElement(api: ExcalidrawImperativeAPI, id: string, next: ExcalidrawElement, select: boolean) {
+  // what is drawn on it stays with it
+  const elements = api.getSceneElementsIncludingDeleted().flatMap((e) => (e.id === id ? [newElementWith(e, { isDeleted: true }), { ...next, groupIds: e.groupIds }] : e));
   api.updateScene({
-    elements: api.getSceneElementsIncludingDeleted().flatMap((e) => (e.id === id ? [newElementWith(e, { isDeleted: true }), next] : e)),
-    appState: { selectedElementIds: select ? { [next.id]: true } : {} },
+    elements,
+    appState: (select ? selectionWith(elements, new Set([next.id])) : { selectedElementIds: {}, selectedGroupIds: {} }) as AppState,
     captureUpdate: CaptureUpdateAction.IMMEDIATELY,
   });
 }

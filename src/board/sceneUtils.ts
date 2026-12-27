@@ -2,8 +2,9 @@ import { CaptureUpdateAction, getCommonBounds, viewportCoordsToSceneCoords } fro
 import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import { loadSetting } from "../settings";
-import { boxOf } from "./units";
-import { findFreeSpot, lineBelow, type Box } from "./placement";
+import { cornerAt, takeSpot } from "./spot";
+import { boxOf, piecesOf } from "./units";
+import { findFreeSpot, lineBelow, overlaps, type Box, type Point } from "./placement";
 
 /** The visible part of the board, in scene coordinates. */
 export function viewBox(api: ExcalidrawImperativeAPI): Box {
@@ -24,14 +25,14 @@ function selectedLine(api: ExcalidrawImperativeAPI): readonly ExcalidrawElement[
   return one ? [one] : [];
 }
 
-/** Centre for a new item of the given size, without covering anything that's already on the page. */
+/** Centre for a new item of the given size: the place that was clicked for it, or one without anything on it. */
 export function placementCenter(api: ExcalidrawImperativeAPI, width: number, height: number) {
-  return findFreeSpot(viewBox(api), contentBoxes(api.getSceneElements()), width, height, loadSetting("itemGap"));
+  return takeSpot(api) ?? findFreeSpot(viewBox(api), contentBoxes(api.getSceneElements()), width, height, loadSetting("itemGap"));
 }
 
 /**
  * Top-left corner for a new line of work: right under the selected element (typically the previous
- * step of a solution), or a free spot on screen.
+ * step of a solution), or a free spot on screen. A place that was clicked for it comes before both.
  */
 export function placeNewItem(
   api: ExcalidrawImperativeAPI,
@@ -39,6 +40,8 @@ export function placeNewItem(
   height: number,
   opts?: { align?: "left" | "right"; gap?: number; x?: number; above?: ExcalidrawElement },
 ) {
+  const spot = opts?.above ? null : takeSpot(api);
+  if (spot) return cornerAt(spot, width, height, opts?.align);
   const prev = opts?.above ? [opts.above] : selectedLine(api);
   const others = api.getSceneElements().filter((el) => !prev.some((p) => p.id === el.id));
   // under an equation with a frame the line starts under the equation itself
@@ -68,6 +71,22 @@ export function ensureVisible(api: ExcalidrawImperativeAPI, elements: readonly E
   });
 }
 
+/** Is there anything at this point, as the canvas sees it: also inside what is selected, and only the line of an empty shape. */
+export function isTaken(api: ExcalidrawImperativeAPI, at: Point): boolean {
+  const { selectedElementIds, zoom } = api.getAppState();
+  const near = 8 / zoom.value;
+  const spot: Box = { x: at.x - near, y: at.y - near, width: 2 * near, height: 2 * near };
+  const scene = api.getSceneElements();
+  const chosen = scene.filter((el) => selectedElementIds[el.id]);
+  if (chosen.length && overlaps(boxOf(chosen), spot)) return true;
+  return scene.some((el) => {
+    if (!piecesOf([el]).some((p) => overlaps(p, spot))) return false;
+    if (!["rectangle", "ellipse", "diamond", "frame"].includes(el.type) || (el.type !== "frame" && el.backgroundColor !== "transparent")) return true;
+    const b = boxOf([el]);
+    return !(at.x - near > b.x && at.y - near > b.y && at.x + near < b.x + b.width && at.y + near < b.y + b.height);
+  });
+}
+
 /** Topmost element (of the given filter) under a screen point. Ignores rotation. */
 export function elementAtClientPoint<T extends ExcalidrawElement>(
   api: ExcalidrawImperativeAPI,
@@ -86,13 +105,13 @@ export function elementAtClientPoint<T extends ExcalidrawElement>(
   return null;
 }
 
-/** The selected element, if exactly one is selected. An equation that is grouped with its notes counts as the equation. */
+/** The selected element, if exactly one is selected. An item that is grouped with its notes, or with what was drawn on it, counts as the item. */
 export function selectedOf(elements: readonly ExcalidrawElement[], selected: AppState["selectedElementIds"]): ExcalidrawElement | null {
   const ids = Object.keys(selected);
   if (ids.length === 0) return null;
   const chosen = elements.filter((el) => ids.includes(el.id) && (ids.length === 1 || !isNote(el)));
   if (chosen.length !== 1) return null;
-  return ids.length === 1 || ["math", "para"].includes((chosen[0].customData as { kind?: string } | undefined)?.kind ?? "") ? chosen[0] : null;
+  return ids.length === 1 || ["math", "para", "ggb", "photo", "sim"].includes((chosen[0].customData as { kind?: string } | undefined)?.kind ?? "") ? chosen[0] : null;
 }
 export const singleSelected = (api: ExcalidrawImperativeAPI) => selectedOf(api.getSceneElements(), api.getAppState().selectedElementIds);
 

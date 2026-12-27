@@ -1,10 +1,13 @@
+import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { isDemo } from "../demos/list";
-import { PROFILE_LIST, PROFILES, type ProfileId } from "../profiles/profiles";
+import { PROFILE_LIST, PROFILES, type ProfileId, type ToolId } from "../profiles/profiles";
 import { loadSetting } from "../settings";
 import type { BoardMeta, Student } from "../storage/db";
 import { ThemeSwitch } from "../theme/ThemeSwitch";
 import { Icon, SigmaIcon } from "../ui/icons";
-import { keysOf, withKeys } from "./keys";
+import { useSettingsVersion } from "../useSettings";
+import { actionInfo, keysOf, withKeys, type ActionId } from "./keys";
+import { hiddenOf, readBar, shortName, toolOfButton } from "./topBar";
 import { Menu, type MenuItem, type MenuSection } from "../ui/Menu";
 
 export type SaveState = "saved" | "dirty" | "saving" | "error";
@@ -21,32 +24,73 @@ interface Props {
   onExit: () => void;
   onRename: (title: string) => void;
   onProfile: (id: ProfileId) => void;
-  onEquation: () => void;
-  onParagraph: () => void;
-  onWriter: () => void;
-  onKnowledge: () => void;
-  onPdf: () => void;
-  onTidy: () => void;
-  onSpace: () => void;
-  onLetter: () => void;
-  onBrace: () => void;
-  onStyle: () => void;
-  onWord: () => void;
-  onImport: () => void;
+  /** Does what a button says. */
+  run: (id: ActionId) => void;
+  /** Is this tool offered in the profile of the lesson? */
+  offered: (id: ToolId) => boolean;
   onTeacher: () => void;
-  onTemplate: () => void;
-  onSettings: () => void;
-  onShortcuts: () => void;
-  onPresent: () => void;
+  /** Opens the settings of the bar. */
+  onArrange: () => void;
+}
+
+/** Are the buttons wider than their place? Then the names go, and the icons stay. */
+function useTight(ref: RefObject<HTMLElement | null>, content: string, many: boolean) {
+  const [tight, setTight] = useState(false);
+  useLayoutEffect(() => {
+    const bar = ref.current;
+    if (!bar) return;
+    const measure = () => {
+      const was = bar.classList.contains("tight");
+      bar.classList.remove("tight");
+      // what is too wide goes out of its group on the side that can't be scrolled to
+      const over = [...bar.children].slice(1).some((group) => {
+        const place = group.getBoundingClientRect();
+        return [...group.children].some((x) => { const r = x.getBoundingClientRect(); return r.width > 0 && (r.left < place.left - 1 || r.right > place.right + 1); });
+      }) || bar.scrollWidth > bar.clientWidth + 1 || (many && bar.children[0].clientWidth < 300);
+      bar.classList.toggle("tight", was);
+      setTight(over);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(bar);
+    return () => observer.disconnect();
+  }, [ref, content, many]);
+  return tight;
 }
 
 /** The bar above the board. It is hidden while presenting. */
 export function TopBar({
-  meta, student, profileId, saveState, exporting, knowledgeOpen, graphItems, toolSections,
-  onExit, onRename, onProfile, onEquation, onParagraph, onWriter, onKnowledge, onPdf, onTidy, onSpace, onLetter, onBrace, onStyle, onWord, onImport, onTeacher, onTemplate, onSettings, onShortcuts, onPresent,
+  meta, student, profileId, saveState, exporting, knowledgeOpen, graphItems, toolSections, onExit, onRename, onProfile, run, offered, onTeacher, onArrange,
 }: Props) {
+  useSettingsVersion();
+  const bar = readBar();
+  const shown = (id: ActionId) => { const tool = toolOfButton(id); return !tool || offered(tool); };
+  const [main, side] = [bar.main.filter(shown), bar.side.filter(shown)];
+  const ref = useRef<HTMLElement>(null);
+  const tight = useTight(ref, `${main.join()} ${side.join()} ${profileId} ${student?.name ?? ""}`, main.length + side.length > 7);
+
+  /** `named`: with its name beside the icon. */
+  const button = (id: ActionId, named: boolean): ReactNode => {
+    const { title, about, icon } = actionInfo(id);
+    if (id === "theme") return <ThemeSwitch key={id} />;
+    if (id === "graph") return <Menu key={id} title={withKeys("גרף", "graph")} className={named ? "tool-btn" : "icon-btn"} button={named ? <><Icon name="graph" /> <span className="tool-label">גרף</span></> : <Icon name="graph" />} sections={[{ items: graphItems }]} />;
+    const hint = { knowledge: "נוסחאות, משפטים ושיטות", pdf: exporting ? "מכין את ה-PDF…" : "הורד PDF לתלמיד, כל העמודים על רקע לבן", writer: "דף משוואות: שורות של טקסט ומשוואות, כמו ב-Word" }[id as string] ?? (about && !["paragraph", "equation"].includes(id) ? `${title}: ${about}` : title);
+    const on = id === "knowledge" && knowledgeOpen;
+    const look = id === "equation" ? <SigmaIcon /> : <Icon name={icon} />;
+    const common = { title: withKeys(hint, id), disabled: id === "pdf" && exporting, onClick: () => run(id), ...(id === "knowledge" ? { "aria-pressed": knowledgeOpen } : {}) };
+    // the panel has always had its name, also at the end of the bar
+    return named || id === "knowledge" ? (
+      <button key={id} className={`tool-btn ${on ? "on" : ""}`} {...common}>{look} <span className="tool-label">{shortName(id)}</span></button>
+    ) : (
+      <button key={id} className="icon-btn" aria-label={title} {...common}>{look}</button>
+    );
+  };
+  const more = (id: ActionId, label: string, description: string): MenuItem => ({ id, icon: actionInfo(id).icon, label, description, shortcut: keysOf(id), onSelect: () => run(id) });
+  /** What was taken off the bar is still here. The graph has a menu of its own there. */
+  const hidden = hiddenOf(bar).flatMap((id): MenuItem[] => (id === "graph" ? graphItems : [more(id, actionInfo(id).title, actionInfo(id).about ?? "")]));
+
   return (
-    <header className="topbar">
+    <header ref={ref} className={`topbar ${tight ? "tight" : ""}`}>
       <div className="topbar-group">
         <button className="icon-btn" onClick={onExit} title={student ? `חזרה אל ${student.name}` : "חזרה למסך הבית"} aria-label="חזרה"><Icon name="back" /></button>
         <input
@@ -74,20 +118,7 @@ export function TopBar({
       </div>
 
       <div className="topbar-group tools">
-        <button className="tool-btn" onClick={onEquation} title={withKeys("משוואה", "equation")}>
-          <SigmaIcon /> <span className="tool-label">משוואה</span>
-        </button>
-        <button className="tool-btn" onClick={onParagraph} title={withKeys("פסקה עם נוסחאות", "paragraph")}>
-          <Icon name="text" /> <span className="tool-label">פסקה</span>
-        </button>
-        <button className="tool-btn" onClick={onWriter} title={withKeys("דף משוואות: שורות של טקסט ומשוואות, כמו ב-Word", "writer")}>
-          <Icon name="file" /> <span className="tool-label">דף</span>
-        </button>
-        <Menu
-          title={withKeys("גרף", "graph")}
-          button={<><Icon name="graph" /> <span className="tool-label">גרף</span></>}
-          sections={[{ items: graphItems }]}
-        />
+        {main.map((id) => button(id, true))}
         <Menu
           name="tools" title="כלים"
           button={<><Icon name="tools" /> <span className="tool-label">כלים</span></>}
@@ -98,33 +129,36 @@ export function TopBar({
       </div>
 
       <div className="topbar-group end">
-        <button className={`tool-btn ${knowledgeOpen ? "on" : ""}`} aria-pressed={knowledgeOpen} onClick={onKnowledge} title="נוסחאות, משפטים ושיטות">
-          <Icon name="book" /> <span className="tool-label">ידע</span>
-        </button>
-        <ThemeSwitch />
-        <button className="icon-btn" onClick={onPdf} disabled={exporting} title={exporting ? "מכין את ה-PDF…" : "הורד PDF לתלמיד, כל העמודים על רקע לבן"} aria-label="הורד PDF"><Icon name="download" /></button>
+        {side.map((id) => button(id, false))}
         <Menu
           title="עוד פעולות"
           className="icon-btn"
           button={<Icon name="more" />}
           sections={[
+            ...(hidden.length ? [{ title: "לא בסרגל", items: hidden }] : []),
             {
               items: [
-                { id: "tidy", icon: "tidy", label: "סדר את העמוד", description: "טקסט לימין, רווחים שווים וסימני = זה מתחת לזה. ציורים ביד לא זזים", shortcut: keysOf("tidy"), onSelect: onTidy },
-                { id: "space", icon: "space", label: "הוסף רווח באמצע העמוד", description: "גוררים קו, וכל מה שמתחתיו זז יחד", shortcut: keysOf("space"), onSelect: onSpace },
-                { id: "letter", icon: "swap", label: "החלף אות", description: "למשל x ב-t, בפריטים המסומנים או בכל העמוד", shortcut: keysOf("letter"), onSelect: onLetter },
-                { id: "brace", icon: "brace", label: "סוגר עם הסבר", description: "סוגר אחד גדול ליד כל הפריטים המסומנים", shortcut: keysOf("brace"), onSelect: onBrace },
-                { id: "style", icon: "brush", label: "העתק עיצוב", description: "גודל, צבע ומסגרת מהפריט המסומן לפריטים אחרים", shortcut: keysOf("style"), onSelect: onStyle },
-                { id: "word", icon: "file", label: "הורד כקובץ Word", description: "הטקסט והמשוואות של כל העמודים, בלי ציורים", onSelect: onWord },
-                { id: "import", icon: "upload", label: "ייבא שאלה מ-PDF", description: "סימון שאלה מתוך קובץ במחשב", onSelect: onImport },
+                more("tidy", "סדר את העמוד", "טקסט לימין, רווחים שווים וסימני = זה מתחת לזה. ציורים ביד לא זזים"),
+                more("space", "הוסף רווח באמצע העמוד", "גוררים קו, וכל מה שמתחתיו זז יחד"),
+                more("letter", "החלף אות", "למשל x ב-t, בפריטים המסומנים או בכל העמוד"),
+                more("brace", "סוגר עם הסבר", "סוגר אחד גדול ליד כל הפריטים המסומנים"),
+                more("style", "העתק עיצוב", "גודל, צבע ומסגרת מהפריט המסומן לפריטים אחרים"),
+                more("word", "הורד כקובץ Word", "הטקסט והמשוואות של כל העמודים, בלי ציורים"),
+                more("import", "ייבא שאלה מ-PDF", "סימון שאלה מתוך קובץ במחשב"),
                 ...(loadSetting("teacherWindow") ? [{ id: "teacher", icon: "window" as const, label: "פתח חלון מורה", description: "פאנל, תשובות והערות. ב-Zoom משתפים רק את חלון הלוח", onSelect: onTeacher }] : []),
-                ...(meta.isTemplate ? [] : [{ id: "tpl", icon: "star" as const, label: "שמור כתבנית", description: "עותק לשימוש חוזר", onSelect: onTemplate }]),
+                ...(meta.isTemplate ? [] : [more("template", "שמור כתבנית", "עותק לשימוש חוזר")]),
               ],
             },
-            { items: [{ id: "settings", icon: "settings", label: "הגדרות", onSelect: onSettings }, { id: "keys", icon: "keyboard", label: "קיצורי מקלדת", shortcut: keysOf("help"), onSelect: onShortcuts }] },
+            {
+              items: [
+                { id: "arrange", icon: "columns", label: "סדר את הסרגל הזה", description: "אילו כפתורים יהיו כאן למעלה, ובאיזה סדר", onSelect: onArrange },
+                { id: "settings", icon: "settings", label: "הגדרות", onSelect: () => run("settings") },
+                { id: "keys", icon: "keyboard", label: "קיצורי מקלדת", shortcut: keysOf("help"), onSelect: () => run("help") },
+              ],
+            },
           ]}
         />
-        <button className="btn primary" onClick={onPresent} title={`מסך מלא בלי סרגלים, לשיתוף מסך${keysOf("present") && `. ${keysOf("present")}: לוח נקי בתוך החלון`}`}>
+        <button className="btn primary" onClick={() => run("fullscreen")} title={`מסך מלא בלי סרגלים, לשיתוף מסך${keysOf("present") && `. ${keysOf("present")}: לוח נקי בתוך החלון`}`}>
           <Icon name="present" /> <span className="tool-label">הצג</span>
         </button>
       </div>
