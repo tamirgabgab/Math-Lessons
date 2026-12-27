@@ -1,8 +1,9 @@
 import { exportToCanvas } from "@excalidraw/excalidraw";
+import type { jsPDF } from "jspdf";
 import type { BoardContent, BoardMeta } from "../storage/db";
 import { drawBackground } from "../board/background";
 import { loadSetting, type PageBackground } from "../settings";
-import { addPageNumbers, HEADER, headerImage, loadPdfFont, safeFileName } from "./pdfParts";
+import { addPageNumbers, CONTENTS_ROWS, contentsImage, HEADER, headerImage, loadPdfFont, rowPlace, safeFileName, type ContentsRow } from "./pdfParts";
 import { PADDING, sheetsOf } from "./sheets";
 
 /** Longest side of a rendered sheet, in px — enough to print sharply on A4. */
@@ -11,24 +12,39 @@ const MAX_RENDER_PX = 3000;
 const MAX_CANVAS_SIDE = 16000;
 const MAX_CANVAS_AREA = 120e6;
 
-/** Renders the non-empty pages of a board onto A4 sheets, a long page onto several, and downloads the PDF. */
-export async function exportBoardPdf(meta: Pick<BoardMeta, "title" | "student" | "isTemplate" | "createdAt">, content: BoardContent): Promise<void> {
-  const pages = content.pages.map((page) => ({ background: page.background, elements: page.elements.filter((el) => !el.isDeleted) })).filter((page) => page.elements.length > 0);
-  if (pages.length === 0) throw new Error("השיעור ריק — אין מה לייצא");
+type Lesson = Pick<BoardMeta, "title" | "student" | "isTemplate" | "createdAt">;
+const dateOf = (meta: Lesson) => new Date(meta.createdAt).toLocaleDateString("he-IL");
+/** The usual title of a lesson is its date, and then it isn't written twice. */
+const detailsOf = (meta: Lesson, ...more: string[]) => [...more, meta.isTemplate || meta.title.includes(dateOf(meta)) ? "" : dateOf(meta)].filter(Boolean).join(" · ");
+const studentOf = (meta: Lesson) => (meta.isTemplate ? "" : meta.student.trim());
 
-  const student = meta.isTemplate ? "" : meta.student.trim();
-  const date = new Date(meta.createdAt).toLocaleDateString("he-IL");
-  // the usual title of a lesson is its date
-  const details = [student, meta.isTemplate || meta.title.includes(date) ? "" : date].filter(Boolean).join(" · ");
-  const [margin, titled, numbered, printed] = [loadSetting("pdfMargin"), loadSetting("pdfHeader"), loadSetting("pdfNumbers"), loadSetting("pdfBackground")];
-  await loadPdfFont();
+/** A PDF that is being built. jsPDF begins with an empty sheet, so it's made together with the first one. */
+class Book {
+  pdf: jsPDF | null = null;
+  /** The width of each sheet, in mm. */
+  widths: number[] = [];
 
-  const { jsPDF } = await import("jspdf");
-  let pdf: InstanceType<typeof jsPDF> | null = null;
-  const widths: number[] = [];
+  async sheet(orientation: "portrait" | "landscape", width: number): Promise<jsPDF> {
+    if (this.pdf) this.pdf.addPage("a4", orientation);
+    else this.pdf = new (await import("jspdf")).jsPDF({ orientation, unit: "mm", format: "a4", compress: true });
+    this.widths.push(width);
+    return this.pdf;
+  }
 
-  for (const { elements, background } of pages) {
-    const sheets = sheetsOf(elements, content.files, !pdf);
+  save(name: string) {
+    if (!this.pdf) throw new Error("השיעור ריק — אין מה לייצא");
+    if (loadSetting("pdfNumbers")) addPageNumbers(this.pdf, this.widths, loadSetting("pdfMargin"));
+    this.pdf.save(`${safeFileName(name)}.pdf`);
+  }
+}
+
+/** Renders the non-empty pages of a lesson onto A4 sheets, a long page onto several. The first has the title. */
+async function addLesson(book: Book, meta: Lesson, content: BoardContent) {
+  const [margin, titled, printed] = [loadSetting("pdfMargin"), loadSetting("pdfHeader"), loadSetting("pdfBackground")];
+  const from = book.widths.length;
+  for (const { background, elements } of content.pages) {
+    const first = book.widths.length === from;
+    const sheets = sheetsOf(elements, content.files, first);
     if (!sheets) continue;
     const { scene, box, parts } = sheets;
 
@@ -47,18 +63,61 @@ export async function exportBoardPdf(meta: Pick<BoardMeta, "title" | "student" |
     });
     const canvas = printed ? withBackground(drawn, background, { x: box.x, y: box.y, zoom: scale }) : drawn;
 
-    for (const part of parts) {
-      if (!pdf) pdf = new jsPDF({ orientation: part.orientation, unit: "mm", format: "a4", compress: true });
-      else pdf.addPage("a4", part.orientation);
+    for (const [i, part] of parts.entries()) {
+      const pdf = await book.sheet(part.orientation, part.pageWidth);
       pdf.addImage(parts.length === 1 ? canvas : crop(canvas, part.from / box.height, part.to / box.height), "PNG", part.x, part.y, part.width, part.height, undefined, "FAST");
-      if (widths.length === 0 && titled) pdf.addImage(headerImage(meta.title, details, part.pageWidth, margin), "PNG", 0, margin / 2, part.pageWidth, HEADER);
-      widths.push(part.pageWidth);
+      if (first && i === 0 && titled) pdf.addImage(headerImage(meta.title, detailsOf(meta, studentOf(meta)), part.pageWidth, margin), "PNG", 0, margin / 2, part.pageWidth, HEADER);
     }
   }
+}
 
-  if (!pdf) throw new Error("לא נמצא תוכן לייצוא");
-  if (numbered) addPageNumbers(pdf, widths, margin);
-  pdf.save(`${safeFileName([meta.title, student].filter(Boolean).join(" - "))}.pdf`);
+/** One lesson as a PDF. */
+export async function exportBoardPdf(meta: Lesson, content: BoardContent): Promise<void> {
+  await loadPdfFont();
+  const book = new Book();
+  await addLesson(book, meta, content);
+  book.save([meta.title, studentOf(meta)].filter(Boolean).join(" - "));
+}
+
+/**
+ * Lessons in one PDF, after a page of contents where each row leads to its lesson. A lesson is loaded only in its turn.
+ * `onLesson` hears which one is being drawn. Returns how many lessons are in the file, and 0 when it was stopped.
+ */
+export async function exportNotebook(title: string, lessons: readonly (Lesson & Pick<BoardMeta, "id" | "subject" | "tags">)[], load: (id: string) => Promise<BoardContent | undefined>, onLesson: (i: number) => void, stop: AbortSignal): Promise<number> {
+  await loadPdfFont();
+  const book = new Book();
+  // their number is known only at the end, and empty lessons may leave the last of them unused
+  const sheets = Math.ceil(lessons.length / CONTENTS_ROWS);
+  for (let i = 0; i < sheets; i++) await book.sheet("portrait", 210);
+  const rows: ContentsRow[] = [];
+  for (const [i, lesson] of lessons.entries()) {
+    if (stop.aborted) return 0;
+    onLesson(i);
+    const content = await load(lesson.id);
+    const page = book.widths.length + 1;
+    if (content) await addLesson(book, lesson, content);
+    if (book.widths.length >= page) rows.push({ title: lesson.title, details: detailsOf(lesson, lesson.subject, ...(lesson.tags ?? [])), page });
+  }
+  if (stop.aborted) return 0;
+  if (!rows.length) throw new Error("השיעורים שנבחרו ריקים, ואין מה לשים במחברת.");
+  const pdf = book.pdf!;
+  const unused = sheets - Math.ceil(rows.length / CONTENTS_ROWS);
+  for (let i = 0; i < unused; i++) pdf.deletePage(1);
+  book.widths.splice(0, unused);
+  rows.forEach((row) => (row.page -= unused));
+  for (let i = 0; i < rows.length; i += CONTENTS_ROWS) {
+    pdf.setPage(i / CONTENTS_ROWS + 1);
+    const own = rows.slice(i, i + CONTENTS_ROWS);
+    pdf.addImage(contentsImage(title, own), "PNG", 0, 0, 210, 297, undefined, "FAST");
+    own.forEach((row, k) => {
+      const { x, y, width, height } = rowPlace(k);
+      pdf.link(x, y, width, height, { pageNumber: row.page });
+    });
+  }
+  // the list at the side of the reader
+  for (const row of rows) pdf.outline.add(null, row.title, { pageNumber: row.page });
+  book.save(title);
+  return rows.length;
 }
 
 /** The drawing over the squares or the lines of its page. */

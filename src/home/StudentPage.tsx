@@ -17,6 +17,7 @@ import { askConfirm } from "../ui/dialogs";
 import { Icon } from "../ui/icons";
 import { BoardForm, defaultTitle, type BoardFormValues } from "./BoardForm";
 import { LessonGrid } from "./LessonGrid";
+import { NotebookDialog } from "./NotebookDialog";
 import { StudentForm } from "./StudentForm";
 
 export function StudentPage({
@@ -33,6 +34,7 @@ export function StudentPage({
   const [tags, setTags] = useState<string[]>([]);
   const [notes, setNotes] = useState("");
   const [editing, setEditing] = useState(false);
+  const [notebook, setNotebook] = useState(false);
   const [editBoard, setEditBoard] = useState<BoardMeta | null>(null);
 
   const refresh = useCallback(async () => {
@@ -99,6 +101,7 @@ export function StudentPage({
         </div>
         <div className="home-actions">
           <button className="btn" onClick={() => setEditing(true)}><Icon name="edit" /> ערוך פרטים</button>
+          {lessons.length > 0 && <button className="btn" title="כל השיעורים, או חלק מהם, בקובץ PDF אחד עם תוכן עניינים" onClick={() => setNotebook(true)}><Icon name="book" /> מחברת PDF</button>}
           <button className="btn" onClick={remove}><Icon name="trash" /> מחק תלמיד</button>
           <button className="btn primary" onClick={newLesson}><Icon name="plus" /> שיעור חדש</button>
         </div>
@@ -151,6 +154,7 @@ export function StudentPage({
         </aside>
       </div>
 
+      {notebook && <NotebookDialog student={student.name} lessons={lessons} onClose={() => setNotebook(false)} />}
       {editing && (
         <StudentForm
           initial={student}

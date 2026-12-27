@@ -80,6 +80,8 @@ export interface Settings {
   liveParagraph: boolean;
   /** The next term of the line above, in grey while an equation is written. Tab writes it. */
   nextTerm: boolean;
+  /** Digits after the point in the decimal value that is added beside an exact one. */
+  decimals: number;
   /** The column of the pages shows only their numbers. */
   pagesFolded: boolean;
   /** The buttons of a selected equation that are always there: see board/itemBar.ts. The others are behind ⋯. */
@@ -181,6 +183,7 @@ export const DEFAULTS: Settings = {
   paragraphHeight: 90,
   liveParagraph: true,
   nextTerm: true,
+  decimals: 3,
   pagesFolded: false,
   itemBar: ["edit", "graph", "solve", "substitute", "operate", "back", "reduce", "next", "break", "split"],
   homeTab: "students",
@@ -225,6 +228,7 @@ export const LIMITS: { [K in keyof Settings as Settings[K] extends number ? K : 
   markerOpacity: { min: 10, max: 90, step: 5 },
   knowledgeWidth: { min: 320, max: 900, step: 4 },
   toolWidth: { min: 320, max: 900, step: 4 },
+  decimals: { min: 1, max: 6, step: 1 },
   equationHeight: { min: 60, max: 400, step: 2 },
   paragraphHeight: { min: 60, max: 500, step: 2 },
   gridSize: { min: 10, max: 60, step: 5 },

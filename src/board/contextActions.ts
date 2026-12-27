@@ -11,11 +11,14 @@ import { breaksOf, rowsOf, withoutColors } from "../math/parts";
 import { canOperate } from "../both/operate";
 import { bringBack, unknownOf } from "../part/name";
 import { hasParts } from "../part/work";
+import { withDecimals } from "../calc/decimals";
+import { quantityIn } from "../units/convert";
 import { canSubstitute } from "../substitute/substitute";
 import { readAll } from "../numberline/ranges";
 import { selectedFigure } from "../probability/materialize";
 import type { ToolId } from "../profiles/profiles";
 import { getSimData } from "../sim/simElement";
+import { loadSetting } from "../settings";
 import { solverFor } from "../steps/read";
 import { canCheckUnits } from "../units/check";
 import { downloadDocx } from "../word/clipboard";
@@ -25,7 +28,7 @@ import { isEditable } from "./boardItems";
 import { isBrace } from "./braceActions";
 import { inkOn, releaseInk } from "./inkActions";
 import type { ContextAction } from "./ContextBar";
-import { givenAbove } from "./lineActions";
+import { givenAbove, solutionLines } from "./lineActions";
 import { currentSource } from "./oldTools";
 import { getPhotoData, setPhotoColors } from "./photoActions";
 import { withKeys } from "./keys";
@@ -52,6 +55,11 @@ interface Handlers {
   colour: (el: ExcalidrawElement) => void;
   /** Puts a number in a letter of the equation. */
   substitute: (el: ExcalidrawElement) => void;
+  /** Puts every solution of an answer in the equation it came from. */
+  check: (el: ExcalidrawImageElement) => void;
+  /** The decimal value beside an exact one, or without it. */
+  decimals: (el: ExcalidrawImageElement) => void;
+  convert: (el: ExcalidrawElement) => void;
   /** The same operation on both sides. */
   operate: (el: ExcalidrawElement) => void;
   /** Two rows, or one again. */
@@ -130,6 +138,10 @@ function actionsOf(api: ExcalidrawImperativeAPI, el: ExcalidrawElement, on: Hand
       if (solver && solver !== "rowreduce") actions.push({ id: "solve", label: "פתור בצעדים", icon: "list", title: "פותח את הכלי שפותר את התרגיל שלב אחרי שלב", onSelect: () => on.tool(solver) });
       if (on.physics && canCheckUnits(latex)) actions.push({ id: "units", label: "בדוק יחידות", icon: "ruler", title: "היחידה של כל אות, והאם שני הצדדים נמדדים באותו דבר", onSelect: () => on.tool("units") });
       if (canSubstitute(latex)) actions.push({ id: "substitute", label: "הצב", icon: "solve", title: "מציב מספר במקום אות, והחישוב נכתב בשורה מתחת", onSelect: () => on.substitute(el) });
+      if (solutionLines(api, el)) actions.push({ id: "check", label: "בדוק פתרונות", icon: "check", title: "מציב כל פתרון במשוואה הראשונה שמעליו, וכותב אם הוא מתאים או נפסל", onSelect: () => on.check(el) });
+      const decimals = withDecimals(latex, loadSetting("decimals"));
+      if (decimals) actions.push({ id: "decimals", label: decimals.on ? "ערך עשרוני" : "הסר ערך עשרוני", icon: "approx", title: decimals.on ? "מוסיף ≈ עם הערך באותה שורה. כמה ספרות, בהגדרות" : "מוריד את הערך העשרוני מהשורה", onSelect: () => on.decimals(el) });
+      if (quantityIn(latex, on.physics)) actions.push({ id: "convert", label: "המר יחידות", icon: "swap", title: "למשל מ-km/h ל-m/s, עם השברים שמצטמצמים", onSelect: () => on.convert(el) });
       if (canOperate(latex)) actions.push({ id: "operate", label: "פעולה על האגפים", icon: "both", title: "כותבים ‎+3 או ‎:2, והשורה הבאה מחושבת ונכתבת מתחת", onSelect: () => on.operate(el) });
       if (!el.angle && hasParts(latex)) actions.push({ id: "part", label: "פעולה על חלק", icon: "function", title: withKeys("לוחצים על חלק אחד, למשל סוגריים או מונה, ורק הוא משתנה בשורה הבאה", "part"), onSelect: () => on.part(el) });
       const given = givenAbove(api, el.id);

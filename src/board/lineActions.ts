@@ -6,6 +6,8 @@ import { paint, readParts, write, type Range } from "../math/parts";
 import { selectionKey, type Compared } from "../part/ChangesView";
 import { changesBetween } from "../part/diff";
 import { givenIn } from "../part/name";
+import { checkAnswer, startsExercise } from "../substitute/solutions";
+import { getParaData } from "../para/insertParagraph";
 import { loadSetting } from "../settings";
 import { isEditable } from "./boardItems";
 import { isBrace } from "./braceActions";
@@ -90,12 +92,14 @@ export function deleteLines(api: ExcalidrawImperativeAPI): boolean {
   return true;
 }
 
-/** The LaTeX of the equations above an item in its column, the nearest first. */
-function* equationsAbove({ units, items }: ReturnType<typeof pageOf>, id: string) {
+/** The LaTeX of the equations above an item in its column, the nearest first, up to a paragraph that `ends` them. */
+function* equationsAbove({ units, items }: ReturnType<typeof pageOf>, id: string, ends?: (source: string) => boolean) {
   const own = [...units].find(([, els]) => els.some((el) => el.id === id))?.[0];
   for (let above = own && nextLine(items, own, -1); above; above = nextLine(items, above, -1)) {
-    const math = getMathData(lineOf(units.get(above)!));
+    const line = lineOf(units.get(above)!);
+    const math = getMathData(line);
     if (math) yield math.latex;
+    else if (ends?.(getParaData(line)?.source ?? "")) return;
   }
 }
 /** The equation that a new one goes on from, or the one above an equation that is changed. */
@@ -113,6 +117,10 @@ export function givenAbove(api: ExcalidrawImperativeAPI, id: string): ReturnType
   }
   return null;
 }
+
+/** Every solution of an answer put in the equation it came from: the first of the lines above it, or `equation`. null: there is nothing to check. */
+export const solutionLines = (api: ExcalidrawImperativeAPI, el: ExcalidrawElement, equation?: ExcalidrawElement): string[] | null =>
+  checkAnswer(getMathData(el)?.latex ?? "", equation ? [getMathData(equation)?.latex ?? ""] : equationsAbove(pageOf(api), el.id, startsExercise));
 
 /** What changed between the two selected equations, or between the selected one and the one above it. A string says why there is nothing to show. */
 export function compareLines(api: ExcalidrawImperativeAPI): Compared | string {

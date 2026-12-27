@@ -55,6 +55,7 @@ export const GROUPS: SettingGroup[] = [
         { kind: "choice", key: "frameStyle", title: "מסגרת לתשובה הסופית", hint: "הסגנון של הכפתור \"מסגרת\" שליד משוואה מסומנת", options: [{ value: "box", label: "מלבן דק" }, { value: "color", label: "ירוקה עם רקע" }, { value: "double", label: "קו כפול מתחת" }] },
         { kind: "switch", key: "equationCode", title: "הצג את קוד ה-LaTeX בעורך", hint: "השורה שמתחת למשוואה בזמן כתיבה" },
         { kind: "switch", key: "nextTerm", title: "הצע את האיבר הבא מהשורה הקודמת", hint: "מופיע באפור אחרי הסמן, ו-Tab כותב אותו. גם בדף המשוואות" },
+        { kind: "number", key: "decimals", title: "ספרות אחרי הנקודה", hint: "בכפתור \"ערך עשרוני\" שליד משוואה מסומנת" },
         { kind: "number", key: "equationHeight", title: "גובה שדה המשוואה", hint: "אפשר גם לגרור את הקצה העליון של העורך" },
       ] },
       { title: "פסקאות", rows: [
