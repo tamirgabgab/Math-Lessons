@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import type { ToolProps } from "../../board/boardActions";
 import { useFormula } from "../../analysis/ui/useFormula";
 import { bound, need } from "../../draw/nice";
-import { attempt, Check, Choice, Field, Problem, useKept } from "../../draw/ui";
+import { attempt, Check, Choice, Field, Problem, SimPreview, useKept } from "../../draw/ui";
 import { StepList } from "../../linalg/ui/parts";
 import { svgToDataURL } from "../../math/latexToSvg";
 import { ParaView } from "../../para/ParaView";
@@ -97,7 +97,7 @@ function Numbers({ board, onClose, selected, choice }: ToolProps & { choice: Rea
             <ParaView source={value.story} fontSize={14} />
             <div className="tool-row"><button className="btn small" onClick={() => board.paragraph(value.story)}>הוסף את השאלה</button></div>
           </section>
-          {picture && <img className="sim-preview" src={picture} alt="תצוגה מקדימה של ההדמיה" />}
+          {picture && <SimPreview src={picture} alt="תצוגה מקדימה של ההדמיה" add={() => value?.state && board.simulation("optimum", value.state)} />}
           {!value.solution.verified && <Problem text="הבדיקה המספרית לא אישרה את התוצאה. לא אומת, בדוק ידנית." />}
           <StepList title="הפתרון" steps={value.solution.steps} board={board} explained />
         </>

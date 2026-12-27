@@ -336,7 +336,7 @@ button, input, select { font: inherit; color: inherit; }
   display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 0; background: transparent;
   border-radius: 7px; cursor: pointer; text-align: start; white-space: nowrap;
 }
-.dropdown button:hover { background: var(--primary-soft); }
+.dropdown button:hover, .dropdown button.on:not(.menu-tab, .menu-star) { background: var(--primary-soft); }
 .dropdown kbd { margin-inline-start: auto; font: 12px Rubik, sans-serif; color: var(--muted); }
 
 /* ---------- quick solve (equation dialog) ---------- */
@@ -442,11 +442,26 @@ kbd { font: 12px Rubik, "Segoe UI", sans-serif; color: var(--muted); border: 1px
 .title-input { min-width: 80px; flex: 0 1 240px; }
 
 .pen-bar {
-  position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 5;
+  /* beside the zoom and undo buttons, and not on them */
+  position: absolute; bottom: 16px; transform: translateX(-50%); z-index: 5; left: min(50%, max(210px, calc(100% - 442px)));
   display: flex; align-items: center; gap: 2px; padding: 4px 6px;
   background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow);
 }
 .pen-slot { display: contents; }
+.pen-pair { display: inline-flex; }
+.pen-pair .icon-btn.narrow { width: 20px; min-width: 0; padding: 0; margin-inline-start: -4px; }
+
+/* ---------- dragging from a panel to the board ---------- */
+.board-body [data-drag]:not(button) { cursor: grab; user-select: none; }
+.drag-layer { position: fixed; inset: 0; z-index: 3000; cursor: grabbing; overflow: hidden; direction: ltr; }
+.drag-layer * { cursor: grabbing; }
+.drag-ghost {
+  position: absolute; left: 0; top: 0; padding: 6px 12px; list-style: none; opacity: .9; overflow: hidden; max-height: 320px;
+  background: var(--surface); border: 1px solid var(--primary); border-radius: 10px; box-shadow: var(--shadow); pointer-events: none;
+}
+.drag-layer.off, .drag-layer.off * { cursor: not-allowed; }
+.drag-layer.off .drag-ghost { opacity: .5; border-color: var(--border); }
+.drag-guide { position: absolute; height: 3px; margin-top: -1px; border-radius: 2px; background: var(--primary); pointer-events: none; }
 
 /* ---------- ruler, compass and protractor ---------- */
 .instruments { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4; pointer-events: none; overflow: hidden; direction: ltr; user-select: none; }
@@ -480,11 +495,17 @@ kbd { font: 12px Rubik, "Segoe UI", sans-serif; color: var(--muted); border: 1px
 .instruments-bar input { width: 64px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 7px; background: var(--canvas); text-align: center; }
 .pen-dot { width: 18px; height: 18px; border-radius: 50%; display: block; filter: var(--ink-filter); }
 
+/* always in one place, above the pens */
+.canvas-wrap { --bar-bottom: 68px; }
+.canvas-wrap:has(> .instruments-bar) { --bar-bottom: 118px; }
 .context-bar {
-  position: absolute; z-index: 6; transform: translateX(-50%); display: flex; gap: 2px; padding: 4px;
+  position: absolute; left: 50%; bottom: var(--bar-bottom); z-index: 6; transform: translateX(-50%); display: flex; gap: 2px; padding: 4px;
   background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow); font-size: 14px;
   width: max-content; max-width: calc(100% - 16px); flex-wrap: wrap; justify-content: center;
 }
+/* the item itself is there */
+.context-bar.up { bottom: auto; top: 16px; }
+.canvas-wrap[data-shapes] .context-bar.up { top: 70px; }
 .context-bar button.small { padding: 0 8px; }
 .context-bar button {
   display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border: 0; border-radius: 7px;
@@ -493,7 +514,7 @@ kbd { font: 12px Rubik, "Segoe UI", sans-serif; color: var(--muted); border: 1px
 .context-bar button:hover { background: var(--raised); }
 .context-bar button:disabled { opacity: .45; cursor: default; background: transparent; }
 
-.context-bar.axes-bar { transform: none; z-index: 5; font-size: 13px; opacity: .92; }
+.context-bar.axes-bar { bottom: auto; transform: none; z-index: 5; font-size: 13px; opacity: .92; }
 .axes-bar button { height: 28px; padding: 0 8px; }
 .axes-bar button.icon { padding: 0 6px; }
 .axes-bar button.on { background: var(--raised); font-weight: 500; }
@@ -600,6 +621,8 @@ kbd { font: 12px Rubik, "Segoe UI", sans-serif; color: var(--muted); border: 1px
 /* ---------- Excalidraw ---------- */
 /* our own items have their own actions: Excalidraw's colour panel and its (English) crop hint don't apply */
 .canvas-wrap[data-selected] .App-menu__left, .canvas-wrap[data-selected] .HintViewer { display: none; }
+/* the shapes are in the pen bar */
+.canvas-wrap:not([data-shapes]) .shapes-section { display: none; }
 /* the knowledge panel replaces Excalidraw's shape library */
 .excalidraw .default-sidebar-trigger { display: none; }
 /* the slider's value bubble is placed from the left */
@@ -878,7 +901,9 @@ button.sheet-row:hover { background: var(--primary-soft); }
 /* under 730px Excalidraw switches to its phone layout, so the board gets a bit more than half */
 .board-body.split:not(.with-tool) .canvas-column { min-width: 731px; }
 .board-body.with-tool .pages-panel { display: none; }
-.board-body.split .pen-bar { bottom: 74px; }
+.board-body.split .pen-bar { bottom: 74px; left: 50%; }
+.board-body.split .canvas-wrap { --bar-bottom: 126px; }
+.board-body.split .canvas-wrap:has(> .instruments-bar) { --bar-bottom: 176px; }
 .board-body.split .instruments-bar { bottom: 126px; }
 .graph-embed:has(.graph-away) .graph-expand, .graph-embed:has(.graph-away) .graph-zoom { display: none; }
 .docked-first { margin-inline-start: auto; }
@@ -907,11 +932,18 @@ button.sheet-row:hover { background: var(--primary-soft); }
 
 /* ---------- drawing tools and calculators ---------- */
 .dropdown-section:not(.chips-row) > button { width: 100%; }
-.dropdown.wide { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; width: min(600px, calc(100vw - 16px)); }
-.dropdown.wide .dropdown-section { border-top: 0; margin-top: 0; padding-top: 0; }
-.dropdown.wide .dropdown-section.main { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; align-items: start; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
-.dropdown-section.main .dropdown-group { grid-column: 1 / -1; }
-.dropdown-section.chips-row { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.dropdown.tabbed { width: min(680px, calc(100vw - 16px)); overflow: hidden; gap: 6px; }
+.menu-body { display: flex; min-height: 0; border-top: 1px solid var(--border); padding-top: 6px; gap: 8px; }
+.menu-tabs { flex: none; width: 184px; display: flex; flex-direction: column; border-inline-end: 1px solid var(--border); padding-inline-end: 6px; overflow-y: auto; }
+.dropdown .menu-tab { padding: 7px 10px; color: var(--muted); font-size: 14px; }
+.dropdown .menu-tab.on { background: var(--raised); color: var(--text); font-weight: 500; }
+.menu-list { flex: 1; min-width: 0; height: min(516px, calc(100vh - 256px)); overflow-y: auto; }
+.menu-list .dropdown-section { display: grid; grid-template-columns: 1fr 1fr; align-content: start; gap: 0 6px; border: 0; margin: 0; padding: 0 0 4px; }
+.menu-list .dropdown-group { grid-column: 1 / -1; }
+.menu-list button { white-space: normal; padding-block: 7px; line-height: 1.25; font-size: 14px; }
+.menu-list kbd { white-space: nowrap; }
+.menu-about { margin: 0; min-height: 44px; padding: 6px 10px 4px; border-top: 1px solid var(--border); font-size: 13px; line-height: 1.35; color: var(--muted); }
+.dropdown-section.chips-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .dropdown-section.chips-row .dropdown-group { min-width: 62px; padding: 0 10px; }
 .dropdown .chips-row button { padding: 4px 10px; border: 1px solid var(--border); border-radius: 999px; font-size: 13px; }
 .menu-row { display: flex; align-items: center; min-width: 0; }
@@ -921,7 +953,7 @@ button.sheet-row:hover { background: var(--primary-soft); }
 .menu-star.on { color: var(--primary); }
 .menu-star.on svg { fill: currentColor; }
 @media (hover: none) { .dropdown .menu-star { opacity: 0.6; } }
-.dropdown-search { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; padding: 0 10px; margin-bottom: 2px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--muted); }
+.dropdown-search { display: flex; align-items: center; gap: 8px; padding: 0 10px; margin-bottom: 2px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--muted); }
 .dropdown-search:focus-within { border-color: var(--primary); }
 .dropdown-search input { flex: 1; min-width: 0; height: 34px; border: 0; outline: none; background: transparent; color: var(--text); font: inherit; }
 .tool-panel .prob-preview { flex: none; height: 250px; min-height: 0; border-style: solid; }

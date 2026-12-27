@@ -3,11 +3,12 @@ import { isDemo } from "../demos/list";
 import { PROFILE_LIST, PROFILES, type ProfileId, type ToolId } from "../profiles/profiles";
 import { loadSetting } from "../settings";
 import type { BoardMeta, Student } from "../storage/db";
-import { ThemeSwitch } from "../theme/ThemeSwitch";
+import { setThemeChoice, useThemeChoice } from "../theme/theme";
+import { THEMES, ThemeSwitch } from "../theme/ThemeSwitch";
 import { Icon, SigmaIcon } from "../ui/icons";
 import { useSettingsVersion } from "../useSettings";
 import { actionInfo, keysOf, withKeys, type ActionId } from "./keys";
-import { hiddenOf, readBar, shortName, toolOfButton } from "./topBar";
+import { hiddenOf, readBar, shortName, toolOfButton, zoneOf } from "./topBar";
 import { Menu, type MenuItem, type MenuSection } from "../ui/Menu";
 
 export type SaveState = "saved" | "dirty" | "saving" | "error";
@@ -63,6 +64,7 @@ export function TopBar({
   meta, student, profileId, saveState, exporting, knowledgeOpen, graphItems, toolSections, onExit, onRename, onProfile, run, offered, onTeacher, onArrange,
 }: Props) {
   useSettingsVersion();
+  const theme = useThemeChoice();
   const bar = readBar();
   const shown = (id: ActionId) => { const tool = toolOfButton(id); return !tool || offered(tool); };
   const [main, side] = [bar.main.filter(shown), bar.side.filter(shown)];
@@ -122,7 +124,7 @@ export function TopBar({
         <Menu
           name="tools" title="כלים"
           button={<><Icon name="tools" /> <span className="tool-label">כלים</span></>}
-          wide
+          tabs
           search="חיפוש כלי"
           sections={toolSections}
         />
@@ -149,6 +151,7 @@ export function TopBar({
                 ...(meta.isTemplate ? [] : [more("template", "שמור כתבנית", "עותק לשימוש חוזר")]),
               ],
             },
+            ...(zoneOf(bar, "theme") ? [] : [{ title: "צבעים", chips: true, items: THEMES.map((t) => ({ id: t.value, label: t.label, description: t.title, on: theme === t.value, onSelect: () => setThemeChoice(t.value) })) }]),
             {
               items: [
                 { id: "arrange", icon: "columns", label: "סדר את הסרגל הזה", description: "אילו כפתורים יהיו כאן למעלה, ובאיזה סדר", onSelect: onArrange },

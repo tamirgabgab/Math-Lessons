@@ -4,8 +4,9 @@ import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import { plainLatex } from "../math/insertEquation";
 import { MathView } from "../math/MathView";
 import { ParaView } from "../para/ParaView";
-import { placeBar } from "./ContextBar";
 import { selectedOf } from "./sceneUtils";
+import { boxOf } from "./units";
+import { useBarPlace } from "./useBarPlace";
 
 interface Props<T> {
   api: ExcalidrawImperativeAPI;
@@ -26,14 +27,14 @@ interface Props<T> {
   onClose: () => void;
 }
 
-/** One line of typing next to a selected equation, with the result under it. Enter adds it to the board. */
+/** One line of typing for a selected equation, with the result under it. Enter adds it to the board. */
 export function LineBar<T>({ api, id, title, label, initial, placeholder, work, show, hint, children, onAdd, onClose }: Props<T>) {
   const ref = useRef<HTMLFormElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const read = () => {
     const s = api.getAppState();
     const el = selectedOf(api.getSceneElements(), s.selectedElementIds);
-    return el?.id === id && s.activeTool.type === "selection" ? { el, place: placeBar(s, [el.x, el.y, el.x + el.width, el.y + el.height], ref.current?.offsetWidth ?? 420) } : null;
+    return el?.id === id && s.activeTool.type === "selection" ? { el } : null;
   };
   const [view, setView] = useState(read);
   const [typed, setTyped] = useState(initial);
@@ -45,7 +46,7 @@ export function LineBar<T>({ api, id, title, label, initial, placeholder, work, 
     const update = () => {
       const next = read();
       if (!next) close.current();
-      else setView((old) => (old && old.el === next.el && old.place?.x === next.place?.x && old.place?.y === next.place?.y ? old : next));
+      else setView((old) => (old && old.el === next.el ? old : next));
     };
     update();
     const off = [api.onChange(update), api.onScrollChange(() => queueMicrotask(update))];
@@ -57,6 +58,7 @@ export function LineBar<T>({ api, id, title, label, initial, placeholder, work, 
   useEffect(() => () => { if (!document.activeElement?.closest(".substitute-bar")) document.querySelector<HTMLElement>(".excalidraw-container")?.focus(); }, []);
 
   const el = view?.el;
+  useBarPlace(api, ref, () => (el ? boxOf([el]) : null));
   const done = useMemo((): { result: T | null; error: string | null } => {
     if (!el || !latex || !typed.trim()) return { result: null, error: null };
     try {
@@ -67,7 +69,7 @@ export function LineBar<T>({ api, id, title, label, initial, placeholder, work, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [latex, typed, el]);
 
-  if (!view?.place || !el) return null;
+  if (!el) return null;
   const shown = done.result === null ? null : show(done.result);
   const type = (text: string) => {
     setTyped(text);
@@ -81,7 +83,6 @@ export function LineBar<T>({ api, id, title, label, initial, placeholder, work, 
       ref={ref}
       className="context-bar substitute-bar"
       aria-label={title}
-      style={{ left: view.place.x, top: view.place.y }}
       onSubmit={(e) => {
         e.preventDefault();
         if (done.result !== null) onAdd(done.result, el);

@@ -41,17 +41,22 @@ export function placeNewItem(
   opts?: { align?: "left" | "right"; gap?: number; x?: number; above?: ExcalidrawElement },
 ) {
   const spot = opts?.above ? null : takeSpot(api);
-  if (spot) return cornerAt(spot, width, height, opts?.align);
-  const prev = opts?.above ? [opts.above] : selectedLine(api);
+  const exactly = spot && (spot.middle ? { x: spot.x - width / 2, y: spot.y - height / 2 } : cornerAt(spot, width, height, opts?.align));
+  const joined = spot?.join && api.getSceneElements().find((el) => el.id === spot.join!.id);
+  if (exactly && !joined) return exactly;
+  const prev = joined ? [joined] : opts?.above ? [opts.above] : selectedLine(api);
   const others = api.getSceneElements().filter((el) => !prev.some((p) => p.id === el.id));
   // under an equation with a frame the line starts under the equation itself
   const framed = prev.length === 1 && opts?.align !== "right" && prev[0].customData?.frame ? prev[0] : null;
   const x = opts?.x ?? (framed ? framed.x + ((framed.customData!.lead ?? 0) * framed.width) / framed.customData!.baseWidth : undefined);
-  const next = prev.length && !prev.some((el) => el.type === "embeddable") ? lineBelow(boxOf(prev), contentBoxes(others), width, height, { gap: loadSetting("lineGap"), ...opts, x }) : null;
-  if (next) return next;
+  const next = prev.length && !prev.some((el) => el.type === "embeddable") ? lineBelow(boxOf(prev), contentBoxes(others), width, height, { gap: loadSetting("lineGap"), ...opts, x, side: spot?.join?.side }) : null;
+  if (next ?? exactly) return (next ?? exactly)!;
   const center = placementCenter(api, width, height);
   return { x: center.x - width / 2, y: center.y - height / 2 };
 }
+
+/** The pens and the buttons of the selected item, at the bottom of the board. */
+const BARS = 118;
 
 /** Scrolls the board so the given (just added) elements are in view, if they aren't already. */
 export function ensureVisible(api: ExcalidrawImperativeAPI, elements: readonly ExcalidrawElement[]) {
@@ -59,7 +64,14 @@ export function ensureVisible(api: ExcalidrawImperativeAPI, elements: readonly E
   const inView = elements.every(
     (el) => el.x >= view.x && el.y >= view.y && el.x + el.width <= view.x + view.width && el.y + el.height <= view.y + view.height,
   );
-  if (inView) return;
+  if (inView) {
+    // the bars at the bottom don't cover what was just added, when a small move is enough
+    const { y, height } = boxOf(elements);
+    const zoom = api.getAppState().zoom.value;
+    const under = Math.min(y + height + BARS / zoom - view.y - view.height, y - view.y - 20 / zoom);
+    if (under > 0) api.updateScene({ appState: { scrollY: -view.y - under }, captureUpdate: CaptureUpdateAction.NEVER });
+    return;
+  }
   if (view.height * api.getAppState().zoom.value >= api.getAppState().height) {
     api.scrollToContent(elements as ExcalidrawElement[], { animate: true });
     return;

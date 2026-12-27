@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { draggable } from "../board/drag";
 import { installFonts, textFont } from "../fonts/fonts";
 import { latexToSvg } from "../math/latexToSvg";
 import { parseParagraph } from "../para/parse";
@@ -64,15 +65,15 @@ export function LibraryCard({
     <article className={`lib-card ${item.kind}`}>
       <header>
         {folds ? (
-          <button className="lib-title" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+          <button className="lib-title" aria-expanded={open} {...draggable(() => onInsert(item))} onClick={() => setOpen((v) => !v)}>
             {item.title} <span className="chevron" aria-hidden="true" />
           </button>
         ) : (
-          <span className="lib-title">{item.title}</span>
+          <span className="lib-title" {...draggable(() => onInsert(item))}>{item.title}</span>
         )}
       </header>
       {open && (
-        <button className="lib-content" onClick={() => onInsert(item)} title={onLetter ? undefined : "לחץ כדי להוסיף ללוח"} aria-label={`הוסף ללוח: ${item.title}`}>
+        <button className="lib-content" {...draggable(() => onInsert(item))} onClick={() => onInsert(item)} title={onLetter ? undefined : "לחץ כדי להוסיף ללוח, או גרור למקום הרצוי"} aria-label={`הוסף ללוח: ${item.title}`}>
           {formula ? <LetterFormula id={item.id} latex={item.body} onTip={setOnLetter} /> : <span className="rich" dangerouslySetInnerHTML={{ __html: html }} />}
         </button>
       )}

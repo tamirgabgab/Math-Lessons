@@ -1,6 +1,6 @@
 import { useContext, useMemo } from "react";
 import type { ToolProps } from "../../board/boardActions";
-import { useKept } from "../../draw/ui";
+import { SimPreview, useKept } from "../../draw/ui";
 import { svgToDataURL } from "../../math/latexToSvg";
 import { PROFILES } from "../../profiles/profiles";
 import { ProfileContext } from "../../profiles/scope";
@@ -33,7 +33,7 @@ export function ComparePanel({ board, onClose, editing }: ToolProps) {
       footer={<button className="btn primary" onClick={() => board.simulation("compare", compareState(pair.id))}>{editing ? "החלף את ההשוואה" : "הוסף את ההשוואה"}</button>}
     >
       <p className="tool-hint">{pair.about}</p>
-      <img className="sim-preview" src={picture} alt={`תצוגה מקדימה: ${pair.title}`} />
+      <SimPreview src={picture} alt={`תצוגה מקדימה: ${pair.title}`} add={!editing && (() => board.simulation("compare", compareState(pair.id)))} />
       <p className="tool-hint">המחוון "{pair.slider.label}" מזיז את שני הצדדים יחד. התוצאות מוסתרות עד שלוחצים עליהן.</p>
       {list(true)}
       {groups.some((g) => !g.mine) && <p className="tool-hint">מנושאים אחרים:</p>}

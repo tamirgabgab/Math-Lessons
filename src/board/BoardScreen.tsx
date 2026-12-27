@@ -59,6 +59,7 @@ import { HereMark, HereMenu, openCanvasMenu, PASSED, type Here } from "./HereMen
 import { pasteAt } from "./pasteAt";
 import type { Point } from "./placement";
 import { setSpot } from "./spot";
+import { useDropTarget } from "./useDropTarget";
 import { EquationEditor, type SubmitMode } from "../math/EquationEditor";
 import { addLine, equationDefaults, getMathData, insertEquations, plainLatex, upsertEquation, type EquationValue } from "../math/insertEquation";
 import { getParaData, paraDefaults, upsertParagraph, type ParagraphValue } from "../para/insertParagraph";
@@ -127,7 +128,7 @@ import { sheetItem } from "../library/sheets/types";
 import type { Hit } from "../search/find";
 import { take } from "../search/handoff";
 import type { Outcome } from "../both/operate";
-import { ACTIONS, keysOf, withKeys, type ActionId, type BoardAction } from "./keys";
+import { ACTIONS, keysOf, SHAPES, withKeys, type ActionId, type BoardAction, type Shape } from "./keys";
 import { GraphRowsDialog } from "./GraphRowsDialog";
 import { LetterDialog } from "./LetterDialog";
 import type { Look } from "./look";
@@ -695,6 +696,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     if (here.by === "editor" ? !editor : editor || (!tool && !probDialog)) leaveHere();
   }, [here, editor, tool, probDialog]);
   useEffect(() => setHere(null), [api]);
+  useDropTarget(api, canvasRef, leaveHere);
 
   const onEditorSubmit = (insert: (api: ExcalidrawImperativeAPI, existing?: ExcalidrawImageElement) => void, mode: SubmitMode) => {
     const api = apiRef.current;
@@ -1192,7 +1194,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     const next = pageIndexRef.current + delta;
     if (next >= 0 && next < (contentRef.current?.pages.length ?? 0)) void switchToPage(next);
   };
-  const hold = (type: "selection" | "freedraw" | "eraser" | "laser" | "text") => () => apiRef.current?.setActiveTool({ type });
+  const hold = (type: "selection" | "freedraw" | "eraser" | "laser" | Shape) => () => apiRef.current?.setActiveTool({ type });
   const actions: Record<BoardAction, () => void> = {
     equation: () => openEquationEditor(),
     equationWord: () => openEquationEditor(),
@@ -1226,7 +1228,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     marker: activateHighlighter,
     eraser: hold("eraser"),
     laser: hold("laser"),
-    text: hold("text"),
+    ...(Object.fromEntries(SHAPES.map((s) => [s, hold(s)])) as Record<Shape, () => void>),
     present: () => void togglePresenting(false),
     fullscreen: () => void togglePresenting(true),
     knowledge: () => toggleKnowledge(),
@@ -1321,7 +1323,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   const toolSections: MenuSection[] = [
     { title: "מועדפים", chips: true, items: favourites.filter(offered).map(toolItem) },
     { title: "אחרונים", chips: true, items: recent.filter(offered).map(toolItem) },
-    ...groups.map((g) => ({ title: g.title, main: g.main, items: g.tools.map(toolItem) })),
+    ...groups.map((g) => ({ title: g.title, items: g.tools.map(toolItem) })),
   ].filter((s) => s.items.length > 0);
   const hereSections = ({ client, scene }: Here): MenuSection[] => {
     const item = (id: BoardAction, label: string, onSelect: () => void): MenuItem => ({ id, label, icon: ACTIONS[id].icon, shortcut: keysOf(id), onSelect });
@@ -1400,7 +1402,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           onRename={(title) => void renameBoard(title)}
           onProfile={(id) => void setLessonProfile(id)}
           run={runAction}
-          offered={offered}
+          offered={(id) => id === "calculator" || offered(id)}
           onTeacher={showTeacherWindow}
           onArrange={() => setSettingsOpen("bar")}
         />
@@ -1423,7 +1425,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           />
         )}
         <div className="canvas-column">
-        <div className="canvas-wrap" ref={canvasRef} data-selected={selectedKind ?? (shownTool ? "tool" : undefined)} onDoubleClickCapture={onDoubleClickCapture} onContextMenuCapture={onContextMenuCapture}>
+        <div className="canvas-wrap" ref={canvasRef} data-selected={selectedKind ?? (shownTool ? "tool" : undefined)} data-shapes={loadSetting("shapesBar") ? "" : undefined} onDoubleClickCapture={onDoubleClickCapture} onContextMenuCapture={onContextMenuCapture}>
           {api && page.background !== "plain" && !isCanvasGrid(page.background) && <PageBackdrop key={`behind-${page.id}`} api={api} background={page.background} sizes={{ grid: loadSetting("gridSize"), ruled: loadSetting("ruledSize") }} />}
           <Excalidraw
             key={page.id}
@@ -1506,6 +1508,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
             onMarker={activateHighlighter}
             onEraser={() => api?.setActiveTool({ type: "eraser" })}
             onLaser={() => api?.setActiveTool({ type: "laser" })}
+            onShape={(shape) => hold(shape)()}
           >
             {presenting && (
               <PresentBar

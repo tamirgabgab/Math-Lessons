@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { draggable } from "../board/drag";
 import type { Step } from "../linalg/answers";
 import { MathView } from "../math/MathView";
 import { ParaView } from "../para/ParaView";
@@ -31,7 +32,7 @@ export function OriginSteps({ item, onInsert }: { item: LibraryItem; onInsert: (
       {seen > 0 && (
         <ol className="lin-steps">
           {steps.slice(0, seen).map((s, i) => (
-            <li key={i}>
+            <li key={i} {...draggable(() => onInsert(line(s)))}>
               <p className="tool-hint"><ParaView source={s.why ?? ""} fontSize={13} /></p>
               <div className="origin-line">
                 <div className="lin-formula" dir="ltr"><MathView latex={s.latex ?? ""} fontSize={15} /></div>

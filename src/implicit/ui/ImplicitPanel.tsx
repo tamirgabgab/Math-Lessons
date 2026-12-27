@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { useFormula } from "../../analysis/ui/useFormula";
 import type { ToolProps } from "../../board/boardActions";
 import { need, readNumber } from "../../draw/nice";
-import { attempt, Choice, Field, Pick, Preview, Problem, useKept } from "../../draw/ui";
+import { attempt, Choice, Field, Pick, Preview, Problem, SimPreview, useKept } from "../../draw/ui";
 import { svgToDataURL } from "../../math/latexToSvg";
 import { simPicture } from "../../sim";
 import { ratesState } from "../../sim/rates";
@@ -113,7 +113,7 @@ export function ImplicitPanel({ board, onClose, selected }: ToolProps) {
           {rate.error && <Problem text={rate.error} />}
           {rate.value && (
             <Solution answer={rate.value.solved} board={board}>
-              <img className="sim-preview" src={rate.value.url} alt={`ציור: ${own.title}`} />
+              <SimPreview src={rate.value.url} alt={`ציור: ${own.title}`} add={() => board.picture(rate.value!.picture)} />
               <div className="tool-row">
                 <button className="btn small" onClick={() => board.picture(rate.value!.picture)}>הוסף את הציור</button>
                 <button className="btn small" onClick={() => board.simulation("rates", rate.value!.state)}>הוסף הדמיה</button>

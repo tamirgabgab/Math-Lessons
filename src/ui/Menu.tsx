@@ -9,6 +9,8 @@ export interface MenuItem {
   icon?: IconName;
   shortcut?: string;
   disabled?: boolean;
+  /** One of a few choices, and this is the one that holds now. */
+  on?: boolean;
   /** A star beside the item, for keeping it at the top. */
   star?: { on: boolean; toggle: () => void };
   onSelect: () => void;
@@ -16,8 +18,6 @@ export interface MenuItem {
 export interface MenuSection {
   title?: string;
   items: MenuItem[];
-  /** Takes the whole width of a wide menu, with descriptions. The other sections are then short lists. */
-  main?: boolean;
   /** A short row of names, of items that are also in another section. It isn't searched. */
   chips?: boolean;
 }
@@ -49,7 +49,7 @@ export function Menu({
   title,
   className = "tool-btn",
   sections,
-  wide = false,
+  tabs = false,
   search,
   name,
 }: {
@@ -57,8 +57,8 @@ export function Menu({
   title: string;
   className?: string;
   sections: MenuSection[];
-  /** Two columns, for long menus. */
-  wide?: boolean;
+  /** For a long menu: every section is a tab, and what an item does is written at the bottom. */
+  tabs?: boolean;
   /** Shows a search field with this label at the top. */
   search?: string;
   /** For opening the menu from the keyboard. */
@@ -85,7 +85,7 @@ export function Menu({
         <Dropdown
           anchor={anchor}
           sections={sections}
-          wide={wide}
+          tabs={tabs}
           search={search}
           onClose={(refocus) => {
             setAnchor(null);
@@ -97,25 +97,35 @@ export function Menu({
   );
 }
 
+const TABS_WIDTH = 680;
+
 /** The menu itself, under a button or at a point of the screen. `onClose` says if the keyboard should go back to where it was. */
-export function Dropdown({ anchor, sections, wide = false, search, label, onClose }: {
+export function Dropdown({ anchor, sections, tabs = false, search, label, onClose }: {
   anchor: DOMRect;
   sections: MenuSection[];
-  wide?: boolean;
+  tabs?: boolean;
   search?: string;
   label?: string;
   onClose: (refocus: boolean) => void;
 }) {
   const listRef = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
-  const shown = filterSections(sections, query);
-  const hasMain = sections.some((s) => s.main);
+  const found = filterSections(sections, query);
+  // while searching the tabs are out of the way, and everything that fits is in one list
+  const titles = tabs && !query.trim() ? sections.filter((s) => !s.chips).map((s) => s.title ?? "") : [];
+  const [chosen, setTab] = useState<string | null>(null);
+  const tab = chosen !== null && titles.includes(chosen) ? chosen : titles[0];
+  const [about, setAbout] = useState("");
+  const openTab = (title: string) => {
+    setTab(title);
+    setAbout("");
+  };
   const latest = useRef(onClose);
   latest.current = onClose;
   const close = (refocus = true) => latest.current(refocus);
 
   useEffect(() => {
-    const items = () => [...(listRef.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled):not(.menu-star)") ?? [])];
+    const items = () => [...(listRef.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled):not(.menu-star):not(.menu-tab)") ?? [])];
     (listRef.current?.querySelector("input") ?? items()[0])?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -125,10 +135,20 @@ export function Dropdown({ anchor, sections, wide = false, search, label, onClos
       } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault();
         e.stopPropagation();
-        const all = items();
+        const inTabs = document.activeElement?.closest(".menu-tabs");
+        const all = inTabs ? [...inTabs.querySelectorAll<HTMLButtonElement>("button")] : items();
         const i = all.indexOf(document.activeElement as HTMLButtonElement);
         if (i === -1) all[e.key === "ArrowDown" ? 0 : all.length - 1]?.focus();
         else all[(i + (e.key === "ArrowDown" ? 1 : -1) + all.length) % all.length].focus();
+      } else if (e.key === "ArrowLeft" && document.activeElement?.closest(".menu-tabs")) {
+        e.preventDefault();
+        e.stopPropagation();
+        listRef.current?.querySelector<HTMLElement>(".menu-list [role=menuitem]")?.focus();
+      } else if (e.key === "ArrowRight" && document.activeElement?.matches(".menu-list [role=menuitem]") && listRef.current?.querySelector(".menu-tab.on")) {
+        // the tabs are on the right of the list
+        e.preventDefault();
+        e.stopPropagation();
+        listRef.current.querySelector<HTMLElement>(".menu-tab.on")!.focus();
       } else if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && document.activeElement?.closest(".menu-row")) {
         e.preventDefault();
         e.stopPropagation();
@@ -158,58 +178,82 @@ export function Dropdown({ anchor, sections, wide = false, search, label, onClos
   }, [anchor, point]);
 
   // keep the menu inside the window whichever side the button is on
+  const width = Math.min(tabs ? TABS_WIDTH : 340, window.innerWidth - 16);
   const place = (r: DOMRect) =>
-    r.right > 340 ? { right: window.innerWidth - r.right } : { left: Math.max(8, r.left), right: "auto" };
+    r.right > 340 ? { right: Math.max(8, Math.min(window.innerWidth - r.right, window.innerWidth - width - 8)) } : { left: Math.max(8, r.left), right: "auto" };
 
   // a button at the bottom of the screen opens its menu upwards
   const vertical = (r: DOMRect) => (point ? { top: r.top } : r.top > window.innerHeight / 2 ? { top: "auto", bottom: window.innerHeight - r.top + 6 } : { top: r.bottom + 6 });
 
+  const row = (item: MenuItem, chip = false) => {
+    const button = (
+      <button
+        key={item.id}
+        role="menuitem"
+        disabled={item.disabled}
+        className={item.on ? "on" : undefined}
+        aria-current={item.on || undefined}
+        title={chip && !tabs ? item.description : undefined}
+        onClick={() => {
+          close(false);
+          item.onSelect();
+        }}
+        {...(tabs ? { onMouseEnter: () => setAbout(item.description ?? ""), onFocus: () => setAbout(item.description ?? "") } : {})}
+      >
+        {item.icon && <Icon name={item.icon} />}
+        <span className="dropdown-label">
+          {item.label}
+          {item.description && !chip && !tabs && <small>{item.description}</small>}
+        </span>
+        {item.shortcut && !chip && <kbd dir="ltr">{item.shortcut}</kbd>}
+      </button>
+    );
+    const { star } = item;
+    if (!star || chip) return button;
+    const label = `${star.on ? "הסר מהמועדפים" : "הוסף למועדפים"}: ${item.label}`;
+    return (
+      <div className="menu-row" key={item.id}>
+        {button}
+        <button className={`menu-star ${star.on ? "on" : ""}`} tabIndex={-1} aria-pressed={star.on} aria-label={label} title={label} onClick={star.toggle}><Icon name="star" size={16} /></button>
+      </div>
+    );
+  };
+  const section = (s: MenuSection, i: number, title = s.title) => (
+    <div key={s.title ?? i} className={`dropdown-section ${s.chips ? "chips-row" : ""}`}>
+      {title && <div className="dropdown-group">{title}</div>}
+      {s.items.map((item) => row(item, s.chips))}
+    </div>
+  );
+
   return createPortal(
     <>
       <div className="menu-overlay" onClick={() => close(false)} />
-      <div ref={listRef} className={`dropdown ${wide ? "wide" : ""}`} role="menu" aria-label={label} dir="rtl" style={{ position: "fixed", ...vertical(anchor), ...place(anchor) }}>
+      <div ref={listRef} className={`dropdown ${tabs ? "tabbed" : ""}`} role="menu" aria-label={label} dir="rtl" style={{ position: "fixed", ...vertical(anchor), ...place(anchor) }}>
         {search && (
           <label className="dropdown-search">
             <Icon name="search" size={16} />
             <input value={query} placeholder={search} aria-label={search} onChange={(e) => setQuery(e.target.value)} />
           </label>
         )}
-        {shown.length === 0 && <div className="dropdown-group">לא נמצא "{query.trim()}". אפשר לנסות מילה אחרת.</div>}
-        {shown.map((s, i) => (
-          <div key={s.title ?? i} className={`dropdown-section ${s.main ? "main" : ""} ${s.chips ? "chips-row" : ""}`}>
-            {s.title && <div className="dropdown-group">{s.title}</div>}
-            {s.items.map((item) => {
-              const button = (
-              <button
-                key={item.id}
-                role="menuitem"
-                disabled={item.disabled}
-                title={s.chips || (hasMain && !s.main) ? item.description : undefined}
-                onClick={() => {
-                  close(false);
-                  item.onSelect();
-                }}
-              >
-                {item.icon && <Icon name={item.icon} />}
-                <span className="dropdown-label">
-                  {item.label}
-                  {item.description && !s.chips && (!hasMain || s.main) && <small>{item.description}</small>}
-                </span>
-                {item.shortcut && !s.chips && <kbd dir="ltr">{item.shortcut}</kbd>}
-              </button>
-              );
-              const { star } = item;
-              if (!star || s.chips) return button;
-              const label = `${star.on ? "הסר מהמועדפים" : "הוסף למועדפים"}: ${item.label}`;
-              return (
-                <div className="menu-row" key={item.id}>
-                  {button}
-                  <button className={`menu-star ${star.on ? "on" : ""}`} tabIndex={-1} aria-pressed={star.on} aria-label={label} title={label} onClick={star.toggle}><Icon name="star" size={16} /></button>
+        {found.length === 0 && <div className="dropdown-group">לא נמצא "{query.trim()}". אפשר לנסות מילה אחרת.</div>}
+        {!tabs ? found.map((s, i) => section(s, i)) : (
+          <>
+            {found.filter((s) => s.chips).map((s, i) => section(s, i))}
+            <div className="menu-body">
+              {titles.length > 0 && (
+                <div className="menu-tabs" role="tablist" aria-orientation="vertical" aria-label="נושאים">
+                  {titles.map((title) => (
+                    <button key={title} role="tab" aria-selected={title === tab} tabIndex={-1} className={`menu-tab ${title === tab ? "on" : ""}`} onClick={() => openTab(title)} onFocus={() => openTab(title)}>{title}</button>
+                  ))}
                 </div>
-              );
-            })}
-          </div>
-        ))}
+              )}
+              <div className="menu-list">
+                {found.filter((s) => !s.chips && (!titles.length || s.title === tab)).map((s, i) => section(s, i, titles.length ? "" : s.title))}
+              </div>
+            </div>
+            <p className="menu-about" aria-live="polite">{about || "כאן כתוב מה הכלי עושה, כשהעכבר עליו."}</p>
+          </>
+        )}
       </div>
     </>,
     document.body,

@@ -5,7 +5,8 @@ import { CHOICES, hiddenOf, MOST, nudged, placed, readBar, shortName, sizeOfBar,
 
 const bar: Bar = { main: ["equation", "paragraph", "graph"], side: ["knowledge", "pdf"] };
 describe("the top bar", () => {
-  it("comes with what it always had", () => {
+  it("comes with what it always had, and the calculator where the colours were", () => {
+    expect(DEFAULTS.topBar.side).toEqual(["knowledge", "tool:calculator", "pdf"]);
     expect(readBar()).toEqual(DEFAULTS.topBar);
     expect(hiddenOf(readBar())).toEqual([]);
   });

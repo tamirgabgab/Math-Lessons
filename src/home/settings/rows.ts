@@ -69,6 +69,7 @@ export const GROUPS: SettingGroup[] = [
         { kind: "number", key: "markerWidth", title: "עובי המרקר" },
         { kind: "number", key: "markerOpacity", title: "אטימות המרקר", unit: "%", hint: "ככל שהיא נמוכה יותר, רואים טוב יותר את מה שמתחת" },
         { kind: "switch", key: "stickInk", title: "הצמד כתב יד לפריט שמתחתיו", hint: "ציור על משוואה או על גרף זז, משתנה בגודל ונמחק יחד איתם. לפריט המסומן יש כפתור שמנתק" },
+        { kind: "switch", key: "shapesBar", title: "הצג סרגל צורות מעל הלוח", hint: "הסרגל הגדול של מלבן, חץ, קו וטקסט. כשכבוי, הצורות בכפתור אחד בסרגל העטים" },
       ] },
     ],
   },
@@ -126,4 +127,4 @@ export const GROUPS: SettingGroup[] = [
 export const keysOfGroup = (g: SettingGroup): (keyof Settings)[] => [...(g.also ?? []), ...g.sections.flatMap((s) => s.rows.map((r) => r.key))];
 
 /** Kept by the app itself, and not a choice in the settings. */
-export const HIDDEN: (keyof Settings)[] = ["recentTools", "favouriteTools", "symbolCodes", "pageDraft", "closedDraft", "graphValues"];
+export const HIDDEN: (keyof Settings)[] = ["recentTools", "favouriteTools", "symbolCodes", "pageDraft", "closedDraft", "lastShape", "graphValues"];

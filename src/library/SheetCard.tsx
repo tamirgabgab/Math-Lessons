@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { draggable } from "../board/drag";
 import { PROFILES, type ProfileId } from "../profiles/profiles";
 import { LetterFormula } from "../meaning/LetterFormula";
 import { ParaView } from "../para/ParaView";
@@ -24,7 +25,7 @@ function Row({ sheet, row, onInsert }: { sheet: Sheet; row: SheetRow; onInsert?:
   );
   if (!onInsert) return <div className="sheet-row">{line}</div>;
   return (
-    <button className="sheet-row" onClick={() => onInsert(item)} title={onLetter ? undefined : "הוסף את הנוסחה ללוח"} aria-label={`הוסף ללוח: ${row.label ?? row.latex}`}>
+    <button className="sheet-row" {...draggable(() => onInsert(item))} onClick={() => onInsert(item)} title={onLetter ? undefined : "הוסף את הנוסחה ללוח, או גרור אותה למקום הרצוי"} aria-label={`הוסף ללוח: ${row.label ?? row.latex}`}>
       {line}
       <Icon name="plus" size={15} />
     </button>

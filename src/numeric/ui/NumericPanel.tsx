@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import type { ToolProps } from "../../board/boardActions";
 import { useFormula } from "../../analysis/ui/useFormula";
 import { need } from "../../draw/nice";
-import { attempt, Choice, Field, Pick, Problem, useKept } from "../../draw/ui";
+import { attempt, Choice, Field, Pick, Problem, SimPreview, useKept } from "../../draw/ui";
 import { svgToDataURL } from "../../math/latexToSvg";
 import { simPicture } from "../../sim";
 import type { SimId, SimState } from "../../sim/types";
@@ -105,7 +105,7 @@ export function NumericPanel({ board, onClose, selected }: ToolProps) {
       {value && drawing && (
         <Solution answer={value.answer} board={board}>
           <section className="tool-section" aria-label="הציור">
-            <img className="sim-preview" src={svgToDataURL(drawing.svg)} alt="ציור של השיטה על הגרף" />
+            <SimPreview src={svgToDataURL(drawing.svg)} alt="ציור של השיטה על הגרף" add={() => board.picture(drawing)} />
             <div className="tool-row">
               <button type="button" className="btn small" onClick={() => board.picture(drawing)}>הוסף את הציור</button>
               <button type="button" className="btn small" onClick={() => board.simulation(value.sim, value.state)}>הוסף הדמיה, צעד אחרי צעד</button>

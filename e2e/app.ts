@@ -62,6 +62,9 @@ export async function addPage(page: Page) {
 
 export async function pick(page: Page, menu: string, item: string) {
   await page.locator(`button[title="${menu}"]`).click();
+  // the tools are in tabs, and the search finds the ones of every tab
+  const search = page.locator(".dropdown input");
+  if (await search.count()) await search.fill(item);
   await page.locator(".dropdown button", { hasText: item }).first().click();
 }
 
@@ -98,3 +101,17 @@ export const stored = (page: Page, title: string) =>
 /** Elements of the lesson after it was saved, without deleted ones. */
 export const elementsOf = async (page: Page, title: string, pageIndex = 0) =>
   ((await stored(page, title))?.pages[pageIndex]?.elements ?? []).filter((e) => !e.isDeleted);
+
+/** Where an item of the open page is on the screen. */
+export async function screenBox(page: Page, el: { x: number; y: number; width: number; height: number }) {
+  const s = await page.evaluate(async () => {
+    const open = indexedDB.open("math-lessons");
+    const db = await new Promise<IDBDatabase>((ok) => (open.onsuccess = () => ok(open.result)));
+    const q = db.transaction("contents").objectStore("contents").getAll();
+    const list = await new Promise<{ pages: { view?: { scrollX: number; scrollY: number; zoom: number } }[] }[]>((ok) => (q.onsuccess = () => ok(q.result)));
+    db.close();
+    return list.at(-1)!.pages[0].view ?? { scrollX: 0, scrollY: 0, zoom: 1 };
+  });
+  const canvas = (await page.locator(".excalidraw canvas.interactive").boundingBox())!;
+  return { x: canvas.x + (el.x + s.scrollX) * s.zoom, y: canvas.y + (el.y + s.scrollY) * s.zoom, width: el.width * s.zoom, height: el.height * s.zoom };
+}

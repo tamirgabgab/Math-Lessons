@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import type { ToolProps } from "../board/boardActions";
-import { Field, useKept } from "../draw/ui";
+import { Field, SimPreview, useKept } from "../draw/ui";
 import { svgToDataURL } from "../math/latexToSvg";
 import { answersHidden } from "../settings";
 import { ALL, simPicture } from "../sim";
@@ -29,7 +29,7 @@ export function DynamicPanel({ board, onClose }: ToolProps) {
         <button className="btn" onClick={() => board.simulation("geo", { doc: "[]", build: true, tool: "point" })} title="לוח ריק עם כלי הבנייה">בנייה חופשית</button>
       </>}
     >
-      <img className="sim-preview" src={picture} alt={`תצוגה מקדימה: ${template.title}`} />
+      <SimPreview src={picture} alt={`תצוגה מקדימה: ${template.title}`} add={() => board.simulation("geo", state)} />
       <p className="tool-hint">{template.about}. אחרי ההוספה גוררים את הנקודות הכחולות והכתומות, ו״בנייה חופשית״ מתחת לסרטוט מוסיפה עליו.</p>
       {Object.entries(GROUPS).map(([group, title]) => (
         <div key={group} className="tool-section" role="group" aria-label={title}>
