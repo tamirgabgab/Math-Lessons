@@ -16,6 +16,7 @@ export type SettingRow = Base & (
   | { kind: "color"; key: "equationColor" | "paragraphColor" | "markerColor" }
   | { kind: "texts"; key: "stamps"; each: string; most: number; length: number }
   | { kind: "colors"; key: "penColors" | "graphColors"; each: string }
+  | { kind: "widths"; key: "penWidths" }
 );
 export interface SettingSection { title: string; rows: SettingRow[] }
 export type GroupId = "view" | "bar" | "writing" | "board" | "keys" | "output" | "data";
@@ -64,10 +65,12 @@ export const GROUPS: SettingGroup[] = [
       ] },
       { title: "עטים ומרקר", rows: [
         { kind: "colors", key: "penColors", title: "צבעי העטים", each: "עט" },
-        { kind: "number", key: "penWidth", title: "עובי העט" },
+        { kind: "number", key: "penWidth", title: "עובי הקו", hint: "של כל עט שלא קבעת לו עובי משלו" },
+        { kind: "widths", key: "penWidths", title: "עובי לכל עט", hint: "גם בלחיצה ימנית על העט בלוח" },
         { kind: "color", key: "markerColor", title: "צבע המרקר" },
         { kind: "number", key: "markerWidth", title: "עובי המרקר" },
         { kind: "number", key: "markerOpacity", title: "אטימות המרקר", unit: "%", hint: "ככל שהיא נמוכה יותר, רואים טוב יותר את מה שמתחת" },
+        { kind: "switch", key: "eraserPart", title: "המחק מוחק רק מה שעוברים עליו", hint: "במקום קו שלם. אפשר לבחור גם ליד המחק בלוח" },
         { kind: "switch", key: "stickInk", title: "הצמד כתב יד לפריט שמתחתיו", hint: "ציור על משוואה או על גרף זז, משתנה בגודל ונמחק יחד איתם. לפריט המסומן יש כפתור שמנתק" },
         { kind: "switch", key: "shapesBar", title: "הצג סרגל צורות מעל הלוח", hint: "הסרגל הגדול של מלבן, חץ, קו וטקסט. כשכבוי, הצורות בכפתור אחד בסרגל העטים" },
       ] },

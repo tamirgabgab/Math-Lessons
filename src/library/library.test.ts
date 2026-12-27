@@ -5,7 +5,7 @@ import { paragraphHtml } from "../para/renderParagraph";
 import { PROFILE_LIST, PROFILES } from "../profiles/profiles";
 import { currentIds, REPLACED_IDS } from "./aliases";
 import { BUILTIN } from "./content";
-import { searchLibrary } from "./search";
+import { formulasOf, searchLibrary } from "./search";
 import { TOPICS } from "./topics";
 
 const ids = (query: string, profile: "u5" | "al" = "u5") => searchLibrary(BUILTIN, query, profile).map((x) => x.item.id);
@@ -65,6 +65,13 @@ describe("built-in content", () => {
 });
 
 describe("search", () => {
+  it("gives the \"/\" menu only formulas of the profile", () => {
+    const found = (query: string, profile: "u5" | "u4" | "al") => formulasOf(BUILTIN, profile)(query);
+    expect(found("נוסחת השורשים", "u5")[0].body).toContain("\\sqrt");
+    expect(found("ש", "u5")).toEqual([]);
+    expect(found("נגזרת", "u4").every((x) => x.kind === "formula")).toBe(true);
+    expect(found("תוחלת", "al")).toEqual([]);
+  });
   it("finds by title, keyword and Hebrew prefix", () => {
     expect(ids("ויאטה")[0]).toBe("alg.equations/vieta");
     expect(ids("משפט הסינוסים")[0]).toBe("trig.plane/sine-law");

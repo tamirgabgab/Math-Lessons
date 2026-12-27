@@ -3,7 +3,7 @@ export interface SlashCommand {
   id: string;
   label: string;
   keywords: string[];
-  group: "text" | "calc" | "sets" | "greek" | "vectors";
+  group: "text" | "calc" | "sets" | "greek" | "vectors" | "formulas";
   /** Inserted outside $…$ as is; without it, `latex` is wrapped in $…$. "|" marks the caret. */
   text?: string;
   /** Inserted inside $…$. "|" marks the caret (use \vert for a bar). */
@@ -16,6 +16,7 @@ export const SLASH_GROUPS: Record<SlashCommand["group"], string> = {
   sets: "קבוצות ולוגיקה",
   greek: "אותיות יווניות",
   vectors: "וקטורים ומטריצות",
+  formulas: "נוסחאות מהפאנל",
 };
 
 const r = String.raw;

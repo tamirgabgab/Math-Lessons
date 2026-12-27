@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { latexToSvg } from "../math/latexToSvg";
 import { SLASH_COMMANDS } from "./slashCommands";
-import { applyCommand, filterCommands, findTrigger, isInsideMath } from "./slashInsert";
+import { applyCommand, filterCommands, findName, findTrigger, isInsideMath } from "./slashInsert";
 
 const cmd = (id: string) => SLASH_COMMANDS.find((c) => c.id === id)!;
 
@@ -11,6 +11,14 @@ describe("slash menu", () => {
     expect(findTrigger("$/fr", 4)).toEqual({ start: 1, query: "fr" });
     expect(findTrigger("a/b", 3)).toBeNull();
     expect(findTrigger("/al ועוד", 8)).toBeNull();
+  });
+
+  it("a formula has a name of several words, and its bars are bars", () => {
+    expect(findName("לפי /משפט הסינוסים", 18)).toEqual({ start: 4, query: "משפט הסינוסים", name: true });
+    expect(findName("a/b ועוד", 8)).toBeNull();
+    expect(findName("מהירות / זמן", 12)).toBeNull();
+    const abs = { id: "x", label: "x", keywords: [], group: "formulas" as const, latex: "|a|=a" };
+    expect(applyCommand("לפי /ערך מוחלט", { start: 4 }, 14, abs, "para")).toEqual({ value: "לפי $|a|=a$", caret: 11 });
   });
 
   it("knows when the caret is inside a formula", () => {

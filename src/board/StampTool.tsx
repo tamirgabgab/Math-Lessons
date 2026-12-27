@@ -12,7 +12,7 @@ const Face = ({ stamp, size }: { stamp: Stamp; size: number }) => {
 };
 
 /** A stamp in the hand: every click on the board puts one, until Esc. */
-export function StampTool({ api, stamp, onStamp, onClose }: { api: ExcalidrawImperativeAPI; stamp: Stamp; onStamp: (stamp: Stamp) => void; onClose: () => void }) {
+export function StampTool({ api, stamp, onStamp, onUse, onClose }: { api: ExcalidrawImperativeAPI; stamp: Stamp; onStamp: (stamp: Stamp) => void; onUse: () => void; onClose: () => void }) {
   const [at, setAt] = useState<{ x: number; y: number } | null>(null);
   const [stamps] = useState(() => allStamps(loadSetting("stamps")));
   useInHand(api, onClose);
@@ -30,6 +30,7 @@ export function StampTool({ api, stamp, onStamp, onClose }: { api: ExcalidrawImp
           if (e.button !== 0) return;
           e.preventDefault();
           stampAt(api, stamp, scenePoint(api, e));
+          onUse();
         }}
         onWheel={passWheel}
       >

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describe as say, dressFor, sizeOf, type Look } from "./look";
+import { changeOf, describe as say, dressFor, sizeOf, type Look, withChange } from "./look";
 
 const equation: Look = { from: "math", color: "#e03131", size: 36, frame: "box" };
 const line = { strokeWidth: 4, strokeStyle: "dashed" as const, roughness: 0, opacity: 100, backgroundColor: "transparent", fillStyle: "solid" };
@@ -31,5 +31,14 @@ describe("copying a style", () => {
     expect(say({ from: "math", color: "#1e1e1e", size: 28 })).toBe("גודל 28, בלי מסגרת");
     expect(say({ from: "para", color: "#1e1e1e", size: 22 })).toBe("גודל 22");
     expect(say(shape)).toBe("קו בעובי 4");
+  });
+});
+
+describe("what changed in the style of an item", () => {
+  const look: Look = { from: "math", color: "#000", size: 24 };
+  it("only what changed goes on to another item", () => {
+    const change = changeOf(look, { ...look, frame: "box" })!;
+    expect(withChange({ ...look, color: "#f00", size: 40 }, change)).toMatchObject({ color: "#f00", size: 40, frame: "box" });
+    expect(changeOf(look, { ...look })).toBeNull();
   });
 });

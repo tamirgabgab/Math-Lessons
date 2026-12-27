@@ -37,6 +37,9 @@ export interface FunctionList {
   from: string[];
 }
 
+/** A point that "נקודות חשובות" put on the graph. It isn't one of its functions. */
+export const isMark = (id?: string) => Boolean(id?.startsWith("point:"));
+
 const PARAMETER = /^\s*([a-wzA-Z]|\\[a-zA-Z]+)(_\{\w+\})?\s*=\s*(-?\d*\.?\d+)\s*$/;
 export const newRow = (latex = "", color?: string): Row => ({ id: `fn-${crypto.randomUUID()}`, latex, ...(color ? { color } : {}) });
 
@@ -45,7 +48,7 @@ export function listOf(items: readonly DesmosItem[]): FunctionList {
   const rows: Row[] = [];
   const sliders: Slider[] = [];
   for (const e of items) {
-    if ((e.type ?? "expression") !== "expression" || !e.id || !e.latex?.trim()) continue;
+    if ((e.type ?? "expression") !== "expression" || !e.id || isMark(e.id) || !e.latex?.trim()) continue;
     const m = PARAMETER.exec(e.latex);
     if (m) {
       const s: Slider = { id: e.id, name: m[1] + (m[2] ?? ""), value: m[3], min: e.slider?.min || "-10", max: e.slider?.max || "10", ...(e.slider?.step ? { step: e.slider.step } : {}) };

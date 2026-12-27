@@ -64,11 +64,13 @@ function dressed(api: ExcalidrawImperativeAPI, el: ExcalidrawElement, look: Look
   return newElementWith(el, { strokeColor: color, ...line } as never);
 }
 
-/** Gives the style to these items, in one step of undo. Returns how many of them can have it. */
-export function applyLook(api: ExcalidrawImperativeAPI, ids: ReadonlySet<string>, look: Look): number {
+/** Gives the style to these items, in one step of undo. Returns how many of them can have it. A function gives each item its own. */
+export function applyLook(api: ExcalidrawImperativeAPI, items: readonly ExcalidrawElement[], look: Look | ((el: ExcalidrawElement) => Look | null)): number {
+  const ids = new Set(items.map((el) => el.id));
   const next = new Map<string, ExcalidrawElement>();
   for (const el of api.getSceneElements()) {
-    const out = ids.has(el.id) && dressed(api, el, look);
+    const own = !ids.has(el.id) ? null : typeof look === "function" ? look(el) : look;
+    const out = own && dressed(api, el, own);
     if (out) next.set(el.id, out);
   }
   if (next.size) {

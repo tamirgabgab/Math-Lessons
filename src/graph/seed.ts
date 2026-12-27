@@ -9,6 +9,8 @@ export interface GraphSeed {
     dashed?: boolean;
     /** An open circle, for a hole in the graph. */
     open?: boolean;
+    /** A point that is only shown: it can't be dragged, and its label is always ours. */
+    fixed?: boolean;
     slider?: GraphSlider;
   }[];
   /** Ids to take out, when an existing graph is changed. */

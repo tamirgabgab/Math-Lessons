@@ -447,7 +447,11 @@ kbd { font: 12px Rubik, "Segoe UI", sans-serif; color: var(--muted); border: 1px
   display: flex; align-items: center; gap: 2px; padding: 4px 6px;
   background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow);
 }
-.pen-slot { display: contents; }
+.pen-edit { position: fixed; top: auto; right: auto; width: 260px; padding: 12px; display: grid; gap: 8px; }
+.pen-edit label, .setting-widths label { display: flex; align-items: center; gap: 8px; }
+.pen-edit input[type="range"] { flex: 1; min-width: 0; }
+.pen-edit svg { width: 100%; overflow: visible; filter: var(--ink-filter); }
+.setting-widths { display: grid; gap: 4px; }
 .pen-pair { display: inline-flex; }
 .pen-pair .icon-btn.narrow { width: 20px; min-width: 0; padding: 0; margin-inline-start: -4px; }
 
@@ -874,7 +878,13 @@ button.sheet-row:hover { background: var(--primary-soft); }
 .tool-section h3, .tool-section h4 { margin: 0; font-weight: 500; }
 .tool-section h3 { font-size: 14px; }
 .tool-section h4 { font-size: 13px; }
-.tool-section-head { display: flex; align-items: center; justify-content: space-between; }
+.tool-section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tool-section-head .chip-btn { flex: none; }
+.graph-points h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.graph-points h3 span { display: inline-flex; align-items: center; gap: 4px; }
+.graph-points > button { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 38px; padding: 5px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); cursor: pointer; text-align: start; }
+.graph-points > button:hover { border-color: var(--primary); }
+.graph-points > button.on { border-color: var(--primary); background: var(--primary-soft); }
 .tool-warning { margin: 0; padding: 6px 10px; border: 1px solid var(--warn-border); border-radius: 8px; background: var(--warn-soft); color: var(--warn); font-size: 13px; }
 .math-input math-field { display: block; width: 100%; padding: 6px 10px; font-size: 20px; border: 1px solid var(--border); border-radius: 8px; }
 .mini-field { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }

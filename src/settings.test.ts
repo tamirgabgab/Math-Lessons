@@ -10,8 +10,8 @@ describe("settings", () => {
   it("everything is as it was before there were settings", () => {
     expect(DEFAULTS).toMatchObject({
       equationSize: 28, equationColor: "#1e1e1e", paragraphSize: 22, paragraphColor: "#1e1e1e", paragraphWidth: 640,
-      penColors: ["#1e1e1e", "#1971c2", "#e03131", "#2f9e44"], penWidth: 2, markerColor: "#fab005", markerWidth: 4, markerOpacity: 40,
-      stickInk: true, pageBackground: "squares", gridSize: 20, snapGrid: true, snapItems: false, lineGap: 18, itemGap: 30, tidyLine: 20, tidyPart: 30,
+      penColors: ["#1e1e1e", "#1971c2", "#e03131", "#2f9e44"], penWidth: 2, penWidths: [0, 0, 0, 0], markerColor: "#fab005", markerWidth: 4, markerOpacity: 40,
+      stickInk: true, eraserPart: false, pageBackground: "squares", gridSize: 20, snapGrid: true, snapItems: false, lineGap: 18, itemGap: 30, tidyLine: 20, tidyPart: 30,
       rulerUnit: 100, rulerLength: 300, protractorSize: 150, recentCount: 5, shortcuts: {}, graphScale: 1,
       graphColors: ["#2d70b3", "#c74440", "#388c46", "#6042a6", "#fa7e19", "#000000"],
       pdfMargin: 12, pdfHeader: true, pdfNumbers: true, pdfBackground: false, saveDelay: 1, trashDays: 30, backupKeep: 14, backupReminder: 7,
@@ -34,7 +34,7 @@ describe("settings", () => {
     saveSetting("equationSize", 40);
     expect(loadSetting("equationSize")).toBe(40);
     expect(isDefault("equationSize")).toBe(false);
-    const bad: [keyof Settings, unknown][] = [["equationSize", 9999], ["equationSize", "big"], ["equationColor", "red"], ["penColors", ["#000000"]], ["pageBackground", "stars"], ["frameStyle", 3], ["snapGrid", "yes"], ["shortcuts", null], ["trashDays", null]];
+    const bad: [keyof Settings, unknown][] = [["equationSize", 9999], ["equationSize", "big"], ["equationColor", "red"], ["penColors", ["#000000"]], ["penWidths", [1, 2, 3, 99]], ["pageBackground", "stars"], ["frameStyle", 3], ["snapGrid", "yes"], ["shortcuts", null], ["trashDays", null]];
     for (const [key, value] of bad) {
       store.set(`math-lessons:${key}`, JSON.stringify(value));
       expect(loadSetting(key), `${key}=${JSON.stringify(value)}`).toEqual(DEFAULTS[key]);

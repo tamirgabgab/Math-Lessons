@@ -11,18 +11,20 @@ const SIGNS: [string, string, string][] = [
   ["( )²", "^2", "העלאה בריבוע"], ["√", "√", "שורש"], ["ln", "ln", "לוגריתם טבעי"], ["eˣ", "e^", "e בחזקת כל אגף"], ["d/dx", "d/dx", "נגזרת של שני האגפים"], ["∫", "∫", "אינטגרל של שני האגפים"],
 ];
 
+/** `(1)-2(2)` needs the other numbered equations too. */
+export const operateOn = (latex: string, typed: string, el: ExcalidrawElement, numbers: ReadonlyMap<number, Numbered>): Outcome =>
+  operate(latex, typed, new Map([...numbers].map(([n, x]) => [n, x.latex])), getMathData(el)?.number);
+
 /** +3 on both sides: it's written beside the equation, and the tidied line goes under it. */
 export function OperateBar({ api, id, numbers, onAdd, onClear, onClose }: {
   api: ExcalidrawImperativeAPI;
   id: string;
   numbers: ReadonlyMap<number, Numbered>;
-  onAdd: (out: Outcome, el: ExcalidrawImageElement) => void;
+  onAdd: (el: ExcalidrawImageElement, typed: string) => void;
   /** Takes away the operation that is written beside the equation. */
   onClear: (el: ExcalidrawImageElement) => void;
   onClose: () => void;
 }) {
-  const others = new Map([...numbers].map(([n, x]) => [n, x.latex]));
-  const own = (el: ExcalidrawElement) => getMathData(el)?.number;
   const list = [...numbers.keys()];
   return (
     <LineBar<Outcome>
@@ -32,10 +34,10 @@ export function OperateBar({ api, id, numbers, onAdd, onClear, onClose }: {
       label="הפעולה על שני האגפים"
       initial=""
       placeholder="+3"
-      work={(latex, typed, el) => (/^\s*[+\-−·*:/÷]\s*$/.test(typed) ? null : operate(latex, typed, others, own(el)))}
+      work={(latex, typed, el) => (/^\s*[+\-−·*:/÷]\s*$/.test(typed) ? null : operateOn(latex, typed, el, numbers))}
       show={(out) => ({ latex: out.from ? `${out.from.replace(/:/g, "{:}")}{:}\\quad ${out.next}` : out.next, notes: out.notes })}
       hint={list.length > 1 ? <>למשל <bdi dir="ltr">+3x</bdi>, <bdi dir="ltr">:2</bdi> או ln. אפשר גם לחבר משוואות ממוספרות: <bdi dir="ltr">({list[0]})-2({list[1]})</bdi></> : <>למשל <bdi dir="ltr">+3</bdi>, <bdi dir="ltr">-2x</bdi>, <bdi dir="ltr">:2</bdi>, <bdi dir="ltr">^2</bdi> או ln. באי־שוויון עם אות: <bdi dir="ltr">:a, a&gt;0</bdi></>}
-      onAdd={(out, el) => onAdd(out, el as ExcalidrawImageElement)}
+      onAdd={onAdd}
       onClose={onClose}
     >
       {(type, typed, el) => (

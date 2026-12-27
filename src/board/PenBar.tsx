@@ -1,9 +1,11 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ButtonHTMLAttributes, type MouseEvent, type ReactNode } from "react";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { loadSetting, saveSetting } from "../settings";
 import { Icon } from "../ui/icons";
 import { Menu, type MenuSection } from "../ui/Menu";
 import { ACTIONS, keysOf, SHAPES, withKeys, type Shape } from "./keys";
+import { PenEdit } from "./PenEdit";
+import { dotSize, penAt, pens, type Pen } from "./pens";
 
 const NAMES: Record<string, string> = { "#1e1e1e": "שחור", "#1971c2": "כחול", "#e03131": "אדום", "#2f9e44": "ירוק" };
 
@@ -26,7 +28,7 @@ export function PenBar({
 }: {
   api: ExcalidrawImperativeAPI | null;
   onSelect: () => void;
-  onPen: (color: string) => void;
+  onPen: (pen: Pen) => void;
   onMarker: () => void;
   onEraser: () => void;
   onLaser: () => void;
@@ -42,6 +44,11 @@ export function PenBar({
   const last = loadSetting("lastShape");
   const [shape, setShape] = useState<Shape>(remembered(last) ? last : "rectangle");
 
+  /** The pen whose colour and width are being changed. */
+  const [editing, setEditing] = useState<{ index: number; anchor: DOMRect } | null>(null);
+  const edit = (index: number, e: MouseEvent) => setEditing({ index, anchor: e.currentTarget.getBoundingClientRect() });
+  const closeEdit = useCallback(() => setEditing(null), []);
+
   useEffect(() => {
     if (!api) return;
     const read = () => {
@@ -50,7 +57,7 @@ export function PenBar({
       setLocked(s.activeTool.locked);
       // also when it was chosen with a key
       if (remembered(tool)) setShape(tool);
-      setActive(tool !== "freedraw" ? tool : s.currentItemOpacity < 100 ? "marker" : `pen${s.currentItemStrokeColor}`);
+      setActive(tool !== "freedraw" ? tool : s.currentItemOpacity < 100 ? "marker" : `pen${penAt(pens(), s.currentItemStrokeColor, s.currentItemStrokeWidth)}`);
     };
     read();
     return api.onChange(read);
@@ -59,8 +66,8 @@ export function PenBar({
     if (loadSetting("lastShape") !== shape) saveSetting("lastShape", shape);
   }, [shape]);
 
-  const button = (id: string, title: string, onClick: () => void, content: ReactNode) => (
-    <button className={`icon-btn ${active === id ? "on" : ""}`} aria-pressed={active === id} title={title} aria-label={title} onClick={onClick}>
+  const button = (id: string, title: string, onClick: (e: MouseEvent) => void, content: ReactNode, more?: ButtonHTMLAttributes<HTMLButtonElement>) => (
+    <button key={id} className={`icon-btn ${active === id ? "on" : ""}`} aria-pressed={active === id} title={title} aria-label={title} onClick={onClick} {...more}>
       {content}
     </button>
   );
@@ -69,13 +76,26 @@ export function PenBar({
     <div className="pen-bar" role="toolbar" aria-label="עטים">
       {button("selection", withKeys("בחירה והזזה", "select"), onSelect, <Icon name="cursor" />)}
       <span className="divider" />
-      {loadSetting("penColors").map((color, i) => (
-        <span key={i} className="pen-slot">
-          {button(`pen${color}`, `עט ${NAMES[color] ?? `${i + 1}, בצבע שלך`}`, () => onPen(color), <span className="pen-dot" style={{ background: color }} />)}
-        </span>
-      ))}
+      {pens().map((pen, i) => {
+        const title = `עט ${NAMES[pen.color] ?? `${i + 1}, בצבע שלך`}`;
+        const size = dotSize(pen.width);
+        return button(`pen${i}`, title, (e) => (active === `pen${i}` ? edit(i, e) : onPen(pen)), <span className="pen-dot" style={{ background: pen.color, width: size, height: size }} />, {
+          title: `${title}. לחיצה ימנית, או עוד לחיצה כשהוא נבחר: צבע ועובי`,
+          onContextMenu: (e) => { e.preventDefault(); onPen(pen); edit(i, e); },
+        });
+      })}
+      {editing && <PenEdit {...editing} onPen={onPen} onClose={closeEdit} />}
       {button("marker", withKeys("מרקר", "marker"), onMarker, <Icon name="marker" />)}
-      {button("eraser", withKeys("מחק", "eraser"), onEraser, <Icon name="eraser" />)}
+      <span className="pen-pair">
+        {button("eraser", withKeys("מחק", "eraser"), onEraser, <Icon name="eraser" />)}
+        <Menu
+          name="eraser" title="איך המחק מוחק" className="icon-btn narrow" button={<Icon name="up" size={14} />}
+          sections={[{ items: [
+            { id: "whole", label: "קו שלם", description: "נגיעה מוחקת את כל הקו או הפריט", icon: "eraser", on: !loadSetting("eraserPart"), onSelect: () => { saveSetting("eraserPart", false); onEraser(); } },
+            { id: "part", label: "רק מה שעוברים עליו", description: "קו נחתך, וחץ או צורה נמחקים שלמים. משוואות ופסקאות לא נמחקות", icon: "eraser", on: loadSetting("eraserPart"), onSelect: () => { saveSetting("eraserPart", true); onEraser(); } },
+          ] }]}
+        />
+      </span>
       {button("laser", withKeys("מצביע לייזר", "laser"), onLaser, <Icon name="laser" />)}
       {/* with the bar of Excalidraw on the screen the shapes are there */}
       {!loadSetting("shapesBar") && (

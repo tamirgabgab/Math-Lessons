@@ -50,6 +50,17 @@ function score(item: LibraryItem, words: string[]): number {
   return total;
 }
 
+/** Formulas of the profile by their name, for the "/" menus. One letter would find too many. */
+export type FindFormulas = (query: string) => LibraryItem[];
+export function formulasOf(items: readonly LibraryItem[], profile: ProfileId): FindFormulas {
+  let own: LibraryItem[] | undefined; // the search runs on every letter, so the others are left out once
+  return (query) => {
+    if (normalize(query).length < 2) return [];
+    own ??= items.filter((x) => x.kind === "formula" && placeOf(profile, x));
+    return searchLibrary(own, query, profile, 12, false).map((x) => x.item);
+  };
+}
+
 /** Results from the current profile come first; the rest say which profile they are from. A closed profile gives only its own, unless `all`. */
 export function searchLibrary(items: readonly LibraryItem[], query: string, profile: ProfileId, limit = 40, all = !PROFILES[profile].closed): SearchResult[] {
   const words = normalize(query).split(" ").filter(Boolean);

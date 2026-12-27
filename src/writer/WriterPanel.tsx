@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { paraDefaults, renderPara, type ParagraphValue } from "../para/insertParagraph";
+import type { FindFormulas } from "../library/search";
 import { FLIP_TITLE } from "../para/layout";
 import { withoutEmptyEnd } from "../para/sections";
 import { loadSetting, saveSetting } from "../settings";
@@ -30,13 +31,16 @@ const lastStyle = () => {
   return last;
 };
 
+/** A symbol, or a formula from the knowledge panel. */
+type Item = MathSymbol & { card?: true };
 interface Menu { by: "/" | "\\"; query: string; index: number; left: number; top: number; bottom: number }
 
 /** "דף משוואות": an empty page beside the board, for writing lines of text and equations as in Word. */
-export function WriterPanel({ initial, editingId, onSubmit, onClose }: {
+export function WriterPanel({ initial, editingId, formulas, onSubmit, onClose }: {
   initial?: ParagraphValue;
   /** The element that is being changed. */
   editingId?: string;
+  formulas: FindFormulas;
   onSubmit: (value: ParagraphValue) => void;
   onClose: () => void;
 }) {
@@ -59,7 +63,7 @@ export function WriterPanel({ initial, editingId, onSubmit, onClose }: {
   const [own, setOwn] = useState(() => loadSetting("symbolCodes"));
   const [menu, setMenu] = useState<Menu | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const items = menu ? findSymbols(menu.query, own).slice(0, LIMIT) : [];
+  const items: Item[] = menu ? [...findSymbols(menu.query, own).slice(0, LIMIT), ...(menu.query ? formulas(menu.query) : []).map((x): Item => ({ code: x.id, label: "ƒ", name: x.title, latex: x.body, words: "", card: true }))] : [];
 
   const submit = () => {
     source.current = field.current?.source() ?? source.current;
@@ -90,7 +94,7 @@ export function WriterPanel({ initial, editingId, onSubmit, onClose }: {
     onClose();
   };
 
-  const pick = (symbol: MathSymbol) => {
+  const pick = (symbol: Item) => {
     setMenu(null);
     field.current?.insert(symbol.latex);
   };
@@ -114,10 +118,12 @@ export function WriterPanel({ initial, editingId, onSubmit, onClose }: {
       if (!menu.query) cancel(menu.by === "/" ? "/ " : "");
       else if (longer && menu.by === "/") search(`${menu.query} `);
       else if (exact) pick(exact);
-      else if (longer) search(`${menu.query} `);
+      else if (longer || items[menu.index]?.card) search(`${menu.query} `);
       else if (items[menu.index]) pick(items[menu.index]);
     } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      const exact = /[\p{L}\d]/u.test(e.key) ? null : exactSymbol(menu.query, own);
+      // after "/word " a letter that no longer name goes on with belongs to what is written after the symbol
+      const over = menu.query.endsWith(" ") && !findSymbols(menu.query + e.key, own).length && !formulas(menu.query + e.key).length;
+      const exact = /[\p{L}\d]/u.test(e.key) && !over ? null : exactSymbol(menu.query.trimEnd(), own);
       if (exact) {
         // as in Word, "\alpha+" is α and then +
         pick(exact);
@@ -260,15 +266,15 @@ export function WriterPanel({ initial, editingId, onSubmit, onClose }: {
 
       {menu && (
         <div className="writer-menu" role="listbox" aria-label="סמלים" style={{ left: menu.left, ...(below ? { top: menu.top } : { bottom: menu.bottom }) }}>
-          <div className="writer-query" dir="ltr">{menu.by}{menu.query || <span className="muted" dir="rtl">שם או קיצור, למשל אינטגרל</span>}</div>
+          <div className="writer-query" dir="ltr">{menu.by}{menu.query || <span className="muted" dir="rtl">שם של סמל או של נוסחה</span>}</div>
           {items.map((s, i) => (
             <button key={s.code} role="option" aria-selected={i === menu.index} className={i === menu.index ? "active" : ""} ref={i === menu.index ? (el) => { el?.scrollIntoView({ block: "nearest" }); } : undefined} onMouseDown={noBlur} onClick={() => pick(s)}>
               <span className="sym" dir="ltr">{s.label}</span>
               <span>{s.name}</span>
-              <code dir="ltr">\{codeOf(s, own)}</code>
+              {!s.card && <code dir="ltr">\{codeOf(s, own)}</code>}
             </button>
           ))}
-          {!items.length && <p className="muted small">אין סמל כזה</p>}
+          {!items.length && <p className="muted small">אין סמל או נוסחה כאלה</p>}
         </div>
       )}
     </aside>

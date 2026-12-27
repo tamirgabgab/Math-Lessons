@@ -11,7 +11,7 @@ import { TOOLS } from "./tools";
 export type BoardAction =
   | "equation" | "equationWord" | "paragraph" | "writer" | "graph" | "graph3" | "graphBeside" | "import"
   | "addPage" | "duplicatePage" | "deletePage" | "nextPage" | "prevPage" | "overview" | "squares" | "lines" | "dots" | "plain"
-  | "tidy" | "space" | "letter" | "frame" | "brace" | "stamps" | "link" | "style" | "zoom"
+  | "tidy" | "space" | "letter" | "frame" | "brace" | "stamps" | "link" | "style" | "repeat" | "zoom"
   | "select" | "pen" | "marker" | "eraser" | "laser" | Shape
   | "present" | "fullscreen" | "knowledge" | "theme"
   | "search" | "tools" | "help" | "settings" | "pdf" | "word" | "template";
@@ -63,6 +63,7 @@ export const ACTIONS: Record<BoardAction, ActionInfo> = {
   stamps: { title: "חותמות", about: "נכון, לא נכון, שימו לב, טעות סימן: ליד השורה המסומנת, או בלחיצה בכל מקום", icon: "stamp", group: EDIT, keys: "Alt+V" },
   link: { title: "קישור לעמוד או לפריט", about: "לחיצה על הפריט המסומן קופצת לעמוד אחר, וכפתור מחזיר", icon: "link", group: EDIT, keys: "Alt+Y" },
   style: { title: "העתק עיצוב", about: "גודל, צבע ומסגרת מהפריט המסומן לפריטים אחרים, מברשת", icon: "brush", group: EDIT, keys: "Alt+U" },
+  repeat: { title: "חזור על הפעולה האחרונה", about: "מה שעשית לפריט אחד נעשה גם במסומן: מסגרת, גודל, צבע, חותמת, הצבה או פעולה על שני האגפים", icon: "again", group: EDIT, keys: "F4" },
   zoom: { title: "התקרב לפריט המסומן", about: "הפריט ממלא את המסך, ושוב כדי לחזור", icon: "zoom", group: EDIT, keys: "Alt+Z" },
 
   select: { title: "בחירה והזזה", icon: "cursor", group: PENS, keys: "V" },

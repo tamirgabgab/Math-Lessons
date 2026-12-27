@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { along, hostOf, outline, touches, type Drawn, type Host } from "./ink";
+import { along, cutOut, hostOf, outline, touches, type Drawn, type Host } from "./ink";
 
 const a: Host = { id: "a", box: { x: 100, y: 100, width: 200, height: 40 } };
 const b: Host = { id: "b", box: { x: 100, y: 180, width: 160, height: 40 } };
@@ -48,5 +48,21 @@ describe("which item a drawing is on", () => {
     expect(along([{ x: 3, y: 3 }])).toEqual([{ x: 3, y: 3 }]);
     expect(touches([{ x: 0, y: 0 }, { x: 100, y: 0 }], { x: 50, y: 6 }, 8)).toBe(true);
     expect(touches([{ x: 0, y: 0 }, { x: 100, y: 0 }], { x: 50, y: 16 }, 8)).toBe(false);
+  });
+  it("takes a circle out of a line", () => {
+    const line = [{ x: 0, y: 0, p: 0 }, { x: 100, y: 0, p: 1 }];
+    expect(cutOut(line, { x: 50, y: 0 }, 10)).toEqual([[line[0], { x: 40, y: 0, p: 0.4 }], [{ x: 60, y: 0, p: 0.6 }, line[1]]]);
+    expect(cutOut(line, { x: 0, y: 0 }, 10)).toEqual([[{ x: 10, y: 0, p: 0.1 }, line[1]]]);
+    expect(cutOut(line, { x: 50, y: 11 }, 10)).toEqual([line]);
+    expect(cutOut(line, { x: 50, y: 0 }, 200)).toEqual([]);
+  });
+  it("cuts between points, over several of them, and a line that comes back", () => {
+    const dots = Array.from({ length: 11 }, (_, i) => ({ x: i * 10, y: 0 }));
+    expect(cutOut(dots, { x: 50, y: 0 }, 15).map((l) => [l[0].x, l[l.length - 1].x])).toEqual([[0, 35], [65, 100]]);
+    expect(cutOut([{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 40 }, { x: 0, y: 40 }], { x: 50, y: 20 }, 25)).toHaveLength(3);
+    // a dot, and a pen that waited in its place
+    expect(cutOut([{ x: 0, y: 0 }], { x: 3, y: 0 }, 5)).toEqual([]);
+    expect(cutOut([{ x: 0, y: 0 }], { x: 9, y: 0 }, 5)).toHaveLength(1);
+    expect(cutOut([{ x: 0, y: 0 }, { x: 0, y: 0 }], { x: 1, y: 0 }, 5)).toEqual([]);
   });
 });
