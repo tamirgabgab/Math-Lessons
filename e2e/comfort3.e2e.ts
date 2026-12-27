@@ -175,7 +175,7 @@ test("an equation has one row of buttons, and the teacher chooses which", async 
   await page.getByRole("menuitem", { name: "בחר אילו כפתורים יהיו גלויים" }).click();
   const settings = page.locator(".settings-dialog");
   await settings.getByRole("checkbox", { name: "מסגרת" }).check();
-  await settings.getByRole("checkbox", { name: "הצב" }).uncheck();
+  await settings.getByRole("checkbox", { name: "הצב", exact: true }).uncheck();
   await page.keyboard.press("Escape");
   await expect(bar(page).getByRole("button", { name: "מסגרת" })).toBeVisible();
   await expect(bar(page).getByRole("button", { name: "הצב", exact: true })).toHaveCount(0);
