@@ -23,7 +23,7 @@ const PART = "vector";
 const RESULT = "#e03131";
 const GUIDE = "#868e96";
 
-export const vectorOf = (el: ExcalidrawElement): (VectorSpec & { sum?: true }) | null => el.customData?.vector ?? null;
+export const vectorOf = (el: ExcalidrawElement | undefined): (VectorSpec & { sum?: true }) | null => el?.customData?.vector ?? null;
 /** A straight arrow that was drawn by hand. */
 export const isArrow = (el: ExcalidrawElement): boolean => el.type === "arrow" && !el.locked && el.points.length === 2 && !el.customData?.label && (!isNote(el) || isInk(el)) && !el.customData?.kind;
 /** The arrows, when nothing else is selected with them. */
@@ -32,7 +32,7 @@ export const arrowsIn = (items: readonly ExcalidrawElement[]): ExcalidrawElement
   return own.length > 1 && own.every(isArrow) && own.filter((el) => !vectorOf(el)?.sum).length > 1 ? own : null;
 };
 /** What the fields start with. */
-export function specFor(api: ExcalidrawImperativeAPI, el: ExcalidrawElement): VectorSpec {
+export function specFor(api: ExcalidrawImperativeAPI, el: ExcalidrawElement | undefined): VectorSpec {
   const names = api.getSceneElements().flatMap((x) => vectorOf(x)?.name ?? []);
   return vectorOf(el) ?? { name: nextName(names), size: "", angle: "", from: "x", tilt: "" };
 }
@@ -40,11 +40,11 @@ export function specFor(api: ExcalidrawImperativeAPI, el: ExcalidrawElement): Ve
 type Skeletons = Parameters<typeof convertToExcalidrawElements>[0];
 const partsIn = (scene: readonly ExcalidrawElement[], el: ExcalidrawElement) => scene.filter((x) => !x.isDeleted && x.customData?.label?.at === PART && el.groupIds.length > 0 && x.groupIds[0] === el.groupIds[0]);
 
-/** The arrow as it is now, and what is drawn for it. `end`: another place for its end, when all are drawn in one scale. */
-function dressed(scene: readonly ExcalidrawElement[], el: ExcalidrawElement, spec: VectorSpec & { sum?: true }, move?: { tail: Point; tip: Point }): { arrow: ExcalidrawElement; parts: ExcalidrawElement[]; old: ExcalidrawElement[] } {
+/** The arrow as it is now, and what is drawn for it. `move`: another place for it, when all are drawn in one scale. */
+function dressed(scene: readonly ExcalidrawElement[], el: ExcalidrawElement, spec: VectorSpec & { sum?: true }, move?: { tail: Point; tip: Point }, bare = false): { arrow: ExcalidrawElement; parts: ExcalidrawElement[]; old: ExcalidrawElement[] } {
   const [from, to] = lineOf(el);
   const [tail, end] = move ? [move.tail, move.tip] : [from, to];
-  const { tip, arrows, guides, arc, texts } = partsOf(spec, tail, end, spec.sum);
+  const { tip, arrows, guides, arc, texts } = partsOf(spec, tail, end, bare);
   const path = (line: readonly Point[], more: object) => ({ ...around(line), x: line[0].x, y: line[0].y, points: line.map((p) => [p.x - line[0].x, p.y - line[0].y]), strokeColor: el.strokeColor, strokeWidth: 1.5, roughness: 0, ...more });
   const made = convertToExcalidrawElements([
     ...guides.map((g) => path(g, { type: "line", strokeColor: GUIDE, strokeStyle: "dotted" })),
@@ -96,7 +96,9 @@ export function addResultant(api: ExcalidrawImperativeAPI, all: readonly Excalid
   const sum = resultant(arrows.map((el): Arrow => { const [tail, tip] = lineOf(el); return { tail, tip, spec: vectorOf(el) ?? undefined }; }));
   const next = sum.tips ? arrows.map((el, i) => dressed(scene, el, vectorOf(el)!, { tail: sum.tail, tip: sum.tips![i] })) : [];
   const [plain] = convertToExcalidrawElements([{ type: "arrow", x: sum.tail.x, y: sum.tail.y, points: [[0, 0], [sum.tip.x - sum.tail.x, sum.tip.y - sum.tail.y]], strokeColor: RESULT, strokeWidth: Math.max(...arrows.map((el) => el.strokeWidth)) + 1, roughness: 0, endArrowhead: "arrow" }] as unknown as Skeletons);
-  const result = dressed(scene, plain, { ...sum.spec, sum: true }, sum);
+  // on a photo the sum goes with it, like the arrows
+  const host = arrows.every(isInk) && arrows.every((el) => el.groupIds.at(-1) === arrows[0].groupIds.at(-1)) && arrows[0].groupIds.at(-1);
+  const result = dressed(scene, host ? newElementWith(plain, { groupIds: [host], customData: { note: true, ink: true } }) : plain, { ...sum.spec, sum: true }, sum, true);
   const gone = new Set(before.flatMap((el) => [el.id, ...partsIn(scene, el).map((x) => x.id)]));
   const drawn = [...swapped(scene.map((el) => (gone.has(el.id) ? newElementWith(el, { isDeleted: true }) : el)), next), result.arrow, ...result.parts];
   const gap = loadSetting("lineGap");

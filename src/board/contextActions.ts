@@ -38,7 +38,7 @@ import { withKeys } from "./keys";
 import { hasCorners } from "./labelActions";
 import { gotoOf } from "./links";
 import { isLong } from "./systemActions";
-import { isArrow } from "./vectorActions";
+import { arrowsIn, isArrow } from "./vectorActions";
 import { hasPanel } from "./ToolHost";
 
 /** What the board does when an action is chosen. */
@@ -78,6 +78,8 @@ interface Handlers {
   wipe: () => void;
   /** The components of an arrow. */
   components: (el: ExcalidrawElement) => void;
+  /** The sum of arrows. */
+  resultant: (arrows: ExcalidrawElement[]) => void;
   /** Names and sizes on shapes. */
   labels: (ids: string[]) => void;
   /** Works on one part of the equation. */
@@ -122,6 +124,8 @@ const onLine = (latex: string) => {
   }
 };
 
+export const resultantAction = (onSelect: () => void): ContextAction => ({ id: "resultant", label: "שקול", icon: "plus", title: "סכום החצים. כשהגודל והזווית של כולם ידועים, גם הדרך נכתבת מתחת", onSelect });
+
 /** Floating actions for the selected item. Every one of them can also be seen from close. */
 export function contextActions(api: ExcalidrawImperativeAPI, el: ExcalidrawElement, on: Handlers): ContextAction[] {
   const zoom: ContextAction = { id: "zoom", label: on.close ? "חזור לתצוגה הקודמת" : "התקרב", icon: "zoom", small: isEditable(el), title: withKeys(on.close ? "חזור לתצוגה הקודמת" : "הפריט ממלא את המסך, ואפשר להמשיך לכתוב. לחיצה נוספת או Esc מחזירים", "zoom"), onSelect: () => on.zoom(el) };
@@ -130,7 +134,9 @@ export function contextActions(api: ExcalidrawImperativeAPI, el: ExcalidrawEleme
   const ink: ContextAction[] = inkOn(api, el) ? [{ id: "ink", label: "נתק את הכתב", icon: "unlink", small: isEditable(el), title: "מה שצויר על הפריט נשאר במקום, ולא זז איתו יותר", onSelect: () => releaseInk(api, el) }, { id: "wipe", label: "מחק את הכתב", icon: "eraser", small: isEditable(el), title: withKeys("מוחק את מה שצויר על הפריט, והפריט עצמו נשאר", "clearInk"), onSelect: on.wipe }] : [];
   const shapes = isEditable(el) ? [] : api.getSceneElements().filter((x, _, scene) => api.getAppState().selectedElementIds[x.id] && hasCorners(scene, x)).map((x) => x.id);
   const labels: ContextAction[] = shapes.length ? [{ id: "labels", label: "שמות ומידות", icon: "text", title: "לוחצים על קודקוד, על צלע או על זווית, וכותבים A, ‏5 או α", onSelect: () => on.labels(shapes) }] : [];
-  const components: ContextAction[] = isArrow(el) ? [{ id: "components", label: "רכיבים", icon: "ruler", title: "גודל וזווית לחץ, והרכיבים שלו על הצירים. עובד גם על צירים מוטים", onSelect: () => on.components(el) }] : [];
+  // forces on a photo are one group with it, and only the photo is what is selected
+  const arrows = isEditable(el) ? [] : api.getSceneElements().filter((x) => api.getAppState().selectedElementIds[x.id] && isArrow(x));
+  const components: ContextAction[] = arrowsIn(arrows) ? [resultantAction(() => on.resultant(arrows))] : arrows.length ? [{ id: "components", label: "רכיבים", icon: "ruler", title: "גודל וזווית לחץ, והרכיבים שלו על הצירים. עובד גם על צירים מוטים", onSelect: () => on.components(arrows[0]) }] : [];
   return [...actionsOf(api, el, on), ...components, ...labels, ...style, link, ...ink, zoom];
 }
 

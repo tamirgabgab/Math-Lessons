@@ -22,11 +22,13 @@ const GREEK: Record<string, string> = { alpha: "α", beta: "β", gamma: "γ", th
 const number = (s: string) => (/^[-−]?(?:\d+(?:[.,]\d+)?|[.,]\d+)\s*°?$/.test(s.trim()) ? Number(s.replace(/[°\s]/g, "").replace(",", ".").replace("−", "-")) : null);
 /** F_1 as it's written on the board. */
 export const shown = (name: string) => name.trim().replace(/\\?(alpha|beta|gamma|theta|phi)(?![a-z])/g, (_, g: string) => GREEK[g]).replace(/_\{?(\d+)\}?/g, (_, d: string) => [...d].map((c) => SUB[Number(c)]).join("")).replace(/_\{?(\w+)\}?/g, "$1");
-export const short = (n: number) => String(Number(n.toFixed(2)));
+/** Two digits after the point, and more for a small number. */
+export const short = (n: number) => String(Number(n.toFixed(Math.abs(n) < 0.1 && n ? Math.min(20, 2 - Math.floor(Math.log10(Math.abs(n)))) : 2)));
 
 /** "10 N" */
 export function quantity(size: string): Quantity | null {
-  const m = /^\s*(\d+(?:[.,]\d+)?|[.,]\d+)\s*([a-zA-Zμ°/·^²\d]*)\s*$/.exec(size);
+  // 1,000 is a thousand
+  const m = /^\s*(\d+(?:[.,]\d+)?|[.,]\d+)\s*([a-zA-Zμ°/·^²\d]*)\s*$/.exec(size.replace(/^\s*[1-9]\d{0,2}(?:,\d{3})+(?![\d,])/, (n) => n.replaceAll(",", "")));
   return m && Number(m[1].replace(",", ".")) > 0 ? { value: Number(m[1].replace(",", ".")), unit: m[2] } : null;
 }
 const withUnit = ({ value, unit }: Quantity) => `${short(value)}${unit && ` ${unit}`}`;

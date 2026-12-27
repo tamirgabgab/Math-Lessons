@@ -55,8 +55,9 @@ export function withRoom(scene: Scene, changed: ReadonlyMap<string, ExcalidrawEl
 export function withPlace(scene: Scene, place: Box, gap: number): ExcalidrawElement[] {
   const units = unitsOf(scene.filter((el) => !el.isDeleted));
   const items = [...units].map(([id, els]) => ({ id, box: boxOf(els), grow: 0 }));
-  const top = Math.min(...items.filter(({ box }) => box.y >= place.y - 4 && beside(box, place)).map(({ box }) => box.y));
-  return lowered(scene, units, pushDown([{ id: "", box: { ...place, height: 0 }, grow: Math.max(0, bottom(place) + gap - top) }, ...items]));
+  // from the end of the line above the place: the next one may be closer to it than the gap
+  const top = Math.min(...items.filter(({ box }) => box.y >= place.y - gap - 4 && beside(box, place)).map(({ box }) => box.y));
+  return lowered(scene, units, pushDown([{ id: "", box: { ...place, y: Math.min(place.y, top), height: 0 }, grow: Math.max(0, bottom(place) + gap - top) }, ...items]));
 }
 function lowered(scene: Scene, units: ReturnType<typeof unitsOf>, down: ReadonlyMap<string, number>, next: ReadonlyMap<string, ExcalidrawElement> = new Map()): ExcalidrawElement[] {
   const home = new Map([...units].flatMap(([key, els]) => els.map((el) => [el.id, key] as const)));

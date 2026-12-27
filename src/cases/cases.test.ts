@@ -39,6 +39,9 @@ describe("an equation in cases", () => {
   it("leaves alone what has only one way", () => {
     for (const latex of ["x-2=0", "(x-2)^2=0", "x^2=-4", "|x-1|=-3", "|x|=0", "x^2-5x+6=0", "(x-2)(x+3)=4", "(x-2)(x+3)>0", "x^3=8", "|x-1|", r`\int x\,dx=0`, "y=2x"]) expect(casesOf(latex), latex).toBeNull();
   });
+  it("the sign of a fraction changes where its denominator is zero too", () => {
+    expect(casesOf(r`\left|\frac{x-1}{x+2}\right|=x`)!.map((c) => c.when)).toEqual([r`x<-2\text{ או }x\ge 1`, "-2<x<1"]);
+  });
 });
 
 const lineOf = (...columns: [string | null, string][]) => { const out = join(...columns); return "line" in out ? out.line : null; };
@@ -61,6 +64,11 @@ describe("the answers of the cases together", () => {
     expect(lineOf([null, "x>4"], [null, "x<-2"])).toBe(r`x<-2\text{ או }x>4`);
     expect(lineOf([r`x\ge 1`, "0=0"], ["x<1", "x=1"])).toBe(r`x\ge 1`);
     expect(lineOf([r`x\ge 1`, "x<0"], ["x<1", "x>2"])).toBe(r`\text{אין פתרון}`);
+  });
+  it("ordinary answers beside a range", () => {
+    expect(lineOf([null, "x>4"], [null, r`x=2,\ x=3`])).toBe(r`x=2\text{ או }x=3\text{ או }x>4`);
+    expect(join([r`x\ge 1`, "0=0"], ["x<1", r`x=0,\ x=5`])).toEqual({ line: r`x=0\text{ או }x\ge 1`, dropped: ["x=5"] });
+    expect(lineOf([null, "x>4"], [null, r`x=1\pm\sqrt{2}`])).toContain(r`\text{ או }x>4`);
   });
   it("says which case isn't finished", () => {
     expect(join([null, "x=4"], [null, "x-1=-3"])).toEqual({ open: 1 });

@@ -120,7 +120,6 @@ interface GraphWindow {
   applySeed?: (seed: GraphSeed) => void;
   takePicture?: (width: number, height: number) => Promise<string>;
   flushSave?: () => void;
-  pickPoint?: (done: ((at: Point) => void) | null) => void;
 }
 const frameOf = (key: string) => document.querySelector<HTMLIFrameElement>(`iframe.graph-frame[data-key="${CSS.escape(key)}"]`);
 const windowOf = (key: string) => (frameOf(key)?.contentWindow ?? null) as GraphWindow | null;
@@ -356,8 +355,6 @@ export function thawGraph(api: ExcalidrawImperativeAPI, el: ExcalidrawElement) {
   swapElement(api, el.id, embedElement({ x: el.x + (el.width - width) / 2, y: el.y + el.height - height, width, height, link: LINKS.desmos, data: keepGoto(el, frozen.graph as unknown as Record<string, unknown>) }), true);
 }
 
-const NOT_LOADED = "הגרף עוד לא נטען. אפשר לנסות שוב כשהוא מופיע על המסך";
-
 interface DesmosState {
   graph?: { viewport?: { xmin: number; xmax: number; ymin?: number; ymax?: number } };
   expressions?: { list?: DesmosItem[] };
@@ -414,16 +411,14 @@ export function readGraph(api: ExcalidrawImperativeAPI, key: string): DesmosItem
 export const seenIn = (key: string) => windowOf(key)?.calculator?.getState().graph?.viewport ?? { xmin: -10, xmax: 10 };
 
 /** The next click on the graph gives its place, instead of doing what it does in Desmos. null: it's not waited for any more. */
-export function pickOn(key: string, done: ((at: Point) => void) | null) {
-  const pick = windowOf(key)?.pickPoint;
-  if (!pick && done) throw new Error(NOT_LOADED);
-  pick?.(done);
-}
+export const pickOn = (key: string, done: ((at: Point) => void) | null) => void (picking = done && { key, done });
+/** Kept here and not in the graph, which loads again when it moves beside the board. */
+let picking: { key: string; done: (at: Point) => void } | null = null;
 
 /** Changes, adds and removes rows by their id. Everything else in the graph stays as it is. */
 export function changeGraph(key: string, seed: GraphSeed) {
   const live = windowOf(key)?.calculator;
-  if (!live) throw new Error(NOT_LOADED);
+  if (!live) throw new Error("הגרף עוד לא נטען. אפשר לנסות שוב כשהוא מופיע על המסך");
   const known = new Set((live.getState().expressions?.list ?? []).map((e) => e.id));
   for (const id of seed.removed ?? []) if (known.has(id)) live.removeExpression({ id });
   for (const e of seed.expressions) {
@@ -468,6 +463,9 @@ declare global {
       theme: () => Theme;
       /** Esc was pressed inside the full-screen graph. */
       closeFocus?: () => void;
+      /** The next click is waited for, and this is its place. */
+      isPicking: (key: string) => boolean;
+      picked: (key: string, at: Point) => void;
     };
   }
 }
@@ -479,6 +477,12 @@ export function installGgbBridge(getApi: () => ExcalidrawImperativeAPI | null) {
 
   window.mlGgbBridge = {
     theme: currentTheme,
+    isPicking: (key) => picking?.key === key,
+    picked(key, at) {
+      const done = picking?.key === key && picking.done;
+      picking = null;
+      if (done) done(at);
+    },
     getInitial(key) {
       const data = getGraphData(find(key));
       return data ? { engine: engineOf(data), app: data.app, base64: data.base64, state: data.state, seed: data.seed, pending: data.pending, covered: answersHidden() } : null;

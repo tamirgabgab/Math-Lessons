@@ -27,6 +27,9 @@ describe("a sign table from one formula", () => {
     for (const yes of ["f'(x)=(x-1)(x+2)", "y=x^2-1", "x^2-4<0", "(x-1)(x+2)", "f'(x)=e^x+1"]) expect(hasSigns(yes), yes).toBe(true);
     for (const no of ["x=3", "x^2-4=5", "x^2<4", "f'(x)=ax-1", "f'(x)=\\sin x", "f'(3)=5", "\\int x\\,dx", "x-1=0", "2+3", "f'(x)=3", "x-1\\ne 0"]) expect(hasSigns(no), no).toBe(false);
   });
+  it("two marks as the visual field writes them", () => {
+    expect(signsOf("f^{\\doubleprime}(x)=6x-12")).toBe(signsOf("f''(x)=6x-12"));
+  });
   it("can be drawn", () => {
     for (const latex of ["f'(x)=(x-1)(x+2)", "f''(x)=6x-12"]) for (const full of [true, false]) expect(latexToSvg(signsOf(latex, full), { fontSize: 20, color: "#000" }).svg).not.toMatch(/merror/);
   });

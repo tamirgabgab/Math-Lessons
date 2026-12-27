@@ -5,7 +5,7 @@ import { middle, table } from "./study";
 
 /** The sign table of one formula: f'(x)=(x−1)(x+2) with the arrows of f, f''(x) with its concavity, or only the signs. Pure. */
 
-const HEAD = /^\s*([a-zA-Z])\s*(?:('{1,2})|\^\{?\s*((?:\\prime\s*){1,2})\}?)?\s*(?:(?:\\left)?\(\s*([a-zA-Z])\s*(?:\\right)?\))?\s*=(?![\s\S]*(?:[=<>]|\\[lg]eq?(?![a-zA-Z])))/;
+const HEAD = /^\s*([a-zA-Z])\s*(?:('{1,2})|\^\{?\s*((?:\\prime\s*){1,2}|\\doubleprime\s*)\}?)?\s*(?:(?:\\left)?\(\s*([a-zA-Z])\s*(?:\\right)?\))?\s*=(?![\s\S]*(?:[=<>]|\\[lg]eq?(?![a-zA-Z])))/;
 const RELATION = /<|>|\\(?:le|ge|leq|geq)(?![a-zA-Z])/;
 
 interface Read { body: string; head: string; of: string; order: 0 | 1 | 2 }
@@ -16,7 +16,7 @@ function read(latex: string): Read | null {
     const [all, name, marks = "", primes = "", v] = m;
     // x=(…) is an answer, and not a function
     if (!v && name !== "y") return null;
-    const order = (marks || primes.replace(/\\prime|\s/g, (x) => (x.trim() ? "'" : ""))).length as Read["order"];
+    const order = (marks || primes.replace("\\doubleprime", "''").replace(/\\prime|\s/g, (x) => (x.trim() ? "'" : ""))).length as Read["order"];
     const of = v ? `${name}(${v})` : name;
     return { body: source.slice(all.length), of, order, head: v ? `${name}${"'".repeat(order)}(${v})` : `${name}${"'".repeat(order)}` };
   }

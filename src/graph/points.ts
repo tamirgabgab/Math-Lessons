@@ -54,7 +54,7 @@ function rangeIn(condition: string, v: string, view: View): Within {
   if (lo.value >= hi.value) throw new Error();
   return { from: lo.text, to: hi.text, closed: true, ends: [lo.value, hi.value], open: [lo, hi].filter((e) => e.open).map((e) => e.value) };
 }
-const isOpen = (x: number, within: Within | null) => Boolean(within?.open.some((end) => Math.abs(end - x) < 1e-7));
+export const isOpen = (x: number, within: Within | null) => Boolean(within?.open.some((end) => Math.abs(end - x) < 1e-7));
 
 const KINDS = { x: "חיתוך עם ציר x", y: "חיתוך עם ציר y", max: "מקסימום", min: "מינימום", inflection: "נקודת פיתול", meet: "נקודת חיתוך" } as const;
 type Found = { what: string; x: Root; y: Root };
@@ -83,7 +83,7 @@ export function drawnFor(points: readonly MarkedPoint[], shown: ReadonlySet<stri
 }
 
 /** A function of the graph, in x, and where it's drawn. */
-export interface GraphFunction { id: string; latex: string; f: Expr; constant: boolean; within: Within | null }
+export interface GraphFunction { id: string; latex: string; f: Expr; constant: boolean; within: Within | null; /** A range is written after it. */ limited: boolean }
 /** The functions of a graph, with the values that the sliders have now. `skipped`: rows that aren't a function of x that we can read. */
 export function functionsOf(items: readonly DesmosItem[], view: View): { read: GraphFunction[]; skipped: string[] } {
   const skipped: string[] = [];
@@ -98,7 +98,7 @@ export function functionsOf(items: readonly DesmosItem[], view: View): { read: G
       const input = readFunction(named);
       if (input.parameters.length) throw new Error();
       const f = substitute(input.expr, input.v, variable("x"));
-      return [{ id, latex: values, f, constant: !hasVariable(f), within: condition ? rangeIn(condition, input.v, view) : input.trig ? seen(view) : null }];
+      return [{ id, latex: values, f, constant: !hasVariable(f), limited: Boolean(condition), within: condition ? rangeIn(condition, input.v, view) : input.trig ? seen(view) : null }];
     } catch {
       skipped.push(values);
       return [];

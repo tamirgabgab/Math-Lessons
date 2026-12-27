@@ -17,7 +17,6 @@ export interface Sum {
 
 const r = String.raw;
 const NEAR = 20;
-const tidy = (x: number) => (Math.abs(x) < 5e-10 ? 0 : x);
 
 export function resultant(arrows: readonly Arrow[]): Sum {
   const tail = arrows[0].tail;
@@ -33,6 +32,9 @@ export function resultant(arrows: readonly Arrow[]): Sum {
   }
   const all = known.map((k) => k!);
   const [{ size: { unit } }] = all;
+  /** Sizes that were rounded leave a little of what should be zero. */
+  const most = all.reduce((s, k) => s + k.size.value, 0);
+  const tidy = (x: number) => (Math.abs(x) < most * 1e-4 ? 0 : x);
   if (all.some((k) => k.size.unit !== unit)) throw new Error("לחצים יש יחידות שונות. צריך לכתוב את כולם באותה יחידה.");
   // the axes that all of them were resolved on, and otherwise the normal ones
   const tilt = all.every((k) => k.tilt === all[0].tilt) ? all[0].tilt : 0;
@@ -41,7 +43,7 @@ export function resultant(arrows: readonly Arrow[]): Sum {
     const { x, y, angle } = against(arrows[i].tail, arrows[i].tip, tilt, own ? k.from : "x");
     const a = own ? k.angle : angle;
     const [cos, sin] = [Math.cos((a * Math.PI) / 180), Math.sin((a * Math.PI) / 180)];
-    const write = (fn: "cos" | "sin", value: number) => (tidy(value) === 0 ? "" : Math.abs(value - 1) < 1e-9 ? short(k.size.value) : `${short(k.size.value)}\\${fn} ${short(a)}^{\\circ}`);
+    const write = (fn: "cos" | "sin", value: number) => (Math.abs(value) < 1e-9 ? "" : Math.abs(value - 1) < 1e-9 ? short(k.size.value) : `${short(k.size.value)}\\${fn} ${short(a)}^{\\circ}`);
     const [c, s] = [{ tex: write("cos", cos), value: k.size.value * cos }, { tex: write("sin", sin), value: k.size.value * sin }];
     const [onX, onY] = !own || k.from === "x" ? [c, s] : [s, c];
     return { x: { sign: x, ...onX }, y: { sign: y, ...onY } };
@@ -55,7 +57,7 @@ export function resultant(arrows: readonly Arrow[]): Sum {
   const [x, y] = [total("x"), total("y")];
   const units = unit && r`\,\text{${unit}}`;
   const length = Math.hypot(x.value, y.value);
-  if (length < 0.005) throw new Error("החצים מתאזנים, והשקול הוא אפס.");
+  if (!length) throw new Error("החצים מתאזנים, והשקול הוא אפס.");
   const at = (Math.atan2(Math.abs(y.value), Math.abs(x.value)) * 180) / Math.PI;
   const inBrackets = (v: number) => (v < 0 ? r`\left(${short(v)}\right)` : short(v));
   const lines = [
@@ -64,7 +66,7 @@ export function resultant(arrows: readonly Arrow[]): Sum {
     r`R=\sqrt{R_x^2+R_y^2}=\sqrt{${inBrackets(x.value)}^2+${inBrackets(y.value)}^2}=${short(length)}${units}`,
     ...(x.value && y.value ? [r`\tan\theta=\left|\frac{R_y}{R_x}\right|=${short(Math.abs(y.value / x.value))}\ \Rightarrow\ \theta=${short(at)}^{\circ}`] : []),
   ];
-  const scale = arrows.reduce((s, a) => s + Math.hypot(a.tip.x - a.tail.x, a.tip.y - a.tail.y), 0) / all.reduce((s, k) => s + k.size.value, 0);
+  const scale = arrows.reduce((s, a) => s + Math.hypot(a.tip.x - a.tail.x, a.tip.y - a.tail.y), 0) / most;
   const turn = (tilt * Math.PI) / 180;
   const end = (dx: number, dy: number): Point => ({ x: tail.x + scale * (dx * Math.cos(turn) - dy * Math.sin(turn)), y: tail.y - scale * (dx * Math.sin(turn) + dy * Math.cos(turn)) });
   const together = arrows.every((a) => Math.hypot(a.tail.x - tail.x, a.tail.y - tail.y) < NEAR);

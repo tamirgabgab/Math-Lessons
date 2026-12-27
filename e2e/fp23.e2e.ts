@@ -1,4 +1,4 @@
-import { boardReady, elementsOf, equation, expect, itemAction, lines, newLesson, screenBox, select, test } from "./app";
+import { addPage, boardReady, elementsOf, equation, expect, itemAction, lines, newLesson, screenBox, select, test } from "./app";
 import type { Page } from "@playwright/test";
 
 const T = "שיעור בדיקה";
@@ -202,4 +202,54 @@ test("a weight on an inclined plane is divided along it", async ({ page }) => {
   await page.locator(".context-bar").getByRole("button", { name: "רכיבים" }).click();
   await bar.getByRole("button", { name: "הסר רכיבים" }).click();
   await expect.poll(async () => (await elementsOf(page, T)).map((e) => e.type)).toEqual(["arrow"]);
+  // another page under the open bar
+  await page.locator(".context-bar").getByRole("button", { name: "רכיבים" }).click();
+  await addPage(page);
+  await expect(bar).toHaveCount(0);
+  await expect(page.locator(".canvas-wrap")).toBeVisible();
+});
+
+test("the click that is waited for isn't lost when the graph moves beside the board", async ({ page }) => {
+  await equation(page, "y=x^2");
+  await itemAction(page, "הצג בגרף");
+  await expect(page.frameLocator("iframe.graph-frame").locator("#calc")).toContainText("y=x^{2}");
+  await page.locator(".context-bar").getByRole("button", { name: "משיק ונורמל" }).click();
+  await page.locator(".graph-expand[title^=\"חצי מסך\"]").click();
+  const calc = page.locator(".docked-graph").frameLocator("iframe").locator("#calc");
+  await expect(calc).toContainText("y=x^{2}");
+  await calc.click({ position: { x: 330, y: 120 } });
+  await expect(calc).toContainText("x_{t1}=1");
+});
+
+test("an arrow with components is still a drawing: it sticks to its item, and tidying leaves it", async ({ page }) => {
+  await equation(page, "a+b+c=d+e+f");
+  await page.keyboard.press("Escape");
+  const box = await screenBox(page, await item(page, "a+b+c=d+e+f"));
+  await arrow(page, [box.x + box.width / 2 + 60, box.y - 60], [box.x + box.width / 2, box.y + box.height / 2]);
+  await page.locator(".context-bar").getByRole("button", { name: "רכיבים" }).click();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => texts(page)).toContain("F cos α");
+  await page.mouse.click(450, 600);
+  const group = async (type: string) => (await elementsOf(page, T)).filter((e) => e.type === type).map((e) => (e as unknown as { groupIds: string[] }).groupIds.at(-1));
+  await expect.poll(async () => { const [own] = await group("image"); return own !== undefined && (await group("arrow")).every((g) => g === own) ? "one" : JSON.stringify([own, await group("arrow")]); }).toBe("one");
+});
+
+test("forces on a photo are added while only the photo is what is selected", async ({ page }) => {
+  await equation(page, "y=x^2");
+  await itemAction(page, "הצג בגרף");
+  await expect(page.frameLocator("iframe.graph-frame").locator("#calc")).toContainText("y=x^{2}");
+  await page.locator(".graph-expand", { hasText: "צייר עליו" }).click();
+  const photo = async () => (await elementsOf(page, T)).find((e) => e.customData?.kind === "photo");
+  await expect.poll(photo).toBeTruthy();
+  const box = await screenBox(page, (await photo())!);
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  for (const to of [[x + 80, y], [x, y - 60]]) await arrow(page, [x, y], to);
+  await page.mouse.click(420, 640);
+  const groups = async () => (await elementsOf(page, T)).filter((e) => e.type === "arrow").map((e) => (e as unknown as { groupIds: string[] }).groupIds.length);
+  await expect.poll(groups).toEqual([1, 1]);
+  await page.mouse.click(x - 60, y + 60);
+  await page.locator(".context-bar").getByRole("button", { name: "שקול" }).click();
+  await expect.poll(() => texts(page)).toEqual(["R", "θ"]);
+  const [own, ...all] = (await elementsOf(page, T)).filter((e) => e.customData?.kind === "photo" || e.type === "arrow").map((e) => (e as unknown as { groupIds: string[] }).groupIds.at(-1));
+  expect(new Set([own, ...all]).size).toBe(1);
 });

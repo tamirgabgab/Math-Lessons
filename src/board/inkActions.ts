@@ -74,7 +74,7 @@ function stick(api: ExcalidrawImperativeAPI, ids: ReadonlySet<string>) {
   for (const el of scene) {
     // names that are already on the shape go with it
     const names = el.groupIds.length ? scene.filter((x) => x.customData?.label && x.groupIds.join() === el.groupIds.join()) : [];
-    if (!ids.has(el.id) || el.groupIds.length > names.length || el.customData) continue;
+    if (!ids.has(el.id) || el.groupIds.length > names.length || (el.customData && (!el.customData.vector || isInk(el)))) continue;
     const id = hostOf({ type: el.type as InkType, points: lineOf(el) }, hosts);
     const host = id && items.get(id);
     if (!host) continue;

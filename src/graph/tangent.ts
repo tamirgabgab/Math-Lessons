@@ -1,9 +1,9 @@
 import { bin, neg, num, variable } from "../investigate/expr";
 import { tex } from "../steps/common";
 import { type Line, lineOf, readPlain, slopeOf, tangentAt } from "../tangent/common";
-import { rootAt, valueAt } from "../study/base";
+import { rootAt, valueAt, type Fun } from "../study/base";
 import type { DesmosItem } from "./list";
-import { functionsOf, type View } from "./points";
+import { functionsOf, isOpen, type View } from "./points";
 import type { GraphSeed } from "./seed";
 import { boardRows } from "./toBoard";
 
@@ -43,19 +43,24 @@ const stepOf = ({ xmin, xmax }: View) => 10 ** Math.round(Math.log10((xmax - xmi
 export function tangentOn(items: readonly DesmosItem[], view: Seen, at: { x: number; y: number }, normal: boolean): GraphSeed {
   const [w, h] = [view.xmax - view.xmin, (view.ymax ?? 0) - (view.ymin ?? 0) || view.xmax - view.xmin];
   const step = stepOf(view);
-  const near = functionsOf(items, view).read.filter((x) => !x.constant).flatMap(({ id, f, within }) => {
-    const fun = readPlain(`y=${tex(f)}`);
-    const range = within?.open.length ? within.ends : null;
+  const near = functionsOf(items, view).read.filter((x) => !x.constant).flatMap(({ id, f, within, limited }) => {
+    let fun: Fun;
+    try {
+      fun = readPlain(`y=${tex(f)}`);
+    } catch {
+      return []; // g(x)=f(x)+1
+    }
+    const drawn = (x: number) => (!limited || (x >= within!.ends[0] && x <= within!.ends[1] && !isOpen(x, within))) && fun.defined(x);
     return Array.from({ length: 81 }, (_, i) => at.x + ((i - 40) / 40) * 0.06 * w)
-      .filter((x) => (!range || (x > range[0] && x < range[1])) && fun.defined(x))
-      .map((x) => ({ id, fun, x, far: Math.hypot((x - at.x) / w, (fun.value(x) - at.y) / h) }));
+      .filter(drawn)
+      .map((x) => ({ id, fun, drawn, x, far: Math.hypot((x - at.x) / w, (fun.value(x) - at.y) / h) }));
   });
   const best = near.reduce<(typeof near)[number] | null>((a, b) => (a && a.far <= b.far ? a : b), null);
   if (!best || best.far > 0.06) throw new Error("אין כאן פונקציה שאפשר לקרוא. לוחצים על הקו של הפונקציה עצמו");
   const by = (s: number) => Number((Math.round(best.x / s) * s).toFixed(9));
   // a hand isn't exact: 1.06 was meant to be 1
   const round = Math.abs(by(5 * step) - best.x) < 1.5 * step ? by(5 * step) : by(step);
-  const x0 = best.fun.defined(round) ? round : Number(best.x.toFixed(6));
+  const x0 = best.drawn(round) ? round : Number(best.x.toFixed(6));
   if (!Number.isFinite(valueAt(slopeOf(best.fun), "x", rootAt(x0)).value)) throw new Error("בנקודה הזאת אין נגזרת, ולכן אין משיק");
   const n = Math.max(0, ...tangentsOf(items).map((t) => t.n)) + 1;
   const source = items.find((e) => e.id === best.id)!.latex!;

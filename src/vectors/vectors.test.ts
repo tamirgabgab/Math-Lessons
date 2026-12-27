@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { partsOf, readSpec, shown, type VectorSpec } from "./components";
+import { partsOf, quantity, readSpec, shown, type VectorSpec } from "./components";
 import { nextName, resultant } from "./resultant";
 
 const r = String.raw;
@@ -82,5 +82,10 @@ describe("the resultant", () => {
   it("nothing is left, or the units differ", () => {
     expect(() => resultant([arrow(100, 0, { size: "5" }), arrow(100, 180, { size: "5" })])).toThrow("מתאזנים");
     expect(() => resultant([arrow(100, 0, { size: "5 N" }), arrow(100, 90, { size: "5 kN" })])).toThrow("יחידות שונות");
+  });
+  it("small sizes are not zero, and what is left of rounding is", () => {
+    expect(texts(spec({ size: "0.004 N", angle: "30" }), to(200, 30))[2]).toBe("F cos 30° = 0.00346 N");
+    expect(resultant([arrow(100, 0, { size: "0.003" }), arrow(100, 90, { size: "0.004" })]).spec.size).toBe("0.005");
+    expect([quantity("1,000 N")!.value, quantity("12,500")!.value, quantity("2,5")!.value, quantity("0,125")!.value]).toEqual([1000, 12500, 2.5, 0.125]);
   });
 });

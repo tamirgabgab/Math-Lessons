@@ -130,7 +130,7 @@ import { addUnder, breakLine, joinLines, selectedEquations, splitSystem } from "
 import { BraceBar } from "./BraceBar";
 import { BrushTool } from "./BrushTool";
 import { ContextBar, type ContextAction } from "./ContextBar";
-import { contextActions } from "./contextActions";
+import { contextActions, resultantAction } from "./contextActions";
 import { insertAxes } from "./axesActions";
 import { AxesBars } from "./AxesBars";
 import { BoardWelcome } from "./BoardWelcome";
@@ -944,9 +944,13 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     const [answer, equation] = [pair, [pair[1], pair[0]]].find(([a, b]) => solutionLines(api, a, b)) ?? [];
     return answer ? [{ id: "check", label: "בדוק פתרונות", icon: "check", title: "מציב כל פתרון במשוואה השנייה שמסומנת", onSelect: () => checkSolutions(answer, equation) }] : [];
   };
+  const addSum = (arrows: ExcalidrawElement[]) =>
+    insertSafely((a) => {
+      if (!addResultant(a, arrows)) toast("השקול צויר לפי אורך החצים. כדי לקבל מספרים, כותבים גודל לכל חץ בכפתור 'רכיבים'.");
+    });
   const actionsForMany = (items: ExcalidrawElement[]): ContextAction[] =>
     arrowsIn(items)
-      ? [{ id: "resultant", label: "שקול", icon: "plus", title: "סכום החצים. כשהגודל והזווית של כולם ידועים, גם הדרך נכתבת מתחת", onSelect: () => insertSafely((a) => { if (!addResultant(a, items)) toast("השקול צויר לפי אורך החצים. כדי לקבל מספרים, כותבים גודל לכל חץ בכפתור 'רכיבים'."); }) }]
+      ? [resultantAction(() => addSum(items))]
       : !items.some(isEditable)
       ? items.some(customKind) ? aligning() : []
       : [
@@ -1610,6 +1614,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
       breakLine: (item) => insertSafely((a) => breakLine(a, item)),
       split: (item) => insertSafely((a) => splitSystem(a, item)),
       wipe,
+      resultant: addSum,
       components: (item) => { emptyHands(); closeEditor(); setResolving(item.id); },
       labels: (ids) => { emptyHands(); closeEditor(); setLabelling(ids); },
       back: (item, next) => insertSafely((a) => { addLine(a, item, { next }); }),

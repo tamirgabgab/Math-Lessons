@@ -50,4 +50,13 @@ describe("a tangent by a click on the graph", () => {
     expect(() => tangentOn(rows(r`y=\left|x\right|`), view, { x: 0, y: 0 }, false)).toThrow("אין נגזרת");
     expect(() => tangentOn(rows("x^2+y^2=1"), view, { x: 1, y: 0 }, false)).toThrow("אין כאן פונקציה");
   });
+  it("a row that can't be read doesn't stop the others", () => {
+    expect(tangentOn(rows("f(x)=x^2", "g(x)=f(x)+1"), view, { x: 1, y: 1 }, false).expressions[0].latex).toBe("F_{t1}(x)=x^2");
+  });
+  it("only where the function is drawn", () => {
+    const [closed, open] = [r`y=x^2\left\{0\le x\le2\right\}`, r`y=x^2\left\{x>1\right\}`];
+    expect(() => tangentOn(rows(closed), view, { x: -1, y: 1 }, false)).toThrow("אין כאן פונקציה");
+    expect(tangentOn(rows(closed), view, { x: 2, y: 4 }, false).expressions[1].latex).toBe("x_{t1}=2");
+    expect(Number(tangentOn(rows(open), view, { x: 1.04, y: 1.08 }, false).expressions[1].latex.split("=")[1])).toBeGreaterThan(1);
+  });
 });

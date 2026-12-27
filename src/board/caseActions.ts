@@ -29,19 +29,19 @@ export function splitCases(api: ExcalidrawImperativeAPI, el: ExcalidrawImageElem
   const cases = casesOf(math.latex)!;
   const [gap, scale, of] = [loadSetting("lineGap"), el.width / math.baseWidth, crypto.randomUUID()];
   let x = el.x + (math.lead ?? 0) * scale;
-  const columns = cases.map(({ when, line }) => {
+  const columns = cases.map(({ when, line }, n) => {
     const style = { fontSize: math.fontSize, color: math.color };
     const made = column(api, [
-      ...(when === null ? [] : [{ ...style, latex: `${when}:`, case: { of, when: true as const } }]),
-      { ...style, latex: line, ...(when === null ? { case: { of } } : {}) },
+      ...(when === null ? [] : [{ ...style, latex: `${when}:`, case: { of, n, when: true as const } }]),
+      { ...style, latex: line, ...(when === null ? { case: { of, n } } : {}) },
     ], { y: el.y + el.height + gap, scale, x: () => x });
     x += Math.max(ROOM, boxOf(made).width * 1.5) + BETWEEN;
     return made;
   });
   const made = columns.flat();
   const all = boxOf(made);
-  let scene = withPlace(api.getSceneElementsIncludingDeleted(), all, gap);
-  // inside a case: the ones after it make room
+  let scene: readonly ExcalidrawElement[] = api.getSceneElementsIncludingDeleted();
+  // inside a case: the ones after it make room, and only then what is under it goes down
   const outer = casesHere(api, el.id);
   const after = outer?.columns.slice(outer.at + 1) ?? [];
   const by = after.length ? x - after[0].head.x : 0;
@@ -50,7 +50,7 @@ export function splitCases(api: ExcalidrawImperativeAPI, el: ExcalidrawImageElem
     const right = new Set([...unitsOf(scene.filter((e) => !e.isDeleted)).values()].filter((els) => els.some((e) => ids.has(e.id))).flat().map((e) => e.id));
     scene = scene.map((e) => (right.has(e.id) ? newElementWith(e, { x: e.x + by }) : e));
   }
-  put(api, [...scene, ...made], [columns[0].at(-1)!.id]);
+  put(api, [...withPlace(scene, all, gap), ...made], [columns[0].at(-1)!.id]);
 }
 
 /** All the answers in one line under the cases. Says what was left out, and throws when a case isn't finished. */
@@ -73,7 +73,7 @@ export function uniteCases(api: ExcalidrawImperativeAPI, el: ExcalidrawElement):
     const first = find(columns[0].head.id);
     const { fontSize, color, baseWidth } = getMathData(first)!;
     const all = boxOf(columns.flatMap((c) => c.lines.map((l) => find(l.id))));
-    const made = column(api, [{ latex: out.line, fontSize, color, case: { of, end: true } }], { y: all.y + all.height + loadSetting("lineGap"), scale: first.width / baseWidth, x: () => first.x });
+    const made = column(api, [{ latex: out.line, fontSize, color, case: { of, n: 0, end: true } }], { y: all.y + all.height + loadSetting("lineGap"), scale: first.width / baseWidth, x: () => first.x });
     put(api, [...withPlace(api.getSceneElementsIncludingDeleted(), boxOf(made), loadSetting("lineGap")), ...made], [made[0].id]);
   }
   return out.dropped.length ? `לא נכנס לתשובה, כי לא מתאים לתנאי של המקרה: ${out.dropped.map((d) => d.answer).join(", ")}` : null;

@@ -6,6 +6,8 @@ import type { Box } from "../board/placement";
 export interface CaseMark {
   /** The same for all the columns of one split. */
   of: string;
+  /** Which case this is the first line of. */
+  n: number;
   /** This line is the condition of its case, such as x≥1. */
   when?: true;
   /** The line under the columns, with all the answers. */
@@ -42,9 +44,29 @@ function chain(head: Line, right: number, first: boolean, below: readonly Line[]
   return out;
 }
 
+/** A copy of a first line is a normal line, and a copy of all of them is a split of its own. */
+function apart(lines: readonly Line[]): Line[] {
+  const own = new Map<string, Line[][]>();
+  for (const l of lines) {
+    if (!l.mark || l.mark.end) continue;
+    const sets = own.get(l.mark.of) ?? [];
+    const free = sets.find((s) => s.every((x) => x.mark!.n !== l.mark!.n));
+    if (free) free.push(l);
+    else sets.push([l]);
+    own.set(l.mark.of, sets);
+  }
+  const names = new Map([...own].flatMap(([of, sets]) => sets.flatMap((s, k) => (k && s.length < sets[0].length ? [] : s.map((l) => [l, `${of}#${k}`] as const)))));
+  return lines.map((l) => {
+    if (!l.mark) return l;
+    // the answers belong to the last cases above them
+    const of = l.mark.end ? [...names].filter(([x]) => x.mark!.of === l.mark!.of && x.y <= l.y).at(-1)?.[1] : names.get(l);
+    return { ...l, mark: of ? { ...l.mark, of } : undefined };
+  });
+}
+
 /** The cases that a line is in, the inner ones when they were divided again. null: it isn't in a case. */
 export function columnsOf(lines: readonly Line[], id: string): Columns | null {
-  const sorted = [...lines].sort((a, b) => a.y - b.y);
+  const sorted = apart([...lines].sort((a, b) => a.y - b.y));
   const groups = new Set(sorted.flatMap((l) => (l.mark && !l.mark.end ? l.mark.of : [])));
   let best: Columns | null = null;
   for (const of of groups) {
@@ -55,7 +77,7 @@ export function columnsOf(lines: readonly Line[], id: string): Columns | null {
       return { head, lines: own, open };
     });
     const at = columns.findIndex((c) => c.lines.some((l) => l.id === id));
-    if (at >= 0 && (!best || heads[0].y > best.columns[0].head.y)) best = { of, columns, at, end: sorted.find((l) => l.mark?.of === of && l.mark.end) };
+    if (at >= 0 && (!best || heads[0].y > best.columns[0].head.y)) best = { of: of.slice(0, of.lastIndexOf("#")), columns, at, end: sorted.find((l) => l.mark?.of === of && l.mark.end) };
   }
   return best;
 }

@@ -6,7 +6,7 @@ import { combine, contains, piecesOf, plain, readRows, writeSet, type Piece } fr
 import { at, isZero, parts, replacePart, tex } from "../steps/common";
 import { rootsOf, tidyConstant } from "../steps/equation";
 import { between, sortRoots } from "../steps/sets";
-import { NONE_FOUND, readAnswer } from "../substitute/solutions";
+import { NONE_FOUND, readAnswer, type Solution } from "../substitute/solutions";
 
 /** An equation that is solved in cases, and the answers of the cases together. Pure. */
 
@@ -56,14 +56,19 @@ function opened(a: Expr, rel: Rel, b: Expr): Case[] | null {
   const [v] = letters;
   const roots = insides.map((x) => rootsOf(x, v));
   if (roots.some((r) => r === null)) return null;
-  const points = sortRoots(roots.flatMap((r) => r!));
+  // the sign changes also where a denominator is zero, and there nothing is written
+  const under = insides.flatMap((x) => parts(x, (e) => e.t === "bin" && e.op === "/" && lettersIn(e.b).length > 0)).map((e) => rootsOf((e as Extract<Expr, { t: "bin" }>).b, v));
+  if (under.some((r) => r === null)) return null;
+  const poles = under.flatMap((r) => r!);
+  const isPole = (x: number) => poles.some((p) => Math.abs(p.value - x) < 1e-9);
+  const points = sortRoots([...roots.flatMap((r) => r!), ...poles]);
   const signs = (x: number) => insides.map((e) => at(e, v, x) > -1e-9);
-  const found = new Map(between(points).flatMap((x, i) => [x, points[i]?.value ?? x]).map((x) => [signs(x).join(), signs(x)]));
+  const found = new Map(between(points).flatMap((x, i) => [x, points[i]?.value ?? x]).filter((x) => !isPole(x)).map((x) => [signs(x).join(), signs(x)]));
   if (found.size < 2) return null;
   return [...found]
     .map(([key, sign]) => {
       const open = (side: Expr) => calm(all.reduce((e, x, i) => replacePart(e, x, sign[i] ? insides[i] : minus(insides[i])), side));
-      return { when: writeSet(piecesOf(plain(points), (x) => signs(x).join() === key), v).replaceAll("\\ \\lor\\ ", OR), line: line(open(a), rel, open(b)), up: sign.filter(Boolean).length };
+      return { when: writeSet(piecesOf(plain(points), (x) => !isPole(x) && signs(x).join() === key), v).replaceAll("\\ \\lor\\ ", OR), line: line(open(a), rel, open(b)), up: sign.filter(Boolean).length };
     })
     // with one absolute value the case that only drops the bars is first, and with several they go along the line
     .sort((x, y) => (all.length === 1 ? y.up - x.up : 0))
@@ -139,24 +144,28 @@ export function joinCases(columns: readonly Column[]): { line: string; dropped: 
   const own = columns.map(({ last }) => (truth(last) === null && !NONE_FOUND.test(last) ? readAnswer(withoutColors(last)) : null));
   const open = columns.findIndex(({ last }, i) => !own[i] && !piecesIn(withoutColors(last)));
   if (open >= 0) return { open };
-  const inside = (when: string, x: number) => contains(combine(readRows(when).rows, "and"), x);
+  const numberOf = (s: Solution) => (s.size === 1 ? numberIn([...s.values()][0].e) : null);
+  const write = (s: Solution) => [...s].map(([k, x]) => `${tex({ t: "var", name: k })}${x.within ? "\\approx " : "="}${x.tex}`).join(",\\ ");
+  const kept = columns.map(({ when }, i) => own[i]?.filter((s) => {
+    const x = numberOf(s);
+    if (when === null || x === null || contains(combine(readRows(when).rows, "and"), x)) return true;
+    dropped.push({ answer: write(s), when });
+    return false;
+  }));
 
   if (columns.some(({ last }, i) => !own[i] && piecesIn(withoutColors(last))!.pieces.length)) {
     // ranges: each one inside its own case
-    const all = columns.map(({ when, last }) => ({ when: when === null ? null : readRows(when), ...piecesIn(withoutColors(last))! }));
+    const several = kept.findIndex((all) => all?.some((s) => numberOf(s) === null));
+    if (several >= 0) return { open: several };
+    const all = columns.map(({ when, last }, i) => {
+      const points = kept[i]?.map((s): Piece => { const [x] = s.values(); const end = { value: numberOf(s)!, tex: x.tex, closed: true }; return { from: end, to: end }; });
+      return { when: when === null ? null : readRows(when), ...(points ? { v: [...(own[i]![0]?.keys() ?? [])][0] ?? null, pieces: points } : piecesIn(withoutColors(last))!) };
+    });
     const v = all.map((x) => x.v ?? x.when?.v).find(Boolean) ?? "x";
     const pieces = combine(all.map((x) => ({ name: "", pieces: x.when ? combine([{ name: "", pieces: x.pieces }, ...x.when.rows], "and") : x.pieces })), "or");
     return { dropped, line: pieces.length ? writeSet(pieces, v).replaceAll("\\ \\lor\\ ", OR) : NOTHING };
   }
   const good = new Map<string, string>();
-  columns.forEach(({ when }, i) => {
-    for (const s of own[i] ?? []) {
-      const answer = [...s].map(([k, x]) => `${tex({ t: "var", name: k })}${x.within ? "\\approx " : "="}${x.tex}`).join(",\\ ");
-      const values = [...s.values()].map((x) => numberIn(x.e));
-      if (when !== null && values.length === 1 && values[0] !== null && !inside(when, values[0])) dropped.push({ answer, when });
-      else good.set([...s].map(([k], n) => `${k}=${values[n]?.toFixed(7) ?? answer}`).join(), answer);
-    }
-  });
+  for (const s of kept.flatMap((all) => all ?? [])) good.set([...s].map(([k, x]) => `${k}=${numberIn(x.e)?.toFixed(7) ?? write(s)}`).join(), write(s));
   return { dropped, line: good.size ? [...good.values()].join(OR) : NOTHING };
 }
-/** A line that can end a case. */
