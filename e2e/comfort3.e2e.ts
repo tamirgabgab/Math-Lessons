@@ -215,9 +215,16 @@ test("with the widest panel the pens and a tall editor are inside the board", as
   await page.addInitScript(() => { for (const k of ["knowledgeWidth", "equationHeight", "paragraphHeight"]) localStorage.setItem(`math-lessons:${k}`, k === "knowledgeWidth" ? "700" : "400"); });
   await newLesson(page);
   const board = await box(page, ".canvas-wrap");
-  const pens = await box(page, ".pen-bar");
-  expect(pens.x).toBeGreaterThanOrEqual(board.x);
-  expect(pens.x + pens.width).toBeLessThanOrEqual(board.x + board.width);
+  const inside = async (last: string) => {
+    const [pens, end] = [await box(page, ".pen-bar"), await box(page, `.pen-bar button[title^="${last}"]`)];
+    expect(pens.x).toBeGreaterThanOrEqual(board.x);
+    expect(pens.x + pens.width).toBeLessThanOrEqual(board.x + board.width);
+    expect(end.x).toBeGreaterThanOrEqual(pens.x);
+  };
+  await inside("החזר");
+  await page.keyboard.press("Alt+7");
+  await inside("מוחק את מה שנכתב");
+  await page.keyboard.press("Alt+7");
   await page.keyboard.press("m");
   await expect(page.locator(".quick-solve")).toBeVisible();
   const quick = await box(page, ".quick-solve");

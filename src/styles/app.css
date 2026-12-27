@@ -462,10 +462,12 @@ kbd { font: 12px Rubik, "Segoe UI", sans-serif; color: var(--muted); border: 1px
 
 .pen-bar {
   /* beside the zoom buttons, and not on them */
-  position: absolute; bottom: 16px; transform: translateX(-50%); z-index: 5; left: min(50%, max(254px, calc(100% - 405px)));
+  position: absolute; bottom: 16px; transform: translateX(-50%); z-index: 5; left: min(50%, max(272px, calc(100% - 423px))); max-width: 100%;
   display: flex; align-items: center; gap: 2px; padding: 4px 6px;
   background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow);
 }
+/* on a narrow board the buttons come closer, and none is outside it */
+.pen-bar .icon-btn { min-width: 0; flex-shrink: 1; }
 /* undo is in the pen bar, always in the same place */
 .excalidraw .undo-redo-buttons { display: none; }
 .pen-edit { position: fixed; top: auto; right: auto; width: 260px; padding: 12px; display: grid; gap: 8px; }
