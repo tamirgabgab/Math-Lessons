@@ -16,6 +16,8 @@ interface Props<T> {
   title: string;
   label: string;
   initial: string;
+  /** The first text is only an offer, and typing replaces it. */
+  offered?: boolean;
   placeholder: string;
   /** The calculation of what was typed. It throws a message for the teacher, and null means that nothing was typed yet. */
   work: (latex: string, typed: string, el: ExcalidrawElement) => T | null;
@@ -29,7 +31,7 @@ interface Props<T> {
 }
 
 /** One line of typing for a selected equation, with the result under it. Enter adds it to the board. */
-export function LineBar<T>({ api, id, title, label, initial, placeholder, work, show, hint, children, onAdd, onClose }: Props<T>) {
+export function LineBar<T>({ api, id, title, label, initial, offered, placeholder, work, show, hint, children, onAdd, onClose }: Props<T>) {
   const ref = useRef<HTMLFormElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const read = () => {
@@ -103,7 +105,7 @@ export function LineBar<T>({ api, id, title, label, initial, placeholder, work, 
           aria-label={label}
           placeholder={placeholder}
           value={typed}
-          onFocus={(e) => e.target.setSelectionRange(e.target.value.length, e.target.value.length)}
+          onFocus={(e) => e.target.setSelectionRange(offered ? 0 : e.target.value.length, e.target.value.length)}
           onChange={(e) => setTyped(e.target.value)}
         />
         <button type="submit" disabled={done.result === null}>הוסף שורה</button>

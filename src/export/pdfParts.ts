@@ -1,4 +1,5 @@
 import type { jsPDF } from "jspdf";
+import { A4 } from "./pdfLayout";
 
 /** Millimetres around a formula sheet. A lesson has its own, from the settings. */
 export const MARGIN = 12;
@@ -49,6 +50,36 @@ export const headerImage = (title: string, details: string, widthMm: number, mar
     ctx.fillText(details, edge, middle, (width - 2 * edge) * 0.38);
     ctx.fillStyle = "#ced4da";
     ctx.fillRect(edge, 9 * PX_PER_MM, width - 2 * edge, 3);
+  });
+
+const ROW = 11;
+const TOP = 34;
+/** How many lessons one sheet of the contents has room for. */
+export const CONTENTS_ROWS = Math.floor((A4.long - TOP - MARGIN - FOOTER) / ROW);
+export interface ContentsRow { title: string; details: string; page: number }
+/** Where a row stands on its sheet, in mm. */
+export const rowPlace = (i: number) => ({ x: MARGIN, y: TOP + i * ROW, width: A4.short - 2 * MARGIN, height: ROW });
+/** One sheet of the contents: the name of the student, and a row for each lesson. */
+export const contentsImage = (title: string, rows: readonly ContentsRow[]) =>
+  strip(A4.short, A4.long, (ctx, width) => {
+    const edge = MARGIN * PX_PER_MM;
+    const text = (s: string, x: number, mm: number, align: CanvasTextAlign, room: number, color = "#1e1e1e", weight = 400) => {
+      ctx.fillStyle = color;
+      ctx.font = font(mm, weight);
+      ctx.textAlign = align;
+      ctx.fillText(s, x, y, room);
+    };
+    const inside = width - 2 * edge;
+    let y = 20 * PX_PER_MM;
+    text(title, width - edge, 8, "right", inside, undefined, 500);
+    rows.forEach((row, i) => {
+      y = (rowPlace(i).y + ROW / 2) * PX_PER_MM;
+      text(row.title, width - edge, 4.6, "right", inside * 0.5, undefined, 500);
+      text(row.details, width - edge - inside * 0.52, 3.8, "right", inside * 0.4, "#495057");
+      text(String(row.page), edge, 4.6, "left", inside * 0.07);
+      ctx.fillStyle = "#dee2e6";
+      ctx.fillRect(edge, (rowPlace(i).y + ROW) * PX_PER_MM, inside, 2);
+    });
   });
 
 export const safeFileName = (name: string) => name.replace(/[\\/:*?"<>|]+/g, "-").trim() || "שיעור";

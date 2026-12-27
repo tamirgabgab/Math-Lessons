@@ -1,4 +1,4 @@
-import { readParts, write, type Part, type Row } from "../math/parts";
+import { isBreak, readParts, write, type Part, type Row } from "../math/parts";
 
 /**
  * A formula as sums, products and powers of letters, read from its LaTeX. A letter keeps its index and may be anything:
@@ -28,7 +28,6 @@ const text = (p: Part) => (p.kids.length ? "" : p.pieces[0]);
 const isSpace = (p: Part) => p.kind === "space";
 const TIMES = new Set(["\\cdot", "\\times", "·", "*", "\\ast", "\\wedge"]);
 const GAPS = new Set(["\\quad", "\\qquad"]);
-const ARROWS = new Set(["\\Rightarrow", "\\Longrightarrow", "\\implies", "\\iff", "\\Leftrightarrow", "\\Longleftrightarrow", "\\therefore", "\\leftrightarrow"]);
 const DOTS = new Set(["\\dots", "\\cdots", "\\ldots", "…"]);
 const RELATIONS = new Set(["=", "<", ">", "\\le", "\\leq", "\\ge", "\\geq", "\\approx", "\\ne", "\\neq", "\\ll", "\\gg", "\\simeq", "\\equiv", "\\lt", "\\gt", "\\propto"]);
 
@@ -73,7 +72,7 @@ export function readFormula(latex: string): Chain[] {
   return out;
 }
 
-/** Splits at commas, wide spaces and arrows, and goes into the rows of an aligned block. */
+/** Splits at commas, wide spaces, arrows and words, and goes into the rows of an aligned block. */
 export function pieces(row: Row): Row[] {
   const parts = row.filter((p) => !(isSpace(p) && !GAPS.has(text(p))));
   if (parts.length === 1 && /^\\begin\{(aligned|align|gathered|split|cases)\*?\}/.test(parts[0].pieces[0])) {
@@ -92,7 +91,7 @@ export function pieces(row: Row): Row[] {
   }
   const out: Row[] = [[]];
   for (const p of parts) {
-    if (p.kind === "comma" || GAPS.has(text(p)) || ARROWS.has(text(p))) out.push([]);
+    if (isBreak(p)) out.push([]);
     else out[out.length - 1].push(p);
   }
   return out.filter((r) => r.length);

@@ -87,6 +87,25 @@ export function exactRatio(e: Expr): Ratio | null {
   return null;
 }
 
+/** A sum or a sine that is 0, though the computer is left with a tiny number: cos 90°. */
+function vanishes(e: Expr): boolean {
+  if (e.t === "neg") return vanishes(e.a);
+  if (e.t === "call") return /^(sin|cos|tan|cot)$/.test(e.fn) && Math.abs(evaluate(e, {})) < 1e-12 * Math.max(1, Math.abs(evaluate(e.args[0], {}))) && Math.abs(evaluate(e.args[0], {})) > 1e-6;
+  if (e.t !== "bin") return false;
+  if (e.op === "+" || e.op === "-") return Math.abs(evaluate(e, {})) <= 1e-14 * (Math.abs(evaluate(e.a, {})) + Math.abs(evaluate(e.b, {})));
+  return vanishes(e.a) || (e.op === "*" && vanishes(e.b));
+}
+/** The same, also when only the value is a fraction and not its steps: sin 30°. */
+export function ratioOf(e: Expr): Ratio | null {
+  const known = exactRatio(e);
+  const v = evaluate(e, {});
+  if (known || !Number.isFinite(v)) return known;
+  if (vanishes(e)) return { n: 0n, d: 1n };
+  const found = valueAt(e, "#", { expr: num(0), value: 0 });
+  const r = found.approx || Math.abs(v) > 1e6 ? null : exactRatio(found.expr);
+  return r && Math.abs(divide(r) - v) <= 1e-12 * Math.abs(v) ? r : null;
+}
+
 /** With 10 digits, and as a power of ten when it's very large or very small. */
 export function decimalTex(v: number): string {
   if (v === 0) return "0";
@@ -128,10 +147,8 @@ export function calculate(raw: string, degrees: boolean, ans: Expr | null = null
   const ready = degrees ? inDegrees(e) : e;
   // sin 30° isn't a fraction by its steps, but its value is one
   const v = evaluate(ready, {});
-  const known = exactRatio(ready);
-  if (!known && (!Number.isFinite(v) || (Math.abs(v) > 1e15 && poles(ready)))) throw new Error(reason(ready));
-  const found = known ? null : valueAt(ready, "#", { expr: num(0), value: 0 });
-  const r = known ?? (found && !found.approx && Math.abs(v) < 1e6 ? exactRatio(found.expr) : null);
+  const r = ratioOf(ready);
+  if (!r && (!Number.isFinite(v) || (Math.abs(v) > 1e15 && poles(ready)))) throw new Error(reason(ready));
   if (r) {
     const value: Expr = r.d === 1n ? num(Number(r.n)) : { t: "bin", op: "/", a: num(Number(abs(r.n))), b: num(Number(r.d)) };
     const signed: Expr = r.d !== 1n && r.n < 0n ? { t: "neg", a: value } : value;
@@ -147,7 +164,8 @@ export function calculate(raw: string, degrees: boolean, ans: Expr | null = null
     const ends = d === 1n && /^-?\d+\.\d+$/.test(decimal) && literal(Number(decimal))?.n === r.n && literal(Number(decimal))?.d === r.d;
     return size(r) <= 9 ? { expression, exact: `${r.n < 0n ? "-" : ""}\\frac{${abs(r.n)}}{${r.d}}`, decimal, ends, value: signed } : { expression, exact: null, decimal, ends, value: num(v) };
   }
-  const exact = !found || found.approx || Math.abs(v) > 1e9 ? null : toNotebook(found.expr);
+  const found = valueAt(ready, "#", { expr: num(0), value: 0 });
+  const exact = found.approx || Math.abs(v) > 1e9 ? null : toNotebook(found.expr);
   const plain = exact !== null && /^-?\d+$/.test(exact);
   return { expression, exact, decimal: plain ? null : decimalTex(v), ends: false, value: exact === null ? num(v) : found!.expr };
 }
@@ -158,7 +176,7 @@ function divide({ n, d }: Ratio): number {
   return Number(n / k) / Number(d / k);
 }
 /** tan 90° is a huge number because π is rounded. */
-const poles = (e: Expr): boolean => (e.t === "call" ? /^(tan|cot)$/.test(e.fn) || e.args.some(poles) : e.t === "neg" ? poles(e.a) : e.t === "bin" ? poles(e.a) || poles(e.b) : false);
+export const poles = (e: Expr): boolean => (e.t === "call" ? /^(tan|cot)$/.test(e.fn) || e.args.some(poles) : e.t === "neg" ? poles(e.a) : e.t === "bin" ? poles(e.a) || poles(e.b) : false);
 
 function reason(e: Expr): string {
   const bad = (x: Expr): string | null => {

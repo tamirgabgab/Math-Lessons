@@ -239,6 +239,27 @@ export const readParts = (latex: string): Row => new Reader(latex).row();
 /** \pi and x need a space between them. */
 const glue = (a: string, b: string) => (/\\[a-zA-Z]+$/.test(a) && /^[a-zA-Z]/.test(b) ? `${a} ${b}` : a + b);
 
+/** What stands between the equations of one line: a comma, a wide space, an arrow, "or", or a word in Hebrew. */
+export const isBreak = (p: Part): boolean => p.kind === "comma" || (!p.kids.length && (ARROWS.has(p.pieces[0]) || /^\\(?:qquad|quad|lor|vee|land)$|[א-ת]/.test(p.pieces[0])));
+
+/** The same line with each of its equations changed. In an aligned block the cells are taken one by one. */
+export function mapPieces(row: Row, change: (piece: Row) => Row): Row {
+  if (row.length === 1 && /^\\begin\{(?:aligned|align|gathered|split|cases)\*?\}/.test(row[0].pieces[0])) return [{ ...row[0], kids: row[0].kids.map((k) => mapPieces(k, change)) }];
+  const out: Row = [];
+  let now: Row = [];
+  const close = () => {
+    out.push(...(now.some((p) => p.kind !== "space") ? change(now) : now));
+    now = [];
+  };
+  for (const p of row) {
+    if (!isBreak(p)) { now.push(p); continue; }
+    close();
+    out.push(p);
+  }
+  close();
+  return out;
+}
+
 /** Back to LaTeX. `wrap` may add something around each part; without it, neighbours of one colour are written together. */
 export function write(row: Row, wrap?: (tex: string, part: Part, path: number[]) => string, path: number[] = []): string {
   let out = "";

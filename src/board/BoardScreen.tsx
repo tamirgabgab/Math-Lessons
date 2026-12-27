@@ -59,7 +59,7 @@ import { elementAtClientPoint, ensureVisible, isNote, itemsAt, selectedOf, selec
 import { HereMark, HereMenu, openCanvasMenu, type Here } from "./HereMenu";
 import { pasteAt } from "./pasteAt";
 import type { Point } from "./placement";
-import { compareLines, deleteLines, equationAbove, goToLine, keepChanges, moveLine, painted } from "./lineActions";
+import { compareLines, deleteLines, equationAbove, goToLine, keepChanges, moveLine, painted, solutionLines } from "./lineActions";
 import { ChangesView, type Compared } from "../part/ChangesView";
 import { PartBar, type PartLine } from "../part/PartBar";
 import { hasParts } from "../part/work";
@@ -68,7 +68,7 @@ import { partColor } from "./useParts";
 import { setSpot } from "./spot";
 import { useDropTarget } from "./useDropTarget";
 import { EquationEditor, type SubmitMode } from "../math/EquationEditor";
-import { addLine, equationDefaults, getMathData, insertEquations, plainLatex, upsertEquation, type EquationValue } from "../math/insertEquation";
+import { addLine, equationDefaults, getMathData, insertEquations, isMathElement, plainLatex, upsertEquation, type EquationValue } from "../math/insertEquation";
 import { getParaData, paraDefaults, upsertParagraph, type ParagraphValue } from "../para/insertParagraph";
 import { ParagraphEditor } from "../para/ParagraphEditor";
 import { WriterPanel } from "../writer/WriterPanel";
@@ -144,8 +144,10 @@ import { applyLook, lookOf } from "./lookActions";
 import { nextNumber, numberedIn } from "./numbers";
 import { OperateBar, operateOn } from "./OperateBar";
 import { RefLinks } from "./RefLinks";
+import { withDecimals } from "../calc/decimals";
 import { substitution } from "../substitute/substitute";
 import { SubstituteBar } from "./SubstituteBar";
+import { ConvertBar, convertTo } from "./ConvertBar";
 import { Instruments } from "../instruments/Instruments";
 import { MoveDialog } from "./MoveDialog";
 import { itemsToMove, useMoves } from "./moveItems";
@@ -653,6 +655,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   const [instruments, setInstruments] = useState(false);
   /** The equation that a number is being put in. */
   const [substituting, setSubstituting] = useState<string | null>(null);
+  const [converting, setConverting] = useState<string | null>(null);
   /** The equation that an operation is being done on both of its sides. */
   const [operating, setOperating] = useState<string | null>(null);
   /** The equation that one part of it is being worked on. */
@@ -666,7 +669,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   const [stamping, setStamping] = useState<Stamp | null>(null);
   /** The style that every click on an item gives it. */
   const [brush, setBrush] = useState<Look | null>(null);
-  const typing = substituting ?? operating ?? parting ?? compared?.selected ?? bracing?.ids.join() ?? null;
+  const typing = substituting ?? converting ?? operating ?? parting ?? compared?.selected ?? bracing?.ids.join() ?? null;
   const inHand = stamping !== null || brush !== null;
   const { remember, watch, repeat } = useRepeat(api);
   useBraces(api);
@@ -767,6 +770,39 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
       run(api, el);
       remember(onEquations(run));
     });
+  const addConversion = (el: ExcalidrawImageElement, typed: string) =>
+    insertSafely((api) => {
+      const run = (a: ExcalidrawImperativeAPI, x: ExcalidrawImageElement) => addLine(a, x, { next: convertTo(plainLatex(x)!, typed) });
+      run(api, el);
+      remember(onEquations(run));
+    });
+  const toggleDecimals = (el: ExcalidrawImageElement) =>
+    insertSafely((api) => {
+      const on = withDecimals(getMathData(el)!.latex, loadSetting("decimals"))?.on;
+      const run = onEquations((a, x) => {
+        const math = getMathData(x)!;
+        const next = withDecimals(math.latex, loadSetting("decimals"));
+        if (next?.on !== on) throw new Error(on ? "אין כאן ערך מדויק שאפשר לכתוב כמספר עשרוני." : "אין כאן ערך עשרוני להסיר.");
+        upsertEquation(a, { ...math, latex: next!.latex }, x);
+      });
+      run(api, [el]);
+      remember(run);
+    });
+  /** A line for each solution under the answer. `equation`: the one that was selected with it, and not the first above it. */
+  const checkSolutions = (el: ExcalidrawImageElement, equation?: ExcalidrawImageElement) =>
+    insertSafely((api) => {
+      const check = (against?: ExcalidrawImageElement) => onEquations((a, x) => {
+        const lines = solutionLines(a, x, against);
+        if (!lines) throw new Error("לא מצאתי מעל השורה הזאת משוואה שאפשר להציב בה.");
+        let at = x;
+        for (const next of lines) {
+          const id = addLine(a, at, { next });
+          at = a.getSceneElements().find((y) => y.id === id) as ExcalidrawImageElement;
+        }
+      });
+      check(equation)(api, [el]);
+      remember(check());
+    });
   /** The next line, with one part changed. The bar goes on to it. */
   const addPart = (el: ExcalidrawImageElement, range: Range, next: PartLine) =>
     insertSafely((api) => {
@@ -818,6 +854,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     setBracing(null);
     setColouring(null);
     setSubstituting(null);
+    setConverting(null);
     setOperating(null);
     setParting(null);
     setCompared(null);
@@ -880,6 +917,13 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
       button("row", "על שורה אחת", "alignRow", "כל הפריטים באותו גובה, זה ליד זה"),
     ];
   };
+  /** An answer and the equation that it's checked in. */
+  const answerAnd = (items: ExcalidrawElement[]): ContextAction[] => {
+    const pair = items.filter(isMathElement);
+    if (!api || pair.length !== 2 || items.some((el) => !isNote(el) && !isMathElement(el))) return [];
+    const [answer, equation] = [pair, [pair[1], pair[0]]].find(([a, b]) => solutionLines(api, a, b)) ?? [];
+    return answer ? [{ id: "check", label: "בדוק פתרונות", icon: "check", title: "מציב כל פתרון במשוואה השנייה שמסומנת", onSelect: () => checkSolutions(answer, equation) }] : [];
+  };
   const actionsForMany = (items: ExcalidrawElement[]): ContextAction[] =>
     !items.some(isEditable)
       ? items.some(customKind) ? aligning() : []
@@ -888,6 +932,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
             ? { id: "brace", label: "מתח את הסוגר על כולם", icon: "brace", title: "הסוגר המסומן נפתח על כל הפריטים המסומנים", onSelect: braceSelected }
             : { id: "brace", label: "סוגר עם הסבר", icon: "brace", title: withKeys("סוגר אחד גדול ליד כל הפריטים המסומנים, עם טקסט", "brace"), onSelect: braceSelected },
           ...(items.filter((el) => !isNote(el)).length === 2 && items.every((el) => isNote(el) || (getMathData(el) && !el.angle)) ? [{ id: "changes", label: "מה השתנה", icon: "marker" as const, title: withKeys("מסמן בשתי המשוואות את האיברים שהשתנו", "changes"), onSelect: compare }] : []),
+          ...answerAnd(items),
           { id: "tidy", label: "סדר", icon: "tidy", title: withKeys("רווחים שווים וסימני = זה מתחת לזה, רק בפריטים המסומנים", "tidy"), onSelect: tidyUp },
           ...aligning(),
           { id: "copyText", label: "העתק ל-WhatsApp", icon: "copy", title: "הטקסט והמשוואות המסומנים, כטקסט קריא", onSelect: () => copyAsText() },
@@ -1529,6 +1574,9 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
       editSim,
       colour: (item) => setColouring(item.id),
       substitute: (item) => setSubstituting(item.id),
+      check: checkSolutions,
+      decimals: toggleDecimals,
+      convert: (item) => setConverting(item.id),
       part: startPart,
       back: (item, next) => insertSafely((a) => { addLine(a, item, { next }); }),
       operate: (item) => setOperating(item.id),
@@ -1692,6 +1740,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           </Excalidraw>
           {api && colouring && !editor && <PartsColoring key={colouring} api={api} id={colouring} onClose={() => setColouring(null)} />}
           {api && substituting && !editor && !colouring && <SubstituteBar key={substituting} api={api} id={substituting} onAdd={addSubstitution} onClose={() => setSubstituting(null)} />}
+          {api && converting && !editor && !colouring && <ConvertBar key={converting} api={api} id={converting} onAdd={addConversion} onClose={() => setConverting(null)} />}
           {api && operating && !editor && !colouring && <OperateBar key={operating} api={api} id={operating} numbers={numbers()} onAdd={addOperation} onClear={(el) => insertSafely((a) => { upsertEquation(a, { ...getMathData(el)!, mark: undefined }, el); })} onClose={() => setOperating((now) => (now === operating ? null : now)) /* the bar may already be at the next line */} />}
           {api && parting && !editor && !colouring && <PartBar key={parting} api={api} id={parting} notes={partNotes} onAdd={addPart} onClose={() => setParting((now) => (now === parting ? null : now))} />}
           {api && compared && !editor && <ChangesView key={compared.lines.map((x) => x.id).join()} api={api} {...compared} onKeep={() => insertSafely((a) => { keepChanges(a, compared, partColor()); setCompared(null); })} onClose={() => setCompared(null)} />}

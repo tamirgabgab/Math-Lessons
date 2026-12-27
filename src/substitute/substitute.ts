@@ -1,3 +1,4 @@
+import { poles } from "../calc/calc";
 import { lettersIn, readTyped } from "../calc/read";
 import { scaled, total } from "../analysis/poly";
 import { bin, evaluate, num, parseExpr, substitute, toNotebook, variable, type Expr } from "../investigate/expr";
@@ -17,14 +18,18 @@ const WORDS = /^\\(?:text|textbf|mathrm|operatorname|begin|end|mathbb|label|tag|
 type Kind = "open" | "factor" | "sign" | "function" | "script" | "command";
 
 /** What a value looks like, and what it needs around it. */
-interface Value { tex: string; e: Expr }
+export interface Value { tex: string; e: Expr }
 const isSum = (e: Expr) => e.t === "bin" && (e.op === "+" || e.op === "-");
 const isWhole = (e: Expr) => e.t === "num" && e.v >= 0;
 const isShort = (tex: string) => /^(?:\d|[a-zA-Z]|\\[a-zA-Z]+)$/.test(tex.trim());
 
+const indexed = (tex: string) => tex.replace(/_(\w)$/, "_{$1}");
+
 /** The formula with the values written in the places of the letters, and nothing calculated: 2·(−1)³ − 3. */
 export function put(latex: string, values: ReadonlyMap<string, Value>): string {
-  const tokens = latex.match(/\\[a-zA-Z]+|\\.|\d+(?:\.\d+)?|\s+|[\s\S]/g) ?? [];
+  const split = (s: string) => s.match(/\\[a-zA-Z]+|\\.|\d+(?:\.\d+)?|\s+|[\s\S]/g) ?? [];
+  // R_1 that has a value is one letter, and any other index stays where it is
+  const tokens = latex.split(/((?:\\[a-zA-Z]+|(?<!\\[a-zA-Z]*)[a-zA-Z])_(?:\w|\{\w+\}))/).flatMap((s, i) => (i % 2 && values.has(indexed(s)) ? [s] : split(s)));
   const out: string[] = [];
   /** What stands just before, without spaces. */
   let before: Kind = "open";
@@ -63,7 +68,7 @@ export function put(latex: string, values: ReadonlyMap<string, Value>): string {
       named = before === "function";
       continue;
     }
-    const value = /^[a-zA-Z]$/.test(t) || /^\\(?:alpha|beta|gamma|theta|lambda|mu|omega|varphi)$/.test(t) ? values.get(t) : undefined;
+    const value = /^[a-zA-Z]$/.test(t) || /^\\(?:alpha|beta|gamma|theta|lambda|mu|omega|varphi)$/.test(t) || /_./.test(t) ? values.get(indexed(t)) : undefined;
     if (value && nextOf(i) !== "_" && !/^['′]$/.test(nextOf(i)) && !(nextOf(i) === "(" && /^[fgh]$/.test(t))) {
       const { tex, e } = value;
       const next = nextOf(i);
@@ -170,7 +175,7 @@ export function readValues(raw: string, main: string): Map<string, Expr> {
 // ---------- the line ----------
 
 interface Side { tex: string; e: Expr }
-interface Read { head: string | null; sides: Side[]; rel: string | null; letters: string[]; main: string }
+export interface Read { head: string | null; sides: Side[]; rel: string | null; letters: string[]; main: string }
 
 /** Where the relation stands, when it isn't inside a group. */
 function relation(latex: string): { left: string; rel: string; right: string } | null | "many" {
@@ -196,6 +201,19 @@ const side = (tex: string): Side => {
     throw new Error(NOT_HERE);
   }
 };
+
+/** An equation with both of its sides. null: it isn't one, or its left side is only the name of a function. */
+export function equationOf(latex: string): Read | null {
+  try {
+    const at = relation(latex);
+    if (!at || at === "many" || at.rel !== "=" || /^[a-zA-Z](?:_\{?\w+\}?)?'*\s*(?:\\left)?\(.*\)$/.test(at.left) || !readFormula(latex)) return null;
+    const sides = [side(at.left), side(at.right)];
+    const letters = [...new Set(sides.flatMap((s) => lettersIn(s.e)))];
+    return { head: null, sides, rel: "=", letters, main: letters[0] };
+  } catch {
+    return null;
+  }
+}
 
 /** What a formula lets one put in. Throws when it isn't something with letters that have a value. */
 export function readFormula(latex: string): Read {
@@ -225,6 +243,8 @@ export function readFormula(latex: string): Read {
   return { head: null, sides, rel: at.rel, letters, main: letters[0] };
 }
 
+/** The formula has no value there: a zero below, or a negative number in a root. A number that is only too big is another error. */
+export class Undefined extends Error {}
 const undefinedAt = (e: Expr): string => {
   const inner = (x: Expr): string | null => {
     const down = x.t === "neg" ? inner(x.a) : x.t === "bin" ? (inner(x.a) ?? inner(x.b)) : x.t === "call" ? (x.args.map(inner).find(Boolean) ?? null) : null;
@@ -295,7 +315,8 @@ function work(s: Side, values: ReadonlyMap<string, Expr>, shown: ReadonlyMap<str
     return { plugged, value: null, result: toNotebook([...values.values()].some(isSum) ? opened(e) : tidy(e)), about: false };
   }
   const y = evaluate(e, {});
-  if (!Number.isFinite(y) || Math.abs(y) > 1e15) throw new Error(undefinedAt(e));
+  if (!Number.isFinite(y) || (Math.abs(y) > 1e15 && poles(e))) throw new Undefined(undefinedAt(e));
+  if (Math.abs(y) > 1e15) throw new Error("המספר גדול מדי לחישוב מדויק");
   const found = valueAt(e, "#", { expr: num(0), value: 0 });
   const result = toNotebook(found.expr);
   return { plugged, value: y, result, about: Boolean(found.approx) || isLong(result) };
@@ -308,35 +329,39 @@ const NOT: Record<string, string> = { "=": "\\ne ", "<": "\\not< ", ">": "\\not>
 export function substitution(latex: string, raw: string): string {
   const read = readFormula(latex);
   const values = readValues(raw, read.main);
-  const names = new Map([...values].map(([k, v]) => [k, v] as const));
-  const absent = [...names.keys()].find((k) => !read.letters.includes(k));
+  const absent = [...values.keys()].find((k) => !read.letters.includes(k));
   if (absent) throw new Error(`האות ${absent} לא מופיעה כאן. האותיות הן: ${read.letters.join(", ")}`);
-  const shown = new Map<string, Value>();
-  for (const [k, e] of names) {
-    const value = { tex: toNotebook(e), e };
-    shown.set(k, value);
-    const greek = Object.entries(GREEK).find(([, g]) => g === k);
-    if (greek) shown.set(greek[0], value);
+  return substituted(read, new Map([...values].map(([k, e]) => [k, { tex: toNotebook(e), e }]))).line;
+}
+
+/** The same line for values that are already known, and whether the equation holds there. null: there are letters in it. `same`: when two sides are equal. */
+export function substituted(read: Read, values: ReadonlyMap<string, Value>, same = close): { line: string; holds: boolean | null } {
+  const shown = new Map(values);
+  for (const [k, value] of values) {
+    const greek = Object.entries(GREEK).find(([, g]) => g === k.split("_")[0]);
+    if (greek) shown.set(greek[0] + k.slice(1), value);
   }
+  const names = new Map([...values].map(([k, v]) => [k, v.e]));
+  const open = (line: string) => ({ line, holds: null });
   const done = read.sides.map((s) => work(s, names, shown));
   /** 3²−4=5, and only 5 when there was nothing to calculate. */
   const chain = (w: (typeof done)[number]) => (bare(w.plugged) === bare(w.result) ? w.plugged : `${w.plugged}${w.about ? "\\approx " : "="}${w.result}`);
-  if (!read.rel) return chain(done[0]);
+  if (!read.rel) return open(chain(done[0]));
   if (read.head) {
     const arg = /^[a-zA-Z]'*$/.test(read.head) ? null : read.head;
     const head = arg ? (/_/.test(arg) && !/\(/.test(arg) ? sequenceHead(arg, shown) : put(arg.replace(/^([^(]+)/, "$1"), shown)) : lettersIn(read.sides[0].e).length === 1 && names.size === 1 ? `${read.head}\\left(${[...shown.values()][0].tex}\\right)` : read.head;
-    return `${head}=${chain(done[0])}`;
+    return open(`${head}=${chain(done[0])}`);
   }
   const [a, b] = done;
-  if (a.value === null || b.value === null) return `${a.plugged}${read.rel} ${b.plugged}`;
+  if (a.value === null || b.value === null) return open(`${a.plugged}${read.rel} ${b.plugged}`);
   const [x, y] = [a.value, b.value];
-  const equal = close(x, y);
+  const equal = same(x, y);
   const holds = read.rel === "=" ? equal : /ne/.test(read.rel) ? !equal : read.rel === "<" ? x < y && !equal : read.rel === ">" ? x > y && !equal : /le/.test(read.rel) ? x < y || equal : x > y || equal;
-  const rel = holds ? `${read.rel}${read.rel.startsWith("\\") ? " " : ""}` : NOT[read.rel];
+  const rel = holds && read.rel === "=" && !close(x, y) ? "\\approx " : holds ? `${read.rel}${read.rel.startsWith("\\") ? " " : ""}` : NOT[read.rel];
   const mark = holds ? "\\ \\checkmark" : "";
   // a right side that is only a number closes the line
-  if (bare(b.plugged) === bare(b.result)) return `${chain(a)}${bare(a.plugged) === bare(a.result) || !(read.rel === "=" && holds && bare(a.result) === bare(b.result)) ? `${rel}${b.result}` : ""}${mark}`;
-  return `${chain(a)},\\quad ${chain(b)}\\quad\\Rightarrow\\quad ${a.result}${rel}${b.result}${mark}`;
+  if (bare(b.plugged) === bare(b.result)) return { holds, line: `${chain(a)}${bare(a.plugged) === bare(a.result) || !(read.rel === "=" && holds && bare(a.result) === bare(b.result)) ? `${rel}${b.result}` : ""}${mark}` };
+  return { holds, line: `${chain(a)},\\quad ${chain(b)}\\quad\\Rightarrow\\quad ${a.result}${rel}${b.result}${mark}` };
 }
 /** a_n with n=3 is a_3, and a_{n+1} is a_4 */
 function sequenceHead(head: string, shown: ReadonlyMap<string, Value>): string {
