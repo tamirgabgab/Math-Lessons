@@ -16,9 +16,24 @@ export function scenePoint(api: ExcalidrawImperativeAPI, e: { clientX: number; c
 export const keepFocus = (e: { preventDefault: () => void }) => e.preventDefault();
 const board = () => document.querySelector<HTMLElement>(".excalidraw-container");
 export const focusBoard = () => board()?.focus();
-/** Excalidraw has undo and redo only as keys of the canvas. */
-export const pressUndo = (redo = false) =>
-  board()?.dispatchEvent(new KeyboardEvent("keydown", { key: redo ? "Z" : "z", code: "KeyZ", shiftKey: redo, ctrlKey: true, metaKey: true, bubbles: true, cancelable: true }));
+/** Events that we made for Excalidraw. Our own menus and shortcuts let them through. */
+export const PASSED = new WeakSet<Event>();
+/** What Excalidraw has only as keys of the canvas. */
+export const pressKey = (key: string, code: string, ctrl = false) => {
+  const event = new KeyboardEvent("keydown", { key, code, shiftKey: key === "Z", ctrlKey: ctrl, metaKey: ctrl, bubbles: true, cancelable: true });
+  PASSED.add(event);
+  board()?.dispatchEvent(event);
+};
+export const pressUndo = (redo = false) => pressKey(redo ? "Z" : "z", "KeyZ", true);
+/** As if Ctrl+C was pressed. Chrome gives it up when no text is selected, unless the page says that it has something to copy. */
+export function copySelected(): boolean {
+  focusBoard();
+  const allow = (e: Event) => e.preventDefault();
+  document.addEventListener("beforecopy", allow);
+  const done = document.execCommand("copy");
+  document.removeEventListener("beforecopy", allow);
+  return done;
+}
 /** Something in the hand of the teacher. It ends with Esc, wherever the focus is, and when another tool is chosen. */
 export function useInHand(api: ExcalidrawImperativeAPI, close: () => void) {
   const latest = useRef(close);

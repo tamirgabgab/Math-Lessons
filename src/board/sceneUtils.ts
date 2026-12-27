@@ -3,7 +3,7 @@ import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/t
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import { loadSetting } from "../settings";
 import { cornerAt, takeSpot, waitingSpot, type Spot } from "./spot";
-import { boxOf, piecesOf } from "./units";
+import { boxOf, piecesOf, unitsOf } from "./units";
 import { findFreeSpot, lineBelow, overlaps, type Box, type Point } from "./placement";
 
 /** The visible part of the board, in scene coordinates. */
@@ -98,19 +98,31 @@ export function keepInView(api: ExcalidrawImperativeAPI, { x, y, width, height }
   if (dx || dy) api.updateScene({ appState: { scrollX: scrollX - dx, scrollY: scrollY - dy }, captureUpdate: CaptureUpdateAction.NEVER });
 }
 
-/** Is there anything at this point, as the canvas sees it: also inside what is selected, and only the line of an empty shape. */
-export function isTaken(api: ExcalidrawImperativeAPI, at: Point): boolean {
+/** What is at this point, as the canvas sees it: everything that is selected when the point is inside it, or the item on top. Only the line of an empty shape counts. */
+export function itemsAt(api: ExcalidrawImperativeAPI, at: Point): readonly ExcalidrawElement[] | null {
   const { selectedElementIds, zoom } = api.getAppState();
   const near = 8 / zoom.value;
   const spot: Box = { x: at.x - near, y: at.y - near, width: 2 * near, height: 2 * near };
   const scene = api.getSceneElements();
   const chosen = scene.filter((el) => selectedElementIds[el.id]);
-  if (chosen.length && overlaps(boxOf(chosen), spot)) return true;
-  return scene.some((el) => {
+  if (chosen.length && overlaps(boxOf(chosen), spot)) return chosen;
+  const top = [...scene].reverse().find((el) => {
     if (!piecesOf([el]).some((p) => overlaps(p, spot))) return false;
     if (!["rectangle", "ellipse", "diamond", "frame"].includes(el.type) || (el.type !== "frame" && el.backgroundColor !== "transparent")) return true;
     const b = boxOf([el]);
     return !(at.x - near > b.x && at.y - near > b.y && at.x + near < b.x + b.width && at.y + near < b.y + b.height);
+  });
+  return top ? ([...unitsOf(scene).values()].find((els) => els.includes(top)) ?? null) : null;
+}
+
+/** Selects a whole item, ready for the hand. */
+export function selectItem(api: ExcalidrawImperativeAPI, els: readonly ExcalidrawElement[]) {
+  if (api.getAppState().activeTool.type !== "selection") api.setActiveTool({ type: "selection" });
+  const group = els[0].groupIds.at(-1);
+  api.updateScene({
+    // the text inside a shape goes with it
+    appState: { selectedElementIds: Object.fromEntries(els.filter((el) => !("containerId" in el && el.containerId)).map((el) => [el.id, true as const])), selectedGroupIds: group ? { [group]: true } : {}, editingGroupId: null },
+    captureUpdate: CaptureUpdateAction.NEVER,
   });
 }
 

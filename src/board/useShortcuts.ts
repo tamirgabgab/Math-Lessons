@@ -5,6 +5,7 @@ import type { ExcalidrawElement, ExcalidrawImageElement } from "@excalidraw/exca
 import { dialogOpen, isEditable, isTypingTarget, latinKey } from "./boardItems";
 import { isBrace } from "./braceActions";
 import { actionOf, comboOf, isCanvasKey, isRetired, keysOf, type ActionId } from "./keys";
+import { PASSED } from "./overlay";
 import { singleSelected } from "./sceneUtils";
 
 interface Handlers {
@@ -33,14 +34,14 @@ export function useShortcuts(api: ExcalidrawImperativeAPI | null, handlers: Hand
         e.stopPropagation(); // Excalidraw has its own meaning for some of these keys
       };
       if (dialogOpen()) return;
-      const action = actionOf(e);
+      const action = PASSED.has(e) ? null : actionOf(e);
       const run = (id: ActionId) => {
         handled();
         on.run(id);
       };
       if (action && ANYWHERE.has(action) && /^(?:Ctrl|Alt)/.test(keysOf(action))) return run(action);
       if (isTypingTarget(e.target)) return;
-      const retired = isRetired(e);
+      const retired = !PASSED.has(e) && isRetired(e);
       const latin = e.altKey ? null : latinKey(e);
       if (latin) Object.defineProperty(e, "key", { value: latin }); // Excalidraw gets the same event after us
       if (!api || api.getAppState().editingTextElement) return;

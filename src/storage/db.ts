@@ -28,6 +28,8 @@ export interface Page {
   background?: PageBackground;
   /** "שאלה 3, סעיף ב": shown beside the number, and found by the search. */
   name?: string;
+  /** The id of an item that stays on the screen in a small window while this page is scrolled. */
+  pin?: string;
 }
 
 /** Light-weight record shown in the lesson library. */
