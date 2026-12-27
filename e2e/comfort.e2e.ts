@@ -17,14 +17,14 @@ async function equation(page: Page, latex: string) {
 async function onScreen(page: Page, title: string) {
   await expect.poll(async () => kind(await all(page, title), "math")).toBeTruthy();
   const el = kind(await all(page, title), "math")!;
-  const view = await page.evaluate(async (title) => {
+  const view = await page.evaluate(async () => {
     const open = indexedDB.open("math-lessons");
     const db = await new Promise<IDBDatabase>((ok) => (open.onsuccess = () => ok(open.result)));
     const q = db.transaction("contents").objectStore("contents").getAll();
     const list = await new Promise<{ pages: { view?: { scrollX: number; scrollY: number; zoom: number } }[] }[]>((ok) => (q.onsuccess = () => ok(q.result)));
     db.close();
     return list.at(-1)!.pages[0].view ?? { scrollX: 0, scrollY: 0, zoom: 1 };
-  }, title);
+  });
   const canvas = (await page.locator(".excalidraw canvas.interactive").boundingBox())!;
   const at = (x: number, y: number): [number, number] => [canvas.x + (x + view.scrollX) * view.zoom, canvas.y + (y + view.scrollY) * view.zoom];
   const [left, top] = at(el.x, el.y);
