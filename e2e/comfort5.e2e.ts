@@ -98,7 +98,7 @@ test("names and sizes on a drawn triangle go with it", async ({ page }) => {
   await expect.poll(async () => types(page)).toEqual(["line"]);
   await page.keyboard.press("v");
   await page.mouse.click(520, 420);
-  await page.locator(".context-bar").getByRole("button", { name: "שמות ומידות" }).click();
+  await page.locator(".context-bar").getByRole("button", { name: "שמות וקווי עזר" }).click();
   const field = page.locator(".label-field");
   await expect(page.locator(".label-dot")).toHaveCount(9);
   for (const [name, text] of [["קודקוד 1", null], ["קודקוד 2", null], ["קודקוד 3", "K"], ["צלע 1", "x+2"], ["זווית 1", "90"], ["זווית 2", "40"]] as const) {
@@ -132,7 +132,7 @@ test("names and sizes on a drawn triangle go with it", async ({ page }) => {
   await page.mouse.click(520, 420);
   await page.keyboard.press("ArrowRight");
   await expect.poll(async () => (await elementsOf(page, T)).every((e, i) => Math.abs(e.x - before[i].x) > 0.5)).toBe(true);
-  await page.locator(".context-bar").getByRole("button", { name: "שמות ומידות" }).click();
+  await page.locator(".context-bar").getByRole("button", { name: "שמות וקווי עזר" }).click();
   await expect(page.locator(".label-dot")).toHaveCount(9);
   await page.keyboard.press("Escape");
   await page.keyboard.press("Alt+6");
@@ -184,7 +184,7 @@ async function rectangle(page: Page, from: Spot, to: Spot) {
 test("what was typed on a shape is kept however the tool is closed, and letters aren't repeated", async ({ page }) => {
   await newLesson(page);
   await rectangle(page, [600, 250], [800, 400]);
-  const labels = page.locator(".context-bar").getByRole("button", { name: "שמות ומידות" });
+  const labels = page.locator(".context-bar").getByRole("button", { name: "שמות וקווי עזר" });
   await labels.click();
   const field = page.locator(".label-field");
   await spot(page, "קודקוד 1").click();
@@ -210,7 +210,7 @@ test("a named shape on an equation stays whole when the equation becomes a part 
   await equation(page, "[x+1]^2=4");
   const b = await screenBox(page, await line(page, "[x+1]^2=4"));
   await rectangle(page, [b.x - 6, b.y - 5], [b.x + b.width + 6, b.y + b.height + 5]);
-  await page.locator(".context-bar").getByRole("button", { name: "שמות ומידות" }).click();
+  await page.locator(".context-bar").getByRole("button", { name: "שמות וקווי עזר" }).click();
   await spot(page, "צלע 2").click();
   await page.locator(".label-field").fill("5");
   await page.locator(".label-field").press("Enter");
@@ -270,5 +270,5 @@ test("a ready figure has no places for names", async ({ page }) => {
   await page.getByRole("dialog").locator(".btn.primary").last().click();
   await expect.poll(async () => types(page)).toContain("text");
   await expect(page.locator(".context-bar").getByRole("button", { name: "ערוך ציור" })).toBeVisible();
-  await expect(page.locator(".context-bar").getByRole("button", { name: "שמות ומידות" })).toHaveCount(0);
+  await expect(page.locator(".context-bar").getByRole("button", { name: "שמות וקווי עזר" })).toHaveCount(0);
 });

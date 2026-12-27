@@ -37,8 +37,11 @@ export interface FunctionList {
   from: string[];
 }
 
-/** A point that "נקודות חשובות" put on the graph. It isn't one of its functions. */
-export const isMark = (id?: string) => Boolean(id?.startsWith("point:"));
+/** How the id of a point begins: one that "נקודות חשובות" shows, and one that came from a table of values. */
+export const KEY_POINT = "point:";
+export const TABLE_POINT = "table:";
+/** A point that we put on the graph. It isn't one of its functions. */
+export const isMark = (id = "") => id.startsWith(KEY_POINT) || id.startsWith(TABLE_POINT);
 
 const PARAMETER = /^\s*([a-wzA-Z]|\\[a-zA-Z]+)(_\{\w+\})?\s*=\s*(-?\d*\.?\d+)\s*$/;
 export const newRow = (latex = "", color?: string): Row => ({ id: `fn-${crypto.randomUUID()}`, latex, ...(color ? { color } : {}) });

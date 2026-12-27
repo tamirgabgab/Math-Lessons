@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { getParaData } from "../para/insertParagraph";
+import { refsOn } from "./links";
 
 interface Spot { key: string; n: number; page?: true; x: number; y: number; width: number; height: number }
 
@@ -11,14 +12,12 @@ export function RefLinks({ api, known, isPage, onJump, onPage }: { api: Excalidr
     const read = () => {
       const s = api.getAppState();
       const zoom = s.zoom.value;
-      const written = s.activeTool.type === "selection" && !s.selectedElementsAreBeingDragged ? api.getSceneElements().filter((el) => !el.angle && getParaData(el)?.refs) : [];
+      const written = s.activeTool.type === "selection" && !s.selectedElementsAreBeingDragged ? api.getSceneElements().filter((el) => getParaData(el)?.refs) : [];
       const numbers = written.length ? known() : new Map();
       const next = written.flatMap((el) => {
-        const { refs = [], baseWidth } = getParaData(el)!;
-        const scale = el.width / baseWidth;
-        return refs.flatMap((r, i): Spot[] => {
-          const [x, y] = [(el.x + r.x * scale + s.scrollX) * zoom, (el.y + r.y * scale + s.scrollY) * zoom];
-          const [width, height] = [r.width * scale * zoom, r.height * scale * zoom];
+        return refsOn(el).flatMap(({ box, ...r }, i): Spot[] => {
+          const [x, y] = [(box.x + s.scrollX) * zoom, (box.y + s.scrollY) * zoom];
+          const [width, height] = [box.width * zoom, box.height * zoom];
           return (r.page ? isPage(r.n) : numbers.has(r.n)) && x + width > 0 && y + height > 0 && x < s.width && y < s.height ? [{ key: `${el.id}-${i}`, n: r.n, ...(r.page ? { page: true } : {}), x, y, width, height }] : [];
         });
       });

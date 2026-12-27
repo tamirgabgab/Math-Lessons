@@ -6,7 +6,7 @@ import { readCondition } from "../piecewise/read";
 import type { Root } from "../steps/sets";
 import { pointTex, readFun, valueAt, zerosOf } from "../study/base";
 import { study } from "../study/study";
-import { isMark, type DesmosItem } from "./list";
+import { isMark, KEY_POINT, type DesmosItem } from "./list";
 import type { GraphSeed } from "./seed";
 import { boardRows } from "./toBoard";
 
@@ -63,7 +63,7 @@ function marksOf(of: string[], found: readonly Found[]): PointGroup {
   const out = new Map<string, MarkedPoint>();
   const place = (r: Root) => Number(r.value.toFixed(6)) || 0;
   for (const { what, x, y } of [...found].sort((a, b) => place(a.x) - place(b.x))) {
-    const id = `point:${place(x)},${place(y)}`;
+    const id = `${KEY_POINT}${place(x)},${place(y)}`;
     const before = out.get(id);
     const all = before ? `${before.what}, ${what}` : what;
     const at = pointTex(x, y);

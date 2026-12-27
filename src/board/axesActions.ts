@@ -4,7 +4,8 @@ import type { ExcalidrawElement, ExcalidrawImageElement, FileId } from "@excalid
 import { axesPicture, curvePicture, readAxes, written, type AxesConfig, type Picture } from "../axes/axes";
 import { svgToDataURL } from "../math/latexToSvg";
 import { keepGoto } from "./links";
-import { ensureVisible, placementCenter } from "./sceneUtils";
+import { overlaps } from "./placement";
+import { ensureVisible, placementCenter, viewBox } from "./sceneUtils";
 
 /**
  * Empty axes on the board. The picture is locked, so that the pen writes on it and the eraser takes only the ink.
@@ -26,6 +27,8 @@ export function getAxesData(el: ExcalidrawElement | null | undefined): AxesData 
   const data = el?.customData as AxesData | undefined;
   return el?.type === "image" && data?.kind === "axes" ? data : null;
 }
+/** The empty axes that are on the screen now (the top ones, if there are several). */
+export const visibleAxes = (api: ExcalidrawImperativeAPI) => api.getSceneElements().filter((el) => getAxesData(el) && overlaps(el, viewBox(api))).at(-1);
 function curveData(el: ExcalidrawElement): CurveData | null {
   const data = el.customData as CurveData | undefined;
   return data?.kind === "axes-curve" ? data : null;

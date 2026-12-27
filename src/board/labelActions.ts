@@ -1,9 +1,9 @@
 import { CaptureUpdateAction, convertToExcalidrawElements, FONT_FAMILY, newElementWith } from "@excalidraw/excalidraw";
 import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
-import { around } from "./ink";
-import { isInk, selectionWith } from "./inkActions";
-import { angleMark, isRight, textPlace, type LabelSpot } from "./labels";
+import { polyline } from "../instruments/draw";
+import { isInk, lineOf, selectionWith } from "./inkActions";
+import { drawingsOf, textPlace, toggled, type Drawing, type Labels } from "./labels";
 import { isNote } from "./sceneUtils";
 
 /**
@@ -26,39 +26,46 @@ export function hasCorners(scene: readonly ExcalidrawElement[], el: ExcalidrawEl
   return (el.type === "line" || el.type === "arrow") && !el.customData?.arc && el.points.length <= MOST && (el.points.length < 3 || !el.roundness);
 }
 
-const labelsOf = (scene: readonly ExcalidrawElement[], shape: ExcalidrawElement) => scene.filter((el) => !el.isDeleted && labelOf(el) && el.groupIds[0] === shape.groupIds[0]);
+const labelsOf = (scene: readonly ExcalidrawElement[], shape: ExcalidrawElement) => (shape.groupIds.length ? scene.filter((el) => !el.isDeleted && labelOf(el) && el.groupIds[0] === shape.groupIds[0]) : []);
 /** What is written on a shape, by the place. */
-export const labelsOn = (scene: readonly ExcalidrawElement[], shape: ExcalidrawElement) => new Map(shape.groupIds.length ? labelsOf(scene, shape).map((el) => [labelOf(el)!.at, labelOf(el)!.text]) : []);
+export const labelsOn = (scene: readonly ExcalidrawElement[], shape: ExcalidrawElement) => new Map(labelsOf(scene, shape).map((el) => [labelOf(el)!.at, labelOf(el)!.text]));
 
-/** Writes a text at a place of the shape, instead of what was there. "" takes it away. One step of undo. */
-export function setLabel(api: ExcalidrawImperativeAPI, id: string, spot: LabelSpot, text: string) {
+function elementsOf({ lines, text }: Drawing, { strokeColor }: ExcalidrawElement): ExcalidrawElement[] {
+  const drawn = convertToExcalidrawElements(lines.map(({ points, dashed }) => ({ ...polyline(points, { color: strokeColor, width: 1.5 }), ...(dashed ? { strokeStyle: "dashed" as const } : {}) })));
+  if (!text) return drawn;
+  const [el] = convertToExcalidrawElements([{ type: "text", x: 0, y: 0, text: text.value, fontSize: SIZE, fontFamily: FONT_FAMILY.Helvetica, strokeColor, textAlign: "center" }]);
+  return [...drawn, { ...el, ...textPlace(text.spot, el.width, el.height) }];
+}
+
+/** Writes texts, lines and marks at places of the shape, instead of what was there. "" takes one away. One step of undo. */
+export function setLabels(api: ExcalidrawImperativeAPI, id: string, changes: Labels) {
   const scene = api.getSceneElementsIncludingDeleted();
   const shape = scene.find((el) => el.id === id && !el.isDeleted);
   if (!shape) return;
-  if ((labelsOn(scene, shape).get(spot.key) ?? "") === text) return;
-  const old = shape.groupIds.length ? labelsOf(scene, shape) : [];
-  const gone = old.filter((el) => labelOf(el)!.at === spot.key);
-
-  const made: ExcalidrawElement[] = [];
-  if (text) {
-    const right = spot.kind === "angle" && isRight(text);
-    if (spot.kind === "angle") {
-      const line = angleMark(spot, right);
-      made.push(...convertToExcalidrawElements([{ type: "line", ...around(line), x: line[0].x, y: line[0].y, points: line.map((p) => [p.x - line[0].x, p.y - line[0].y]), strokeColor: shape.strokeColor, strokeWidth: 1.5, roughness: 0 }] as unknown as Parameters<typeof convertToExcalidrawElements>[0]));
-    }
-    if (!right) {
-      const [el] = convertToExcalidrawElements([{ type: "text", x: 0, y: 0, text, fontSize: SIZE, fontFamily: FONT_FAMILY.Helvetica, strokeColor: shape.strokeColor, textAlign: "center" }]);
-      made.push({ ...el, ...textPlace(spot, el.width, el.height) });
-    }
-  }
+  const old = labelsOf(scene, shape);
+  const before = labelsOn(scene, shape);
+  const after = new Map([...new Map([...before, ...changes])].filter(([, text]) => text));
+  const [was, now] = [before, after].map((labels) => drawingsOf(lineOf(shape), labels));
+  // a label also moves when a line is added beside it
+  const redrawn = new Set([...before.keys(), ...after.keys()].filter((key) => before.get(key) !== after.get(key) || JSON.stringify(was.get(key)) !== JSON.stringify(now.get(key))));
+  if (!redrawn.size) return;
+  const gone = old.filter((el) => redrawn.has(labelOf(el)!.at));
+  const made = [...redrawn].flatMap((at) => (now.has(at) ? elementsOf(now.get(at)!, shape).map((el) => ({ el, label: { at, text: after.get(at)! } })) : []));
   // the group of the labels begins with the first one, and ends with the last
   const groupIds = !old.length ? [crypto.randomUUID(), ...shape.groupIds] : made.length || gone.length < old.length ? shape.groupIds : shape.groupIds.slice(1);
-  const customData = { note: true, ...(isInk(shape) ? { ink: true } : {}), label: { at: spot.key, text } };
+  const data = { note: true, ...(isInk(shape) ? { ink: true } : {}) };
   const elements = scene.flatMap((el) => {
     if (gone.includes(el)) return [newElementWith(el, { isDeleted: true })];
-    return el.id === id ? [newElementWith(el, { groupIds }), ...made.map((m) => ({ ...m, groupIds, customData, index: null }) as ExcalidrawElement)] : [el];
+    return el.id === id ? [newElementWith(el, { groupIds }), ...made.map((m) => ({ ...m.el, groupIds, customData: { ...data, label: m.label }, index: null }) as ExcalidrawElement)] : [el];
   });
   // it can be saved when something else is already selected
   const selected = api.getAppState().selectedElementIds[id];
   api.updateScene({ elements, ...(selected ? { appState: selectionWith(elements, new Set([id])) as AppState } : {}), captureUpdate: CaptureUpdateAction.IMMEDIATELY });
+}
+
+/** Adds a line such as a height, or takes it away. Throws a message for the teacher. */
+export function toggleLine(api: ExcalidrawImperativeAPI, id: string, key: string) {
+  const scene = api.getSceneElements();
+  const shape = scene.find((el) => el.id === id);
+  if (shape) setLabels(api, id, toggled(lineOf(shape), labelsOn(scene, shape), key));
 }

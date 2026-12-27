@@ -16,8 +16,8 @@ const NEAR_RING = 40;
 const MOSTLY = 0.6;
 
 const wider = (b: Box, by: number): Box => ({ x: b.x - by, y: b.y - by, width: b.width + 2 * by, height: b.height + 2 * by });
-const inside = (p: Point, b: Box) => p.x >= b.x && p.x <= b.x + b.width && p.y >= b.y && p.y <= b.y + b.height;
-const middle = (b: Box): Point => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 });
+export const inside = (p: Point, b: Box) => p.x >= b.x && p.x <= b.x + b.width && p.y >= b.y && p.y <= b.y + b.height;
+export const middle = (b: Box): Point => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 });
 const area = (b: Box) => b.width * b.height;
 export const around = (points: readonly Point[]): Box => {
   const [xs, ys] = [points.map((p) => p.x), points.map((p) => p.y)];

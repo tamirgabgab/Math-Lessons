@@ -103,6 +103,7 @@ import { getSimData, insertSim, installSims, SimFocus, updateSim } from "../sim/
 import { flushSims } from "../sim/store";
 import type { Skeleton } from "../probability/shapes";
 import { makeThumbnail } from "../export/snapshots";
+import { copyPicture } from "../export/copyPicture";
 import { copyText, downloadDocx } from "../word/clipboard";
 import { leftOut, textsOf } from "../word/fromBoard";
 import { plainText } from "../word/plain";
@@ -150,6 +151,8 @@ import { withDecimals } from "../calc/decimals";
 import { substitution } from "../substitute/substitute";
 import { SubstituteBar } from "./SubstituteBar";
 import { ConvertBar, convertTo } from "./ConvertBar";
+import { ValuesBar } from "./ValuesBar";
+import { insertValues, pointsToAxes, pointsToGraph } from "./valuesActions";
 import { Instruments } from "../instruments/Instruments";
 import { MoveDialog } from "./MoveDialog";
 import { itemsToMove, useMoves } from "./moveItems";
@@ -658,6 +661,8 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   /** The equation that a number is being put in. */
   const [substituting, setSubstituting] = useState<string | null>(null);
   const [converting, setConverting] = useState<string | null>(null);
+  /** The function that a table of values is being made for. */
+  const [tabling, setTabling] = useState<string | null>(null);
   /** The equation that an operation is being done on both of its sides. */
   const [operating, setOperating] = useState<string | null>(null);
   /** The equation that one part of it is being worked on. */
@@ -671,7 +676,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   const [stamping, setStamping] = useState<Stamp | null>(null);
   /** The style that every click on an item gives it. */
   const [brush, setBrush] = useState<Look | null>(null);
-  const typing = substituting ?? converting ?? operating ?? parting ?? compared?.selected ?? bracing?.ids.join() ?? null;
+  const typing = substituting ?? converting ?? tabling ?? operating ?? parting ?? compared?.selected ?? bracing?.ids.join() ?? null;
   const [labelling, setLabelling] = useState<string[] | null>(null);
   const inHand = stamping !== null || brush !== null || labelling !== null;
   const { remember, watch, repeat } = useRepeat(api);
@@ -779,6 +784,11 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
       run(api, el);
       remember(onEquations(run));
     });
+  const addValues = (el: ExcalidrawImageElement, typed: string, empty: boolean) =>
+    insertSafely((api) => {
+      insertValues(api, plainLatex(el)!, typed, empty);
+      setTabling(null);
+    });
   const toggleDecimals = (el: ExcalidrawImageElement) =>
     insertSafely((api) => {
       const on = withDecimals(getMathData(el)!.latex, loadSetting("decimals"))?.on;
@@ -865,6 +875,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     setColouring(null);
     setSubstituting(null);
     setConverting(null);
+    setTabling(null);
     setOperating(null);
     setParting(null);
     setCompared(null);
@@ -947,6 +958,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           { id: "tidy", label: "סדר", icon: "tidy", title: withKeys("רווחים שווים וסימני = זה מתחת לזה, רק בפריטים המסומנים", "tidy"), onSelect: tidyUp },
           ...aligning(),
           { id: "copyText", label: "העתק ל-WhatsApp", icon: "copy", title: "הטקסט והמשוואות המסומנים, כטקסט קריא", onSelect: () => copyAsText() },
+          { id: "copyPicture", label: "העתק כתמונה", icon: "image", title: "הפריטים המסומנים כתמונה אחת, כמו שהם נראים על הלוח", onSelect: () => void copyAsPicture() },
         ];
   const toggleCloseUp = (el: ExcalidrawElement | null) => {
     if (close) back();
@@ -1470,6 +1482,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     pdf: () => void exportPdf(),
     word: () => void exportWord(),
     copyText: () => copyAsText(),
+    copyPicture: () => void copyAsPicture(),
     template: () => void saveTemplate(),
   };
   const runAction = (id: ActionId) => (id.startsWith("tool:") ? openTool(id.slice(5) as ToolId) : actions[id as BoardAction]());
@@ -1544,6 +1557,22 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     toast(`${chosen.length ? "הועתק" : "כל העמוד הועתק"}, ועם Ctrl+V מדביקים ב-WhatsApp${left ? `. ${left === 1 ? "ציור אחד לא נכנס" : `${left} ציורים לא נכנסו`}` : ""}`);
   };
 
+  /** The same, with the drawings and the graphs, in the colours of the board. */
+  const copyAsPicture = async (page = false) => {
+    if (!api) return;
+    flushGraphs();
+    flushSims();
+    const scene = api.getSceneElements();
+    const { selectedElementIds: chosen, viewBackgroundColor } = api.getAppState();
+    const own = page ? [] : scene.filter((el) => chosen[el.id] || ("containerId" in el && el.containerId && chosen[el.containerId]));
+    try {
+      await copyPicture(own.length ? own : scene, api.getFiles(), theme === "dark", viewBackgroundColor);
+      toast(`${own.length ? "הועתק" : "כל העמוד הועתק"} כתמונה, ועם Ctrl+V מדביקים בכל מקום`);
+    } catch (e) {
+      toast((e as Error).message, "error");
+    }
+  };
+
   const saveTemplate = async () => {
     if (!meta) return;
     const name = await askText({ title: "שמירה כתבנית", label: "שם התבנית", initial: meta.title, action: "שמור תבנית" });
@@ -1577,6 +1606,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
       nextLine: openEquationEditor,
       save: saveToLibrary,
       copyText: () => copyAsText(),
+      copyPicture: () => void copyAsPicture(),
       graph: showInGraph,
       tool: openTool,
       simulation: boardActions.simulation,
@@ -1590,6 +1620,12 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
       check: checkSolutions,
       decimals: toggleDecimals,
       convert: (item) => setConverting(item.id),
+      values: (item) => setTabling(item.id),
+      tablePoints: (groupId, latex, to) =>
+        insertSafely((a) => {
+          const said = (to === "axes" ? pointsToAxes : pointsToGraph)(a, groupId, latex);
+          if (said) toast(said);
+        }),
       part: startPart,
       breakLine: (item) => insertSafely((a) => breakLine(a, item)),
       split: (item) => insertSafely((a) => splitSystem(a, item)),
@@ -1620,6 +1656,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
         items: [
           ...(edit ? [{ id: "edit", label: edit.label, icon: "edit" as const, shortcut: isEditable(el) || isBrace(el) ? "Enter" : undefined, onSelect: edit.onSelect }] : []),
           { id: "copy", label: "העתק", icon: "copy", shortcut: "Ctrl+C", onSelect: () => void (copySelected() || toast("הדפדפן לא נתן להעתיק. אפשר עם Ctrl+C.", "error")) },
+          { id: "copyPicture", label: "העתק כתמונה", icon: "image", shortcut: keysOf("copyPicture"), onSelect: () => void copyAsPicture() },
           { id: "duplicate", label: "שכפל", icon: "plus", shortcut: "Ctrl+D", onSelect: () => press("d", "KeyD", true) },
           { id: "pin", label: isPinned() ? "הסר נעיצה" : "נעץ", icon: "pin", shortcut: keysOf("pin"), onSelect: toggleItemPin },
           { id: "toPage", label: "העבר לעמוד", icon: "pages", shortcut: keysOf("toPage"), onSelect: sendSelected },
@@ -1646,6 +1683,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
         items: [
           { id: "paste", label: "הדבק כאן", icon: "copy", shortcut: "Ctrl+V", onSelect: () => void paste(client) },
           item("copyText", "העתק את העמוד ל-WhatsApp", () => copyAsText(true)),
+          item("copyPicture", "העתק את העמוד כתמונה", () => void copyAsPicture(true)),
           item("space", "רווח מכאן ולמטה", () => { closeEditor(); emptyHands(); setSpacing(client.y); }),
           item("clearInk", "מחק את כתב היד בעמוד", wipe),
         ],
@@ -1759,6 +1797,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           {api && colouring && !editor && <PartsColoring key={colouring} api={api} id={colouring} onClose={() => setColouring(null)} />}
           {api && substituting && !editor && !colouring && <SubstituteBar key={substituting} api={api} id={substituting} onAdd={addSubstitution} onClose={() => setSubstituting(null)} />}
           {api && converting && !editor && !colouring && <ConvertBar key={converting} api={api} id={converting} onAdd={addConversion} onClose={() => setConverting(null)} />}
+          {api && tabling && !editor && !colouring && <ValuesBar key={tabling} api={api} id={tabling} onAdd={addValues} onClose={() => setTabling(null)} />}
           {api && operating && !editor && !colouring && <OperateBar key={operating} api={api} id={operating} numbers={numbers()} onAdd={addOperation} onClear={(el) => insertSafely((a) => { upsertEquation(a, { ...getMathData(el)!, mark: undefined }, el); })} onClose={() => setOperating((now) => (now === operating ? null : now)) /* the bar may already be at the next line */} />}
           {api && parting && !editor && !colouring && <PartBar key={parting} api={api} id={parting} notes={partNotes} onAdd={addPart} onClose={() => setParting((now) => (now === parting ? null : now))} />}
           {api && compared && !editor && <ChangesView key={compared.lines.map((x) => x.id).join()} api={api} {...compared} onKeep={() => insertSafely((a) => { keepChanges(a, compared, partColor()); setCompared(null); })} onClose={() => setCompared(null)} />}
