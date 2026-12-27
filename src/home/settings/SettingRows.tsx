@@ -1,4 +1,5 @@
 import { isDefault, LIMITS, loadSetting, resetSettings, saveSetting, type Settings } from "../../settings";
+import { pens } from "../../board/pens";
 import { Icon } from "../../ui/icons";
 import type { SettingRow } from "./rows";
 
@@ -52,6 +53,18 @@ function Control({ row }: { row: SettingRow }) {
         </span>
       );
     }
+    case "widths":
+      return (
+        <span className="setting-widths">
+          {pens().map(({ color, width }, i) => (
+            <label key={i}>
+              <span className="pen-dot" style={{ background: color }} />
+              <input type="range" aria-label={`עובי של עט ${i + 1}`} {...LIMITS.penWidth} value={width} onChange={(e) => saveSetting(row.key, loadSetting(row.key).map((w, j) => (j === i ? Number(e.target.value) : w)))} />
+              <output>{width}</output>
+            </label>
+          ))}
+        </span>
+      );
     case "colors": {
       const list = loadSetting(row.key);
       return (

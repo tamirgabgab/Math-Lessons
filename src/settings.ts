@@ -43,7 +43,10 @@ export interface Settings {
   paragraphWidth: number;
   /** The four pens of the pen bar. */
   penColors: string[];
+  /** Of the pens that have no width of their own. */
   penWidth: number;
+  /** The width of each pen of the pen bar. 0: the general one. */
+  penWidths: number[];
   markerColor: string;
   markerWidth: number;
   markerOpacity: number;
@@ -52,6 +55,8 @@ export interface Settings {
   stamps: string[];
   /** What is drawn on an item moves with it. */
   stickInk: boolean;
+  /** The eraser takes only the part of a line that it passes over. */
+  eraserPart: boolean;
   /** Excalidraw's own bar of shapes, above the board. */
   shapesBar: boolean;
   lastShape: string;
@@ -145,12 +150,14 @@ export const DEFAULTS: Settings = {
   paragraphWidth: 640,
   penColors: ["#1e1e1e", "#1971c2", "#e03131", "#2f9e44"],
   penWidth: 2,
+  penWidths: [0, 0, 0, 0],
   markerColor: "#fab005",
   markerWidth: 4,
   markerOpacity: 40,
   frameStyle: "box",
   stamps: [],
   stickInk: true,
+  eraserPart: false,
   shapesBar: false,
   lastShape: "rectangle",
 
@@ -234,6 +241,7 @@ function fits<K extends keyof Settings>(key: K, value: unknown): value is Settin
   }
   if (typeof wanted === "string" && COLOR.test(wanted)) return COLOR.test(value as string);
   if (key === "penColors" || key === "graphColors") return (value as unknown[]).length === (wanted as unknown[]).length && (value as unknown[]).every((x) => typeof x === "string" && COLOR.test(x));
+  if (key === "penWidths") return (value as unknown[]).length === (wanted as unknown[]).length && (value as unknown[]).every((x) => x === 0 || (typeof x === "number" && x >= LIMITS.penWidth.min && x <= LIMITS.penWidth.max));
   if (key === "pageBackground") return ["squares", "lines", "dots", "plain"].includes(value as string);
   if (key === "frameStyle") return ["box", "color", "double"].includes(value as string);
   if (key === "homeTab") return ["students", "lessons", "templates"].includes(value as string);

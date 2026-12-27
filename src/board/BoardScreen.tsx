@@ -82,6 +82,7 @@ import {
   type GgbApp,
   changeGraph,
   readGraph,
+  seenIn,
   type GraphData,
 } from "../graph/graphs";
 import { ProbabilityDialog } from "../probability/ProbabilityDialog";
@@ -127,15 +128,15 @@ import { questionItem } from "../exercises/find";
 import { sheetItem } from "../library/sheets/types";
 import type { Hit } from "../search/find";
 import { take } from "../search/handoff";
-import type { Outcome } from "../both/operate";
 import { ACTIONS, keysOf, SHAPES, withKeys, type ActionId, type BoardAction, type Shape } from "./keys";
 import { GraphRowsDialog } from "./GraphRowsDialog";
 import { LetterDialog } from "./LetterDialog";
 import type { Look } from "./look";
-import { lookOf } from "./lookActions";
+import { applyLook, lookOf } from "./lookActions";
 import { nextNumber, numberedIn } from "./numbers";
-import { OperateBar } from "./OperateBar";
+import { OperateBar, operateOn } from "./OperateBar";
 import { RefLinks } from "./RefLinks";
+import { substitution } from "../substitute/substitute";
 import { SubstituteBar } from "./SubstituteBar";
 import { Instruments } from "../instruments/Instruments";
 import { SpaceTool } from "./SpaceTool";
@@ -148,6 +149,11 @@ import { alignSelected, selectedItems, tidyPage } from "./tidyPage";
 import { TopBar, type SaveState } from "./TopBar";
 import { usePresenting } from "./usePresenting";
 import { useBoardLock, type BoardLock } from "./useBoardLock";
+import { onEquations, useRepeat } from "./useRepeat";
+import { pens, widthOf, type Pen } from "./pens";
+import { PointsPanel } from "../graph/PointsPanel";
+import { BUILTIN } from "../library/content";
+import { formulasOf } from "../library/search";
 import { useRightEdge } from "./useRightEdge";
 import { useShortcuts } from "./useShortcuts";
 import { useTeacherWindow } from "./useTeacherWindow";
@@ -162,12 +168,6 @@ import { PdfDialog } from "../pdf/PdfDialog";
 import { openTeacherWindow, type BoardState, type ToBoard } from "../teacher/channel";
 
 const SearchWindow = lazy(() => import("../search/SearchWindow"));
-
-/** The size and the colour of an equation, for the line that is written under it. */
-const styleOf = (api: ExcalidrawImperativeAPI, id: string) => {
-  const math = getMathData(api.getSceneElements().find((el) => el.id === id));
-  return math ? { fontSize: math.fontSize, color: math.color } : {};
-};
 
 /** What the editor under the board is working on. A new `key` starts a fresh editor. */
 /** A place in the lesson that a link was followed from. */
@@ -187,6 +187,8 @@ interface OpenTool {
   replace?: string;
   /** The graph that the tool made and goes on changing. */
   linked?: string;
+  /** The important points of the graph `replace`, and not its functions. */
+  points?: boolean;
 }
 
 interface BoardProps {
@@ -568,19 +570,21 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   const toggleGridRef = useRef(() => {});
   toggleGridRef.current = () => setBackground((contentRef.current?.pages[pageIndexRef.current]?.background ?? "squares") === "squares" ? "plain" : "squares");
   // a setting that was changed while the lesson is open is seen right away
-  const [penWidth, snapItems] = [loadSetting("penWidth"), loadSetting("snapItems")];
+  const [penWidths, snapItems] = [pens().map((p) => p.width).join(), loadSetting("snapItems")];
   const lookKey = JSON.stringify([loadSetting("gridSize"), loadSetting("snapGrid")]);
-  const seenRef = useRef({ lookKey, penWidth, snapItems });
+  const seenRef = useRef({ lookKey, penWidths, snapItems });
   useEffect(() => {
     const seen = seenRef.current;
-    seenRef.current = { lookKey, penWidth, snapItems };
+    seenRef.current = { lookKey, penWidths, snapItems };
     const page = contentRef.current?.pages[pageIndexRef.current];
     if (!api || !page) return;
     if (seen.lookKey !== lookKey) showBackground(page);
-    if (seen.penWidth !== penWidth || seen.snapItems !== snapItems) {
-      const width = highlighterPrevRef.current ? {} : { currentItemStrokeWidth: penWidth };
-      if (highlighterPrevRef.current) highlighterPrevRef.current.currentItemStrokeWidth = penWidth as AppState["currentItemStrokeWidth"];
-      api.updateScene({ appState: { ...width, objectsSnapModeEnabled: snapItems } as AppState, captureUpdate: CaptureUpdateAction.NEVER });
+    if (seen.penWidths !== penWidths || seen.snapItems !== snapItems) {
+      const prev = highlighterPrevRef.current;
+      const { currentItemStrokeColor: color, currentItemStrokeWidth: now } = { ...api.getAppState(), ...prev };
+      const width = { currentItemStrokeWidth: widthOf(color, now) } as Partial<AppState>;
+      if (prev) Object.assign(prev, width);
+      api.updateScene({ appState: { ...(prev ? {} : width), objectsSnapModeEnabled: snapItems } as AppState, captureUpdate: CaptureUpdateAction.NEVER });
     }
   }, [api, settings]);
 
@@ -643,6 +647,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   const [brush, setBrush] = useState<Look | null>(null);
   const typing = substituting ?? operating ?? bracing?.ids.join() ?? null;
   const inHand = stamping !== null || brush !== null;
+  const { remember, watch, repeat } = useRepeat(api);
   useBraces(api);
   useInk(api);
   useInkEraser(api, canvasRef);
@@ -704,7 +709,8 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     const api = apiRef.current;
     if (!api) return;
     // "next line" never changes the equation it started from
-    insert(api, mode === "done" ? editor?.existing : undefined);
+    const existing = mode === "done" ? editor?.existing : undefined;
+    watch(api, existing, () => insert(api, existing));
     if (mode === "done") closeEditor();
     else if (editor?.existing) setEditor({ ...editor, existing: undefined });
   };
@@ -719,15 +725,26 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   }, []);
   /** "עמוד 3" in a paragraph leads to a page that exists, and isn't this one. */
   const isPage = useCallback((n: number) => n >= 1 && n <= pages.length && n - 1 !== pageIndexRef.current, [pages.length]);
+  const setNumber = (api: ExcalidrawImperativeAPI, el: ExcalidrawImageElement, on: boolean) =>
+    void upsertEquation(api, { ...getMathData(el)!, number: on ? nextNumber(numbers().keys()) : undefined }, el);
   const toggleNumber = (el: ExcalidrawImageElement) =>
     insertSafely((api) => {
-      const math = getMathData(el);
-      if (math) upsertEquation(api, { ...math, number: math.number ? undefined : nextNumber(numbers().keys()) }, el);
+      const on = !getMathData(el)?.number;
+      setNumber(api, el, on);
+      remember(onEquations((a, x) => { if (Boolean(getMathData(x)?.number) !== on) setNumber(a, x, on); }));
     });
   /** The operation beside the equation and the new line under it. The bar goes on to the new line. */
-  const addOperation = (out: Outcome, el: ExcalidrawImageElement) =>
+  const addOperation = (el: ExcalidrawImageElement, typed: string) =>
     insertSafely((api) => {
-      setOperating(addLine(api, el, out));
+      const run = (a: ExcalidrawImperativeAPI, x: ExcalidrawImageElement) => addLine(a, x, operateOn(plainLatex(x)!, typed, x, numbers()));
+      setOperating(run(api, el));
+      remember(onEquations(run));
+    });
+  const addSubstitution = (el: ExcalidrawImageElement, typed: string) =>
+    insertSafely((api) => {
+      const run = (a: ExcalidrawImperativeAPI, x: ExcalidrawImageElement) => addLine(a, x, { mark: "", next: substitution(plainLatex(x)!, typed) });
+      run(api, el);
+      remember(onEquations(run));
     });
   const tidyUp = () => {
     if (!api) return;
@@ -738,7 +755,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   const toggleFrame = (el: ExcalidrawElement | null) => {
     const math = getMathData(el);
     if (!math) return toast("מסמנים קודם את המשוואה של התשובה, ואז מוסיפים מסגרת.");
-    insertSafely((api) => void upsertEquation(api, { ...math, frame: math.frame ? undefined : loadSetting("frameStyle") }, el as ExcalidrawImageElement));
+    insertSafely((api) => watch(api, el!, () => void upsertEquation(api, { ...math, frame: math.frame ? undefined : loadSetting("frameStyle") }, el as ExcalidrawImageElement)));
   };
   /** One layer over the board at a time. */
   const emptyHands = () => {
@@ -770,9 +787,10 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   };
   const chooseStamp = (stamp: Stamp) => {
     if (!api) return;
-    if (stampTargets(api).length) insertSafely((a) => stampSelected(a, stamp));
-    else holdStamp(stamp);
+    if (!stampTargets(api).length) return holdStamp(stamp);
+    insertSafely((a) => rememberStamp(stamp, stampSelected(a, stamp)));
   };
+  const rememberStamp = (stamp: Stamp, on: boolean) => remember((a) => { stampSelected(a, stamp, on); return 1; });
   const holdStamp = (stamp: Stamp) => {
     emptyHands();
     closeEditor();
@@ -916,11 +934,11 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     api.setActiveTool({ type: "freedraw" });
   };
 
-  const activatePen = (color: string) => {
+  const activatePen = ({ color, width }: Pen) => {
     if (!api) return;
     const previous = highlighterPrevRef.current ?? {};
     highlighterPrevRef.current = null;
-    api.updateScene({ appState: { currentItemOpacity: 100, ...previous, currentItemStrokeColor: color } as AppState });
+    api.updateScene({ appState: { currentItemOpacity: 100, ...previous, currentItemStrokeColor: color, currentItemStrokeWidth: width } as AppState });
     api.setActiveTool({ type: "freedraw" });
   };
 
@@ -944,7 +962,8 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     if (!api) return;
     try {
       await freezeGraph(api, id);
-      activatePen(api.getAppState().currentItemStrokeColor);
+      const { currentItemStrokeColor: color, currentItemStrokeWidth: width } = { ...api.getAppState(), ...highlighterPrevRef.current };
+      activatePen({ color, width });
     } catch (e) {
       toast((e as Error).message, "error");
     }
@@ -1240,6 +1259,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     brace: braceSelected,
     stamps: () => document.querySelector<HTMLElement>('button[data-menu="stamps"]')?.click(),
     link: linkSelected,
+    repeat: () => insertSafely(repeat),
     style: () => copyStyle(api ? singleSelected(api) : null),
     zoom: () => toggleCloseUp(selectedNow()),
     select: hold("selection"),
@@ -1277,6 +1297,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   };
 
   const profileId: ProfileId = meta?.profile ?? student?.profile ?? DEFAULT_PROFILE;
+  const formulas = useMemo(() => formulasOf(BUILTIN, profileId), [profileId]);
   const setLessonProfile = async (id: ProfileId) => {
     if (!meta) return;
     setMeta({ ...meta, profile: id });
@@ -1470,7 +1491,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
             </MainMenu>
           </Excalidraw>
           {api && colouring && !editor && <PartsColoring key={colouring} api={api} id={colouring} onClose={() => setColouring(null)} />}
-          {api && substituting && !editor && !colouring && <SubstituteBar key={substituting} api={api} id={substituting} onAdd={(latex) => insertSafely((a) => upsertEquation(a, { ...equationDefaults(), ...styleOf(a, substituting), latex }))} onClose={() => setSubstituting(null)} />}
+          {api && substituting && !editor && !colouring && <SubstituteBar key={substituting} api={api} id={substituting} onAdd={addSubstitution} onClose={() => setSubstituting(null)} />}
           {api && operating && !editor && !colouring && <OperateBar key={operating} api={api} id={operating} numbers={numbers()} onAdd={addOperation} onClear={(el) => insertSafely((a) => { upsertEquation(a, { ...getMathData(el)!, mark: undefined }, el); })} onClose={() => setOperating((now) => (now === operating ? null : now)) /* the bar may already be at the next line */} />}
           {api && <RefLinks api={api} known={numbers} isPage={isPage} onJump={(n) => void jumpTo(n)} onPage={(n) => isPage(n) && void jump(n - 1)} />}
           {api && !inHand && !colouring && !typing && <GotoMarks api={api} describe={describeLink} onGo={follow} />}
@@ -1493,6 +1514,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
                   editFigure,
                   editGraph,
                   graphRows: bringRows,
+                  graphPoints: (id) => setTool({ id: "graphs", key: Date.now(), replace: id, points: true }),
                   editSim,
                   colour: (item) => setColouring(item.id),
                   substitute: (item) => setSubstituting(item.id),
@@ -1516,8 +1538,8 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           {close && <button className="btn small close-up" onClick={back} title="חזרה בדיוק למקום שממנו התקרבת"><Icon name="zoom" size={16} /> חזור לתצוגה הקודמת (Esc)</button>}
           {api && here && <HereMark api={api} at={here.at} />}
           {api && spacing !== false && <SpaceTool key={`space-${page.id}`} api={api} at={spacing === true ? undefined : spacing} onClose={() => setSpacing(false)} />}
-          {api && stamping && !editor && <StampTool key={`stamp-${page.id}`} api={api} stamp={stamping} onStamp={setStamping} onClose={() => setStamping(null)} />}
-          {api && brush && !editor && <BrushTool key={`brush-${page.id}`} api={api} look={brush} onClose={() => setBrush(null)} />}
+          {api && stamping && !editor && <StampTool onUse={() => rememberStamp(stamping, true)} key={`stamp-${page.id}`} api={api} stamp={stamping} onStamp={setStamping} onClose={() => setStamping(null)} />}
+          {api && brush && !editor && <BrushTool key={`brush-${page.id}`} api={api} look={brush} onUse={() => remember((a, items) => applyLook(a, items, brush))} onClose={() => setBrush(null)} />}
           <PenBar
             stamps={stampSections}
             instruments={instruments}
@@ -1570,6 +1592,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
             onBringBack={bringBack}
             onSubmit={(value, mode, corner) => onEditorSubmit((api, existing) => upsertParagraph(api, value, existing, corner), mode)}
             onCancel={closeEditor}
+            formulas={formulas}
           />
         )}
         </div>
@@ -1579,13 +1602,16 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
             key={editor.key}
             initial={editor.initial}
             editingId={editor.existing?.id}
+            formulas={formulas}
             onSubmit={(value) => onEditorSubmit((api, existing) => upsertParagraph(api, value, existing), "done")}
             onClose={closeEditor}
           />
         )}
         {tool && (
           <div style={{ display: shownTool && editor?.kind !== "page" ? "contents" : "none" }}>
-            <ToolHost profile={profileId} linked={tool.linked} key={tool.key} id={tool.id} selected={tool.selected} editing={Boolean(tool.replace)} board={toolActions} onClose={closeTool} />
+            {tool.points && tool.replace && api ? (
+              <PointsPanel key={tool.key} read={() => ({ items: readGraph(api, tool.replace!), view: seenIn(tool.replace!) })} change={(seed) => changeGraph(tool.replace!, seed)} inflections={profileId !== "u4"} onClose={closeTool} />
+            ) : <ToolHost profile={profileId} linked={tool.linked} key={tool.key} id={tool.id} selected={tool.selected} editing={Boolean(tool.replace)} board={toolActions} onClose={closeTool} />}
           </div>
         )}
         {(knowledgeShown || (presenting && panelOpen && !tool)) && (

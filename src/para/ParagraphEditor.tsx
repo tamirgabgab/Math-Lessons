@@ -10,6 +10,7 @@ import type { SubmitMode } from "../math/EquationEditor";
 import { BringBack, useUnsaved, type Closed } from "../board/closed";
 import { EditorDock, SizeAndColor } from "../ui/EditorDock";
 import { paraDefaults, type ParagraphValue } from "./insertParagraph";
+import type { FindFormulas } from "../library/search";
 import { FLIP_TITLE, flipIn, isFlipKey, type Flip } from "./layout";
 import { LiveParagraph, type ParaPicture } from "./LiveParagraph";
 import { formulaSpans, parseParagraph } from "./parse";
@@ -38,6 +39,7 @@ export function ParagraphEditor({
   onCancel,
   onLost,
   onBringBack,
+  formulas,
 }: {
   api: ExcalidrawImperativeAPI | null;
   /** What lies over the canvas goes in it. */
@@ -53,6 +55,7 @@ export function ParagraphEditor({
   /** The editor was closed with something that isn't on the board. */
   onLost: (typed: Closed) => void;
   onBringBack: () => void;
+  formulas: FindFormulas;
 }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   const [source, setSource] = useState(initial?.source ?? "");
@@ -65,7 +68,7 @@ export function ParagraphEditor({
   const place = useRef<Point | null>(null);
   const live = loadSetting("liveParagraph");
   const [error, setError] = useState<string | null>(null);
-  const slash = useSlashMenu({ ref, value: source, onChange: setSource, context: "para" });
+  const slash = useSlashMenu({ ref, value: source, onChange: setSource, context: "para", formulas });
 
   useEffect(() => {
     const t = setTimeout(() => {

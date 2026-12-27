@@ -41,6 +41,7 @@ interface Handlers {
   editGraph: (id: string) => void;
   /** Writes the functions of a graph on the board. */
   graphRows: (id: string) => void;
+  graphPoints: (id: string) => void;
   editSim: (el: ExcalidrawElement) => void;
   colour: (el: ExcalidrawElement) => void;
   /** Puts a number in a letter of the equation. */
@@ -150,7 +151,7 @@ function actionsOf(api: ExcalidrawImperativeAPI, el: ExcalidrawElement, on: Hand
   const graph = getGraphData(el);
   if (graph && engineOf(graph) === "desmos")
     return [
-      ...(graph.app === "graphing" ? [{ id: "functions", label: "ערוך פונקציות", icon: "edit" as const, title: "רשימת הפונקציות והמחוונים של הגרף, בעברית", onSelect: () => on.editGraph(el.id) }] : []),
+      ...(graph.app === "graphing" ? [{ id: "functions", label: "ערוך פונקציות", icon: "edit" as const, title: "רשימת הפונקציות והמחוונים של הגרף, בעברית", onSelect: () => on.editGraph(el.id) }, { id: "points", label: "נקודות חשובות", icon: "pin" as const, title: "חיתוכים, קיצון ופיתול. הערכים מכוסים, ולחיצה מציגה נקודה בגרף", onSelect: () => on.graphPoints(el.id) }] : []),
       { id: "to-board", label: "פונקציות ללוח", icon: "function", title: "כותב בלוח, כמשוואות, את הפונקציות שבגרף", onSelect: () => on.graphRows(el.id) },
     ];
   if (getFrozenGraph(el))

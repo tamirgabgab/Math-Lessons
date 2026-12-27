@@ -3,7 +3,9 @@ import { CaptureUpdateAction, newElementWith } from "@excalidraw/excalidraw";
 import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import { loadSetting } from "../settings";
-import { along, hostOf, INK_TYPES, outline, scaled, touches, type Host, type InkType } from "./ink";
+import { getBraceData } from "./braceActions";
+import { along, around, cutOut, hostOf, INK_TYPES, outline, scaled, touches, type Host, type InkPoint, type InkType } from "./ink";
+import { withGoto } from "./links";
 import { scenePoint } from "./overlay";
 import type { Point } from "./placement";
 import { boxOf } from "./units";
@@ -13,16 +15,35 @@ import { boxOf } from "./units";
  * and deleting are Excalidraw's own and take one step of undo. The drawing is marked as a note, so the item still has its buttons.
  */
 
+type Lines = readonly (readonly InkPoint[])[];
 type Scene = readonly ExcalidrawElement[];
 const kindOf = (el: ExcalidrawElement) => (el.customData as { kind?: string } | undefined)?.kind;
 export const isInk = (el: ExcalidrawElement) => Boolean((el.customData as { ink?: boolean } | undefined)?.ink);
 const HOSTS = new Set(["math", "para", "ggb", "photo", "sim"]);
 
-/** The line that an element draws, in the scene. Turned elements are taken as they are without the turn. */
-function lineOf(el: ExcalidrawElement): Point[] {
-  if ("points" in el) return el.points.map(([x, y]) => ({ x: el.x + x, y: el.y + y }));
-  return outline(el.type as "rectangle", el);
+/** The line that an element draws, in the scene. */
+function lineOf(el: ExcalidrawElement): InkPoint[] {
+  const pressures = "pressures" in el ? el.pressures : [];
+  const points: InkPoint[] = "points" in el ? el.points.map(([x, y], i) => ({ x: el.x + x, y: el.y + y, ...(i in pressures ? { p: pressures[i] } : {}) })) : outline(el.type as "rectangle", el);
+  if (!el.angle) return points;
+  const { x, y, width, height } = boxOf([newElementWith(el, { angle: 0 as typeof el.angle })]);
+  const [cx, cy, cos, sin] = [x + width / 2, y + height / 2, Math.cos(el.angle), Math.sin(el.angle)];
+  return points.map((p) => ({ ...p, x: cx + (p.x - cx) * cos - (p.y - cy) * sin, y: cy + (p.x - cx) * sin + (p.y - cy) * cos }));
 }
+
+/**
+ * A drawing like `el` for each piece that is left of its line. The first one is still the same element, so a brace and links find it.
+ * shortcut: a curved line may bend a little where it was cut.
+ */
+const pieceOf = (el: ExcalidrawElement) => (line: readonly InkPoint[], i: number): ExcalidrawElement => {
+  const [{ x, y }] = line;
+  const { width, height } = around(line);
+  const piece = newElementWith(el, {
+    x, y, width, height, angle: 0, boundElements: null, backgroundColor: "transparent",
+    points: line.map((p) => [p.x - x, p.y - y]), ...("pressures" in el ? { pressures: line.flatMap((p) => p.p ?? []) } : {}),
+  } as object);
+  return i ? { ...piece, id: crypto.randomUUID(), index: null, customData: withGoto(el.customData, null) } : piece;
+};
 
 /** What can be drawn on, by the id of the element, or of the group for a figure. */
 function hostsOf(scene: Scene): Map<string, ExcalidrawElement[]> {
@@ -150,12 +171,17 @@ export function withInk(scene: Scene, next: ReadonlyMap<string, ExcalidrawElemen
 
 // ---------- the eraser ----------
 
-/** Excalidraw erases a whole group, and also the equation that is under the eraser. When something is drawn on an item, only the drawing goes. */
+/**
+ * Excalidraw erases a whole group, and also the equation that is under the eraser. When something is drawn on an item, only the drawing goes.
+ * With `eraserPart` a line is cut where the eraser passes, and equations, paragraphs, graphs and photos aren't erased.
+ */
 export function useInkEraser(api: ExcalidrawImperativeAPI | null, wrap: React.RefObject<HTMLElement | null>) {
   useEffect(() => {
     const box = wrap.current;
     if (!api || !box) return;
-    let gesture: { id: number; last: Point; gone: Set<string>; under: Set<string>; spared: Set<string> } | null = null;
+    /** `cut`: each line as it was, what is left of it, and its drawings until it's cut again. `pieces`: the drawings that were added for it, for now. */
+    interface Gesture { id: number; part: boolean; last: Point; gone: Set<string>; cut: Map<string, { el: ExcalidrawElement; lines: Lines; drawn?: ExcalidrawElement[] }>; pieces: Set<string>; under: Set<string>; spared: Set<string> }
+    let gesture: Gesture | null = null;
 
     const hits = (el: ExcalidrawElement, at: Point, near: number) => {
       const b = boxOf([el]);
@@ -165,33 +191,76 @@ export function useInkEraser(api: ExcalidrawImperativeAPI | null, wrap: React.Re
     const erase = (to: Point) => {
       const g = gesture!;
       const near = 8 / api.getAppState().zoom.value;
-      const scene = api.getSceneElements().filter((el) => !el.locked && !g.gone.has(el.id));
-      const found = new Set<string>();
+      const scene = api.getSceneElementsIncludingDeleted().filter((el) => !el.locked && (!el.isDeleted || g.cut.has(el.id)) && !g.pieces.has(el.id));
+      let changed = false;
       for (const at of along([g.last, to], near)) {
         for (const el of scene) {
-          if (found.has(el.id) || !hits(el, at, near)) continue;
+          const before = g.cut.get(el.id);
+          if (g.gone.has(el.id) || (!before && !hits(el, at, near))) continue;
+          const drawn = isInk(el) || (INK_TYPES.has(el.type) && !el.groupIds.length);
           if (isInk(el)) for (const x of together(scene, el)) g.spared.add(x.id);
-          if (isInk(el) || (INK_TYPES.has(el.type) && !el.groupIds.length)) found.add(el.id);
-          else g.under.add(el.id);
+          if (!drawn) {
+            g.under.add(el.id);
+            continue;
+          }
+          if (g.part && (el.type === "freedraw" || el.type === "line")) {
+            const lines = before?.lines ?? [lineOf(el)];
+            const left = lines.flatMap((line) => cutOut(line, at, near + el.strokeWidth));
+            if (lines.every((line, i) => line === left[i])) continue;
+            g.cut.set(el.id, { el: before?.el ?? el, lines: left });
+          } else g.gone.add(el.id);
+          changed = true;
         }
       }
       g.last = to;
-      if (!found.size) return;
-      for (const id of found) g.gone.add(id);
-      show(found, true);
+      if (changed) g.pieces = show(g, false);
     };
-    const show = (ids: ReadonlySet<string>, isDeleted: boolean) =>
-      api.updateScene({ elements: api.getSceneElementsIncludingDeleted().map((el) => (ids.has(el.id) ? newElementWith(el, { isDeleted }) : el)), captureUpdate: CaptureUpdateAction.NEVER });
+    /** Everything is back as it was. */
+    const restore = ({ cut, gone, pieces }: Gesture) =>
+      api.updateScene({
+        elements: api.getSceneElementsIncludingDeleted().filter((el) => !pieces.has(el.id)).map((el) => {
+          const old = cut.get(el.id)?.el;
+          return old ? newElementWith(el, old as object) : gone.has(el.id) ? newElementWith(el, { isDeleted: false }) : el;
+        }),
+        captureUpdate: CaptureUpdateAction.NEVER,
+      });
+    /** Takes `gone` off the board, and leaves the pieces of the lines that were cut. `last`: the gesture is over, and this is its step of undo. */
+    const show = ({ cut, gone, pieces }: Gesture, last: boolean) => {
+      const added = new Map<string, string[]>();
+      const elements = api.getSceneElementsIncludingDeleted().flatMap((el) => {
+        const line = cut.get(el.id);
+        if (pieces.has(el.id)) return [];
+        if (!line && !gone.has(el.id)) return [el];
+        let drawn = last ? undefined : line?.drawn;
+        if (!drawn) {
+          const [first, ...rest] = line?.lines.map(pieceOf(line.el)) ?? [];
+          drawn = [newElementWith(el, first ? (first as object) : { isDeleted: true }), ...rest];
+          if (line) line.drawn = drawn;
+        }
+        added.set(el.id, drawn.slice(1).map((x) => x.id));
+        return drawn;
+      });
+      // a brace beside the line is beside all of its pieces
+      const braced = (el: ExcalidrawElement) => {
+        const of = getBraceData(el)?.of;
+        return last && of?.some((id) => added.get(id)?.length) ? newElementWith(el, { customData: { ...el.customData, of: of.flatMap((id) => [id, ...(added.get(id) ?? [])]) } }) : el;
+      };
+      api.updateScene({ elements: elements.map(braced), captureUpdate: last ? CaptureUpdateAction.IMMEDIATELY : CaptureUpdateAction.NEVER });
+      return new Set([...added.values()].flat());
+    };
 
     const down = (e: PointerEvent) => {
       if (gesture) return cancel(); // two fingers move the board
       const s = api.getAppState();
       const canvas = e.target instanceof HTMLCanvasElement ? e.target : null;
-      if (!canvas || e.button !== 0 || s.activeTool.type !== "eraser" || s.viewModeEnabled || canvas.style.cursor.startsWith("grab") || !api.getSceneElements().some(isInk)) return;
+      if (!canvas || e.button !== 0 || s.activeTool.type !== "eraser" || s.viewModeEnabled || canvas.style.cursor.startsWith("grab")) return;
+      const part = loadSetting("eraserPart");
+      if (!part && !api.getSceneElements().some(isInk)) return;
       e.preventDefault();
       e.stopPropagation();
       canvas.setPointerCapture(e.pointerId);
-      gesture = { id: e.pointerId, last: scenePoint(api, e), gone: new Set(), under: new Set(), spared: new Set() };
+      box.querySelector<HTMLElement>(".excalidraw-container")?.focus({ preventScroll: true }); // for Ctrl+Z
+      gesture = { id: e.pointerId, part, last: scenePoint(api, e), gone: new Set(), cut: new Map(), pieces: new Set(), under: new Set(), spared: new Set() };
       erase(gesture.last);
     };
     const move = (e: PointerEvent) => {
@@ -201,22 +270,22 @@ export function useInkEraser(api: ExcalidrawImperativeAPI | null, wrap: React.Re
     };
     const cancel = () => {
       if (!gesture) return;
-      const { gone } = gesture;
+      const g = gesture;
       gesture = null;
-      if (gone.size) show(gone, false);
+      if (g.gone.size || g.cut.size) restore(g);
     };
     const up = (e: PointerEvent) => {
       if (!gesture || e.pointerId !== gesture.id) return;
       e.stopPropagation();
-      const { gone, under, spared } = gesture;
-      cancel();
+      const g = gesture;
+      const { part, gone, under, spared } = g;
+      cancel(); // the whole gesture is one step of undo
       const scene = api.getSceneElements();
-      const ids = new Set(gone);
       for (const el of scene) {
-        if (!under.has(el.id) || spared.has(el.id)) continue;
-        for (const x of [el, ...together(scene, el), ...scene.filter((t) => ("containerId" in t && t.containerId === el.id) || t.frameId === el.id)]) ids.add(x.id);
+        if (!under.has(el.id) || spared.has(el.id) || (part && [el, ...together(scene, el)].some((x) => HOSTS.has(kindOf(x) ?? "")))) continue;
+        for (const x of [el, ...together(scene, el), ...scene.filter((t) => ("containerId" in t && t.containerId === el.id) || t.frameId === el.id)]) gone.add(x.id);
       }
-      if (ids.size) api.updateScene({ elements: api.getSceneElementsIncludingDeleted().map((el) => (ids.has(el.id) ? newElementWith(el, { isDeleted: true }) : el)), captureUpdate: CaptureUpdateAction.IMMEDIATELY });
+      if (gone.size || g.cut.size) show(g, true);
     };
     box.addEventListener("pointerdown", down, true);
     window.addEventListener("pointermove", move, true);

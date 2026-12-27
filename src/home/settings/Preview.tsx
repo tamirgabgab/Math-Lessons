@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
 import { drawBackground } from "../../board/background";
+import { pens } from "../../board/pens";
 import { framed } from "../../math/frame";
 import { latexToSvg, svgToDataURL } from "../../math/latexToSvg";
 import { parseParagraph } from "../../para/parse";
@@ -37,7 +38,7 @@ export default function Preview() {
     canvas.height = HEIGHT * PX;
     drawBackground(canvas.getContext("2d")!, loadSetting("pageBackground"), { x: 0, y: 0, zoom: PX, width: canvas.width, height: canvas.height }, PX);
   }, [version]);
-  const pens = loadSetting("penColors");
+  const list = pens();
   const wave = (x: number, y: number) => `M${x} ${y}c20 -26 32 26 52 0s32 -26 52 0`;
   return (
     <div className="settings-preview" role="img" aria-label="דוגמה: פסקה, משוואה, תשובה במסגרת וקווים, לפי ההגדרות">
@@ -45,7 +46,7 @@ export default function Preview() {
       {items.map((p) => <img key={p.id} src={svgToDataURL(p.svg)} alt="" style={{ insetInlineStart: "auto", left: `${(p.x / WIDTH) * 100}%`, top: `${(p.y / HEIGHT) * 100}%`, width: `${(p.width / WIDTH) * 100}%` }} />)}
       <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} fill="none" strokeLinecap="round">
         {/* Excalidraw draws a stroke of the pen about four times wider than its number */}
-        {pens.map((color, i) => <path key={i} d={wave(400 + i * 120, 220)} stroke={color} strokeWidth={loadSetting("penWidth") * 2} />)}
+        {list.map(({ color, width }, i) => <path key={i} d={wave(400 + i * 120, 220)} stroke={color} strokeWidth={width * 2} />)}
         <path d="M400 280H640" stroke={loadSetting("markerColor")} strokeWidth={loadSetting("markerWidth") * 4} opacity={loadSetting("markerOpacity") / 100} />
       </svg>
     </div>

@@ -1,11 +1,12 @@
 import { useMemo } from "react";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+import type { ExcalidrawImageElement } from "@excalidraw/excalidraw/element/types";
 import { plainLatex } from "../math/insertEquation";
 import { readFormula, substitution } from "../substitute/substitute";
 import { LineBar } from "./LineBar";
 
 /** x=3 puts the number in the equation, and the calculation goes under it. */
-export function SubstituteBar({ api, id, onAdd, onClose }: { api: ExcalidrawImperativeAPI; id: string; onAdd: (latex: string) => void; onClose: () => void }) {
+export function SubstituteBar({ api, id, onAdd, onClose }: { api: ExcalidrawImperativeAPI; id: string; onAdd: (el: ExcalidrawImageElement, typed: string) => void; onClose: () => void }) {
   const formula = useMemo(() => {
     try {
       return readFormula(plainLatex(api.getSceneElements().find((el) => el.id === id)) ?? "");
@@ -26,7 +27,7 @@ export function SubstituteBar({ api, id, onAdd, onClose }: { api: ExcalidrawImpe
       work={(latex, typed) => (/=\s*$/.test(typed) ? null : substitution(latex, typed))}
       show={(latex) => ({ latex })}
       hint={letters.length > 1 ? `אפשר גם כמה אותיות יחד: ${letters.join(", ")}` : "מספר, שבר, √2, π או ביטוי כמו a+h"}
-      onAdd={(latex) => { onAdd(latex); onClose(); }}
+      onAdd={(el, typed) => { onAdd(el, typed); onClose(); }}
       onClose={onClose}
     />
   );

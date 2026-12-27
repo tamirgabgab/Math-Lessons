@@ -30,6 +30,17 @@ export function dressFor(kind: LookKind, look: Look): Dress {
   return { color: look.color, ...letters, ...frame, ...(kind === "shape" && look.line ? { line: look.line } : {}) };
 }
 
+/** What was changed in the style of an item. A key is there also when the frame was taken away. */
+export type LookChange = Partial<Pick<Look, "color" | "size" | "frame">>;
+export function changeOf(before: Look | null, after: Look | null): LookChange | null {
+  if (!before || !after) return null;
+  const keys = (["color", "size", "frame"] as const).filter((k) => before[k] !== after[k]);
+  return keys.length ? Object.fromEntries(keys.map((k) => [k, after[k]])) : null;
+}
+/** The style of an item with the same change, or null when it has nothing that changes. */
+export const withChange = (own: Look | null, change: LookChange): Look | null =>
+  own && ("color" in change || ("size" in change && own.size) || ("frame" in change && own.from === "math")) ? { ...own, ...change } : null;
+
 const FRAMES: Record<FrameStyle, string> = { box: "מסגרת", color: "מסגרת ירוקה", double: "קו כפול מתחת" };
 /** "גודל 28, מסגרת": what was copied, for the hint. The colour is shown as a dot. */
 export const describe = (look: Look): string =>

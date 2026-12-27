@@ -2,11 +2,18 @@ import { matrixLatex, SLASH_COMMANDS, type SlashCommand } from "./slashCommands"
 
 export type SlashContext = "para" | "latex";
 
+const triggerBy = (word: RegExp, value: string, caret: number): { start: number; query: string } | null => {
+  const m = word.exec(value.slice(0, caret));
+  return m && { start: caret - m[2].length - 1, query: m[2] };
+};
 /** The "/word" being typed right before the caret, if any. "a/b" is a fraction, not a command. */
-export function findTrigger(value: string, caret: number): { start: number; query: string } | null {
-  const m = /(^|[\s$({[])\/([^\s/$]{0,20})$/.exec(value.slice(0, caret));
-  return m ? { start: caret - m[2].length - 1, query: m[2] } : null;
-}
+export const findTrigger = (value: string, caret: number) => triggerBy(/(^|[\s$({[])\/([^\s/$]{0,20})$/, value, caret);
+
+/** The same for the name of a formula, which may have several words. "speed / time" isn't one. */
+export const findName = (value: string, caret: number) => {
+  const found = triggerBy(/(^|[\s$({[])\/([^\s/$][^/$\n]{1,39})$/, value, caret);
+  return found && { ...found, name: true };
+};
 
 /** Is the caret between $…$ or $$…$$? */
 export function isInsideMath(value: string, caret: number): boolean {
@@ -56,7 +63,8 @@ export function applyCommand(
 ): { value: string; caret: number } {
   const inMath = context === "latex" || isInsideMath(value, trigger.start);
   const snippet = inMath ? (cmd.latex ?? cmd.text ?? "") : (cmd.text ?? `$${cmd.latex}$`);
-  const mark = snippet.indexOf("|");
+  // in a formula from the panel a bar is a bar
+  const mark = cmd.group === "formulas" ? -1 : snippet.indexOf("|");
   const clean = mark < 0 ? snippet : snippet.slice(0, mark) + snippet.slice(mark + 1);
   return {
     value: value.slice(0, trigger.start) + clean + value.slice(caret),

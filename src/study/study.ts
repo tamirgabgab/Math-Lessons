@@ -27,6 +27,8 @@ export interface Study {
   sections: Section[];
   sketch: Skeleton[];
   seed: GraphSeed;
+  /** Everything that is marked on the drawing, with exact values. */
+  points: { kind: "x" | "y" | "max" | "min" | "inflection"; x: Root; y: Root; edge?: boolean }[];
   verified: boolean;
 }
 type Kind = "max" | "min" | null;
@@ -423,6 +425,12 @@ export function study(latex: string, range: { from: string; to: string; closed: 
     sections,
     sketch: drawSketch(shape),
     seed: seedOf(fun, shape),
+    points: [
+      ...specials.flatMap((s) => (s.kind && s.y ? [{ kind: s.kind, x: s.x, y: s.y, edge: s.edge }] : [])),
+      ...bends.map((b) => ({ kind: "inflection" as const, ...b })),
+      ...crossings.map((x) => ({ kind: "x" as const, x, y: rootAt(0) })),
+      ...(yAxis ? [{ kind: "y" as const, x: rootAt(0), y: yAxis }] : []),
+    ],
     verified: sections.every((s) => s.verified),
   };
 }

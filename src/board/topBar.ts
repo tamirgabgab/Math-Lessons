@@ -20,7 +20,7 @@ export const CHOICES: ActionId[] = ACTION_IDS.filter((id) => !FIXED.has(id));
 const SHORT: Partial<Record<ActionId, string>> = {
   paragraph: "פסקה", writer: "דף", graph3: "תלת-ממד", graphBeside: "גרף לצד", import: "מ-PDF",
   addPage: "עמוד חדש", deletePage: "מחק עמוד", overview: "עמודים", squares: "משבצות", lines: "שורות", dots: "נקודות", plain: "חלק",
-  tidy: "סדר", space: "רווח", letter: "החלף אות", frame: "מסגרת", brace: "סוגר", link: "קישור", style: "עיצוב", zoom: "התקרב",
+  tidy: "סדר", space: "רווח", letter: "החלף אות", frame: "מסגרת", brace: "סוגר", link: "קישור", style: "עיצוב", repeat: "שוב", zoom: "התקרב",
   select: "בחירה", laser: "לייזר", text: "טקסט", present: "לוח נקי", knowledge: "ידע", theme: "כהה/בהיר",
   search: "חיפוש", help: "קיצורים", pdf: "PDF", word: "Word", template: "תבנית",
   "tool:steps": "בצעדים", "tool:calculator": "מחשבון", "tool:instruments": "מכשירים", "tool:compare": "השוואה", "tool:axes": "צירים",

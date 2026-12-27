@@ -354,6 +354,7 @@ export function thawGraph(api: ExcalidrawImperativeAPI, el: ExcalidrawElement) {
 }
 
 interface DesmosState {
+  graph?: { viewport?: { xmin: number; xmax: number } };
   expressions?: { list?: DesmosItem[] };
 }
 
@@ -404,6 +405,9 @@ export function readGraph(api: ExcalidrawImperativeAPI, key: string): DesmosItem
   return windowOf(key)?.calculator?.getState().expressions?.list ?? (data ? savedList(data) : []);
 }
 
+/** Which part of the x-axis is seen in a graph. */
+export const seenIn = (key: string) => windowOf(key)?.calculator?.getState().graph?.viewport ?? { xmin: -10, xmax: 10 };
+
 /** Changes, adds and removes rows by their id. Everything else in the graph stays as it is. */
 export function changeGraph(key: string, seed: GraphSeed) {
   const live = windowOf(key)?.calculator;
@@ -414,7 +418,8 @@ export function changeGraph(key: string, seed: GraphSeed) {
     live.setExpression({
       id: e.id, latex: e.latex,
       ...(e.color ? { color: e.color } : {}),
-      ...(e.label && !known.has(e.id) ? { label: e.label, showLabel: true } : {}),
+      ...(e.label && (e.fixed || !known.has(e.id)) ? { label: e.label, showLabel: true } : {}),
+      ...(e.fixed ? { dragMode: "NONE" } : {}),
       ...(e.slider ? { sliderBounds: { min: String(e.slider.min), max: String(e.slider.max), step: e.slider.step ? String(e.slider.step) : "" } } : {}),
     });
   }

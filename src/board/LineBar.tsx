@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
-import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
+import type { ExcalidrawElement, ExcalidrawImageElement } from "@excalidraw/excalidraw/element/types";
 import { plainLatex } from "../math/insertEquation";
 import { MathView } from "../math/MathView";
 import { ParaView } from "../para/ParaView";
@@ -24,7 +24,7 @@ interface Props<T> {
   hint: ReactNode;
   /** Buttons above the field. */
   children?: (type: (text: string) => void, typed: string, el: ExcalidrawElement) => ReactNode;
-  onAdd: (result: T, el: ExcalidrawElement) => void;
+  onAdd: (el: ExcalidrawImageElement, typed: string) => void;
   onClose: () => void;
 }
 
@@ -86,7 +86,7 @@ export function LineBar<T>({ api, id, title, label, initial, placeholder, work, 
       aria-label={title}
       onSubmit={(e) => {
         e.preventDefault();
-        if (done.result !== null) onAdd(done.result, el);
+        if (done.result !== null) onAdd(el as ExcalidrawImageElement, typed);
       }}
       onKeyDown={(e) => {
         if (e.key !== "Escape") return;

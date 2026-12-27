@@ -19,7 +19,7 @@ const wider = (b: Box, by: number): Box => ({ x: b.x - by, y: b.y - by, width: b
 const inside = (p: Point, b: Box) => p.x >= b.x && p.x <= b.x + b.width && p.y >= b.y && p.y <= b.y + b.height;
 const middle = (b: Box): Point => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 });
 const area = (b: Box) => b.width * b.height;
-const around = (points: readonly Point[]): Box => {
+export const around = (points: readonly Point[]): Box => {
   const [xs, ys] = [points.map((p) => p.x), points.map((p) => p.y)];
   const [x, y] = [Math.min(...xs), Math.min(...ys)];
   return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
@@ -85,6 +85,41 @@ export function hostOf(ink: Drawn, hosts: readonly Host[]): string | null {
 
 /** Does a circle of this size touch the line? */
 export const touches = (points: readonly Point[], at: Point, near: number) => along(points, Math.max(2, near / 2)).some((p) => Math.hypot(p.x - at.x, p.y - at.y) <= near);
+
+/** What is left of a line after a circle was taken out of it, in pieces; the line itself when the circle doesn't touch it. The pressure of the pen (`p`) goes along. */
+export interface InkPoint extends Point { p?: number }
+export function cutOut(points: readonly InkPoint[], at: Point, r: number): (readonly InkPoint[])[] {
+  const out = (q: Point) => Math.hypot(q.x - at.x, q.y - at.y) > r;
+  if (points.length === 1) return out(points[0]) ? [points] : [];
+  const pieces: (readonly InkPoint[])[] = [];
+  let piece: InkPoint[] = [];
+  let whole = true;
+  const close = () => {
+    // a crumb that is left between two circles goes too
+    if (whole || piece.some((q) => Math.hypot(q.x - piece[0].x, q.y - piece[0].y) > r / 2)) pieces.push(piece);
+    piece = [];
+  };
+  for (let i = 1; i < points.length; i++) {
+    const [a, b] = [points[i - 1], points[i]];
+    const [dx, dy, fx, fy] = [b.x - a.x, b.y - a.y, a.x - at.x, a.y - at.y];
+    const on = (t: number): InkPoint => ({ x: a.x + dx * t, y: a.y + dy * t, ...(a.p !== undefined && b.p !== undefined ? { p: a.p + (b.p - a.p) * t } : {}) });
+    // |a + t(b − a) − at| = r
+    const [A, B] = [dx * dx + dy * dy, fx * dx + fy * dy];
+    const D = B * B - A * (fx * fx + fy * fy - r * r);
+    const [enter, leave] = A && D > 0 ? [(-B - Math.sqrt(D)) / A, (-B + Math.sqrt(D)) / A] : [2, 2];
+    if (enter >= 1 || leave <= 0) {
+      if (!A && !out(a)) { whole = false; continue; }
+      piece.push(...(piece.length ? [b] : [a, b]));
+      continue;
+    }
+    whole = false;
+    if (enter > 0) piece.push(...(piece.length ? [] : [a]), on(enter));
+    close();
+    if (leave < 1) piece.push(on(leave), b);
+  }
+  close();
+  return whole ? [points] : pieces;
+}
 
 /** A place on an item, after its letters changed size and one point of it stayed where it was. */
 export const scaled = (p: Point, anchor: Point, k: number): Point => ({ x: anchor.x + (p.x - anchor.x) * k, y: anchor.y + (p.y - anchor.y) * k });

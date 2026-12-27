@@ -79,7 +79,7 @@ test("the shortcuts of the pens and the shapes work with a Hebrew keyboard", asy
   await newLesson(page);
   const on = (title: string) => expect(page.locator(".pen-bar .on")).toHaveAttribute("title", title);
   await hebrew(page, "פ", "KeyP");
-  await on("עט שחור");
+  await expect(page.locator(".pen-bar .on")).toHaveAccessibleName("עט שחור");
   await hebrew(page, "ק", "KeyE");
   await on("מחק (E)");
   await hebrew(page, "ל", "KeyK");

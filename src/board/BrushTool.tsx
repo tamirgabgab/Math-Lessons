@@ -9,7 +9,7 @@ import { unionBox, type Box, type Point } from "./placement";
 import { boxOf } from "./units";
 
 /** The copied style in the hand: a click gives it to an item, and dragging gives it to all the items inside, until Esc. */
-export function BrushTool({ api, look, onClose }: { api: ExcalidrawImperativeAPI; look: Look; onClose: () => void }) {
+export function BrushTool({ api, look, onUse, onClose }: { api: ExcalidrawImperativeAPI; look: Look; onUse: () => void; onClose: () => void }) {
   const [marks, setMarks] = useState<Box[]>([]);
   const [area, setArea] = useState<Box | null>(null);
   const from = useRef<Point | null>(null);
@@ -48,7 +48,8 @@ export function BrushTool({ api, look, onClose }: { api: ExcalidrawImperativeAPI
     drop();
     if (!items.length) return;
     try {
-      applyLook(api, new Set(items.map((el) => el.id)), look);
+      applyLook(api, items, look);
+      onUse();
       show(itemsAt(to, null));
     } catch (err) {
       toast((err as Error).message, "error");

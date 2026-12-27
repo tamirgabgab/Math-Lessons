@@ -54,8 +54,8 @@ export function stampTargets(api: ExcalidrawImperativeAPI): ExcalidrawElement[][
   return lines.length ? lines.map((el) => [el]) : chosen.length ? [chosen] : [];
 }
 
-/** Puts the stamp beside every selected line, or takes it away when all of them have it. */
-export function stampSelected(api: ExcalidrawImperativeAPI, stamp: Stamp) {
+/** Puts the stamp beside every selected line, or takes it away when all of them have it. Says which, and `on` asks for one of the two. */
+export function stampSelected(api: ExcalidrawImperativeAPI, stamp: Stamp, on?: boolean): boolean {
   const targets = stampTargets(api);
   const scene = api.getSceneElements();
   const gone = new Set<string>();
@@ -63,7 +63,8 @@ export function stampSelected(api: ExcalidrawImperativeAPI, stamp: Stamp) {
   const added: ExcalidrawElement[] = [];
   const mine = (el: ExcalidrawElement) => scene.find((x) => getStampData(x)?.stamp === stamp.id && x.groupIds.some((g) => el.groupIds.includes(g)));
   const have = targets.map(([el]) => (isLine(el) ? mine(el) : undefined));
-  if (have.every(Boolean)) have.forEach((el) => gone.add(el!.id));
+  const adding = on ?? !have.every(Boolean);
+  if (!adding) have.forEach((el) => el && gone.add(el.id));
   else
     targets.forEach((els, i) => {
       if (have[i]) return;
@@ -78,6 +79,7 @@ export function stampSelected(api: ExcalidrawImperativeAPI, stamp: Stamp) {
     });
   put(api, { gone, grouped, added, select: true });
   if (added.length) ensureVisible(api, added);
+  return adding;
 }
 
 /** Puts the stamp where the board was clicked. One that is on a line, or close to its end, goes with it. */
