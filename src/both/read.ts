@@ -56,7 +56,7 @@ function split(latex: string): { parts: string[]; rels: string[] } {
   return { parts: [...parts, latex.slice(from)].map((s) => s.trim()), rels };
 }
 
-function readSide(tex: string): Side {
+export function readSide(tex: string): Side {
   const { text, names } = atomize(tex);
   const letter = "Λ";
   const both = /\\pm/.test(text);
@@ -89,6 +89,9 @@ function splitSign(e: Expr, s: string): Side | null {
   return a.pm ? { e: bin(e.op, a.e, b.e), pm: bin(e.op, a.pm, b.e) } : { e: bin(e.op, a.e, b.e), pm: bin(e.op, a.e, b.pm!) };
 }
 
+/** What isn't one expression, or isn't read here. */
+export const BEYOND = /\\(?:int|iint|oint|sum|prod|lim|begin|vec|overline|text|lor|vee|cup|Rightarrow|Leftrightarrow|mp|infty|ldots|dots)(?![a-zA-Z])|,/;
+
 /** An equation or an inequality, also a double one. What was added after it, such as x ≠ 0 or a > 0, isn't read again. */
 export function readRelation(latex: string): Relation {
   const source = latex
@@ -97,7 +100,7 @@ export function readRelation(latex: string): Relation {
     .replace(/,[^,=]*(?:\\neq?(?![a-zA-Z])|[<>])[^=]*$/, "")
     .replace(/[.,;]\s*$/, "")
     .replace(/\\(?:displaystyle|limits)(?![a-zA-Z])/g, "");
-  if (/\\(?:int|iint|oint|sum|prod|lim|begin|vec|overline|text|lor|vee|cup|Rightarrow|Leftrightarrow|mp|infty|ldots|dots)(?![a-zA-Z])|,/.test(source.replace(/\\,/g, " "))) throw new NoWay(NOT_HERE);
+  if (BEYOND.test(source.replace(/\\,/g, " "))) throw new NoWay(NOT_HERE);
   const { parts, rels } = split(source);
   if (!rels.length || parts.some((p) => !p)) throw new NoWay(NOT_HERE);
   return { sides: parts.map(readSide), rels: rels.map((x) => RELS[x]) };
@@ -119,9 +122,9 @@ const HOW = "כותבים את הפעולה ואחריה את הביטוי, למ
 const WORDS = new Set(["sin", "cos", "tan", "cot", "asin", "acos", "atan", "arcsin", "arccos", "arctan", "ln", "lg", "log", "sqrt", "cbrt", "abs", "exp", "pi", "nCr", "sinh", "cosh", "tanh"]);
 
 /** ax is a times x, and dx is one thing. */
-function value(raw: string): Expr {
+export function readValue(raw: string, how = HOW): Expr {
   const s = raw.trim();
-  if (!s) throw new NoWay(HOW);
+  if (!s) throw new NoWay(how);
   if (/=|<|>/.test(s)) throw new NoWay("כותבים רק את הפעולה, בלי סימן שוויון");
   const names = new Map<string, string>();
   const text = s
@@ -139,7 +142,7 @@ function value(raw: string): Expr {
   try {
     return named(readTyped(text, "any"), names);
   } catch {
-    throw new NoWay(`לא הצלחתי לקרוא את "${s}". ${HOW}`);
+    throw new NoWay(`לא הצלחתי לקרוא את "${s}". ${how}`);
   }
 }
 
@@ -154,7 +157,7 @@ export function readOperation(raw: string, numbers: readonly number[] = []): Typ
   if (tail.length) {
     const m = /^(.+?)\s*([<>])\s*0$/.exec(tail.join(",").trim());
     if (!m) throw new NoWay("אחרי פסיק אפשר לכתוב תנאי, למשל :a, a>0");
-    sign = { of: value(m[1]), positive: m[2] === ">" };
+    sign = { of: readValue(m[1]), positive: m[2] === ">" };
   }
   const done = (op: Operation): Typed => ({ op, sign });
 
@@ -174,10 +177,10 @@ export function readOperation(raw: string, numbers: readonly number[] = []): Typ
   if ((m = /^(?:d\s*\/\s*d\s*([a-zA-Z])|'|′|גזירה|נגזרת)$/.exec(s))) return done({ kind: "derive", v: m[1] ?? null });
   if ((m = /^(?:∫|int|אינטגרל)\s*(?:d\s*([a-zA-Z]))?$/.exec(s))) return done({ kind: "integrate", v: m[1] ?? null });
 
-  if (/^\+\s*./.test(s)) return done({ kind: "add", by: value(s.slice(1)) });
-  if (/^-\s*./.test(s)) return done({ kind: "add", by: value(s) });
-  if ((m = /^[·*×∙•]\s*(.+)$/.exec(s))) return done({ kind: "times", by: value(m[1]) });
-  if ((m = /^[:/÷]\s*(.+)$/.exec(s))) return done({ kind: "over", by: value(m[1]) });
+  if (/^\+\s*./.test(s)) return done({ kind: "add", by: readValue(s.slice(1)) });
+  if (/^-\s*./.test(s)) return done({ kind: "add", by: readValue(s) });
+  if ((m = /^[·*×∙•]\s*(.+)$/.exec(s))) return done({ kind: "times", by: readValue(m[1]) });
+  if ((m = /^[:/÷]\s*(.+)$/.exec(s))) return done({ kind: "over", by: readValue(m[1]) });
   throw new NoWay(HOW);
 }
 

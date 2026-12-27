@@ -26,7 +26,8 @@ describe("keys", () => {
   it("reads keys", () => {
     expect(comboOf(press("KeyT", "cas"))).toBe("Ctrl+Alt+Shift+T");
     expect(comboOf(press("F2", "", "F2"))).toBe("F2");
-    expect(comboOf(press("ArrowUp", "a", "ArrowUp"))).toBeNull();
+    expect(comboOf(press("ArrowUp", "a", "ArrowUp"))).toBe("Alt+↑");
+    expect(comboOf(press("ArrowUp", "", "ArrowUp"))).toBeNull();
     expect(comboOf(press("Space", "", " "))).toBeNull();
   });
   it("a new shortcut takes the keys from the action that had them", () => {

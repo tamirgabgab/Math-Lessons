@@ -12,6 +12,8 @@ interface Handlers {
   /** PageUp and PageDown move between the pages only then; otherwise they scroll the board. */
   presenting: boolean;
   edit: (el: ExcalidrawImageElement) => void;
+  /** Deletes the selected lines. false: Excalidraw does it. */
+  remove: () => boolean;
   /** What Esc closes on the board itself. */
   escape: (() => void) | null;
 }
@@ -52,6 +54,11 @@ export function useShortcuts(api: ExcalidrawImperativeAPI | null, handlers: Hand
         handled();
         on.escape();
       }
+      else if ((e.key === "Delete" || e.key === "Backspace") && !e.ctrlKey && !e.metaKey) {
+        // only from the board, and not when a button of a panel has the focus
+        const onBoard = e.target === document.body || (e.target instanceof Element && e.target.closest(".excalidraw"));
+        if (onBoard && on.remove()) handled();
+      }
       else if (e.key === "Enter" && !e.ctrlKey && !e.metaKey) {
         // Excalidraw would start cropping the image
         const el = singleSelected(api);
@@ -65,7 +72,7 @@ export function useShortcuts(api: ExcalidrawImperativeAPI | null, handlers: Hand
     let before: Map<string, ExcalidrawElement> | null = null;
     const onArrowDown = (e: KeyboardEvent) => {
       const { api } = latest.current;
-      if (before || !api || !/^Arrow/.test(e.key) || isTypingTarget(e.target) || dialogOpen()) return;
+      if (before || !api || actionOf(e) || !/^Arrow/.test(e.key) || isTypingTarget(e.target) || dialogOpen()) return;
       const s = api.getAppState();
       if (!s.editingTextElement && Object.values(s.selectedElementIds).some(Boolean)) before = new Map(api.getSceneElementsIncludingDeleted().map((el) => [el.id, { ...el }]));
     };

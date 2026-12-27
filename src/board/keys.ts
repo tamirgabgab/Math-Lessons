@@ -11,6 +11,7 @@ import { TOOLS } from "./tools";
 export type BoardAction =
   | "equation" | "equationWord" | "paragraph" | "writer" | "graph" | "graph3" | "graphBeside" | "import"
   | "addPage" | "duplicatePage" | "deletePage" | "nextPage" | "prevPage" | "overview" | "squares" | "lines" | "dots" | "plain"
+  | "nextLine" | "prevLine" | "lineDown" | "lineUp" | "part" | "changes"
   | "tidy" | "space" | "letter" | "frame" | "brace" | "stamps" | "link" | "style" | "repeat" | "zoom"
   | "select" | "pen" | "marker" | "eraser" | "laser" | Shape
   | "present" | "fullscreen" | "knowledge" | "theme"
@@ -55,6 +56,12 @@ export const ACTIONS: Record<BoardAction, ActionInfo> = {
   dots: { title: "רקע נקודות", about: "הרקע של העמוד הזה", icon: "dots", group: PAGES },
   plain: { title: "רקע חלק", about: "הרקע של העמוד הזה, דף לבן בלי משבצות", icon: "file", group: PAGES },
 
+  nextLine: { title: "עבור לשורה שמתחת", about: "מסמן את המשוואה או הפסקה הבאה, ו-Enter פותח אותה לעריכה", icon: "down", group: EDIT, keys: "Alt+↓" },
+  prevLine: { title: "עבור לשורה שמעל", about: "מסמן את המשוואה או הפסקה הקודמת", icon: "up", group: EDIT, keys: "Alt+↑" },
+  lineDown: { title: "הורד את השורה", about: "השורה המסומנת מתחלפת עם זו שמתחתיה", icon: "down", group: EDIT, keys: "Alt+Shift+↓" },
+  lineUp: { title: "העלה את השורה", about: "השורה המסומנת מתחלפת עם זו שמעליה", icon: "up", group: EDIT, keys: "Alt+Shift+↑" },
+  part: { title: "פעולה על חלק ממשוואה", about: "פישוט, פירוק לגורמים, מכנה משותף או השלמה לריבוע של חלק אחד, והשורה הבאה נכתבת מתחת", icon: "function", group: EDIT, keys: "Alt+1" },
+  changes: { title: "מה השתנה בין שתי שורות", about: "מסמן את האיברים שהשתנו: בשתי המשוואות המסומנות, או במסומנת ובזו שמעליה", icon: "marker", group: EDIT, keys: "Alt+2" },
   tidy: { title: "סדר את העמוד", about: "רווחים שווים וסימני = זה מתחת לזה, או רק הפריטים המסומנים", icon: "tidy", group: EDIT, keys: "Alt+O" },
   space: { title: "הוסף רווח באמצע העמוד", about: "גוררים קו, וכל מה שמתחתיו זז", icon: "space", group: EDIT, keys: "Alt+J" },
   letter: { title: "החלף אות", about: "למשל x ב-t, בפריטים המסומנים או בכל העמוד", icon: "swap", group: EDIT, keys: "Alt+X" },
@@ -125,6 +132,8 @@ export const withKeys = (title: string, id: ActionId): string => {
 
 type Pressed = Pick<KeyboardEvent, "key" | "code" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey">;
 const SIGNS: Record<string, string> = { Equal: "=", Minus: "-", Comma: ",", Period: ".", Slash: "/", Backslash: "\\", Semicolon: ";", Quote: "'", BracketLeft: "[", BracketRight: "]", Backquote: "`" };
+/** Only with Ctrl or Alt: an arrow alone moves what is selected. */
+const ARROWS: Record<string, string> = { ArrowUp: "↑", ArrowDown: "↓" };
 const NAMED = /^(?:F\d{1,2}|PageUp|PageDown|Home|End|Insert)$/;
 
 /**
@@ -134,7 +143,7 @@ const NAMED = /^(?:F\d{1,2}|PageUp|PageDown|Home|End|Insert)$/;
 export function comboOf(e: Pressed): string | null {
   const ctrl = e.ctrlKey || e.metaKey;
   if (e.key === "?" && !ctrl && !e.altKey) return "?";
-  const key = /^Key([A-Z])$/.exec(e.code)?.[1] ?? /^(?:Digit|Numpad)(\d)$/.exec(e.code)?.[1] ?? SIGNS[e.code] ?? (NAMED.test(e.code) ? e.code : e.key === "=" ? "=" : null);
+  const key = /^Key([A-Z])$/.exec(e.code)?.[1] ?? /^(?:Digit|Numpad)(\d)$/.exec(e.code)?.[1] ?? SIGNS[e.code] ?? (ctrl || e.altKey ? ARROWS[e.code] : undefined) ?? (NAMED.test(e.code) ? e.code : e.key === "=" ? "=" : null);
   return key && `${ctrl ? "Ctrl+" : ""}${e.altKey ? "Alt+" : ""}${e.shiftKey ? "Shift+" : ""}${key}`;
 }
 

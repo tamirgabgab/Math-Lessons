@@ -78,7 +78,7 @@ function zerosOf(by: Expr): { v: string; at: { latex: string; value: number }[] 
   }
 }
 /** x ≠ 0, or nothing when it's never zero. */
-function notZero(by: Expr): string[] {
+export function notZero(by: Expr): string[] {
   if (!namesOf(by).length) return [];
   const sign = signOf(by);
   if (sign && !sign.zero) return [];

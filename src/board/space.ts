@@ -2,8 +2,8 @@ import type { Box } from "./placement";
 
 /** Opening and closing a space in a page. Pure geometry. */
 
-const bottom = (b: Box) => b.y + b.height;
-const beside = (a: Box, b: Box) => a.x < b.x + b.width && b.x < a.x + a.width;
+export const bottom = (b: Box) => b.y + b.height;
+export const beside = (a: Box, b: Box) => a.x < b.x + b.width && b.x < a.x + a.width;
 /** What is left between two items when a space is closed. */
 const REST = 6;
 
@@ -13,13 +13,18 @@ export const isUnder = (b: Box, y: number) => b.y + Math.min(10, b.height * 0.25
 /** Which items move with a line at this height, and how far up they can go before one of them meets what stays. */
 export function under<K>(items: ReadonlyMap<K, Box>, y: number): { moving: Set<K>; up: number } {
   const moving = new Set([...items].filter(([, b]) => isUnder(b, y)).map(([k]) => k));
+  return { moving, up: roomOver(items, moving) };
+}
+
+/** How far up these items can go before one of them meets what stays. */
+export function roomOver<K>(items: ReadonlyMap<K, Box>, moving: ReadonlySet<K>): number {
   const stay = [...items].filter(([k]) => !moving.has(k)).map(([, b]) => b);
   let up = Infinity;
   for (const key of moving) {
     const b = items.get(key)!;
     for (const s of stay) if (beside(s, b) && bottom(s) <= b.y + 1) up = Math.min(up, b.y - bottom(s) - REST);
   }
-  return { moving, up: Math.max(0, up) };
+  return Math.max(0, up);
 }
 
 /** How far the items go for a mouse that went `dy`: whole squares when the page has them, and never over what stays. */

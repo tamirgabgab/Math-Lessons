@@ -358,6 +358,12 @@ export function withIds(latex: string, prefix: string): string {
     return write(root, (tex, part, path) => {
       // around these an id would change the space before them, or the place of an index
       const loose = part.kind === "bracket" && !part.pieces[0].startsWith("\\");
+      // the two signs of a bracket get an id each, so that a mark on it covers them. Before a power it's the whole power that has one
+      if (loose && !isBase(root, path)) {
+        const [open, end] = [part.pieces[0], part.pieces[part.pieces.length - 1]];
+        const sign = (s: string, kind: string) => (/^[()[\]]$/.test(s) ? `\\${kind}{\\cssId{${prefix}${path.join("-")}b}{${s}}}` : s);
+        return `${sign(open, "mathopen")}${tex.slice(open.length, tex.length - end.length)}${sign(end, "mathclose")}`;
+      }
       return solid(part) && tex && !loose && !(isPrimed(part) && isBase(root, path)) ? `\\cssId{${prefix}${path.join("-")}}{${tex}}` : tex;
     });
   } catch {

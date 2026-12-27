@@ -62,6 +62,20 @@ export class Engine {
     const d = asNumber(f.d);
     return d === 1 ? this.show(this.W.writeRing(f.n)) : this.write(f);
   }
+  /** One fraction, with the denominator as a product. `product`: the numerator too. */
+  over(f: Frac, product = false): Expr {
+    const top = this.show(product ? this.W.writeFactored(f.n) : this.W.writeRing(f.n));
+    if (asNumber(f.d) === 1) return top;
+    const low = this.show(this.W.writeFactored(f.d));
+    return top.t === "neg" ? { t: "neg", a: bin("/", top.a, low) } : bin("/", top, low);
+  }
+  /** k(b)² + c. */
+  squared(k: Frac, b: Frac, c: Frac): Expr {
+    const square = bin("^", this.open(b), num(2));
+    const n = this.W.numberOf(k);
+    const first: Expr = n === 1 ? square : n === -1 ? { t: "neg", a: square } : bin("*", this.write(k), square);
+    return this.W.isZero(c) ? first : total([first, ...termsOf(this.write(c))]);
+  }
 
   /** Equal terms are joined, and everything else stays as it was written: (x + 1)² − 4 + 4 is (x + 1)². */
   sum(terms: readonly Expr[]): Expr {

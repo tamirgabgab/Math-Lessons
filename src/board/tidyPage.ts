@@ -15,6 +15,9 @@ import { tidy, type TidyItem } from "./tidy";
 
 const touch = (a: Box, b: Box) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height + 8;
 
+/** Ink, a stamp that is alone, a locked item: it was put on something, and isn't a line of the page. */
+export const isDrawing = (els: readonly ExcalidrawElement[]) => els.every(isStamp) || els.some((el) => el.locked || el.angle) || els.every((el) => (INK_TYPES.has(el.type) && (!el.customData || isInk(el))) || el.type === "frame" || ("containerId" in el && el.containerId));
+
 /**
  * Puts the selected items in order, or the whole page when less than two are selected. Drawings by hand stay where they are,
  * and so does what was drawn on. Returns how many moved, and how many stayed because of a drawing.
@@ -22,17 +25,15 @@ const touch = (a: Box, b: Box) => a.x < b.x + b.width && b.x < a.x + a.width && 
 export function tidyPage(api: ExcalidrawImperativeAPI): { moved: number; stayed: number } {
   // a brace goes after its items by itself
   const units = unitsOf(api.getSceneElements().filter((el) => !isBrace(el)));
-  // a stamp that is alone was put on something
-  const drawing = (els: readonly ExcalidrawElement[]) => els.every(isStamp) || els.some((el) => el.locked || el.angle) || els.every((el) => (INK_TYPES.has(el.type) && (!el.customData || isInk(el))) || el.type === "frame" || ("containerId" in el && el.containerId));
-  const ink = [...units.values()].filter(drawing).map((els) => ({ els, pieces: piecesOf(els) }));
+  const ink = [...units.values()].filter(isDrawing).map((els) => ({ els, pieces: piecesOf(els) }));
   const { selectedElementIds } = api.getAppState();
-  const chosen = [...units].filter(([, els]) => !drawing(els) && els.some((el) => selectedElementIds[el.id]));
+  const chosen = [...units].filter(([, els]) => !isDrawing(els) && els.some((el) => selectedElementIds[el.id]));
   const some = chosen.length > 1 ? new Set(chosen.map(([key]) => key)) : null;
   let stayed = 0;
 
   const items = [...units].map(([id, els]): TidyItem => {
     const box = boxOf(els);
-    if (drawing(els)) return { id, box, fixed: true, pieces: piecesOf(els) };
+    if (isDrawing(els)) return { id, box, fixed: true, pieces: piecesOf(els) };
     const own = els.filter((el) => !isNote(el));
     const math = own.length === 1 ? getMathData(own[0]) : null;
     const marked = ink.some(({ pieces }) => pieces.some((p) => own.some((el) => touch(boxOf([el]), p))));

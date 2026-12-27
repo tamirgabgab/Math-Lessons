@@ -17,16 +17,16 @@ export interface TidyItem {
 export interface Move { dx: number; dy: number }
 
 /** A bigger space was left on purpose, between two exercises, so this much of it stays. */
-const APART = 100;
+export const APART = 100;
 const right = (b: Box) => b.x + b.width;
 const bottom = (b: Box) => b.y + b.height;
 const share = (a0: number, a1: number, b0: number, b1: number) => Math.min(a1, b1) - Math.max(a0, b0);
 
 /** Items that are written side by side in one line move as one. */
-interface Row { items: TidyItem[]; box: Box }
+export interface Row { items: TidyItem[]; box: Box }
 type Column = Row[];
 
-function rowsOf(items: readonly TidyItem[]): Row[] {
+export function rowsOf(items: readonly TidyItem[]): Row[] {
   const rows: Row[] = [];
   for (const item of [...items].sort((a, b) => a.box.y + a.box.height / 2 - b.box.y - b.box.height / 2)) {
     const beside = rows.find(({ items: list, box }) => {
@@ -80,6 +80,9 @@ function bandsOf(items: readonly TidyItem[]): TidyItem[][] {
   // when no part has columns, it's one column all along
   return bands.some((b) => columnsOf(b).length > 1) ? bands : [[...items]];
 }
+
+/** The items by the parts of the page from the top, and in each part by its columns from the right. */
+export const bandsIn = (items: readonly TidyItem[]): TidyItem[][][] => bandsOf(items).map(columnsOf);
 
 /** Lines of equations that go on from each other, and meet at their relation sign. */
 function runsOf(column: Column): Row[][] {

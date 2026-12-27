@@ -54,10 +54,16 @@ import { PagesOverview, type PagesActions } from "./PagesOverview";
 import { unitsOf } from "./units";
 import { PagesPanel } from "./PagesPanel";
 import { PartsColoring } from "./PartsColoring";
-import { elementAtClientPoint, ensureVisible, isTaken, selectedOf, singleSelected } from "./sceneUtils";
+import { elementAtClientPoint, ensureVisible, isNote, isTaken, selectedOf, singleSelected } from "./sceneUtils";
 import { HereMark, HereMenu, openCanvasMenu, PASSED, type Here } from "./HereMenu";
 import { pasteAt } from "./pasteAt";
 import type { Point } from "./placement";
+import { compareLines, deleteLines, goToLine, keepChanges, moveLine, painted } from "./lineActions";
+import { ChangesView, type Compared } from "../part/ChangesView";
+import { PartBar } from "../part/PartBar";
+import { hasParts, type Changed } from "../part/work";
+import type { Range } from "../math/parts";
+import { partColor } from "./useParts";
 import { setSpot } from "./spot";
 import { useDropTarget } from "./useDropTarget";
 import { EquationEditor, type SubmitMode } from "../math/EquationEditor";
@@ -637,13 +643,17 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   const [substituting, setSubstituting] = useState<string | null>(null);
   /** The equation that an operation is being done on both of its sides. */
   const [operating, setOperating] = useState<string | null>(null);
+  /** The equation that one part of it is being worked on. */
+  const [parting, setParting] = useState<string | null>(null);
+  /** Two lines, with marks on what changed between them. */
+  const [compared, setCompared] = useState<Compared | null>(null);
   /** The items that get a brace, or the brace whose text is being changed. */
   const [bracing, setBracing] = useState<{ ids: string[]; id?: string } | null>(null);
   /** The stamp that every click on the board puts. */
   const [stamping, setStamping] = useState<Stamp | null>(null);
   /** The style that every click on an item gives it. */
   const [brush, setBrush] = useState<Look | null>(null);
-  const typing = substituting ?? operating ?? bracing?.ids.join() ?? null;
+  const typing = substituting ?? operating ?? parting ?? compared?.selected ?? bracing?.ids.join() ?? null;
   const inHand = stamping !== null || brush !== null;
   const { remember, watch, repeat } = useRepeat(api);
   useBraces(api);
@@ -744,6 +754,36 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
       run(api, el);
       remember(onEquations(run));
     });
+  /** The next line, with one part changed. The bar goes on to it. */
+  const addPart = (el: ExcalidrawImageElement, range: Range, next: Changed) =>
+    insertSafely((api) => {
+      const color = loadSetting("partColor") && partColor();
+      setParting(addLine(api, el, color ? { next: painted(next.latex, [next.range], color), above: painted(getMathData(el)!.latex, [range], color) } : { next: next.latex }));
+    });
+  const partSelected = () => {
+    const el = selectedNow();
+    const latex = plainLatex(el);
+    if (!el || !latex) return toast("מסמנים קודם משוואה, ואז בוחרים בה חלק.");
+    if (el.angle || !hasParts(latex)) return toast("במשוואה הזאת אין חלק שאפשר לפשט או לפרק.");
+    startPart(el);
+  };
+  const startPart = (el: ExcalidrawElement) => {
+    closeEditor();
+    emptyHands();
+    setParting(el.id);
+  };
+  const compare = () => {
+    if (!api) return;
+    const out = compareLines(api);
+    if (typeof out === "string") return toast(out);
+    closeEditor();
+    emptyHands();
+    setCompared(out);
+  };
+  const moveSelected = (by: 1 | -1) => {
+    const why = api && moveLine(api, by);
+    if (why) toast(why);
+  };
   const tidyUp = () => {
     if (!api) return;
     const { moved, stayed } = tidyPage(api);
@@ -764,6 +804,8 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     setColouring(null);
     setSubstituting(null);
     setOperating(null);
+    setParting(null);
+    setCompared(null);
   };
   /** A brace beside the selected items. One that is selected with them grows over all of them. */
   const braceSelected = () => {
@@ -814,6 +856,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           items.some(isBrace)
             ? { id: "brace", label: "מתח את הסוגר על כולם", icon: "brace", title: "הסוגר המסומן נפתח על כל הפריטים המסומנים", onSelect: braceSelected }
             : { id: "brace", label: "סוגר עם הסבר", icon: "brace", title: withKeys("סוגר אחד גדול ליד כל הפריטים המסומנים, עם טקסט", "brace"), onSelect: braceSelected },
+          ...(items.filter((el) => !isNote(el)).length === 2 && items.every((el) => isNote(el) || (getMathData(el) && !el.angle)) ? [{ id: "changes", label: "מה השתנה", icon: "marker" as const, title: withKeys("מסמן בשתי המשוואות את האיברים שהשתנו", "changes"), onSelect: compare }] : []),
           { id: "tidy", label: "סדר", icon: "tidy", title: withKeys("רווחים שווים וסימני = זה מתחת לזה, רק בפריטים המסומנים", "tidy"), onSelect: tidyUp },
         ];
   const toggleCloseUp = (el: ExcalidrawElement | null) => {
@@ -1233,6 +1276,12 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     lines: () => setBackground("lines"),
     dots: () => setBackground("dots"),
     plain: () => setBackground("plain"),
+    nextLine: () => api && goToLine(api, 1),
+    prevLine: () => api && goToLine(api, -1),
+    lineDown: () => moveSelected(1),
+    lineUp: () => moveSelected(-1),
+    part: partSelected,
+    changes: compare,
     tidy: tidyUp,
     space: () => { closeEditor(); const on = spacing !== false; emptyHands(); setSpacing(!on); },
     letter: () => setLettersOpen(true),
@@ -1266,6 +1315,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     run: runAction,
     presenting,
     edit: openEditorFor,
+    remove: () => api !== null && deleteLines(api),
     escape: close && !editor && !colouring && !typing && !spacing && !inHand ? back : null,
   });
 
@@ -1474,6 +1524,8 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           {api && colouring && !editor && <PartsColoring key={colouring} api={api} id={colouring} onClose={() => setColouring(null)} />}
           {api && substituting && !editor && !colouring && <SubstituteBar key={substituting} api={api} id={substituting} onAdd={addSubstitution} onClose={() => setSubstituting(null)} />}
           {api && operating && !editor && !colouring && <OperateBar key={operating} api={api} id={operating} numbers={numbers()} onAdd={addOperation} onClear={(el) => insertSafely((a) => { upsertEquation(a, { ...getMathData(el)!, mark: undefined }, el); })} onClose={() => setOperating((now) => (now === operating ? null : now)) /* the bar may already be at the next line */} />}
+          {api && parting && !editor && !colouring && <PartBar key={parting} api={api} id={parting} onAdd={addPart} onClose={() => setParting((now) => (now === parting ? null : now))} />}
+          {api && compared && !editor && <ChangesView key={compared.lines.map((x) => x.id).join()} api={api} {...compared} onKeep={() => insertSafely((a) => { keepChanges(a, compared, partColor()); setCompared(null); })} onClose={() => setCompared(null)} />}
           {api && <RefLinks api={api} known={numbers} isPage={isPage} onJump={(n) => void jumpTo(n)} onPage={(n) => isPage(n) && void jump(n - 1)} />}
           {api && !inHand && !colouring && !typing && <GotoMarks api={api} describe={describeLink} onGo={follow} />}
           {api && flash && <Flash key={flash.key} api={api} id={flash.id} onDone={() => setFlash(null)} />}
@@ -1498,6 +1550,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
                   editSim,
                   colour: (item) => setColouring(item.id),
                   substitute: (item) => setSubstituting(item.id),
+                  part: startPart,
                   operate: (item) => setOperating(item.id),
                   number: toggleNumber,
                   frame: toggleFrame,

@@ -89,6 +89,7 @@ export const GROUPS: SettingGroup[] = [
       { title: "רווחים", rows: [
         { kind: "number", key: "lineGap", title: "רווח לפני שורה חדשה", hint: "כשמוסיפים משוואה או פסקה מתחת לפריט המסומן" },
         { kind: "number", key: "itemGap", title: "רווח ליד פריט חדש", hint: "כשהפריט מקבל מקום פנוי בלוח" },
+        { kind: "switch", key: "closeGaps", title: "מחיקת שורה סוגרת את הרווח", hint: "כשמוחקים משוואה או פסקה, מה שמתחתיה באותו טור עולה למקומה" },
         { kind: "number", key: "tidyLine", title: "בסידור העמוד: בין משוואות" },
         { kind: "number", key: "tidyPart", title: "בסידור העמוד: בין שאר הפריטים" },
       ] },
@@ -130,4 +131,4 @@ export const GROUPS: SettingGroup[] = [
 export const keysOfGroup = (g: SettingGroup): (keyof Settings)[] => [...(g.also ?? []), ...g.sections.flatMap((s) => s.rows.map((r) => r.key))];
 
 /** Kept by the app itself, and not a choice in the settings. */
-export const HIDDEN: (keyof Settings)[] = ["recentTools", "favouriteTools", "symbolCodes", "pageDraft", "closedDraft", "lastShape", "graphValues"];
+export const HIDDEN: (keyof Settings)[] = ["recentTools", "favouriteTools", "symbolCodes", "pageDraft", "closedDraft", "lastShape", "graphValues", "partColor"];

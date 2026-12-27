@@ -9,6 +9,7 @@ import { getMathData, type EquationValue } from "../math/insertEquation";
 import { colorable } from "../math/colorable";
 import { withoutColors } from "../math/parts";
 import { canOperate } from "../both/operate";
+import { hasParts } from "../part/work";
 import { canSubstitute } from "../substitute/substitute";
 import { readAll } from "../numberline/ranges";
 import { selectedFigure } from "../probability/materialize";
@@ -48,6 +49,8 @@ interface Handlers {
   substitute: (el: ExcalidrawElement) => void;
   /** The same operation on both sides. */
   operate: (el: ExcalidrawElement) => void;
+  /** Works on one part of the equation. */
+  part: (el: ExcalidrawElement) => void;
   /** Gives the equation the next number, or takes it away. */
   number: (el: ExcalidrawImageElement) => void;
   /** A frame around a final answer, or without it. */
@@ -108,6 +111,7 @@ function actionsOf(api: ExcalidrawImperativeAPI, el: ExcalidrawElement, on: Hand
       if (on.physics && canCheckUnits(latex)) actions.push({ id: "units", label: "בדוק יחידות", icon: "ruler", title: "היחידה של כל אות, והאם שני הצדדים נמדדים באותו דבר", onSelect: () => on.tool("units") });
       if (canSubstitute(latex)) actions.push({ id: "substitute", label: "הצב", icon: "solve", title: "מציב מספר במקום אות, והחישוב נכתב בשורה מתחת", onSelect: () => on.substitute(el) });
       if (canOperate(latex)) actions.push({ id: "operate", label: "פעולה על האגפים", icon: "both", title: "כותבים ‎+3 או ‎:2, והשורה הבאה מחושבת ונכתבת מתחת", onSelect: () => on.operate(el) });
+      if (!el.angle && hasParts(latex)) actions.push({ id: "part", label: "פעולה על חלק", icon: "function", title: withKeys("לוחצים על חלק אחד, למשל סוגריים או מונה, ורק הוא משתנה בשורה הבאה", "part"), onSelect: () => on.part(el) });
       if (/[<>]|\\(?:le|ge|ne)/.test(latex) && onLine(latex)) actions.push({ id: "line", label: "על ציר", icon: "bars", title: "מצייר את התחום על ציר מספרים", onSelect: () => on.tool("numberline") });
       if (holdsMatrix(latex)) actions.push({ id: "reduce", label: "פתח בדירוג", icon: "matrix", title: "דירוג, פתרון המערכת וחקירת פרמטר, צעד אחר צעד", onSelect: () => on.tool("rowreduce") });
       actions.push({

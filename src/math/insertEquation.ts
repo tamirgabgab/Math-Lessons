@@ -109,11 +109,11 @@ export function redrawEquation(store: FileStore, el: ExcalidrawImageElement, val
 }
 
 /** An operation that is written beside an equation, and the line that comes out of it, with its relation sign under the one above. */
-export function addLine(api: ExcalidrawImperativeAPI, el: ExcalidrawImageElement, { mark, next, from }: { mark: string; next: string; from?: string }): string {
+export function addLine(api: ExcalidrawImperativeAPI, el: ExcalidrawImageElement, { mark, next, from, above: again }: { mark?: string; next: string; from?: string; /** The equation itself, with other colours. */ above?: string }): string {
   const math = getMathData(el)!;
   let above = el;
-  if (mark) {
-    const { rendered, data } = renderEquation({ ...math, mark });
+  if (mark || again) {
+    const { rendered, data } = renderEquation({ ...math, mark: mark ?? math.mark, latex: again ?? math.latex });
     above = redrawn(api, el, rendered, data, "left", lowered(math, data));
   }
   const { rendered, data } = renderEquation({ latex: next, fontSize: math.fontSize, color: math.color, from });

@@ -55,6 +55,10 @@ export interface Settings {
   stamps: string[];
   /** What is drawn on an item moves with it. */
   stickInk: boolean;
+  /** Work on a part of an equation colours the part in both lines. */
+  partColor: boolean;
+  /** Deleting an equation or a paragraph brings what is under it to its place. */
+  closeGaps: boolean;
   /** The eraser takes only the part of a line that it passes over. */
   eraserPart: boolean;
   /** Excalidraw's own bar of shapes, above the board. */
@@ -146,6 +150,8 @@ export const DEFAULTS: Settings = {
   frameStyle: "box",
   stamps: [],
   stickInk: true,
+  partColor: false,
+  closeGaps: true,
   eraserPart: false,
   shapesBar: false,
   lastShape: "rectangle",
