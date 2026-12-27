@@ -128,7 +128,7 @@ test("the short menu of an item copies, duplicates and deletes", async ({ page, 
   await addParagraph(page, "שורה אחת");
   await page.mouse.click(1000, 600);
   await rightClick(page);
-  await row(page, "העתק").click();
+  await row(page, "העתק Ctrl").click(); // and not "העתק כתמונה"
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain("excalidraw/clipboard");
   await rightClick(page);
   await row(page, "שכפל").click();

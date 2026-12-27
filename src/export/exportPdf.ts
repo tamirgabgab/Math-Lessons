@@ -1,9 +1,13 @@
 import { exportToCanvas } from "@excalidraw/excalidraw";
 import type { jsPDF } from "jspdf";
 import type { BoardContent, BoardMeta } from "../storage/db";
+import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import { drawBackground } from "../board/background";
+import { boxOf, unitsOf } from "../board/units";
 import { loadSetting, type PageBackground } from "../settings";
 import { addPageNumbers, CONTENTS_ROWS, contentsImage, HEADER, headerImage, loadPdfFont, rowPlace, safeFileName, type ContentsRow } from "./pdfParts";
+import { A4 } from "./pdfLayout";
+import { linksOf, type PdfLink, type PlacedPage } from "./pdfLinks";
 import { PADDING, sheetsOf } from "./sheets";
 
 /** Longest side of a rendered sheet, in px — enough to print sharply on A4. */
@@ -23,6 +27,7 @@ class Book {
   pdf: jsPDF | null = null;
   /** The width of each sheet, in mm. */
   widths: number[] = [];
+  links: PdfLink[] = [];
 
   async sheet(orientation: "portrait" | "landscape", width: number): Promise<jsPDF> {
     if (this.pdf) this.pdf.addPage("a4", orientation);
@@ -34,7 +39,19 @@ class Book {
   save(name: string) {
     if (!this.pdf) throw new Error("השיעור ריק — אין מה לייצא");
     if (loadSetting("pdfNumbers")) addPageNumbers(this.pdf, this.widths, loadSetting("pdfMargin"));
+    this.addLinks(this.pdf);
     this.pdf.save(`${safeFileName(name)}.pdf`);
+  }
+
+  /** Written last, when no sheet is going to be added or taken out. */
+  private addLinks(pdf: jsPDF) {
+    const heightOf = (sheet: number) => A4.long + A4.short - this.widths[sheet - 1];
+    for (const { sheet, x, y, width, height, to, top } of this.links) {
+      pdf.setPage(sheet);
+      // jsPDF measures the place on the other sheet by the height of the one that is open when the file is saved
+      pdf.link(x, y, width, height, { pageNumber: to, top: top + heightOf(1) - heightOf(to) });
+    }
+    pdf.setPage(1);
   }
 }
 
@@ -42,9 +59,11 @@ class Book {
 async function addLesson(book: Book, meta: Lesson, content: BoardContent) {
   const [margin, titled, printed] = [loadSetting("pdfMargin"), loadSetting("pdfHeader"), loadSetting("pdfBackground")];
   const from = book.widths.length;
-  for (const { background, elements } of content.pages) {
+  const placed: PlacedPage[] = [];
+  for (const { id, background, elements } of content.pages) {
     const first = book.widths.length === from;
     const sheets = sheetsOf(elements, content.files, first);
+    placed.push({ id, elements, ...(sheets ? { at: { sheet: book.widths.length + 1, box: sheets.box, parts: sheets.parts } } : {}) });
     if (!sheets) continue;
     const { scene, box, parts } = sheets;
 
@@ -69,6 +88,8 @@ async function addLesson(book: Book, meta: Lesson, content: BoardContent) {
       if (first && i === 0 && titled) pdf.addImage(headerImage(meta.title, detailsOf(meta, studentOf(meta)), part.pageWidth, margin), "PNG", 0, margin / 2, part.pageWidth, HEADER);
     }
   }
+  const units = new Map(placed.map((page) => [page, [...unitsOf(page.elements.filter((el) => !el.isDeleted) as ExcalidrawElement[]).values()]]));
+  book.links.push(...linksOf(placed, (page, { id }) => boxOf(units.get(page)!.find((unit) => unit.some((el) => el.id === id))!)));
 }
 
 /** One lesson as a PDF. */
@@ -105,6 +126,7 @@ export async function exportNotebook(title: string, lessons: readonly (Lesson & 
   for (let i = 0; i < unused; i++) pdf.deletePage(1);
   book.widths.splice(0, unused);
   rows.forEach((row) => (row.page -= unused));
+  book.links = book.links.map((link) => ({ ...link, sheet: link.sheet - unused, to: link.to - unused }));
   for (let i = 0; i < rows.length; i += CONTENTS_ROWS) {
     pdf.setPage(i / CONTENTS_ROWS + 1);
     const own = rows.slice(i, i + CONTENTS_ROWS);

@@ -148,6 +148,7 @@
               };
               if (!(x.slider && old && old.slider && old.latex === x.latex)) expression.latex = x.latex;
               if (x.color) expression.color = x.color;
+              if (x.fixed) expression.dragMode = "NONE";
               if (x.slider) expression.sliderBounds = { min: x.slider.min, max: x.slider.max, step: x.slider.step || "" };
               calc.setExpression(expression);
             });

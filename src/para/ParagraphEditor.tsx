@@ -1,4 +1,4 @@
-import { pageFromHtml } from "../word/readHtml";
+import { pastedSource } from "../word/readText";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
@@ -187,7 +187,7 @@ export function ParagraphEditor({
               slash.refresh();
             }}
             onPaste={(e) => {
-              const word = pageFromHtml(e.clipboardData.getData("text/html"));
+              const word = pastedSource(e.clipboardData);
               if (!word) return;
               e.preventDefault();
               document.execCommand("insertText", false, word);

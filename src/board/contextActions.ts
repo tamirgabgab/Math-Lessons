@@ -15,6 +15,7 @@ import { canOperate } from "../both/operate";
 import { bringBack, unknownOf } from "../part/name";
 import { hasParts } from "../part/work";
 import { withDecimals } from "../calc/decimals";
+import { functionIn } from "../graph/small";
 import { quantityIn } from "../units/convert";
 import { canSubstitute } from "../substitute/substitute";
 import { readAll } from "../numberline/ranges";
@@ -27,6 +28,7 @@ import { canCheckUnits } from "../units/check";
 import { downloadDocx } from "../word/clipboard";
 import { textsOf } from "../word/fromBoard";
 import type { BoardActions, FigureSource } from "./boardActions";
+import { visibleAxes } from "./axesActions";
 import { isEditable } from "./boardItems";
 import { isBrace } from "./braceActions";
 import { inkOn, releaseInk } from "./inkActions";
@@ -47,6 +49,7 @@ interface Handlers {
   nextLine: (initial: Partial<EquationValue>) => void;
   save: (el: ExcalidrawElement) => void;
   copyText: () => void;
+  copyPicture: () => void;
   graph: (latex: string) => void;
   tool: (id: ToolId) => void;
   simulation: BoardActions["simulation"];
@@ -68,6 +71,9 @@ interface Handlers {
   /** The decimal value beside an exact one, or without it. */
   decimals: (el: ExcalidrawImageElement) => void;
   convert: (el: ExcalidrawElement) => void;
+  /** A table of values of a function, and its points on the axes or on a graph. */
+  values: (el: ExcalidrawElement) => void;
+  tablePoints: (groupId: string, latex: string, to: "axes" | "graph") => void;
   /** The same operation on both sides. */
   operate: (el: ExcalidrawElement) => void;
   /** Two rows, or one again. */
@@ -133,7 +139,7 @@ export function contextActions(api: ExcalidrawImperativeAPI, el: ExcalidrawEleme
   const link: ContextAction = { id: "link", label: gotoOf(el) ? "ערוך קישור" : "קישור", icon: "link", small: isEditable(el), title: withKeys(gotoOf(el) ? "לאן הקישור מוביל, או הסרה שלו" : "קישור לעמוד אחר, או לפריט מסוים בו", "link"), onSelect: () => on.link(el) };
   const ink: ContextAction[] = inkOn(api, el) ? [{ id: "ink", label: "נתק את הכתב", icon: "unlink", small: isEditable(el), title: "מה שצויר על הפריט נשאר במקום, ולא זז איתו יותר", onSelect: () => releaseInk(api, el) }, { id: "wipe", label: "מחק את הכתב", icon: "eraser", small: isEditable(el), title: withKeys("מוחק את מה שצויר על הפריט, והפריט עצמו נשאר", "clearInk"), onSelect: on.wipe }] : [];
   const shapes = isEditable(el) ? [] : api.getSceneElements().filter((x, _, scene) => api.getAppState().selectedElementIds[x.id] && hasCorners(scene, x)).map((x) => x.id);
-  const labels: ContextAction[] = shapes.length ? [{ id: "labels", label: "שמות ומידות", icon: "text", title: "לוחצים על קודקוד, על צלע או על זווית, וכותבים A, ‏5 או α", onSelect: () => on.labels(shapes) }] : [];
+  const labels: ContextAction[] = shapes.length ? [{ id: "labels", label: "שמות וקווי עזר", icon: "text", title: "אותיות, אורכים וזוויות, גובה, תיכון, חוצה זווית ואלכסון, וסימונים של שוויון והקבלה", onSelect: () => on.labels(shapes) }] : [];
   // forces on a photo are one group with it, and only the photo is what is selected
   const arrows = isEditable(el) ? [] : api.getSceneElements().filter((x) => api.getAppState().selectedElementIds[x.id] && isArrow(x));
   const components: ContextAction[] = arrowsIn(arrows) ? [resultantAction(() => on.resultant(arrows))] : arrows.length ? [{ id: "components", label: "רכיבים", icon: "ruler", title: "גודל וזווית לחץ, והרכיבים שלו על הצירים. עובד גם על צירים מוטים", onSelect: () => on.components(arrows[0]) }] : [];
@@ -158,6 +164,7 @@ function actionsOf(api: ExcalidrawImperativeAPI, el: ExcalidrawElement, on: Hand
       if (solutionLines(api, el)) actions.push({ id: "check", label: "בדוק פתרונות", icon: "check", title: "מציב כל פתרון במשוואה הראשונה שמעליו, וכותב אם הוא מתאים או נפסל", onSelect: () => on.check(el) });
       const decimals = withDecimals(latex, loadSetting("decimals"));
       if (decimals) actions.push({ id: "decimals", label: decimals.on ? "ערך עשרוני" : "הסר ערך עשרוני", icon: "approx", title: decimals.on ? "מוסיף ≈ עם הערך באותה שורה. כמה ספרות, בהגדרות" : "מוריד את הערך העשרוני מהשורה", onSelect: () => on.decimals(el) });
+      if (functionIn(latex)) actions.push({ id: "values", label: "טבלת ערכים", icon: "table", title: "טבלה עם ערכי x שבוחרים, מלאה או ריקה. את הנקודות אפשר לסמן על צירים או בגרף", onSelect: () => on.values(el) });
       if (quantityIn(latex, on.physics)) actions.push({ id: "convert", label: "המר יחידות", icon: "swap", title: "למשל מ-km/h ל-m/s, עם השברים שמצטמצמים", onSelect: () => on.convert(el) });
       if (canOperate(latex)) actions.push({ id: "operate", label: "פעולה על האגפים", icon: "both", title: "כותבים ‎+3 או ‎:2, והשורה הבאה מחושבת ונכתבת מתחת", onSelect: () => on.operate(el) });
       if (!el.angle && hasParts(latex)) actions.push({ id: "part", label: "פעולה על חלק", icon: "function", title: withKeys("לוחצים על חלק אחד, למשל סוגריים או מונה, ורק הוא משתנה בשורה הבאה", "part"), onSelect: () => on.part(el) });
@@ -190,6 +197,7 @@ function actionsOf(api: ExcalidrawImperativeAPI, el: ExcalidrawElement, on: Hand
       actions.push({ id: "colour", label: "צבע חלקים", icon: "marker", title: "לחיצה על איבר צובעת אותו, ואפשר להוסיף חץ עם הסבר", onSelect: () => on.colour(el) });
     actions.push({ id: "word", label: "Word", icon: "download", small: math !== null, title: "מוריד קובץ Word עם משוואות שאפשר לערוך. להעתקה רגילה: Ctrl+C כאן ו-Ctrl+V ב-Word", onSelect: () => downloadDocx(textsOf([el]), "משוואות") });
     actions.push({ id: "copyText", label: "העתק ל-WhatsApp", icon: "copy", small: math !== null, title: "מעתיק כטקסט שקוראים בכל מקום: x² - 5x + 6 = 0", onSelect: on.copyText });
+    actions.push({ id: "copyPicture", label: "העתק כתמונה", icon: "image", small: math !== null, title: "מעתיק כמו שזה נראה על הלוח", onSelect: on.copyPicture });
     actions.push({ id: "save", label: "שמור לספרייה", icon: "star", small: math !== null, title: "שומר לשימוש בשיעורים אחרים", onSelect: () => on.save(el) });
     return actions;
   }
@@ -200,6 +208,11 @@ function actionsOf(api: ExcalidrawImperativeAPI, el: ExcalidrawElement, on: Hand
     ];
   const figure = selectedFigure(api);
   const source = figure && currentSource(figure.data);
+  if (figure && source?.tool === "values") {
+    const latex = String(source.config.latex);
+    const to = (id: "axes" | "graph", label: string, title: string): ContextAction => ({ id, label, icon: id, title, onSelect: () => on.tablePoints(figure.groupId, latex, id) });
+    return [...(visibleAxes(api) ? [to("axes", "נקודות על הצירים", "מסמן את כל הנקודות של הטבלה על הצירים הריקים שעל המסך")] : []), to("graph", "נקודות בגרף", "מסמן את כל הנקודות של הטבלה בגרף שעל המסך, או בגרף חדש")];
+  }
   if (figure && source && (source.tool === "prob" || hasPanel(source.tool))) {
     const actions: ContextAction[] = [{ id: "figure", label: "ערוך ציור", icon: "edit", title: "פותח את הכלי עם הנתונים של הציור הזה", onSelect: () => on.editFigure(figure.groupId, source) }];
     const { config } = source;

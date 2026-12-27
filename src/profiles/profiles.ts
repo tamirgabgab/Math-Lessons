@@ -19,7 +19,9 @@ export type ToolId =
   | "study" | "parameter" | "tangent" | "chance" | "plane"
   | "proofs" | "fprime" | "revolve" | "piecewise" | "properties" | "region" | "approach"
   | "mechanics" | "electric" | "circuits" | "units"
-  | "numberline" | "axes" | "calculator" | "compare" | "instruments";
+  | "numberline" | "axes" | "calculator" | "compare" | "instruments"
+  /** Not a panel: the table of values that is made from an equation. */
+  | "values";
 
 export interface TabDef {
   id: string;

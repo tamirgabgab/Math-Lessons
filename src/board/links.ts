@@ -1,5 +1,8 @@
 /** Links from an item to a page of the lesson, and where "עמוד 3" is written. Pure: works on the stored elements. */
 
+import type { Mention } from "../para/renderParagraph";
+import type { Box } from "./placement";
+
 /** Kept in `goto` of the item's customData. A page is known by its id, so the link is right after pages are moved. */
 export interface Goto {
   page: string;
@@ -41,6 +44,13 @@ export function followed<T extends WithData>(elements: readonly T[], items: Read
   const moved = (el: T): Goto | null => { const at = gotoOf(el); const item = at?.page === from && items.get(at.item ?? ""); return item ? { page: to, item } : null; };
   if (!elements.some(moved)) return elements;
   return elements.map((el) => { const at = moved(el); return at ? { ...el, customData: { ...el.customData, goto: at } } : el; });
+}
+
+/** Every "עמוד 3" and (1) that is written in a paragraph, with its place on the board. */
+export function refsOn(el: Box & WithData & { angle: number }): { n: number; page?: true; box: Box }[] {
+  const { refs = [], baseWidth } = (el.customData ?? {}) as { refs?: Mention[]; baseWidth: number };
+  const k = el.width / baseWidth;
+  return el.angle ? [] : refs.map(({ n, page, x, y, width, height }) => ({ n, page, box: { x: el.x + x * k, y: el.y + y * k, width: width * k, height: height * k } }));
 }
 
 /** Every "עמוד 3" in a text, also "בעמוד 3" and "עמ' 3". A page of a book isn't one of ours. */

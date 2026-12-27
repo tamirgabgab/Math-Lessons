@@ -2,7 +2,7 @@ import { MathfieldElement } from "mathlive";
 import { assetUrl } from "../assetUrl";
 import { caretBox, Ghost } from "../math/ghost";
 import { fillClipboard } from "../word/clipboard";
-import { pageFromHtml } from "../word/readHtml";
+import { pastedLatex, pastedSource } from "../word/readText";
 import { flipIn, isFlipKey, type Flip } from "../para/layout";
 import { formulaSpans } from "../para/parse";
 import { sectionKey } from "../para/sections";
@@ -81,18 +81,18 @@ export class PageField {
       else if (this.copyInside(e)) this.fieldAt(e.target)?.firstChild.executeCommand("deleteBackward");
     }, true);
     listen("paste", (e) => {
-      const word = pageFromHtml(e.clipboardData?.getData("text/html") ?? "");
+      const word = pastedSource(e.clipboardData);
       const field = this.fieldAt(e.target);
-      if (field) {
-        // MathLive reads the text by itself, but not Word's equations
-        const latex = word && runsOf(word.split("\n")[0]).find((x) => x.t === "math");
-        if (!latex) return;
-        e.preventDefault();
-        e.stopPropagation();
-        field.firstChild.insert((latex as { latex: string }).latex, { format: "latex" });
+      const latex = field && pastedLatex(e.clipboardData);
+      // MathLive reads a text by itself, but not Word's equations and not signs around a formula
+      if (field && !latex && !word) return;
+      e.preventDefault();
+      if (field) e.stopPropagation();
+      if (field && latex) {
+        field.firstChild.insert(latex, { format: "latex" });
         return this.changed();
       }
-      e.preventDefault();
+      if (field) this.leave(field, "after"); // words and formulas go beside the equation
       this.paste(word ?? e.clipboardData?.getData("text/plain") ?? "");
     }, true);
     listen("drop", (e) => e.preventDefault());

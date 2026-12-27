@@ -8,6 +8,7 @@ import { nextName, resultant, type Arrow } from "../vectors/resultant";
 import { withPlace } from "./changeItems";
 import { around } from "./ink";
 import { isInk, lineOf } from "./inkActions";
+import { COMPONENTS, matesOf } from "./labelActions";
 import { textPlace } from "./labels";
 import type { Point } from "./placement";
 import { isNote } from "./sceneUtils";
@@ -19,7 +20,6 @@ import { boxOf } from "./units";
  * drawn for it is a group with it, like the names of a shape: `label.at` is "vector".
  */
 
-const PART = "vector";
 const RESULT = "#e03131";
 const GUIDE = "#868e96";
 
@@ -38,9 +38,7 @@ export function specFor(api: ExcalidrawImperativeAPI, el: ExcalidrawElement | un
 }
 
 type Skeletons = Parameters<typeof convertToExcalidrawElements>[0];
-/** Every text and line that is a group with the arrow: its components, and the names that were given to it. */
-const mates = (scene: readonly ExcalidrawElement[], el: ExcalidrawElement) => (el.groupIds.length ? scene.filter((x) => !x.isDeleted && x.customData?.label && x.groupIds[0] === el.groupIds[0]) : []);
-const partsIn = (scene: readonly ExcalidrawElement[], el: ExcalidrawElement) => mates(scene, el).filter((x) => x.customData!.label.at === PART);
+const partsIn = (scene: readonly ExcalidrawElement[], el: ExcalidrawElement) => matesOf(scene, el).filter((x) => x.customData!.label.at === COMPONENTS);
 
 /** The arrow as it is now, and what is drawn for it. `move`: another place for it, when all are drawn in one scale. */
 function dressed(scene: readonly ExcalidrawElement[], el: ExcalidrawElement, spec: VectorSpec & { sum?: true }, move?: { tail: Point; tip: Point }, bare = false): { arrow: ExcalidrawElement; parts: ExcalidrawElement[]; old: ExcalidrawElement[] } {
@@ -55,8 +53,8 @@ function dressed(scene: readonly ExcalidrawElement[], el: ExcalidrawElement, spe
     ...texts.map(({ text }) => ({ type: "text", x: 0, y: 0, text, fontSize: 22, fontFamily: FONT_FAMILY.Helvetica, strokeColor: el.strokeColor })),
   ] as unknown as Skeletons);
   const old = partsIn(scene, el);
-  const groupIds = mates(scene, el).length ? el.groupIds : [crypto.randomUUID(), ...el.groupIds];
-  const customData = { note: true, ...(isInk(el) ? { ink: true } : {}), label: { at: PART, text: "" } };
+  const groupIds = matesOf(scene, el).length ? el.groupIds : [crypto.randomUUID(), ...el.groupIds];
+  const customData = { note: true, ...(isInk(el) ? { ink: true } : {}), label: { at: COMPONENTS, text: "" } };
   const first = made.length - texts.length;
   const parts = made.map((x, i) => ({ ...x, ...(i >= first ? textPlace(texts[i - first], x.width, x.height) : {}), groupIds, customData, index: null }) as ExcalidrawElement);
   const line = [tail, tip];
@@ -84,7 +82,7 @@ export function clearArrow(api: ExcalidrawImperativeAPI, el: ExcalidrawElement) 
   const scene = api.getSceneElementsIncludingDeleted();
   const old = partsIn(scene, el);
   const { vector: _, ...data } = el.customData ?? {};
-  const arrow = newElementWith(el, { groupIds: old.length && mates(scene, el).length === old.length ? el.groupIds.slice(1) : el.groupIds, customData: Object.keys(data).length ? data : undefined });
+  const arrow = newElementWith(el, { groupIds: old.length && matesOf(scene, el).length === old.length ? el.groupIds.slice(1) : el.groupIds, customData: Object.keys(data).length ? data : undefined });
   put(api, swapped(scene, [{ arrow, parts: [], old }]), [el.id]);
 }
 

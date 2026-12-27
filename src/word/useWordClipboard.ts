@@ -7,8 +7,9 @@ import { paraDefaults, upsertParagraph } from "../para/insertParagraph";
 import { byButton, fillClipboard } from "./clipboard";
 import { hasMath, textsOf } from "./fromBoard";
 import { onlyMath, pageFromHtml } from "./readHtml";
+import { bareLatex, pageFromText } from "./readText";
 
-/** Ctrl+C on the board also gives Word its equations, and equations that were copied in Word are pasted as equations. */
+/** Ctrl+C on the board also gives Word its equations, and equations that were copied in Word, or as LaTeX, are pasted as equations. */
 export function useWordClipboard(api: ExcalidrawImperativeAPI | null) {
   const now = useRef(api);
   now.current = api;
@@ -33,12 +34,14 @@ export function useWordClipboard(api: ExcalidrawImperativeAPI | null) {
     const paste = (e: ClipboardEvent) => {
       const api = now.current;
       if (!api || isTypingTarget(e.target) || dialogOpen()) return;
-      const source = pageFromHtml(e.clipboardData?.getData("text/html") ?? "");
-      if (!source) return;
-      const latex = onlyMath(source);
+      const page = pageFromHtml(e.clipboardData?.getData("text/html") ?? "");
+      const text = e.clipboardData?.getData("text/plain") ?? "";
+      const source = page ?? pageFromText(text);
+      const latex = source ? onlyMath(source) : bareLatex(text);
+      if (!source && !latex) return;
       try {
         if (latex) upsertEquation(api, { ...equationDefaults(), latex });
-        else upsertParagraph(api, { ...paraDefaults(), source, page: { align: "center" } });
+        else upsertParagraph(api, { ...paraDefaults(), source: source!, ...(page ? { page: { align: "center" } } : {}) });
       } catch (error) {
         console.error(error); // Excalidraw pastes it as text
         return;

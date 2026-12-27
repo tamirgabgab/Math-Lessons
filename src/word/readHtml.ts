@@ -25,13 +25,14 @@ export function pageFromHtml(html: string): string | null {
   };
   const walk = (t: Tag, prefix = "") => {
     for (const k of t.kids) {
+      if (isTag(k) && k.attrs["aria-hidden"] === "true") continue; // KaTeX writes the formula again, for the eyes only
       if (!isTag(k)) line += k.replace(/[\u200e\u200f]/g, "").replace(/\$/g, "\\$");
       else if (k.tag === "m:omath" || k.tag === "m:omathpara") math(latexLines(k));
       else if (k.tag === "math") math([mathmlToLatex(k)]);
       else if (k.tag === "br") end();
       else if (/^(p|div|h[1-6]|li|tr|table|ul|ol)$/.test(k.tag)) {
         if (line.trim()) end();
-        const mark = /^h[12]$/.test(k.tag) ? `${"#".repeat(Number(k.tag[1]))} ` : k.tag === "li" ? prefix : "";
+        const mark = /^h[1-6]$/.test(k.tag) ? (k.tag === "h1" ? "# " : "## ") : k.tag === "li" ? prefix : "";
         const at = lines.length;
         walk(k, k.tag === "ol" ? "1. " : k.tag === "ul" ? "- " : prefix);
         const empty = k.tag === "p" && lines.length === at && !line.trim();
@@ -48,4 +49,4 @@ export function pageFromHtml(html: string): string | null {
 }
 
 /** The LaTeX of a source that is one equation and nothing else. */
-export const onlyMath = (source: string) => /^\$\$(.+)\$\$$/.exec(source)?.[1] ?? null;
+export const onlyMath = (source: string) => /^\$\$(.+)\$\$$/.exec(source.trim())?.[1] ?? /^\$([^$]+)\$$/.exec(source.trim())?.[1] ?? null;

@@ -631,6 +631,7 @@ kbd { font: 12px Rubik, "Segoe UI", sans-serif; color: var(--muted); border: 1px
 .substitute-line { overflow-x: auto; padding: 4px; }
 .substitute-bar .signs { flex-wrap: wrap; }
 .substitute-bar .signs button { height: 28px; min-width: 32px; padding: 0 7px; justify-content: center; font-size: 14px; }
+.substitute-bar .signs button[aria-pressed="true"] { color: var(--accent); background: var(--accent-soft); border-color: var(--accent); }
 .substitute-bar .signs .end { margin-inline-start: auto; }
 .substitute-bar .line-note { color: var(--warn); }
 /* a number of an equation inside a paragraph */

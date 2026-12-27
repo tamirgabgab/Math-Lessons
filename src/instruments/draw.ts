@@ -12,7 +12,7 @@ export function penOf(api: ExcalidrawImperativeAPI): { color: string; width: num
 type Skeleton = Parameters<typeof convertToExcalidrawElements>[0] extends readonly (infer S)[] | null ? S : never;
 
 const spread = (list: number[]) => Math.max(...list) - Math.min(...list);
-const polyline = (points: readonly Point[], pen: ReturnType<typeof penOf>, arc = false): Skeleton =>
+export const polyline = (points: readonly Point[], pen: { color: string; width: number }, arc = false): Skeleton =>
   ({ type: "line", x: points[0].x, y: points[0].y, width: spread(points.map((p) => p.x)), height: spread(points.map((p) => p.y)), points: points.map((p) => [p.x - points[0].x, p.y - points[0].y]), strokeColor: pen.color, strokeWidth: pen.width, roughness: 0, ...(arc ? { customData: { arc: true } } : {}) }) as unknown as Skeleton;
 const label = (text: string, center: Point, color: string): Skeleton => ({ type: "text", x: center.x, y: center.y, text, fontSize: 20, fontFamily: FONT_FAMILY.Nunito, strokeColor: color, textAlign: "center", customData: { label: {} } }) as unknown as Skeleton;
 

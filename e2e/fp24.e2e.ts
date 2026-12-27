@@ -232,6 +232,29 @@ test("an arrow with components is still a drawing: it sticks to its item, and ti
   await page.mouse.click(450, 600);
   const group = async (type: string) => (await elementsOf(page, T)).filter((e) => e.type === type).map((e) => (e as unknown as { groupIds: string[] }).groupIds.at(-1));
   await expect.poll(async () => { const [own] = await group("image"); return own !== undefined && (await group("arrow")).every((g) => g === own) ? "one" : JSON.stringify([own, await group("arrow")]); }).toBe("one");
+  const apart = async () => { const now = await elementsOf(page, T); const [own, tip] = [now.find((e) => e.type === "image")!, now.find((e) => e.customData?.vector)!]; return [tip.x - own.x, tip.y - own.y].map(Math.round); };
+  const before = await apart();
+  await page.keyboard.press("Alt+o");
+  await page.waitForTimeout(800);
+  expect(await apart()).toEqual(before);
+});
+
+test("a name on an arrow that has components leaves them, and taking them away leaves the name", async ({ page }) => {
+  await arrow(page, [600, 400], [700, 320]);
+  const bar = page.locator(".context-bar");
+  await bar.getByRole("button", { name: "רכיבים" }).click();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => texts(page)).toContain("F cos α");
+  const parts = await texts(page);
+  await page.keyboard.press("Escape");
+  await bar.getByRole("button", { name: "שמות וקווי עזר" }).click();
+  await page.locator(".label-dot").first().click();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => texts(page)).toEqual(expect.arrayContaining([...parts, "A"]));
+  await page.keyboard.press("Escape");
+  await bar.getByRole("button", { name: "רכיבים" }).click();
+  await page.locator(".vector-bar").getByRole("button", { name: "הסר" }).click();
+  await expect.poll(() => texts(page)).toEqual(["A"]);
 });
 
 test("forces on a photo are added while only the photo is what is selected", async ({ page }) => {

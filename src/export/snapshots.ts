@@ -1,6 +1,7 @@
 import { convertToExcalidrawElements, exportToCanvas } from "@excalidraw/excalidraw";
 import type { BinaryFiles, BinaryFileData } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawElement, FileId } from "@excalidraw/excalidraw/element/types";
+import { wrapRaster } from "../board/photo";
 import { getGraphData } from "../graph/graphs";
 import { svgToDataURL } from "../math/latexToSvg";
 import { simPicture } from "../sim";
@@ -12,10 +13,12 @@ import { pngSize } from "./png";
  * image of its last saved snapshot. The snapshot only contains the graph area
  * (not GeoGebra's side panel), so it is fitted into the frame keeping its proportions.
  * A simulation is drawn from its saved state.
+ * `dark`: for a picture in dark colours. A snapshot is light, and only a vector picture turns dark with the board.
  */
 export function replaceGraphsWithSnapshots(
   elements: readonly ExcalidrawElement[],
   files: BinaryFiles,
+  dark = false,
 ): { elements: ExcalidrawElement[]; files: BinaryFiles } {
   const outFiles: BinaryFiles = { ...files };
   const out: ExcalidrawElement[] = [];
@@ -30,14 +33,15 @@ export function replaceGraphsWithSnapshots(
     const dataURL = picture ? svgToDataURL(picture.svg) : graph?.snapshot;
     if (!dataURL) continue; // never loaded — nothing to show
     const fileId = `ggb-snapshot-${el.id}` as FileId;
+    const size = picture ?? pngSize(dataURL);
+    const wrapped = dark && !picture && size;
     const file: BinaryFileData = {
       id: fileId,
-      dataURL: dataURL as BinaryFileData["dataURL"],
-      mimeType: picture ? "image/svg+xml" : "image/png",
+      dataURL: (wrapped ? wrapRaster(dataURL, size.width, size.height) : dataURL) as BinaryFileData["dataURL"],
+      mimeType: picture || wrapped ? "image/svg+xml" : "image/png",
       created: Date.now(),
     };
     outFiles[fileId] = file;
-    const size = picture ?? pngSize(dataURL);
     const scale = size ? Math.min(el.width / size.width, el.height / size.height) : 1;
     const width = size ? size.width * scale : el.width;
     const height = size ? size.height * scale : el.height;

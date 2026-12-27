@@ -5,6 +5,7 @@ import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import { loadSetting } from "../settings";
 import { getBraceData } from "./braceActions";
 import { along, around, cutOut, hostOf, INK_TYPES, outline, scaled, touches, type Host, type InkPoint, type InkType } from "./ink";
+import { belongs } from "./labels";
 import { withGoto } from "./links";
 import { scenePoint } from "./overlay";
 import type { Point } from "./placement";
@@ -315,6 +316,9 @@ export function useInkEraser(api: ExcalidrawImperativeAPI | null, wrap: React.Re
       // the names go with their shape
       const shapes = scene.filter((el) => (gone.has(el.id) || g.cut.has(el.id)) && !el.customData?.label);
       for (const el of scene) if (el.customData?.label && shapes.some((x) => x.groupIds[0] === el.groupIds[0])) gone.add(el.id);
+      // and what is written on an added line goes with the line
+      const lines = scene.filter((el) => gone.has(el.id) && el.customData?.label?.at);
+      for (const el of scene) if (el.customData?.label?.at && lines.some((x) => x.groupIds[0] === el.groupIds[0] && belongs(el.customData!.label.at, x.customData!.label.at))) gone.add(el.id);
       if (gone.size || g.cut.size) show(g, true);
     };
     box.addEventListener("pointerdown", down, true);

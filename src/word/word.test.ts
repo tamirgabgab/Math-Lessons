@@ -71,6 +71,10 @@ describe("the clipboard", () => {
     expect(pageFromHtml("<p>a <math><mfrac><mn>1</mn><mi>x</mi></mfrac></math></p>")).toBe(String.raw`a $\frac{1}{x}$`);
     expect(pageFromHtml('<math><semantics><mrow><mi>x</mi></mrow><annotation encoding="application/x-tex">x_1</annotation></semantics></math>')).toBe("$$x_1$$");
   });
+  it("reads a formula of KaTeX once", () => {
+    const katex = '<span class="katex"><span class="katex-mathml"><math><semantics><mrow><mi>x</mi></mrow><annotation encoding="application/x-tex">x^2</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base">x2</span></span></span>';
+    expect(pageFromHtml(`<h3>שלב 1</h3><p>נתון ${katex} כאן</p><p>${katex}</p>`)).toBe("## שלב 1\nנתון $x^2$ כאן\n$$x^2$$");
+  });
   it("what goes to Word comes back the same", () => {
     const source = ["פותרים את $2x+1=5$:", "$$2x=4$$", "$$x=2$$", "- סעיף", String.raw`$$A=\begin{pmatrix}1&2\\3&4\end{pmatrix}$$`].join("\n");
     expect(pageFromHtml(wordHtml([{ source, page: { align: "center" } }]).replace("math-lessons-copy", ""))).toBe(source);

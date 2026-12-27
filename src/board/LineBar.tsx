@@ -24,6 +24,8 @@ interface Props<T> {
   /** How the result is shown before it's added. */
   show: (result: T) => { latex: string; notes?: readonly string[] };
   hint: ReactNode;
+  /** What Enter does, on the button. */
+  submit?: string;
   /** Buttons above the field. */
   children?: (type: (text: string) => void, typed: string, el: ExcalidrawElement) => ReactNode;
   onAdd: (el: ExcalidrawImageElement, typed: string) => void;
@@ -31,7 +33,7 @@ interface Props<T> {
 }
 
 /** One line of typing for a selected equation, with the result under it. Enter adds it to the board. */
-export function LineBar<T>({ api, id, title, label, initial, offered, placeholder, work, show, hint, children, onAdd, onClose }: Props<T>) {
+export function LineBar<T>({ api, id, title, label, initial, offered, placeholder, work, show, hint, submit = "הוסף שורה", children, onAdd, onClose }: Props<T>) {
   const ref = useRef<HTMLFormElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const read = () => {
@@ -108,7 +110,7 @@ export function LineBar<T>({ api, id, title, label, initial, offered, placeholde
           onFocus={(e) => e.target.setSelectionRange(offered ? 0 : e.target.value.length, e.target.value.length)}
           onChange={(e) => setTyped(e.target.value)}
         />
-        <button type="submit" disabled={done.result === null}>הוסף שורה</button>
+        <button type="submit" disabled={done.result === null}>{submit}</button>
         <button type="button" onClick={onClose}>ביטול</button>
       </div>
       {shown ? <div className="substitute-line" dir="ltr"><MathView latex={shown.latex} fontSize={17} /></div> : <p className="muted small">{done.error ? <ParaView source={done.error} fontSize={13} /> : hint}</p>}
