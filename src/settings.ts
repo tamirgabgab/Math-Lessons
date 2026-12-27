@@ -31,6 +31,8 @@ export interface Settings {
   pageDraft: { key?: string; source?: string };
   /** An equation or a paragraph that was closed before it was added: see board/closed.ts. */
   closedDraft: object;
+  /** From a graph to the board: the values of the sliders, and not their letters. */
+  graphValues: boolean;
 
   // ---------- writing and pens: what a new item starts with ----------
   equationSize: number;
@@ -123,6 +125,7 @@ export const DEFAULTS: Settings = {
   pageLegend: true,
   pageDraft: {},
   closedDraft: {},
+  graphValues: false,
 
   equationSize: 28,
   equationColor: "#1e1e1e",

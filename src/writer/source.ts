@@ -1,4 +1,4 @@
-import { parseParagraph, type Block } from "../para/parse";
+import { addTo, parseParagraph, type Block } from "../para/parse";
 
 /** A piece of a line. The page is kept in the language of the paragraphs ($…$, and $$…$$ for a line that is only an equation). */
 export type Run = { t: "text"; v: string } | { t: "math"; latex: string };
@@ -70,8 +70,7 @@ export function parsePage(source: string): PageBlock[] {
     if (directionOf(runsOf(line)) === "ltr") for (const b of blocks) if (b.t !== "display") b.dir = "ltr";
     const [first] = blocks;
     const last = out[out.length - 1];
-    if (first?.t === "list" && last?.t === "list" && last.ordered === first.ordered && last.dir === first.dir) last.items.push(...first.items);
-    else out.push(...blocks);
+    if (first?.t !== "list" || last?.dir !== first.dir || !addTo(last, first)) out.push(...blocks);
   }
   return out;
 }

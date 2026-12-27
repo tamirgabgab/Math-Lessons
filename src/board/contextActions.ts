@@ -39,6 +39,8 @@ interface Handlers {
   simulation: BoardActions["simulation"];
   editFigure: (groupId: string, source: FigureSource) => void;
   editGraph: (id: string) => void;
+  /** Writes the functions of a graph on the board. */
+  graphRows: (id: string) => void;
   editSim: (el: ExcalidrawElement) => void;
   colour: (el: ExcalidrawElement) => void;
   /** Puts a number in a letter of the equation. */
@@ -146,8 +148,11 @@ function actionsOf(api: ExcalidrawImperativeAPI, el: ExcalidrawElement, on: Hand
     return actions;
   }
   const graph = getGraphData(el);
-  if (graph && engineOf(graph) === "desmos" && graph.app === "graphing")
-    return [{ id: "functions", label: "ערוך פונקציות", icon: "edit", title: "רשימת הפונקציות והמחוונים של הגרף, בעברית", onSelect: () => on.editGraph(el.id) }];
+  if (graph && engineOf(graph) === "desmos")
+    return [
+      ...(graph.app === "graphing" ? [{ id: "functions", label: "ערוך פונקציות", icon: "edit" as const, title: "רשימת הפונקציות והמחוונים של הגרף, בעברית", onSelect: () => on.editGraph(el.id) }] : []),
+      { id: "to-board", label: "פונקציות ללוח", icon: "function", title: "כותב בלוח, כמשוואות, את הפונקציות שבגרף", onSelect: () => on.graphRows(el.id) },
+    ];
   if (getFrozenGraph(el))
     return [{ id: "thaw", label: "חזור לגרף חי", icon: "graph", title: "מה שציירת נשאר בלוח, מתחת לגרף", onSelect: () => thawGraph(api, el) }];
   if (getSimData(el)?.sim === "numberline")

@@ -61,7 +61,7 @@ import type { Point } from "./placement";
 import { setSpot } from "./spot";
 import { useDropTarget } from "./useDropTarget";
 import { EquationEditor, type SubmitMode } from "../math/EquationEditor";
-import { addLine, equationDefaults, getMathData, plainLatex, upsertEquation, type EquationValue } from "../math/insertEquation";
+import { addLine, equationDefaults, getMathData, insertEquations, plainLatex, upsertEquation, type EquationValue } from "../math/insertEquation";
 import { getParaData, paraDefaults, upsertParagraph, type ParagraphValue } from "../para/insertParagraph";
 import { ParagraphEditor } from "../para/ParagraphEditor";
 import { WriterPanel } from "../writer/WriterPanel";
@@ -88,6 +88,7 @@ import { ProbabilityDialog } from "../probability/ProbabilityDialog";
 import { insertDiagram, selectedFigure } from "../probability/materialize";
 import { graphExpressions, mergeExpressions } from "../graph/fromLatex";
 import { listOf } from "../graph/list";
+import { boardRows, type BoardRow } from "../graph/toBoard";
 import { restoreKept } from "../draw/ui";
 import { fieldsOf, OWN_TOOL } from "../sim/edit";
 import { getSimData, insertSim, installSims, SimFocus, updateSim } from "../sim/simElement";
@@ -128,6 +129,7 @@ import type { Hit } from "../search/find";
 import { take } from "../search/handoff";
 import type { Outcome } from "../both/operate";
 import { ACTIONS, keysOf, SHAPES, withKeys, type ActionId, type BoardAction, type Shape } from "./keys";
+import { GraphRowsDialog } from "./GraphRowsDialog";
 import { LetterDialog } from "./LetterDialog";
 import type { Look } from "./look";
 import { lookOf } from "./lookActions";
@@ -967,6 +969,15 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     setTool({ id: "graphs", key: Date.now(), replace: id });
   };
 
+  const [graphRows, setGraphRows] = useState<BoardRow[] | null>(null);
+  const bringRows = (id: string) =>
+    insertSafely((api) => {
+      const rows = boardRows(readGraph(api, id));
+      if (!rows.length) toast("אין בגרף הזה פונקציות או משוואות שאפשר לכתוב בלוח.");
+      else if (rows.length === 1 && !rows[0].values) insertEquations(api, [rows[0].letters]);
+      else setGraphRows(rows);
+    });
+
   useRightEdge(api, canvasRef, () => contentRef.current?.pages[pageIndexRef.current]?.view?.width);
 
   // ---------- knowledge panel ----------
@@ -1461,6 +1472,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
                   simulation: boardActions.simulation,
                   editFigure,
                   editGraph,
+                  graphRows: bringRows,
                   editSim,
                   colour: (item) => setColouring(item.id),
                   substitute: (item) => setSubstituting(item.id),
@@ -1590,6 +1602,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
 
       {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} onRestored={afterRestore} start={settingsOpen === true ? undefined : settingsOpen} counts={() => { captureCurrentPage(); return wouldChange(contentRef.current?.pages ?? []); }} onApply={(keys) => void applySettings(keys)} />}
       {lettersOpen && api && <LetterDialog api={api} onClose={() => setLettersOpen(false)} />}
+      {graphRows && <GraphRowsDialog rows={graphRows} onInsert={(list) => insertSafely((a) => insertEquations(a, list))} onClose={() => setGraphRows(null)} />}
       {deletedOpen && (
         <DeletedPages
           pages={contentRef.current?.trash ?? []}

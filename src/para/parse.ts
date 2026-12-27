@@ -1,10 +1,13 @@
-/** Paragraph source → blocks. A tiny Markdown: "# title", "- item", "1. item", **bold**, $math$, $$math$$. */
+import { goesOn, readMark, type Mark } from "./sections";
+
+/** Paragraph source → blocks. A tiny Markdown: "# title", "- item", "1. item", "א. item", **bold**, $math$, $$math$$. */
 
 export type Inline = { t: "text"; v: string; bold?: boolean } | { t: "math"; latex: string };
 export type Block =
   | { t: "heading"; level: 1 | 2; inlines: Inline[] }
   | { t: "para"; inlines: Inline[] }
-  | { t: "list"; ordered: boolean; items: Inline[][] }
+  /** `marks`: of every item in an ordered list. */
+  | { t: "list"; ordered: boolean; items: Inline[][]; marks?: Mark[] }
   | { t: "display"; latex: string };
 
 /** Text with $…$ and **…**. An unclosed "$" or "**" stays an ordinary character; "\$" is a dollar sign. */
@@ -50,6 +53,17 @@ function closingDollar(s: string, from: number): number {
   return -1;
 }
 
+type List = Extract<Block, { t: "list" }>;
+/** Puts the items in the list before them, when they go on from it. */
+export function addTo(last: Block | undefined, next: List): boolean {
+  if (last?.t !== "list" || last.ordered !== next.ordered || (next.marks && !goesOn(last.marks!, next.marks[0]))) return false;
+  last.items.push(...next.items);
+  last.marks?.push(...next.marks!);
+  return true;
+}
+/** Only 1. 2. 3. (or 1. 1. 1.): the browser and Word write the numbers. Everything else is written as it was typed. */
+export const isPlainList = ({ marks }: List) => !marks || [(i: number) => i + 1, () => 1].some((n) => marks.every((m, i) => m.kind === "number" && !m.deep && m.close === "." && m.n === n(i)));
+
 export function parseParagraph(source: string): Block[] {
   const blocks: Block[] = [];
   // display formulas may span lines, so they are cut out first
@@ -73,17 +87,18 @@ function parseText(text: string, blocks: Block[]) {
   for (const raw of text.split("\n")) {
     const line = raw.trim();
     const heading = /^(#{1,2})\s+(.+)$/.exec(line);
-    const item = /^(?:([-*•])|\d+[.)])\s+(.+)$/.exec(line);
+    const dash = /^[-*•]\s+(.+)$/.exec(line);
+    const own = dash ? null : readMark(raw);
+    const text = dash?.[1] ?? (own ? raw.slice(own.length).trim() : null);
     if (!line) flush();
     else if (heading) {
       flush();
       blocks.push({ t: "heading", level: heading[1].length as 1 | 2, inlines: parseInlines(heading[2]) });
-    } else if (item) {
+    } else if (text !== null) {
       flush();
-      const ordered = !item[1];
+      const list: List = { t: "list", ordered: !dash, items: [parseInlines(text)], ...(own ? { marks: [own.mark] } : {}) };
       const last = blocks[blocks.length - 1];
-      if (last?.t === "list" && last.ordered === ordered) last.items.push(parseInlines(item[2]));
-      else blocks.push({ t: "list", ordered, items: [parseInlines(item[2])] });
+      if (!addTo(last, list)) blocks.push(list);
     } else lines.push(line);
   }
   flush();

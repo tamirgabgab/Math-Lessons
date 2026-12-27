@@ -2,6 +2,9 @@ import { MathfieldElement } from "mathlive";
 import { assetUrl } from "../assetUrl";
 import { fillClipboard } from "../word/clipboard";
 import { pageFromHtml } from "../word/readHtml";
+import { flipIn, isFlipKey, type Flip } from "../para/layout";
+import { formulaSpans } from "../para/parse";
+import { sectionKey } from "../para/sections";
 import { evenLines, startOf } from "./even";
 import { directionOf, lineOf, runsOf, type Run } from "./source";
 import { latinOf, slashIsFraction, TYPED } from "./symbols";
@@ -48,6 +51,7 @@ export class PageField {
   private off: (() => void)[] = [];
   private even = false;
   private frame = 0;
+  private flipped: Flip | null = null;
 
   constructor(private root: HTMLElement, source: string, private on: PageEvents) {
     this.write(source);
@@ -169,6 +173,18 @@ export class PageField {
     this.resume();
     if (this.active) this.leave(this.active, "after");
     else this.openField();
+  }
+
+  /** Alt+9: what was typed while the keyboard was in the other language. Equations take care of it by themselves. */
+  flip() {
+    this.resume();
+    const r = this.caret();
+    if (this.active || !r) return;
+    const source = this.source();
+    const f = flipIn(source, this.offsetOf(r.startContainer, r.startOffset), this.offsetOf(r.endContainer, r.endOffset), formulaSpans(source, true), this.flipped);
+    if (!f) return;
+    this.rewrite(source.slice(0, f.from) + f.text + source.slice(f.to), f.to);
+    this.flipped = f;
   }
 
   undo() {
@@ -337,6 +353,63 @@ export class PageField {
     this.range = r.cloneRange();
   }
 
+  /** A place in the page, as a place in its source. */
+  private offsetOf(node: Node, offset: number): number {
+    const lines = this.lines();
+    const line = this.lineAt(node);
+    if (!line) return lines.slice(0, offset).reduce((s, l) => s + lineOf(this.runs(l)).length + 1, 0);
+    const before = lines.slice(0, lines.indexOf(line)).reduce((s, l) => s + lineOf(this.runs(l)).length + 1, 0);
+    const own = [...line.childNodes];
+    const upTo = node === line ? offset : own.findIndex((n) => n.contains(node));
+    const text = node instanceof Text ? lengthOf(node.data.slice(0, offset)) : 0;
+    return before + own.slice(0, upTo).reduce((s, n) => s + (isField(n) ? latexIn(n).length + 2 : lengthOf(n.textContent ?? "")), 0) + text;
+  }
+
+  private placeAt(offset: number) {
+    let left = offset;
+    for (const line of this.lines()) {
+      const length = lineOf(this.runs(line)).length;
+      if (left > length) {
+        left -= length + 1;
+        continue;
+      }
+      let last: Text | null = null;
+      for (const n of line.childNodes) {
+        const size = isField(n) ? latexIn(n).length + 2 : lengthOf(n.textContent ?? "");
+        if (n instanceof Text) {
+          last = n;
+          if (left <= size) {
+            let at = 0;
+            while (at < n.data.length && lengthOf(n.data.slice(0, at)) < left) at++;
+            this.place(n, at);
+            return line.scrollIntoView({ block: "nearest" });
+          }
+        }
+        left -= size;
+      }
+      if (last) this.place(last, last.data.length);
+      else this.place(line, 0);
+      return line.scrollIntoView({ block: "nearest" });
+    }
+  }
+
+  /** Another source, as a step of undo of its own. */
+  private rewrite(source: string, at: number) {
+    this.write(source);
+    this.placeAt(at);
+    this.lastChange = 0;
+    this.changed();
+  }
+
+  /** What a key does in a section: the next one, a part of the one above, and so on. */
+  private section(key: Parameters<typeof sectionKey>[2]): boolean {
+    const r = this.caret();
+    if (!r?.collapsed) return false;
+    const next = sectionKey(this.source(), this.offsetOf(r.startContainer, r.startOffset), key);
+    if (next) this.rewrite(next.value, next.at);
+    return next !== null;
+  }
+
   private enterField(field: Field, where: "start" | "end") {
     this.active = field;
     const mf = field.firstChild;
@@ -423,6 +496,7 @@ export class PageField {
     else if (ctrl && e.key === "Enter") this.on.submit();
     else if (e.key === "Escape") this.on.close(); // in a field it would open MathLive's own LaTeX mode
     else if (e.altKey && !e.ctrlKey && (e.key === "=" || e.code === "Equal")) this.toggle();
+    else if (isFlipKey(e)) this.flip();
     else return false;
     return true;
   }
@@ -515,6 +589,8 @@ export class PageField {
       return true;
     }
     if (!r.collapsed) return false;
+    const key = e.key === "Tab" && e.shiftKey ? "Shift+Tab" : e.key;
+    if ((key === "Tab" || key === "Shift+Tab" || key === "Backspace" || key === " ") && this.section(key)) return true;
     const box = () => {
       const b = r.getBoundingClientRect();
       return b.height ? b : this.lineAt(r.startContainer)!.getBoundingClientRect();
@@ -570,6 +646,7 @@ export class PageField {
       document.execCommand("delete");
       this.tidy();
     }
+    if (this.section("Enter")) return;
     const at = this.caret()!;
     const line = this.lineAt(at.startContainer) ?? this.lines()[0];
     const rest = document.createRange();
@@ -664,6 +741,9 @@ export class PageField {
     this.changed();
   }
 }
+
+/** How long a text is in the source, where a dollar sign is written with a backslash. */
+const lengthOf = (text: string) => bare(text).replaceAll("$", "\\$").length;
 
 /** Possible only once the element is in the document. */
 function settle(mf: MathfieldElement) {
