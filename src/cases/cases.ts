@@ -160,4 +160,3 @@ export function joinCases(columns: readonly Column[]): { line: string; dropped: 
   return { dropped, line: good.size ? [...good.values()].join(OR) : NOTHING };
 }
 /** A line that can end a case. */
-export const endsCase = (latex: string): boolean => !("open" in joinCases([{ when: null, last: latex }]));
