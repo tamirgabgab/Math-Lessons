@@ -140,10 +140,12 @@ export function parseExpr(source: string): Expr {
     }
     if (t.t === "id") {
       const name = ALIASES[t.v] ?? t.v;
-      if (FUNCTIONS.has(name)) {
+      // 1/cos and 1/sin
+      const under = name === "sec" ? "cos" : name === "csc" ? "sin" : null;
+      if (under || FUNCTIONS.has(name)) {
         const sup = tokens[i]?.t === "sup" ? tokens[i++].v : null;
         if (sup === "-1") return call(`a${name}`, ...args());
-        const f = call(name, ...args());
+        const f = under ? bin("/", num(1), call(under, ...args())) : call(name, ...args());
         return sup ? bin("^", f, num(Number(sup))) : f;
       }
       if (name === "π" || name === "pi") return { t: "const", name: "pi" };

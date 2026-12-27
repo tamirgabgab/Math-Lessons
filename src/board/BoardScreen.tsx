@@ -52,7 +52,7 @@ import { LinkDialog } from "./LinkDialog";
 import { gotoOf, withGoto, type Goto } from "./links";
 import { duplicated, moved, pageTitle, removed, restored, shifted, stay, withBackground, withName, type Ids, type Taken } from "./pages";
 import { PagesOverview, type PagesActions } from "./PagesOverview";
-import { unitsOf } from "./units";
+import { boxOf, unitsOf } from "./units";
 import { PagesPanel } from "./PagesPanel";
 import { PartsColoring } from "./PartsColoring";
 import { elementAtClientPoint, ensureVisible, isNote, itemsAt, selectedOf, selectItem, singleSelected } from "./sceneUtils";
@@ -124,14 +124,19 @@ import type { Closed } from "./closed";
 import { forgetClosed, keepClosed, readClosed } from "./closedDraft";
 import { clearInk, useInk, useInkEraser } from "./inkActions";
 import { LabelTool } from "./LabelTool";
+import { ChangeBar } from "./ChangeBar";
+import { ForcesBar } from "./ForcesBar";
+import { RowsBar } from "./RowsBar";
+import { TreeTool } from "./TreeTool";
+import { addRows } from "./matrixActions";
 import { signsOf } from "../study/signs";
 import { splitCases, uniteCases } from "./caseActions";
 import { JoinDrag } from "./JoinDrag";
-import { addUnder, breakLine, joinLines, selectedEquations, splitSystem } from "./systemActions";
+import { addUnder, breakLine, joinLines, putUnder, selectedEquations, splitSystem } from "./systemActions";
 import { BraceBar } from "./BraceBar";
 import { BrushTool } from "./BrushTool";
 import { ContextBar, type ContextAction } from "./ContextBar";
-import { contextActions, resultantAction } from "./contextActions";
+import { arrowActions, contextActions } from "./contextActions";
 import { insertAxes } from "./axesActions";
 import { AxesBars } from "./AxesBars";
 import { BoardWelcome } from "./BoardWelcome";
@@ -152,9 +157,10 @@ import { nextNumber, numberedIn } from "./numbers";
 import { OperateBar, operateOn } from "./OperateBar";
 import { RefLinks } from "./RefLinks";
 import { withDecimals } from "../calc/decimals";
+import { changeIntegral } from "../substitute/integral";
 import { substitution } from "../substitute/substitute";
 import { SubstituteBar } from "./SubstituteBar";
-import { addResultant, arrowsIn } from "./vectorActions";
+import { addResultant, arrowsIn, vectorOf } from "./vectorActions";
 import { VectorBar } from "./VectorBar";
 import { ConvertBar, convertTo } from "./ConvertBar";
 import { ValuesBar } from "./ValuesBar";
@@ -178,6 +184,8 @@ import { useBoardLock, type BoardLock } from "./useBoardLock";
 import { onEquations, useRepeat } from "./useRepeat";
 import { pens, widthOf, type Pen } from "./pens";
 import { PointsPanel } from "../graph/PointsPanel";
+import { AreaPanel } from "../graph/AreaPanel";
+import type { GraphSeed } from "../graph/seed";
 import { TangentPanel } from "../graph/TangentPanel";
 import { BUILTIN } from "../library/content";
 import { formulasOf } from "../library/search";
@@ -215,8 +223,8 @@ interface OpenTool {
   replace?: string;
   /** The graph that the tool made and goes on changing. */
   linked?: string;
-  /** What is done with the graph `replace`, when it isn't its functions: the important points, or tangents. */
-  on?: "points" | "tangent";
+  /** What is done with the graph `replace`, when it isn't its functions: the important points, tangents or areas. */
+  on?: "points" | "tangent" | "area";
 }
 
 interface BoardProps {
@@ -674,6 +682,9 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   const [tabling, setTabling] = useState<string | null>(null);
   /** The equation that an operation is being done on both of its sides. */
   const [operating, setOperating] = useState<string | null>(null);
+  /** The matrix that an operation is being done on its rows, the integral that gets a substitution, or the arrows that get their equations. */
+  const [bar, setBar] = useState<{ kind: "rows" | "change" | "forces"; ids: string[] } | null>(null);
+  const closeBar = () => setBar((now) => (now === bar ? null : now)); // it may already be at the next matrix
   /** The equation that one part of it is being worked on. */
   const [parting, setParting] = useState<string | null>(null);
   const [partNotes, setPartNotes] = useState<string[]>();
@@ -685,9 +696,11 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   const [stamping, setStamping] = useState<Stamp | null>(null);
   /** The style that every click on an item gives it. */
   const [brush, setBrush] = useState<Look | null>(null);
-  const typing = substituting ?? converting ?? resolving ?? tabling ?? operating ?? parting ?? compared?.selected ?? bracing?.ids.join() ?? null;
+  const typing = substituting ?? converting ?? resolving ?? tabling ?? operating ?? bar?.ids.join() ?? parting ?? compared?.selected ?? bracing?.ids.join() ?? null;
   const [labelling, setLabelling] = useState<string[] | null>(null);
-  const inHand = stamping !== null || brush !== null || labelling !== null;
+  /** The tree that a probability is being read from. */
+  const [branching, setBranching] = useState<string | null>(null);
+  const inHand = stamping !== null || brush !== null || labelling !== null || branching !== null;
   const { remember, watch, repeat } = useRepeat(api);
   useBraces(api);
   useInk(api);
@@ -774,25 +787,19 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
       setNumber(api, el, on);
       remember(onEquations((a, x) => { if (Boolean(getMathData(x)?.number) !== on) setNumber(a, x, on); }));
     });
-  /** The operation beside the equation and the new line under it. The bar goes on to the new line. */
-  const addOperation = (el: ExcalidrawImageElement, typed: string) =>
+  /** Does it now, and F4 does it again on other equations. */
+  const doOn = <T,>(el: ExcalidrawImageElement, run: (api: ExcalidrawImperativeAPI, x: ExcalidrawImageElement) => T, then?: (made: T) => void) =>
     insertSafely((api) => {
-      const run = (a: ExcalidrawImperativeAPI, x: ExcalidrawImageElement) => addLine(a, x, operateOn(plainLatex(x)!, typed, x, numbers()));
-      setOperating(run(api, el));
+      const made = run(api, el);
+      then?.(made);
       remember(onEquations(run));
     });
-  const addSubstitution = (el: ExcalidrawImageElement, typed: string) =>
-    insertSafely((api) => {
-      const run = (a: ExcalidrawImperativeAPI, x: ExcalidrawImageElement) => addLine(a, x, { mark: "", next: substitution(plainLatex(x)!, typed) });
-      run(api, el);
-      remember(onEquations(run));
-    });
-  const addConversion = (el: ExcalidrawImageElement, typed: string) =>
-    insertSafely((api) => {
-      const run = (a: ExcalidrawImperativeAPI, x: ExcalidrawImageElement) => addLine(a, x, { next: convertTo(plainLatex(x)!, typed) });
-      run(api, el);
-      remember(onEquations(run));
-    });
+  /** The operation beside the equation and the new line under it. The bar goes on to the new line, and with a matrix to the next one. */
+  const addOperation = (el: ExcalidrawImageElement, typed: string) => doOn(el, (a, x) => addLine(a, x, operateOn(plainLatex(x)!, typed, x, numbers())), setOperating);
+  const addRowOperation = (el: ExcalidrawImageElement, typed: string) => doOn(el, (a, x) => addRows(a, x, typed), (id) => setBar({ kind: "rows", ids: [id] }));
+  const addSubstitution = (el: ExcalidrawImageElement, typed: string) => doOn(el, (a, x) => addLine(a, x, { mark: "", next: substitution(plainLatex(x)!, typed) }));
+  const addChange = (el: ExcalidrawImageElement, typed: string) => doOn(el, (a, x) => addUnder(a, x, changeIntegral(plainLatex(x)!, typed).lines));
+  const addConversion = (el: ExcalidrawImageElement, typed: string) => doOn(el, (a, x) => addLine(a, x, { next: convertTo(plainLatex(x)!, typed) }));
   const addValues = (el: ExcalidrawImageElement, typed: string, empty: boolean) =>
     insertSafely((api) => {
       insertValues(api, plainLatex(el)!, typed, empty);
@@ -887,6 +894,8 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     setResolving(null);
     setTabling(null);
     setOperating(null);
+    setBar(null);
+    setBranching(null);
     setParting(null);
     setCompared(null);
   };
@@ -959,9 +968,17 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     insertSafely((a) => {
       if (!addResultant(a, arrows)) toast("השקול צויר לפי אורך החצים. כדי לקבל מספרים, כותבים גודל לכל חץ בכפתור 'רכיבים'.");
     });
+  const startForces = (arrows: ExcalidrawElement[]) => { emptyHands(); closeEditor(); setBar({ kind: "forces", ids: arrows.filter((el) => !vectorOf(el)?.sum).map((el) => el.id) }); };
+  const addForces = (lines: string[]) =>
+    insertSafely((a) => {
+      const { selectedElementIds: on } = a.getAppState();
+      // on a photo the lines go under all of it
+      putUnder(a, a.getSceneElementsIncludingDeleted(), boxOf(a.getSceneElements().filter((el) => on[el.id])), lines);
+      setBar(null);
+    });
   const actionsForMany = (items: ExcalidrawElement[]): ContextAction[] =>
     arrowsIn(items)
-      ? [resultantAction(() => addSum(items))]
+      ? arrowActions(arrowsIn(items)!, { resultant: addSum, forces: startForces })
       : !items.some(isEditable)
       ? items.some(customKind) ? aligning() : []
       : [
@@ -1333,6 +1350,14 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   };
   /** For a tool that was opened from an item: it changes that item instead of adding another one. */
   const replace = tool?.replace;
+  /** For the panels that work on the graph itself. */
+  const onGraph = api && replace && {
+    read: () => ({ items: readGraph(api, replace), view: seenIn(replace) }),
+    change: (seed: GraphSeed) => changeGraph(replace, seed),
+    pick: (done: Parameters<typeof pickOn>[1]) => pickOn(replace, done),
+    onClose: closeTool,
+  };
+  const toBoard = (latex: string[]) => insertSafely((a) => insertEquations(a, latex));
   const toolActions: BoardActions = replace
     ? {
         ...boardActions,
@@ -1631,6 +1656,8 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
       graphRows: bringRows,
       graphPoints: (id) => setTool({ id: "graphs", key: Date.now(), replace: id, on: "points" }),
       graphTangent: (id) => setTool({ id: "graphs", key: Date.now(), replace: id, on: "tangent" }),
+      graphArea: (id) => setTool({ id: "graphs", key: Date.now(), replace: id, on: "area" }),
+      branches: (groupId) => { emptyHands(); closeEditor(); setBranching(groupId); },
       editSim,
       colour: (item) => setColouring(item.id),
       substitute: (item) => setSubstituting(item.id),
@@ -1651,10 +1678,13 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
       split: (item) => insertSafely((a) => splitSystem(a, item)),
       wipe,
       resultant: addSum,
+      forces: startForces,
       components: (item) => { emptyHands(); closeEditor(); setResolving(item.id); },
       labels: (ids) => { emptyHands(); closeEditor(); setLabelling(ids); },
       back: (item, next) => insertSafely((a) => { addLine(a, item, { next }); }),
       operate: (item) => setOperating(item.id),
+      rows: (item) => setBar({ kind: "rows", ids: [item.id] }),
+      change: (item) => setBar({ kind: "change", ids: [item.id] }),
       number: toggleNumber,
       frame: toggleFrame,
       brace: openEditorFor,
@@ -1791,7 +1821,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           />
         )}
         <div className="canvas-column">
-        <div className="canvas-wrap" ref={canvasRef} data-selected={selectedKind ?? (labelling ? "labels" : shownTool ? "tool" : undefined)} data-shapes={loadSetting("shapesBar") ? "" : undefined} onDoubleClickCapture={onDoubleClickCapture} onContextMenuCapture={onContextMenuCapture}>
+        <div className="canvas-wrap" ref={canvasRef} data-selected={selectedKind ?? (labelling || branching ? "labels" : shownTool ? "tool" : undefined)} data-shapes={loadSetting("shapesBar") ? "" : undefined} onDoubleClickCapture={onDoubleClickCapture} onContextMenuCapture={onContextMenuCapture}>
           {api && page.background !== "plain" && !isCanvasGrid(page.background) && <PageBackdrop key={`behind-${page.id}`} api={api} background={page.background} sizes={{ grid: loadSetting("gridSize"), ruled: loadSetting("ruledSize") }} />}
           <Excalidraw
             key={page.id}
@@ -1820,6 +1850,11 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           {api && substituting && !editor && !colouring && <SubstituteBar key={substituting} api={api} id={substituting} onAdd={addSubstitution} onClose={() => setSubstituting(null)} />}
           {api && converting && !editor && !colouring && <ConvertBar key={converting} api={api} id={converting} onAdd={addConversion} onClose={() => setConverting(null)} />}
           {api && resolving && !editor && !colouring && <VectorBar key={resolving} api={api} id={resolving} onClose={() => setResolving(null)} />}
+          {api && bar && !editor && !colouring && (
+            bar.kind === "rows" ? <RowsBar key={bar.ids[0]} api={api} id={bar.ids[0]} onAdd={addRowOperation} onClose={closeBar} />
+            : bar.kind === "change" ? <ChangeBar key={bar.ids[0]} api={api} id={bar.ids[0]} onAdd={addChange} onClose={closeBar} />
+            : <ForcesBar key={bar.ids.join()} api={api} ids={bar.ids} onAdd={addForces} onClose={closeBar} />
+          )}
           {api && tabling && !editor && !colouring && <ValuesBar key={tabling} api={api} id={tabling} onAdd={addValues} onClose={() => setTabling(null)} />}
           {api && operating && !editor && !colouring && <OperateBar key={operating} api={api} id={operating} numbers={numbers()} onAdd={addOperation} onClear={(el) => insertSafely((a) => { upsertEquation(a, { ...getMathData(el)!, mark: undefined }, el); })} onClose={() => setOperating((now) => (now === operating ? null : now)) /* the bar may already be at the next line */} />}
           {api && parting && !editor && !colouring && <PartBar key={parting} api={api} id={parting} notes={partNotes} onAdd={addPart} onClose={() => setParting((now) => (now === parting ? null : now))} />}
@@ -1851,6 +1886,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           {api && stamping && !editor && <StampTool onUse={() => rememberStamp(stamping, true)} key={`stamp-${page.id}`} api={api} stamp={stamping} onStamp={setStamping} onClose={() => setStamping(null)} />}
           {api && brush && !editor && <BrushTool key={`brush-${page.id}`} api={api} look={brush} onUse={() => remember((a, items) => applyLook(a, items, brush))} onClose={() => setBrush(null)} />}
           {api && labelling && !editor && <LabelTool key={`labels-${page.id}`} api={api} ids={labelling} onClose={() => setLabelling(null)} />}
+          {api && branching && !editor && <TreeTool key={`${page.id} ${branching}`} api={api} groupId={branching} onClose={() => setBranching(null)} />}
           <PenBar
             stamps={stampSections}
             instruments={instruments}
@@ -1922,10 +1958,10 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
         )}
         {tool && (
           <div style={{ display: shownTool && editor?.kind !== "page" ? "contents" : "none" }}>
-            {tool.on === "tangent" && tool.replace && api ? (
-              <TangentPanel key={tool.key} read={() => ({ items: readGraph(api, tool.replace!), view: seenIn(tool.replace!) })} change={(seed) => changeGraph(tool.replace!, seed)} pick={(done) => pickOn(tool.replace!, done)} onLine={(latex) => insertSafely((a) => insertEquations(a, [latex]))} onClose={closeTool} />
-            ) : tool.on && tool.replace && api ? (
-              <PointsPanel key={tool.key} read={() => ({ items: readGraph(api, tool.replace!), view: seenIn(tool.replace!) })} change={(seed) => changeGraph(tool.replace!, seed)} inflections={profileId !== "u4"} onClose={closeTool} />
+            {tool.on && onGraph ? (
+              tool.on === "tangent" ? <TangentPanel key={tool.key} {...onGraph} onLine={(latex) => toBoard([latex])} />
+              : tool.on === "area" ? <AreaPanel key={tool.key} {...onGraph} onLines={toBoard} />
+              : <PointsPanel key={tool.key} {...onGraph} inflections={profileId !== "u4"} />
             ) : <ToolHost profile={profileId} linked={tool.linked} key={tool.key} id={tool.id} selected={tool.selected} editing={Boolean(tool.replace)} board={toolActions} onClose={closeTool} />}
           </div>
         )}

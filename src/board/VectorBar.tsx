@@ -1,10 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { VectorSpec } from "../vectors/components";
 import { toast } from "../ui/dialogs";
-import { boxOf } from "./units";
-import { useBarPlace } from "./useBarPlace";
-import { useBoardFocus } from "./useParts";
+import { useBarOn } from "./useBarOn";
 import { clearArrow, resolveArrow, specFor, vectorOf } from "./vectorActions";
 
 const FIELDS = [
@@ -17,24 +15,10 @@ const FIELDS = [
 /** What is known about an arrow that was drawn. Enter draws its components. */
 export function VectorBar({ api, id, onClose }: { api: ExcalidrawImperativeAPI; id: string; onClose: () => void }) {
   const ref = useRef<HTMLFormElement>(null);
-  const find = () => api.getSceneElements().find((el) => el.id === id);
-  const [spec, setSpec] = useState<VectorSpec>(() => specFor(api, find()));
+  const [el] = useBarOn(api, ref, [id], onClose);
+  const [spec, setSpec] = useState<VectorSpec>(() => specFor(api, el));
   /** With tilted axes an arrow that goes straight down has the angle of the plane with the y axis. */
-  const [chosen, setChosen] = useState(() => Boolean(vectorOf(find())));
-  const close = useRef(onClose);
-  close.current = onClose;
-  useEffect(() => {
-    const check = () => {
-      const s = api.getAppState();
-      if (!s.selectedElementIds[id] || !find() || s.activeTool.type !== "selection") close.current();
-    };
-    check(); // the page may have changed under the bar
-    return api.onChange(check);
-  }, [api, id]);
-  useBoardFocus();
-  useBarPlace(api, ref, () => { const el = find(); return el ? boxOf([el]) : null; });
-
-  const el = find();
+  const [chosen, setChosen] = useState(() => Boolean(vectorOf(el)));
   if (!el) return null;
   const upright = el.width < el.height * 0.15;
   const from = chosen ? spec.from : spec.tilt.trim() && Number(spec.tilt) !== 0 && upright ? "y" : spec.from;

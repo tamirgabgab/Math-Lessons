@@ -1,12 +1,13 @@
 import { CaptureUpdateAction, convertToExcalidrawElements, newElementWith } from "@excalidraw/excalidraw";
 import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawElement, ExcalidrawImageElement } from "@excalidraw/excalidraw/element/types";
-import { getMathData, renderEquation, signAt, type EquationValue, type MathData } from "../math/insertEquation";
+import { equationDefaults, getMathData, renderEquation, signAt, type EquationValue, type MathData } from "../math/insertEquation";
 import { rowsOf, systemOf } from "../math/parts";
 import { loadSetting } from "../settings";
 import { withPlace, withRoom } from "./changeItems";
 import { freed, selectionWith } from "./inkActions";
 import { ensureVisible, isNote } from "./sceneUtils";
+import type { Box } from "./placement";
 import { addFile, redrawn } from "./svgElement";
 import { boxOf, unitsOf } from "./units";
 
@@ -53,6 +54,13 @@ export function column(api: ExcalidrawImperativeAPI, rows: readonly EquationValu
     y += height + loadSetting("lineGap");
     return { type: "image" as const, fileId: addFile(api, rendered.svg), x: from.x(data), y: top, width: rendered.width * from.scale, height, status: "saved" as const, customData: data };
   }));
+}
+
+/** Equations under a drawing, together with what else was changed in the scene. */
+export function putUnder(api: ExcalidrawImperativeAPI, scene: readonly ExcalidrawElement[], drawing: Box, latex: readonly string[]) {
+  const gap = loadSetting("lineGap");
+  const lines = column(api, latex.map((l) => ({ latex: l, ...equationDefaults() })), { y: drawing.y + drawing.height + gap * 2, scale: 1, x: () => drawing.x });
+  put(api, [...withPlace(scene, boxOf(lines), gap), ...lines], lines.map((el) => el.id));
 }
 
 /** The rows of a system as equations of their own. */

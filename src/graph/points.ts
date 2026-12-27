@@ -4,7 +4,7 @@ import { readFunction } from "../investigate/investigate";
 import { Notes, tex } from "../steps/common";
 import { readCondition } from "../piecewise/read";
 import type { Root } from "../steps/sets";
-import { pointTex, readFun, valueAt, zerosOf } from "../study/base";
+import { pointTex, readFun, valueAt, zerosOf, type Fun } from "../study/base";
 import { study } from "../study/study";
 import { KEY_POINT, type DesmosItem } from "./list";
 import type { GraphSeed } from "./seed";
@@ -107,6 +107,14 @@ export function functionsOf(items: readonly DesmosItem[], view: View): { read: G
   return { read, skipped };
 }
 
+/** Where two graphs meet, or one meets the axis. null: both are constant. */
+export function meetings(a: GraphFunction, b: GraphFunction | null): { f: Fun; roots: Root[]; one: GraphFunction; other: GraphFunction | null } | null {
+  const [one, other] = a.constant && b ? [b, a] : [a, b];
+  if (one.constant) return null;
+  const f = readFun(`y=${tex(one.f)}`, one.within ?? other?.within ?? null);
+  return { f, roots: zerosOf(f.f, f, new Notes(), other?.f ?? num(0)).roots, one, other };
+}
+
 /** What the functions of a graph have. */
 export function pointsOf(items: readonly DesmosItem[], view: View, inflections: boolean): { groups: PointGroup[]; skipped: string[] } {
   const zero: Root = { expr: num(0), value: 0 };
@@ -125,13 +133,14 @@ export function pointsOf(items: readonly DesmosItem[], view: View, inflections: 
   }
   read.forEach((a, i) => {
     for (const b of read.slice(i + 1)) {
-      const [one, other] = a.constant ? [b, a] : [a, b];
-      if (one.constant) continue;
       try {
-        const f = readFun(`y=${tex(one.f)}`, one.within ?? other.within);
+        const met = meetings(a, b);
+        if (!met) continue;
+        const { f, one } = met;
+        const other = met.other!;
         // a constant has no domain of its own, so it borrows a line for its range
         const g = readFun(`y=${other.constant ? "x" : tex(other.f)}`, other.within ?? one.within);
-        const roots = zerosOf(f.f, f, new Notes(), other.f).roots.filter(({ value: x }) => f.defined(x) && g.defined(x) && !isOpen(x, one.within) && !isOpen(x, other.within));
+        const roots = met.roots.filter(({ value: x }) => f.defined(x) && g.defined(x) && !isOpen(x, one.within) && !isOpen(x, other.within));
         if (roots.length) groups.push(marksOf([a.latex, b.latex], roots.map((x) => ({ what: KINDS.meet, x, y: valueAt(f.f, "x", x) }))));
       } catch {
         // the same function twice, or an equation that has no way: there is nothing to show

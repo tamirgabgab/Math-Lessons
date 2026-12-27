@@ -54,6 +54,7 @@ describe("areas", () => {
     [{ kind: "tangentX", f: r`f(x)=\sqrt{x}`, x0: "4" }, r`\frac{8}{3}`],
     [{ kind: "tangentX", f: r`f(x)=\ln x`, x0: "e" }, r`\frac{e}{2}-1`],
     [{ kind: "tangentY", f: "f(x)=e^x" }, r`\frac{e}{2}-1`],
+    [{ kind: "tangentY", f: r`f(x)=x^2+\left|x-1\right|`, x0: "2" }, r`\frac{11}{3}`],
   ])("%o", (ask, answer) => {
     const s = area(ask);
     expect([s.answer, s.verified]).toEqual([answer, true]);

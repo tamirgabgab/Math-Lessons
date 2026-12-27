@@ -209,7 +209,7 @@ export function determinant<T>(F: Field<T>, A: Matrix<T>): T {
 
 // ---------- LaTeX ----------
 
-const rowsTex = (rows: readonly (readonly string[])[]) => rows.map((r) => r.join(" & ")).join(rows.flat().some((x) => x.includes("\\frac")) ? " \\\\[6pt] " : " \\\\ ");
+export const rowsTex = (rows: readonly (readonly string[])[]) => rows.map((r) => r.join(" & ")).join(rows.flat().some((x) => x.includes("\\frac")) ? " \\\\[6pt] " : " \\\\ ");
 /** `bars`: a line before each of these columns. */
 export function gridTex(rows: readonly (readonly string[])[], bars: readonly number[] = [], shape: "()" | "||" = "()"): string {
   const n = rows[0]?.length ?? 0;

@@ -40,8 +40,8 @@ export interface FunctionList {
 /** How the id of a point begins: one that "נקודות חשובות" shows, and one that came from a table of values. */
 export const KEY_POINT = "point:";
 export const TABLE_POINT = "table:";
-/** What we put on the graph beside its functions: a point, or a tangent. */
-const isMark = (id = "") => id.startsWith(KEY_POINT) || id.startsWith(TABLE_POINT) || id.startsWith("tangent:");
+/** What we put on the graph beside its functions: a point, a tangent or an area. Only their ids have a colon. */
+const isMark = (id = "") => /^[a-z]+:/.test(id);
 
 const PARAMETER = /^\s*([a-wzA-Z]|\\[a-zA-Z]+)(_\{\w+\})?\s*=\s*(-?\d*\.?\d+)\s*$/;
 export const newRow = (latex = "", color?: string): Row => ({ id: `fn-${crypto.randomUUID()}`, latex, ...(color ? { color } : {}) });

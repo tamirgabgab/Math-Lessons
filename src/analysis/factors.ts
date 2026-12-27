@@ -76,14 +76,17 @@ export function factorsOf(e: Expr): { c: number; items: Item[] } {
   let c = 1;
   const items: Item[] = [];
   const go = (x: Expr, power: number) => {
+    // √(−x) isn't √(−1)·√x
+    const minus = (y: Expr) => y.t === "neg" || (!hasVariable(y) && evaluate(y, {}) < 0);
+    const whole = !Number.isInteger(power) && hasVariable(x) && (x.t === "neg" || (x.t === "bin" && /[*/]/.test(x.op) && (minus(x.a) || minus(x.b))));
     if (!hasVariable(x)) c *= evaluate(x, {}) ** power;
-    else if (x.t === "neg") {
+    else if (x.t === "neg" && !whole) {
       c *= (-1) ** power;
       go(x.a, power);
-    } else if (x.t === "bin" && x.op === "*") {
+    } else if (x.t === "bin" && x.op === "*" && !whole) {
       go(x.a, power);
       go(x.b, power);
-    } else if (x.t === "bin" && x.op === "/") {
+    } else if (x.t === "bin" && x.op === "/" && !whole) {
       go(x.a, power);
       go(x.b, -power);
     } else if (x.t === "bin" && x.op === "^" && !hasVariable(x.b)) {

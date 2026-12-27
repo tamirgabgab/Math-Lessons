@@ -1,18 +1,15 @@
 import { convertToExcalidrawElements, FONT_FAMILY, newElementWith } from "@excalidraw/excalidraw";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
-import { equationDefaults } from "../math/insertEquation";
-import { loadSetting } from "../settings";
 import { partsOf, type VectorSpec } from "../vectors/components";
 import { nextName, resultant, type Arrow } from "../vectors/resultant";
-import { withPlace } from "./changeItems";
 import { around } from "./ink";
 import { isInk, lineOf } from "./inkActions";
 import { COMPONENTS, matesOf } from "./labelActions";
 import { textPlace } from "./labels";
 import type { Point } from "./placement";
 import { isNote } from "./sceneUtils";
-import { column, put } from "./systemActions";
+import { put, putUnder } from "./systemActions";
 import { boxOf } from "./units";
 
 /**
@@ -31,6 +28,9 @@ export const arrowsIn = (items: readonly ExcalidrawElement[]): ExcalidrawElement
   const own = items.filter((el) => !isNote(el) || isInk(el));
   return own.length > 1 && own.every(isArrow) && own.filter((el) => !vectorOf(el)?.sum).length > 1 ? own : null;
 };
+/** As the calculations need them. */
+export const drawnArrows = (arrows: readonly ExcalidrawElement[]): Arrow[] =>
+  arrows.map((el) => { const [tail, tip] = lineOf(el); return { tail, tip, spec: vectorOf(el) ?? undefined }; });
 /** What the fields start with. */
 export function specFor(api: ExcalidrawImperativeAPI, el: ExcalidrawElement | undefined): VectorSpec {
   const names = api.getSceneElements().flatMap((x) => vectorOf(x)?.name ?? []);
@@ -90,7 +90,7 @@ export function clearArrow(api: ExcalidrawImperativeAPI, el: ExcalidrawElement) 
 export function addResultant(api: ExcalidrawImperativeAPI, all: readonly ExcalidrawElement[]): boolean {
   const scene = api.getSceneElementsIncludingDeleted();
   const [arrows, before] = [all.filter((el) => !vectorOf(el)?.sum), all.filter((el) => vectorOf(el)?.sum)];
-  const sum = resultant(arrows.map((el): Arrow => { const [tail, tip] = lineOf(el); return { tail, tip, spec: vectorOf(el) ?? undefined }; }));
+  const sum = resultant(drawnArrows(arrows));
   const next = sum.tips ? arrows.map((el, i) => dressed(scene, el, vectorOf(el)!, { tail: sum.tail, tip: sum.tips![i] })) : [];
   const [plain] = convertToExcalidrawElements([{ type: "arrow", x: sum.tail.x, y: sum.tail.y, points: [[0, 0], [sum.tip.x - sum.tail.x, sum.tip.y - sum.tail.y]], strokeColor: RESULT, strokeWidth: Math.max(...arrows.map((el) => el.strokeWidth)) + 1, roughness: 0, endArrowhead: "arrow" }] as unknown as Skeletons);
   // on a photo the sum goes with it, like the arrows
@@ -98,9 +98,7 @@ export function addResultant(api: ExcalidrawImperativeAPI, all: readonly Excalid
   const result = dressed(scene, host ? newElementWith(plain, { groupIds: [host], customData: { note: true, ink: true } }) : plain, { ...sum.spec, sum: true }, sum, true);
   const gone = new Set(before.flatMap((el) => [el.id, ...partsIn(scene, el).map((x) => x.id)]));
   const drawn = [...swapped(scene.map((el) => (gone.has(el.id) ? newElementWith(el, { isDeleted: true }) : el)), next), result.arrow, ...result.parts];
-  const gap = loadSetting("lineGap");
-  const under = boxOf([...(next.length ? next.flatMap((n) => [n.arrow, ...n.parts]) : arrows), result.arrow, ...result.parts]);
-  const lines = column(api, sum.lines.map((latex) => ({ latex, ...equationDefaults() })), { y: under.y + under.height + gap * 2, scale: 1, x: () => under.x });
-  put(api, lines.length ? [...withPlace(drawn, boxOf(lines), gap), ...lines] : drawn, lines.length ? lines.map((el) => el.id) : [result.arrow.id]);
-  return lines.length > 0;
+  if (!sum.lines.length) put(api, drawn, [result.arrow.id]);
+  else putUnder(api, drawn, boxOf([...(next.length ? next.flatMap((n) => [n.arrow, ...n.parts]) : arrows), result.arrow, ...result.parts]), sum.lines);
+  return sum.lines.length > 0;
 }

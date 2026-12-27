@@ -17,7 +17,7 @@ export const hasBars = (e: Expr) => parts(e, isBar).length > 0;
 const r = String.raw;
 
 /** e without bars, as it is near the point x. */
-function opened(e: Expr, v: string, x: number): Expr {
+export function opened(e: Expr, v: string, x: number): Expr {
   const go = (t: Expr): Expr => {
     if (t.t === "neg") return tidy(neg(go(t.a)), v);
     if (t.t === "bin") return bin(t.op, go(t.a), go(t.b));
@@ -42,7 +42,7 @@ function primitive(f: Expr, v: string): Expr | null {
 }
 
 /** Where the inside of one of the bars is zero, by algebra. */
-function edges(e: Expr, v: string): Root[] | null {
+export function barZeros(e: Expr, v: string): Root[] | null {
   const out: Root[] = [];
   for (const b of parts(e, isBar)) {
     let found: Root[] | null;
@@ -61,7 +61,7 @@ function edges(e: Expr, v: string): Root[] | null {
 /** ∫|x − 1|dx, as one continuous function by cases. null when there are no bars, or a part has no antiderivative. */
 export function barsAnswers(e: Expr, v: string): Answer[] | null {
   if (!hasBars(e)) return null;
-  const cuts = edges(e, v);
+  const cuts = barZeros(e, v);
   if (!cuts) throw new NoWay("כשבתוך הערך המוחלט יש אינסוף נקודות אפס, או שאין להן ביטוי פשוט, עוברים ל\"עם גבולות\"");
   // ln x is only on the right of 0, so the sample has to be close enough
   const near = (x: number, side: number) => [1.3, 0.4, 0.1, 0.01].map((h) => x + side * h).find((t) => Number.isFinite(evaluate(e, { [v]: t }))) ?? x + side;
@@ -93,13 +93,13 @@ export function barsBetween(e: Expr, v: string, a: number, b: number): Answer[] 
   const xs = Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * (i + 0.0137)) / (n + 0.03));
   const zeros = parts(e, isBar).flatMap((x) => {
     const g = (x as Extract<Expr, { t: "call" }>).args[0];
-    if (hasBars(g)) return edges(g, v)?.map((c) => c.value) ?? [];
+    if (hasBars(g)) return barZeros(g, v)?.map((c) => c.value) ?? [];
     let d: Expr;
     try { d = derive(g, v); } catch { d = num(NaN); }
     return findRoots((t) => evaluate(g, { [v]: t }), (t) => evaluate(d, { [v]: t }), xs);
   });
   const nested = parts(e, isBar).some((x) => hasBars((x as Extract<Expr, { t: "call" }>).args[0]));
-  const more = nested ? (edges(e, v) ?? []).map((c) => c.value) : [];
+  const more = nested ? (barZeros(e, v) ?? []).map((c) => c.value) : [];
   const small = 1e-7 * (1 + Math.abs(a) + Math.abs(b));
   const cuts = [...zeros, ...more].filter((x) => x > a + small && x < b - small).sort((x, y) => x - y).filter((x, i, all) => !i || x - all[i - 1] > small);
   if (cuts.length > 12) throw new NoWay("בתחום הזה הביטוי שבערך המוחלט מחליף סימן יותר מ-12 פעמים. צריך תחום קטן יותר");
