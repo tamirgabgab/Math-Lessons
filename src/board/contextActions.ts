@@ -99,6 +99,8 @@ interface Handlers {
   parts: (el: ExcalidrawElement) => void;
   /** L'Hôpital's rule in the next line, or the reason why it doesn't fit. */
   hopital: (el: ExcalidrawImageElement) => void;
+  /** A table of values that come closer to the point of a limit. */
+  approach: (el: ExcalidrawImageElement) => void;
   equation: (el: ExcalidrawElement) => void;
   /** Two rows, or one again. */
   breakLine: (el: ExcalidrawImageElement) => void;
@@ -218,7 +220,7 @@ function actionsOf(api: ExcalidrawImperativeAPI, el: ExcalidrawElement, on: Hand
       if (/[<>]|\\(?:le|ge|ne)/.test(latex) && onLine(latex)) actions.push({ id: "line", label: "על ציר", icon: "bars", title: "מצייר את התחום על ציר מספרים", onSelect: () => on.tool("numberline") });
       if (rowsIn(latex)) actions.push({ id: "rows", label: "פעולת שורה", icon: "matrix", title: "כותבים R2-3R1, והמטריצה הבאה מחושבת ונכתבת לידה", onSelect: () => on.rows(el) });
       if (holdsIntegral(latex)) actions.push({ id: "change", label: "הצבה באינטגרל", icon: "swap", title: "כותבים u=x^2+1, ומתחת נכתבים du, האינטגרל החדש והגבולות החדשים", onSelect: () => on.change(el) }, { id: "parts", label: "בחלקים", icon: "columns", title: "בוחרים את u, ומתחת נכתבים u, v' והאינטגרל החדש", onSelect: () => on.parts(el) });
-      if (holdsLimit(latex)) actions.push({ id: "hopital", label: "לופיטל", icon: "function", title: "בודק שזה 0/0 או ∞/∞, וכותב מתחת את מנת הנגזרות", onSelect: () => on.hopital(el) });
+      if (holdsLimit(latex)) actions.push({ id: "hopital", label: "לופיטל", icon: "function", title: "בודק שזה 0/0 או ∞/∞, וכותב מתחת את מנת הנגזרות", onSelect: () => on.hopital(el) }, { id: "approach", label: "טבלה לגבול", icon: "table", title: "ערכי x שמתקרבים לנקודה משני הצדדים. כל ערך של הפונקציה מכוסה עד שלוחצים עליו", onSelect: () => on.approach(el) }, { id: "epsilon", label: "לפי ההגדרה", icon: "check", title: "הוכחה עם ε ו-δ או N, או הפרכה, ושרטוט שמראה איך הם קשורים", onSelect: () => on.tool("epsilon") });
       if (holdsMatrix(latex)) actions.push({ id: "reduce", label: "פתח בדירוג", icon: "matrix", title: "דירוג, פתרון המערכת וחקירת פרמטר, צעד אחר צעד", onSelect: () => on.tool("rowreduce") });
       if (math.broken || (isLong(el) && breaksOf(latex).length)) actions.push({ id: "break", label: math.broken ? "חבר לשורה אחת" : "שבור שורה", icon: "nextLine", title: math.broken ? "המשוואה חוזרת לשורה אחת" : "המשוואה נכתבת בשתי שורות, וההמשך מיושר מתחת. היא נשארת משוואה אחת", onSelect: () => on.breakLine(el) });
       if (rowsOf(latex)) actions.push({ id: "split", label: "פרק לשורות", icon: "list", title: "כל שורה במערכת נעשית משוואה נפרדת", onSelect: () => on.split(el) });
@@ -265,6 +267,7 @@ function actionsOf(api: ExcalidrawImperativeAPI, el: ExcalidrawElement, on: Hand
     if (source.tool === "solids" && isFlat(String(source.config["solids.kind"]))) actions.push({ id: "inside", label: "קווים וזוויות בגוף", icon: "ruler", title: "אלכסונים, גבהים וזוויות עם פאה, בלחיצה על הקודקודים. עם מידות אפשר גם לגלות אורכים וזוויות", onSelect: () => on.inside(figure.groupId) });
     if (figure.elements.some(branchOf)) actions.push({ id: "branches", label: "חישוב מהענפים", icon: "plus", title: "לוחצים על ענפים בעץ, והמכפלה והסכום נכתבים מתחת. גם הסתברות מותנית", onSelect: () => on.branches(figure.groupId) });
     if (figure.elements.some(cellOf)) actions.push({ id: "branches", label: "חישוב מהתאים", icon: "plus", title: "לוחצים על תאים בטבלה, וההסתברות נכתבת מתחת. גם הסתברות מותנית", onSelect: () => on.branches(figure.groupId) });
+    if (source.tool === "prob" && source.config["prob.tab"] === "venn") actions.push({ id: "branches", label: "חישוב מהאזורים", icon: "plus", title: "לוחצים על אזורים או כותבים ביטוי, והאזור נצבע וההסתברות נכתבת מתחת", onSelect: () => on.branches(figure.groupId) });
     const { config } = source;
     const template = source.tool === "geometry" ? GEOMETRY.find((g) => g.id === config["geometry.id"]) : undefined;
     if (template)

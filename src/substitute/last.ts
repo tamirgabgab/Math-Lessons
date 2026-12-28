@@ -21,6 +21,16 @@ export function lastTop(text: string, sign: RegExp): number {
   }
   return -1;
 }
+/** The first one, in the same way. */
+export function firstTop(text: string, sign: RegExp): number {
+  let depth = 0;
+  for (let i = 0; i < text.length; i++) {
+    if (/[{([]/.test(text[i])) depth++;
+    else if (/[})\]]/.test(text[i])) depth--;
+    else if (!depth && sign.test(text[i])) return i;
+  }
+  return -1;
+}
 export const lastEqual = (text: string) => lastTop(text, /=/);
 /** What is written before the integral in the next line: "∫x²eˣdx=x²eˣ-2" becomes "=x²eˣ-2", and a short left side such as I= stays. */
 export function continued(head: string): string {

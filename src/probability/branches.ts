@@ -30,6 +30,9 @@ export const valueTex = (typed: string) => { const text = typed.replace(/\s*([-+
 /** 0.3333 of a third isn't the number itself. */
 export const equal = (a: Fraction, text: string) => (text.includes("/") || Math.abs(toNumber(a) - Number(text)) < 1e-12 ? "=" : "\\approx ");
 
+/** 8/15 has no short decimal form, so it stays a fraction. */
+export const exactly = (v: Fraction, style: "fraction" | "decimal") => { const text = formatFraction(v, style); return equal(v, text) === "=" ? text : formatFraction(v, "fraction"); };
+
 /** P(A∩B)+P(A'∩B)=0.3·0.6+0.7·0.2=0.32, and with a condition the quotient of two such sums. Throws a message for the teacher. */
 export function branchesTex(branches: readonly Branch[], picked: readonly string[], given: readonly string[] | null): string {
   const at = new Map(branches.map((b) => [b.path, b]));

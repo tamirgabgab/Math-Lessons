@@ -103,7 +103,7 @@ import { CircuitTool } from "../circuit/CircuitTool";
 import { InsideTool } from "../draw/InsideTool";
 import { selectCircuit, showCircuit } from "../circuit/circuitActions";
 import { ForceTool } from "../forces/ForceTool";
-import { fieldsOf, OWN_TOOL } from "../sim/edit";
+import { fieldsOf, toolOf } from "../sim/edit";
 import { getSimData, insertSim, installSims, SimFocus, updateSim } from "../sim/simElement";
 import { flushSims } from "../sim/store";
 import type { Skeleton } from "../probability/shapes";
@@ -129,7 +129,10 @@ import type { Closed } from "./closed";
 import { forgetClosed, keepClosed, readClosed } from "./closedDraft";
 import { clearInk, useInk, useInkEraser } from "./inkActions";
 import { LabelTool } from "./LabelTool";
+import { ApproachBar } from "./ApproachBar";
 import { ChangeBar, PartsBar } from "./ChangeBar";
+import { insertLimitTable } from "./limitActions";
+import { firstXs } from "../values/limitTable";
 import { ForcesBar } from "./ForcesBar";
 import { RowsBar } from "./RowsBar";
 import { PickTool } from "./PickTool";
@@ -503,6 +506,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
       lastHashRef.current = null;
       gridRef.current = null;
       forget();
+      setBar(null);
       setEditor((ed) => (ed?.existing ? null : ed)); // the edited element is on the page we leave
       setTool((t) => (t?.replace ? null : t));
       setApi(null);
@@ -524,6 +528,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
         lastHashRef.current = null;
         gridRef.current = null;
         forget();
+        setBar(null);
         setTool((t) => (t?.replace ? null : t));
         setApi(null);
       }
@@ -712,7 +717,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   /** The equation that an operation is being done on both of its sides. */
   const [operating, setOperating] = useState<string | null>(null);
   /** The matrix that an operation is being done on its rows, the integral that gets a substitution or integration by parts, or the arrows that get their equations. */
-  const [bar, setBar] = useState<{ kind: "rows" | "change" | "parts" | "forces"; ids: string[] } | null>(null);
+  const [bar, setBar] = useState<{ kind: "rows" | "change" | "parts" | "forces" | "approach"; ids: string[] } | null>(null);
   const closeBar = () => setBar((now) => (now === bar ? null : now)); // it may already be at the next matrix
   /** The equation that one part of it is being worked on. */
   const [parting, setParting] = useState<string | null>(null);
@@ -836,6 +841,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   const addChange = (el: ExcalidrawImageElement, typed: string) => doOn(el, (a, x) => addUnder(a, x, changeIntegral(plainLatex(x)!, typed).lines));
   const addParts = (el: ExcalidrawImageElement, typed: string) => doOn(el, (a, x) => addUnder(a, x, partsOf(plainLatex(x)!, typed).lines));
   const addConversion = (el: ExcalidrawImageElement, typed: string) => doOn(el, (a, x) => addLine(a, x, { next: convertTo(plainLatex(x)!, typed) }));
+  const addApproach = (el: ExcalidrawImageElement, typed: string) => insertSafely((api) => { insertLimitTable(api, plainLatex(el)!, typed); setBar(null); });
   const addValues = (el: ExcalidrawImageElement, typed: string, empty: boolean) =>
     insertSafely((api) => {
       insertValues(api, plainLatex(el)!, typed, empty);
@@ -1318,7 +1324,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     const data = getSimData(apiRef.current?.getSceneElements().find((e) => e.id === el.id));
     if (!data?.state) return;
     restoreKept(fieldsOf(data.sim, data.state));
-    setTool({ id: OWN_TOOL[data.sim] ?? "sims", key: Date.now(), replace: el.id });
+    setTool({ id: toolOf(data.sim, data.state), key: Date.now(), replace: el.id });
   };
 
   const editGraph = (id: string) => {
@@ -1799,6 +1805,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
       rows: (item) => setBar({ kind: "rows", ids: [item.id] }),
       change: (item) => setBar({ kind: "change", ids: [item.id] }),
       parts: (item) => setBar({ kind: "parts", ids: [item.id] }),
+      approach: (item) => insertSafely(() => { firstXs(plainLatex(item)!); setBar({ kind: "approach", ids: [item.id] }); }),
       hopital: (item) => doOn(item, (a, x) => addUnder(a, x, [hopitalOf(plainLatex(x)!)])),
       equation: (item) => insertSafely((a) => equationOf(a, item)),
       number: toggleNumber,
@@ -1969,6 +1976,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           {api && bar && !editor && !colouring && (
             bar.kind === "rows" ? <RowsBar key={bar.ids[0]} api={api} id={bar.ids[0]} onAdd={addRowOperation} onClose={closeBar} />
             : bar.kind === "change" ? <ChangeBar key={bar.ids[0]} api={api} id={bar.ids[0]} onAdd={addChange} onClose={closeBar} />
+            : bar.kind === "approach" ? <ApproachBar key={bar.ids[0]} api={api} id={bar.ids[0]} onAdd={addApproach} onClose={closeBar} />
             : bar.kind === "parts" ? <PartsBar key={bar.ids[0]} api={api} id={bar.ids[0]} onAdd={addParts} onClose={closeBar} />
             : <ForcesBar key={bar.ids.join()} api={api} ids={bar.ids} onAdd={addForces} onClose={closeBar} />
           )}

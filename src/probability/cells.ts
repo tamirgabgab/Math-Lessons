@@ -1,4 +1,4 @@
-import { equal, valueTex, wordTex } from "./branches";
+import { equal, exactly, valueTex, wordTex } from "./branches";
 import { add, formatFraction, formatProb, frac, parseProb, sumAll, toNumber, type Fraction, type ProbValue } from "./fraction";
 
 /** A probability from the cells of a two-way table that were clicked. Of a table of counts, each number is divided by the total. Pure. */
@@ -51,9 +51,6 @@ export function toggledCell(picked: readonly string[], place: string): string[] 
   const next = picked.length === 1 && crossing([picked[0], place]) ? [...picked, place] : [...picked.filter((p) => !meet(p, place)), place];
   return next.sort((a, b) => Number(isLine(b)) - Number(isLine(a)) || b.indexOf(",") - a.indexOf(",") || a.localeCompare(b));
 }
-
-/** 8/15 has no short decimal form, so it stays a fraction. */
-const exactly = (v: Fraction, style: "fraction" | "decimal") => { const text = formatFraction(v, style); return equal(v, text) === "=" ? text : formatFraction(v, "fraction"); };
 
 /** P(A∩B)=12/50, P(A∩B)+P(A∩C)=…, and with a condition P(A|B)=P(A∩B)/P(B)=…. Throws a message for the teacher. */
 export function cellsTex(table: Table, picked: readonly string[], given: readonly string[] | null): string {

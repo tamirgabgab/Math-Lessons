@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import { bayes } from "./bayes";
 import { cltSim, lawOf, withinOne } from "./cltSim";
 import { SIM_GROUPS, SIMS } from "./index";
-import { largestDelta, limitAt, limitSim } from "./limit";
+import { bestOf } from "../epsilon/measure";
+import { realLimit } from "../epsilon/question";
+import { limitSim } from "./limit";
 import { detSim, direction, eigen, eigenSim, linearMap, projection } from "./linear";
 import { meanPoints, meanValue } from "./meanValue";
 import { normalArea, normalSim } from "./normalSim";
@@ -36,17 +38,27 @@ it("every simulation can be picked, plays, and keeps drawing", () => {
 
 describe("limit", () => {
   it("finds the largest δ", () => {
+    const at = (latex: string, a: number) => { const c = compile(latex); return { f: c.expr, v: c.v, a, side: null, whole: false }; };
+    const limitAt = (latex: string, a: number) => realLimit(at(latex, a));
     // |x² − 1| < 0.21 for 1 − δ < x < 1 + δ: the right side decides, √1.21 − 1
-    expect(largestDelta((x) => x * x, 1, 1, 0.21, 2)).toBeCloseTo(0.1, 9);
-    const c = compile(r`\frac{\sin x}{x}`);
-    expect(limitAt(c, 0)).toBeCloseTo(1);
-    expect(limitAt(compile(r`\frac{1}{x}`), 0)).toBeNull();
-    expect(limitAt(compile(r`\frac{\left|x\right|}{x}`), 0)).toBeNull();
-    expect(limitAt(compile(r`\left|x\right|`), 0)).toBeCloseTo(0);
+    expect(bestOf({ ...at("x^2", 1), L: 1 }, 2).at(0.21)).toBeCloseTo(0.1, 8);
+    expect(limitAt(r`\frac{\sin x}{x}`, 0)).toBeCloseTo(1);
+    expect(limitAt(r`\frac{1}{x}`, 0)).toBe("none");
+    expect(limitAt(r`\frac{\left|x\right|}{x}`, 0)).toBe("none");
+    expect(limitAt(r`\left|x\right|`, 0)).toBeCloseTo(0);
   });
   it("judges a δ that was dragged", () => {
     expect(facts(limitSim, { auto: false, delta: 0.1, eps: 0.5 }).works).toMatch(/^כן/);
     expect(facts(limitSim, { auto: false, delta: 0.9, eps: 0.5 }).works).toMatch(/^לא/);
+  });
+  it("takes δ from the proof when it's too small to measure", () => {
+    const { delta } = facts(limitSim, { claim: String.raw`\lim_{x\to 0^{+}}\ln x=-\infty`, K: 20 });
+    expect(delta).toMatch(/^≈ 2\.061·10⁻⁹$/);
+  });
+  it("shows a sequence that alternates as one that does, also when it's seen from far", () => {
+    const { svg } = limitSim.draw({ ...limitSim.initial, claim: String.raw`\lim_{n\to\infty}(-1)^n=1`, eps: 0.5, auto: false, delta: 120 }, () => true);
+    const heights = new Set([...svg.matchAll(/<circle[^>]*cy="([\d.]+)"/g)].map((m) => m[1]));
+    expect(heights.size).toBeGreaterThan(1);
   });
 });
 

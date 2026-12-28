@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { crossPlane } from "../spatial/crossing";
 import { solveBasis, type Frame, type Three } from "../spatial/basis";
 import type { FigureSource } from "./boardActions";
+import { readClaim } from "../epsilon/question";
 import { currentSource } from "./oldTools";
 
 const old = (task: string, solid: Record<string, unknown>) => currentSource({ tool: "vectors", config: { "vec.task": "solid", "vec.typed": {}, "vec.solid.task": task, "vec.solid": solid } } as unknown as FigureSource);
@@ -32,6 +33,12 @@ describe("figures of a tool that is gone", () => {
     // a figure that was made before the choice existed, and one that was made after
     expect(currentSource({ tool: "chance", config: { "chance.mode": "table" } }).config["chance.how"]).toBe("full");
     expect(currentSource({ tool: "chance", config: { "chance.how": "quick" } }).config["chance.how"]).toBe("quick");
+  });
+  it("opens a graph of the old epsilon tool with its own limit", () => {
+    const claim = (config: Record<string, unknown>) => currentSource({ tool: "epsilon", config }).config["eps.claim"] as string;
+    expect(readClaim(claim({ "eps.mode": "sequence", "eps.term": String.raw`a_n=\frac{2n+1}{n+3}`, "eps.fn": "x^2", "eps.at": "3", "eps.limit": "" }))).toMatchObject({ v: "n", whole: true, L: 2 });
+    expect(readClaim(claim({ "eps.mode": "function", "eps.fn": "f(t)=t^2+1", "eps.at": "1/2", "eps.limit": "2" }))).toMatchObject({ v: "t", a: 0.5, L: 2 });
+    expect(claim({ "eps.claim": "kept" })).toBe("kept");
   });
   it("leaves the others as they are", () => {
     const other: FigureSource = { tool: "gauss", config: { a: 1 } };

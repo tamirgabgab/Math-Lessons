@@ -25,9 +25,9 @@ export function materialize(skeletons: Skeleton[], groupId: string = crypto.rand
     s.type === "text" ? { fontFamily: SYMBOLS.test(s.text) ? FONT_FAMILY.Helvetica : FONT_FAMILY.Nunito, ...s, groupIds: [groupId] } : { ...s, groupIds: [groupId] },
   ) as Skeleton[];
   return convertToExcalidrawElements(withDefaults).map((el) => {
-    const anchor = (el.customData as { anchor?: Anchor } | undefined)?.anchor;
+    const { anchor, ...rest } = (el.customData ?? {}) as { anchor?: Anchor };
     if (el.type !== "text" || !anchor) return el;
-    return { ...el, y: el.y - el.height / 2, customData: undefined };
+    return { ...el, y: el.y - el.height / 2, customData: Object.keys(rest).length ? rest : undefined };
   });
 }
 
@@ -81,7 +81,7 @@ export function insertDiagram(api: ExcalidrawImperativeAPI, skeletons: Skeleton[
   const center = before ? { x: (before[0] + before[2]) / 2, y: (before[1] + before[3]) / 2 } : placementCenter(api, maxX - minX, maxY - minY);
   const dx = center.x - (minX + maxX) / 2;
   const dy = center.y - (minY + maxY) / 2;
-  const data: FigureData | null = source ? keepGoto<FigureData>(old?.elements.find((el) => el.customData), { kind: "figure", ...source, baseWidth }) : null;
+  const data: FigureData | null = source ? keepGoto<FigureData>(old?.elements.find((el) => el.customData?.kind === "figure"), { kind: "figure", ...source, baseWidth }) : null;
   const placed = elements.map((el, i) => ({ ...el, x: el.x + dx, y: el.y + dy, groupIds: old?.groupIds ?? el.groupIds, ...(i === 0 && data ? { customData: data } : {}) }) as ExcalidrawElement);
   const scene = api.getSceneElementsIncludingDeleted();
   const gone = new Set(old?.elements.map((el) => el.id));

@@ -20,20 +20,16 @@ const valid = (answers: { answer: string }[]) => {
 };
 
 describe("epsilon", () => {
-  it("finds N and writes a proof", () => {
+  it("finds N", () => {
     const r = sequenceEpsilon(e("(2n+1)/(n+3)"), 0.01, null);
     expect(r.found).toBe(497);
-    expect(r.answers[1].answer).toContain("\\frac{5}{n}");
-    valid(r.answers);
     expect(sequenceEpsilon(e("(-1)^n/sqrt(n)"), 0.1, null).found).toBe(100);
     expect(() => sequenceEpsilon(e("(-1)^n"), 0.1, null)).toThrow(/לא קיים/);
     expect(() => sequenceEpsilon(e("1/n"), 0.1, 1)).toThrow(/לא הגבול/);
   });
-  it("finds δ and writes a proof", () => {
+  it("finds δ", () => {
     const r = functionEpsilon(e("x^2"), "x", 3, 0.1, null);
     expect(r.found).toBeCloseTo(Math.sqrt(9.1) - 3, 8);
-    expect(r.answers[1].answer).toContain("\\frac{\\varepsilon}{7}");
-    valid(r.answers);
     expect(functionEpsilon(e("x*sin(1/x)"), "x", 0, 0.1, null).found).toBeGreaterThan(0.1);
     expect(() => functionEpsilon(e("abs(x)/x"), "x", 0, 0.1, null)).toThrow(/שונים/);
   });
