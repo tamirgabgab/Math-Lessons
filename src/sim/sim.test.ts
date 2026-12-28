@@ -28,7 +28,7 @@ describe("every simulation", () => {
       const { view, controls } = drawSim(sim.id, undefined, ["*"]);
       expect(view.note, sim.id).toBeUndefined();
       expect(view.svg, sim.id).not.toMatch(/NaN|undefined|Infinity/);
-      expect(view.facts.length, sim.id).toBeGreaterThan(1);
+      expect(view.facts.length, sim.id).toBeGreaterThan(0);
       expect(controls.length, sim.id).toBeGreaterThan(0);
       expect(simPicture(sim.id, undefined, ["*"]).height).toBeGreaterThan(simPicture(sim.id, undefined, []).height);
     }

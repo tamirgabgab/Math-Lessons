@@ -3,7 +3,7 @@ import { tex } from "../steps/common";
 import { type Line, lineOf, readPlain, slopeOf, tangentAt } from "../tangent/common";
 import { rootAt, valueAt, type Fun } from "../study/base";
 import type { DesmosItem } from "./list";
-import { functionsOf, isOpen, type View } from "./points";
+import { functionsOf, isOpen, nearestTo, type View } from "./points";
 import type { GraphSeed } from "./seed";
 import { boardRows } from "./toBoard";
 
@@ -41,9 +41,8 @@ const stepOf = ({ xmin, xmax }: View) => 10 ** Math.round(Math.log10((xmax - xmi
 
 /** The point and the line for a click at this place, on the function that is nearest to it. */
 export function tangentOn(items: readonly DesmosItem[], view: Seen, at: { x: number; y: number }, normal: boolean): GraphSeed {
-  const [w, h] = [view.xmax - view.xmin, (view.ymax ?? 0) - (view.ymin ?? 0) || view.xmax - view.xmin];
   const step = stepOf(view);
-  const near = functionsOf(items, view).read.filter((x) => !x.constant).flatMap(({ id, f, within, limited }) => {
+  const best = nearestTo(at, view, functionsOf(items, view).read.filter((x) => !x.constant).flatMap(({ id, f, within, limited }) => {
     let fun: Fun;
     try {
       fun = readPlain(`y=${tex(f)}`);
@@ -51,12 +50,9 @@ export function tangentOn(items: readonly DesmosItem[], view: Seen, at: { x: num
       return []; // g(x)=f(x)+1
     }
     const drawn = (x: number) => (!limited || (x >= within!.ends[0] && x <= within!.ends[1] && !isOpen(x, within))) && fun.defined(x);
-    return Array.from({ length: 81 }, (_, i) => at.x + ((i - 40) / 40) * 0.06 * w)
-      .filter(drawn)
-      .map((x) => ({ id, fun, drawn, x, far: Math.hypot((x - at.x) / w, (fun.value(x) - at.y) / h) }));
-  });
-  const best = near.reduce<(typeof near)[number] | null>((a, b) => (a && a.far <= b.far ? a : b), null);
-  if (!best || best.far > 0.06) throw new Error("אין כאן פונקציה שאפשר לקרוא. לוחצים על הקו של הפונקציה עצמו");
+    return [{ id, fun, drawn, value: (x: number) => (drawn(x) ? fun.value(x) : NaN) }];
+  }));
+  if (!best) throw new Error("אין כאן פונקציה שאפשר לקרוא. לוחצים על הקו של הפונקציה עצמו");
   const by = (s: number) => Number((Math.round(best.x / s) * s).toFixed(9));
   // a hand isn't exact: 1.06 was meant to be 1
   const round = Math.abs(by(5 * step) - best.x) < 1.5 * step ? by(5 * step) : by(step);

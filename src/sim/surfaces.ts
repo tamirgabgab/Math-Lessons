@@ -9,13 +9,13 @@ import { dot, formula, INK, line, path, poly, text, type P } from "./svg";
 import type { Sim } from "./types";
 
 /** Two simulations about functions of two variables: the gradient on the level curves, and an extreme value under a constraint. */
-interface Surface { expr: Expr; f: Fn2; grad: (x: number, y: number) => P; latex: string }
+export interface Surface { expr: Expr; f: Fn2; grad: (x: number, y: number) => P; latex: string }
 const known = new Map<string, Surface>();
 const make = (expr: Expr): Surface => {
   const [fx, fy] = [partial(expr, "x"), partial(expr, "y")];
   return { expr, f: (x, y) => evaluate(expr, { x, y }), grad: (x, y) => [evaluate(fx, { x, y }), evaluate(fy, { x, y })], latex: tex(expr) };
 };
-function surface(latex: string): Surface {
+export function surface(latex: string): Surface {
   let s = known.get(latex);
   if (!s) known.set(latex, (s = make(readSurface(latex))));
   return s;
@@ -31,9 +31,9 @@ function constraint(latex: string) {
 }
 
 /** Axes with the same unit on both, or a right angle wouldn't look right. */
-const square = (box: Box, size: number): Plane => planeOf(-size, size, (-size * box.h) / box.w, (size * box.h) / box.w, box);
+export const square = (box: Box, size: number): Plane => planeOf(-size, size, (-size * box.h) / box.w, (size * box.h) / box.w, box);
 const gridOf = (p: Plane, n: number) => ({ left: p.left, right: p.right, bottom: p.bottom, top: p.top, nx: n, ny: Math.round((n * p.box.h) / p.box.w) });
-const cached = <T>() => {
+export const cached = <T>() => {
   const kept = new Map<string, T>();
   return (key: string, get: () => T): T => {
     if (!kept.has(key)) {
@@ -46,13 +46,13 @@ const cached = <T>() => {
 };
 const fields = cached<{ field: Field; map: string; steep: number }>();
 
-const SHADES = ["#74c0fc", "#66d9e8", "#63e6be", "#8ce99a", "#c0eb75", "#ffe066", "#ffc078", "#ffa8a8"];
+export const SHADES = ["#74c0fc", "#66d9e8", "#63e6be", "#8ce99a", "#c0eb75", "#ffe066", "#ffc078", "#ffa8a8"];
 const chainsPath = (chains: P[][], p: Plane, color: string, width: number, dashed = false) => {
   const d = chains.map((c) => c.map(([x, y], i) => `${i ? "L" : "M"}${p.X(x).toFixed(1)} ${p.Y(y).toFixed(1)}`).join("")).join("");
   return d ? path(d, { color, width, dashed }) : "";
 };
 /** The level curves of f, from blue (low) to red (high), and how long a typical gradient is. */
-const mapOf = (latex: string, p: Plane, size: number) => fields(`${latex}|${size}|${p.box.w}`, () => {
+export const mapOf = (latex: string, p: Plane, size: number) => fields(`${latex}|${size}|${p.box.w}`, () => {
   const s = surface(latex);
   const whole = field(s.f, gridOf(p, 96));
   const at = levels(whole);
@@ -65,15 +65,43 @@ const mapOf = (latex: string, p: Plane, size: number) => fields(`${latex}|${size
   return { field: whole, map: at.map((c, i) => chainsPath(level(whole, c), p, SHADES[Math.round((i * (SHADES.length - 1)) / Math.max(1, at.length - 1))], 2)).join(""), steep: lengths[Math.floor(lengths.length * 0.8)] || 1 };
 });
 /** An arrow of a gradient. Its length on the picture grows with the gradient, but it never leaves the picture. */
-const gradientArrow = (p: Plane, at: P, g: P, color: string, scale: number, most: number) => {
+export const gradientArrow = (p: Plane, at: P, g: P, color: string, scale: number, most: number) => {
   const n = Math.hypot(...g);
   if (!(n > 1e-9)) return "";
   const long = Math.min(most, Math.max(26, n * scale));
   const from: P = [p.X(at[0]), p.Y(at[1])];
   return arrow(from, [from[0] + (g[0] / n) * long, from[1] - (g[1] / n) * long], color, 3.5);
 };
-const pair = (v: readonly number[]) => `(${v.map((x) => { const n = nice(x); return n.exact ? n.text : String(Number(x.toFixed(2))); }).join(", ")})`;
-const clean = (v: number) => (Math.abs(v) < 5e-7 ? 0 : v);
+export const pair = (v: readonly number[]) => `(${v.map((x) => { const n = nice(x); return n.exact ? n.text : String(Number(x.toFixed(2))); }).join(", ")})`;
+export const clean = (v: number) => (Math.abs(v) < 5e-7 ? 0 : v);
+
+/**
+ * The partial derivatives at a point, or null, and the slope in the direction of a vector of length 1.
+ * `g` is the gradient when it really gives the slope in every direction; √|xy| has partial derivatives at 0, and they don't.
+ */
+export function slopesAt(F: Surface, x: number, y: number): { partials: P | null; g: P | null; along: (u: P) => number } {
+  const z = F.f(x, y);
+  const raw = F.grad(x, y);
+  // a formula of a derivative can fail at a point where the derivative exists, and the other way round
+  const e = 1e-5;
+  const [l, r, b, t] = [(z - F.f(x - e, y)) / e, (F.f(x + e, y) - z) / e, (z - F.f(x, y - e)) / e, (F.f(x, y + e) - z) / e];
+  const smooth = Math.abs(l - r) < 1e-2 * (1 + Math.abs(l)) && Math.abs(b - t) < 1e-2 * (1 + Math.abs(b));
+  const partials: P | null = !smooth ? null : raw.every(Number.isFinite) ? [clean(raw[0]), clean(raw[1])] : [clean((l + r) / 2), clean((b + t) / 2)];
+  const by = (d: P, u: P) => clean(d[0] * u[0] + d[1] * u[1]);
+  const step = (u: P, h: number) => (F.f(x + h * u[0], y + h * u[1]) - z) / h;
+  const g = partials && [25, 65, 115, 155, 205, 245, 295, 335].every((deg) => { const u: P = [Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)]; return Math.abs(step(u, e) - by(partials, u)) < 2e-2 * (1 + Math.hypot(...partials)); }) ? partials : null;
+  return {
+    partials,
+    g,
+    along: (u) => {
+      if (g) return by(g, u);
+      const [far, near] = [step(u, e), step(u, e / 100)];
+      return Math.abs(near) > 3 * Math.abs(far) + 1 ? Math.sign(near) * Infinity : clean(far);
+    },
+  };
+}
+export const slopeText = (v: number) => (Number.isFinite(v) ? rounded(v) : Number.isNaN(v) ? "לא מוגדרת בכיוון הזה" : "אינסופית");
+export const noGradient = (partials: P | null) => (partials ? "יש כאן נגזרות חלקיות, אבל הפונקציה לא דיפרנציאבילית: השיפוע בכיוון u הוא לא המכפלה בגרדיאנט." : "אין כאן נגזרות חלקיות, ולכן אין גרדיאנט. הנוסחה של מכפלה בגרדיאנט לא עובדת.");
 
 // ---------- the gradient on the level curves ----------
 
@@ -110,13 +138,8 @@ export const levelSim: Sim<Level> = {
     ];
     const name = formula(20, 16, `f(x,y)=${F.latex}`, INK.line, 18);
     if (!Number.isFinite(z)) return { svg: [axes(p), clipped(map, LEVEL_BOX), name].join(""), handles, facts: [], note: "הפונקציה לא מוגדרת בנקודה הזאת." };
-    const raw = F.grad(s.x, s.y);
-    // a formula of a derivative can fail at a point where the derivative exists, and the other way round
-    const e = 1e-5;
-    const [l, r, b, t] = [(z - F.f(s.x - e, s.y)) / e, (F.f(s.x + e, s.y) - z) / e, (z - F.f(s.x, s.y - e)) / e, (F.f(s.x, s.y + e) - z) / e];
-    const smooth = Math.abs(l - r) < 1e-2 * (1 + Math.abs(l)) && Math.abs(b - t) < 1e-2 * (1 + Math.abs(b));
-    const g: P | null = !smooth ? null : raw.every(Number.isFinite) ? [clean(raw[0]), clean(raw[1])] : [clean((l + r) / 2), clean((b + t) / 2)];
-    const slope = g ? clean(g[0] * u[0] + g[1] * u[1]) : (F.f(s.x + e * u[0], s.y + e * u[1]) - z) / e;
+    const { partials, g, along } = slopesAt(F, s.x, s.y);
+    const slope = along(u);
     const size = g ? Math.hypot(...g) : NaN;
     const flat = g !== null && size < 1e-6;
     // the tangent of the level curve
@@ -140,11 +163,11 @@ export const levelSim: Sim<Level> = {
       handles,
       facts: [
         { id: "f", label: "הערך f(P)", value: exactly(z) },
-        { id: "grad", label: "הגרדיאנט ב-P", value: g ? pair(g) : "לא קיים" },
+        { id: "grad", label: "הגרדיאנט ב-P", value: partials ? pair(partials) : "לא קיים" },
         ...(g ? [{ id: "size", label: "אורך הגרדיאנט", value: exactly(size) }] : []),
-        { id: "slope", label: g ? "הנגזרת בכיוון u" : "קצב השינוי בכיוון u", value: rounded(slope) },
+        { id: "slope", label: g ? "הנגזרת בכיוון u" : "קצב השינוי בכיוון u", value: slopeText(slope) },
       ],
-      ...(!g ? { note: "אין כאן נגזרות חלקיות, ולכן אין גרדיאנט. הנוסחה של מכפלה בגרדיאנט לא עובדת." } : flat ? { hint: "הגרדיאנט מתאפס: זו נקודה קריטית. הנגזרת בכל כיוון היא 0." } : {}),
+      ...(!g ? { note: noGradient(partials) } : flat ? { hint: "הגרדיאנט מתאפס: זו נקודה קריטית. הנגזרת בכל כיוון היא 0." } : {}),
     };
   },
   controls: (s) => [

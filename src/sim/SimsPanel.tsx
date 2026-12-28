@@ -3,12 +3,15 @@ import type { ToolProps } from "../board/boardActions";
 import { need } from "../draw/nice";
 import { attempt, Field, Problem, SimPreview, useKept } from "../draw/ui";
 import { readTerm } from "../analysis/series";
+import { readFunction } from "../investigate/investigate";
 import { useFormula } from "../analysis/ui/useFormula";
 import { svgToDataURL } from "../math/latexToSvg";
 import { answersHidden } from "../settings";
 import { useFourUnits } from "../profiles/scope";
 import { ToolPanel } from "../ui/ToolPanel";
 import { FOUR_SIMS, ALL, SIM_GROUPS, SIMS, simPicture } from "./index";
+import { ownDensity } from "./density";
+import { ownImproper } from "./improper";
 import { compile } from "./plane";
 import { ownParameters } from "./parameters";
 import type { SimId, SimState } from "./types";
@@ -16,8 +19,10 @@ import type { SimId, SimState } from "./types";
 const EXAMPLES = [["פרבולה", "f(x)=x^2"], ["סינוס", "f(x)=\\sin x"], ["שורש", "f(x)=\\sqrt{x}"], ["ערך מוחלט", "f(x)=\\left|x\\right|"]] as const;
 const TERMS = [["חיובית", "a_n=\\frac{2n+1}{n+3}"], ["מתחלפת", "a_n=1+\\frac{(-1)^n}{n}"], ["בלי גבול", "a_n=\\sin n"]] as const;
 const WITH_LETTERS = [["פולינום", "f(x)=x^3-3ax"], ["רציונלית", "f(x)=\\frac{x^2+a}{x-b}"], ["מעריכית", "f(x)=axe^{-bx}"], ["ארבע אותיות", "f(x)=\\frac{ax+b}{cx+d}"]] as const;
+const DENSITIES = [["cx²", "f(x)=cx^2"], ["cx(4−x)", "f(x)=cx(4-x)"], ["ce⁻²ˣ", "f(x)=ce^{-2x}"]] as const;
 const reads = (latex: string) => void compile(latex);
 const readsLetters = (latex: string) => void ownParameters(latex);
+const readsDensity = (latex: string) => { if (readFunction(latex).parameters.length > 1) throw new Error("יותר מקבוע אחד"); };
 const readsTerm = (latex: string) => void readTerm(latex);
 const round = (v: number) => Number(v.toPrecision(3));
 /** How far apart the values of f are. */
@@ -27,7 +32,9 @@ const height = (latex: string, a: number, b: number) => {
 };
 
 /** The state of a simulation of a function on [a, b]. `p` is the point it looks at; `free`: it may be anywhere. */
-const ON_FUNCTION: Partial<Record<SimId, { range?: string; point?: string; free?: boolean; term?: boolean; letters?: boolean; make: (latex: string, a: number, b: number, p: number) => SimState }>> = {
+const ON_FUNCTION: Partial<Record<SimId, { range?: string; point?: string; free?: boolean; term?: boolean; letters?: boolean; make: (latex: string, a: number, b: number, p: number) => SimState } & { /** Here an end may be ∞, so the ends stay as they were typed. */ typed?: (latex: string, from: string, to: string) => SimState }>> = {
+  improper: { range: "האינטגרל, מ-", typed: ownImproper, make: () => ({}) },
+  density: { range: "התחום, מ-", typed: ownDensity, make: () => ({}) },
   secant: { range: "ציר x, מ-", make: (latex, a, b) => ({ latex, x0: Number((a + (b - a) * 0.4).toPrecision(3)), h: Number(((b - a) * 0.3).toPrecision(3)), left: a, right: b }) },
   riemann: { range: "הקטע, מ-", make: (latex, a, b) => ({ latex, a, b, left: a - (b - a) / 4, right: b + (b - a) / 4 }) },
   limit: { range: "ציר x, מ-", point: "הנקודה a", make: (latex, left, right, a) => ({ latex, a, left, right, auto: true }) },
@@ -56,6 +63,7 @@ export function SimsPanel({ board, onClose, selected, editing }: ToolProps) {
   const [latex, field] = useFormula("sims.f", "f(x)=x^2", selected, reads);
   const [term, termField] = useFormula("sims.term", "a_n=\\frac{2n+1}{n+3}", selected, readsTerm);
   const [lettered, letterField] = useFormula("sims.letters", "f(x)=x^3-3ax", selected, readsLetters);
+  const [law, lawField] = useFormula("sims.density", "f(x)=cx^2", selected, readsDensity);
   const [from, setFrom] = useKept("sims.from", "0");
   const [to, setTo] = useKept("sims.to", "2");
   const [point, setPoint] = useKept("sims.point", "1");
@@ -74,6 +82,7 @@ export function SimsPanel({ board, onClose, selected, editing }: ToolProps) {
     if (!onFunction) return undefined;
     if (onFunction.term) { readTerm(term); return onFunction.make(term, 0, 0, 0); }
     if (onFunction.letters) return onFunction.make(lettered, 0, 0, 0);
+    if (onFunction.typed) return onFunction.typed(id === "density" ? law : latex, from, to);
     const c = compile(latex);
     if (!onFunction.range) return onFunction.make(latex, 0, 0, 0);
     const [a, b] = [need(from, "מ-"), need(to, "עד")];
@@ -82,7 +91,7 @@ export function SimsPanel({ board, onClose, selected, editing }: ToolProps) {
     const p = onFunction.point ? need(point, onFunction.point) : a;
     if (!onFunction.free && (p < a || p > b)) throw new Error(`${onFunction.point}: צריך ערך בין ${from} ל-${to}`);
     return onFunction.make(latex, a, b, p);
-  }), [examples, chosen, onFunction, latex, term, lettered, from, to, point]);
+  }), [examples, chosen, onFunction, id, latex, term, lettered, law, from, to, point]);
   const picture = useMemo(() => (error ? null : svgToDataURL(simPicture(id, value ?? undefined, answersHidden() ? [] : [ALL]).svg)), [id, value, error]);
   return (
     <ToolPanel
@@ -102,15 +111,15 @@ export function SimsPanel({ board, onClose, selected, editing }: ToolProps) {
       {examples && (
         <div className="chips" role="group" aria-label="דוגמה">
           {examples.options.map(([value, title]) => <button key={value} type="button" className={`chip-btn ${value === chosen ? "on" : ""}`} aria-pressed={value === chosen} onClick={() => setExample(value)}>{title}</button>)}
-          {onFunction && <button type="button" className={`chip-btn ${chosen === OWN ? "on" : ""}`} aria-pressed={chosen === OWN} onClick={() => setExample(OWN)}>{onFunction.term ? "סדרה שלי" : "פונקציה שלי"}</button>}
+          {onFunction && <button type="button" className={`chip-btn ${chosen === OWN ? "on" : ""}`} aria-pressed={chosen === OWN} onClick={() => setExample(OWN)}>{onFunction.term ? "סדרה שלי" : id === "density" ? "צפיפות שלי" : "פונקציה שלי"}</button>}
         </div>
       )}
       {onFunction && chosen === OWN && (
         <>
-          {onFunction.letters ? letterField("הפונקציה, עם אות אחת עד ארבע", WITH_LETTERS) : onFunction.term ? termField("הסדרה", TERMS) : field(id === "cobweb" ? "הכלל f, כאשר x הוא האיבר הקודם" : "הפונקציה", EXAMPLES)}
+          {onFunction.letters ? letterField("הפונקציה, עם אות אחת עד ארבע", WITH_LETTERS) : onFunction.term ? termField("הסדרה", TERMS) : id === "density" ? lawField("הצפיפות, אפשר עם קבוע c", DENSITIES) : field(id === "cobweb" ? "הכלל f, כאשר x הוא האיבר הקודם" : "הפונקציה", EXAMPLES)}
           {onFunction.range && <div className="tool-row">
             <Field label={onFunction.range} value={from} onChange={setFrom} width={100} />
-            <Field label="עד" value={to} onChange={setTo} width={100} />
+            <Field label="עד" hint={onFunction.typed && "אפשר ∞"} value={to} onChange={setTo} width={100} />
             {onFunction.point && <Field label={onFunction.point} value={point} onChange={setPoint} width={100} />}
           </div>}
         </>

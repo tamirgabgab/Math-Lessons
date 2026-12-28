@@ -15,6 +15,9 @@ export function fieldsOf(sim: SimId, state: SimState): Record<string, unknown> {
   if (sim === "numberline") return { "numberline.edited": (JSON.parse(String(state.rows)) as { name: string }[]).map((row) => row.name), "numberline.editedMode": state.mode };
   if (sim === "compare") return { "compare.edited": state.pair };
   if (toolOf(sim, state) === "epsilon") return { "eps.claim": state.claim, "eps.eps": String(state.eps ?? 0.5), "eps.K": String(state.K ?? 10) };
+  // their ends are kept as they were typed, because one of them may be ∞
+  if (sim === "improper") return { "sims.id": sim, "sims.f": state.latex, "sims.from": state.from, "sims.to": state.to };
+  if (sim === "density") return { "sims.id": sim, "sims.density": state.latex, "sims.from": state.lo, "sims.to": state.hi };
   const out: Record<string, unknown> = { "sims.id": sim, [sim === "sequence" ? "sims.term" : "sims.f"]: String(state.latex) };
   const put = (key: string, v: unknown) => { if (typeof v === "number" && Number.isFinite(v)) out[key] = String(Number(v.toPrecision(6))); };
   const axis = ON_AXIS.includes(sim) || state.a === undefined;

@@ -428,6 +428,8 @@ export function changeGraph(key: string, seed: GraphSeed) {
       ...(e.label && (e.fixed || !known.has(e.id)) ? { label: e.label, showLabel: true } : {}),
       ...(e.fixed ? { dragMode: "NONE" } : {}),
       ...(e.hidden ? { hidden: true } : {}),
+      ...(e.open ? { pointStyle: "OPEN" } : {}),
+      ...(e.thick ? { lineWidth: "7" } : {}),
       ...(e.slider ? { sliderBounds: { min: String(e.slider.min), max: String(e.slider.max), step: e.slider.step ? String(e.slider.step) : "" } } : {}),
     });
   }

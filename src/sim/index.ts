@@ -16,6 +16,8 @@ import { inverse } from "./inverse";
 import { ivt } from "./ivt";
 import { limitSim } from "./limit";
 import { detSim, eigenSim, linearMap, projection } from "./linear";
+import { density } from "./density";
+import { improper } from "./improper";
 import { ellipseSim, repeatSim } from "./linearMore";
 import { locusSim } from "./locus";
 import { markovSim } from "./markov";
@@ -39,6 +41,7 @@ import { bodySim, type BodyState } from "./space/bodySim";
 import { frontOf, type Kind } from "./space/bodies";
 import { camFor, linesSim } from "./space/linesSim";
 import { coneSim } from "./space/coneSim";
+import { directional } from "./space/directional";
 import { sectionSim } from "./space/sectionSim";
 import { uvwSim } from "./space/uvwSim";
 import { spring } from "./spring";
@@ -89,6 +92,7 @@ export const SIMS = {
   body: bodySim, section: sectionSim, "cone-cut": coneSim, lines: linesSim, uvw: uvwSim, locus: locusSim, transform: transformSim, fourier: fourierSim,
   roots: rootsSim, "area-rules": areaRulesSim,
   tracer: tracerSim, rates: ratesSim, triple: tripleSim,
+  improper, directional, density,
   numberline,
   compare: compareSim,
 } as unknown as Record<SimId, Sim<SimState>>;
@@ -98,15 +102,15 @@ export const SIM_LIST = Object.values(SIMS);
 export const SIM_GROUPS: { title: string; sims: SimId[] }[] = [
   { title: "פונקציות וגרפים", sims: ["transform", "compose", "tracer", "objective"] },
   { title: "גבולות, רציפות ונגזרות", sims: ["limit", "ivt", "uniform", "inverse", "secant", "slope-graph", "mean-value", "taylor", "roots", "optimum", "rates", "parameters"] },
-  { title: "אינטגרלים", sims: ["riemann", "area-rules", "ftc", "solid"] },
+  { title: "אינטגרלים", sims: ["riemann", "area-rules", "ftc", "improper", "solid"] },
   { title: "סדרות וטורים", sims: ["stairs", "series-area", "sequence", "cobweb", "integral-test", "fourier"] },
   { title: "מספרים מרוכבים", sims: ["complex-product", "complex-power"] },
-  { title: "שני משתנים", sims: ["level", "paths", "lagrange", "sweep", "triple"] },
+  { title: "שני משתנים", sims: ["level", "directional", "paths", "lagrange", "sweep", "triple"] },
   { title: "שדות וקטוריים", sims: ["work", "flow"] },
   { title: "משוואות דיפרנציאליות", sims: ["slope", "spring", "phase"] },
   { title: "מכניקה", sims: ["motion-graphs", "motion", "projectile", "river", "pendulum", "collision"] },
   { title: "חשמל ומגנטיות", sims: ["charges", "circuit", "rc", "cyclotron", "resonance"] },
-  { title: "הסתברות", sims: ["trials", "bayes", "poisson", "normal", "sum", "bounds", "clt", "markov", "walk"] },
+  { title: "הסתברות", sims: ["trials", "bayes", "poisson", "density", "normal", "sum", "bounds", "clt", "markov", "walk"] },
   { title: "סטטיסטיקה", sims: ["regression", "coverage", "power"] },
   { title: "וקטורים ולינארית", sims: ["projection", "det", "two-bases", "linear-map", "eigen", "power-steps", "ellipse"] },
   { title: "גאומטריה במרחב", sims: ["body", "section", "cone-cut", "lines", "uvw"] },
@@ -307,8 +311,14 @@ export const CARD_SIMS: Record<string, { sim: SimId; state?: SimState }> = {
   "mv.functions/lines": { sim: "paths", state: { f: "\\frac{x^2y}{x^4+y^2}", shape: "up", k: 1 } },
   "mv.functions/has-limit": { sim: "paths", state: { f: "\\frac{x^2y}{x^2+y^2}" } },
   "mv.gradient/gradient": { sim: "level" },
-  "mv.gradient/directional": { sim: "level", state: { f: "x^2+4y^2", x: 2, y: 0.5 } },
-  "mv.gradient/directional-angle": { sim: "level" },
+  "mv.gradient/directional": { sim: "directional" },
+  "mv.gradient/directional-angle": { sim: "directional", state: { f: "x^2-y^2" } },
+  "inf.improper/definition": { sim: "improper" },
+  "inf.improper/split": { sim: "improper", state: { latex: "f(x)=\\frac{1}{\\sqrt{x}}", from: "0", to: "1", b: 0.5 } },
+  "prob.continuous/cdf": { sim: "density", state: { kind: "exponential", p1: 0.5, t: 2, u: 4 } },
+  "prob.continuous/quantile": { sim: "density", state: { kind: "exponential", p1: 0.5, mode: "inverse" } },
+  "prob.continuous/constant": { sim: "density", state: { kind: "typed", t: 2, u: 2.5 } },
+  "prob.discrete/cdf": { sim: "density", state: { kind: "die", p1: 6 } },
   "mv.gradient/perpendicular": { sim: "level", state: { f: "xy" } },
   "mv.gradient/steepest": { sim: "level", state: { f: "x^2+4y^2", x: 2, y: 0.5 } },
   "mv.extrema/critical": { sim: "level", state: { f: "x^3-3x+y^2", size: 3, x: -1, y: 0 } },
@@ -367,6 +377,8 @@ export const CARD_SIMS: Record<string, { sim: SimId; state?: SimState }> = {
 };
 
 /** A drawing that can't be made (a saved formula that no longer reads) must not take the board down with it. */
+/** The fields stay when the picture can't be drawn, so that what was typed in them can be put right. */
+const controlsOf = (sim: Sim<SimState>, state: SimState) => { try { return sim.controls(state); } catch { return []; } };
 export function drawSim(id: SimId, saved: Partial<SimState> | undefined, shown: readonly string[]) {
   const sim = SIMS[id];
   const state = readState(sim.initial, saved);
@@ -374,7 +386,7 @@ export function drawSim(id: SimId, saved: Partial<SimState> | undefined, shown: 
     return { state, view: sim.draw(state, isShown(shown)), controls: sim.controls(state) };
   } catch (e) {
     const message = (e as Error).message;
-    return { state, view: { svg: "", handles: [], facts: [], note: /[א-ת]/.test(message) ? message : "אי אפשר לצייר את ההדמיה עם הפונקציה הזאת" }, controls: [] };
+    return { state, view: { svg: "", handles: [], facts: [], note: /[א-ת]/.test(message) ? message : "אי אפשר לצייר את ההדמיה עם הפונקציה הזאת" }, controls: controlsOf(sim, state) };
   }
 }
 

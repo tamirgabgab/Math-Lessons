@@ -13,6 +13,8 @@ export interface GraphSeed {
     fixed?: boolean;
     /** In the list of the graph, but not drawn. */
     hidden?: boolean;
+    /** Over a graph that is already there. */
+    thick?: boolean;
     slider?: GraphSlider;
   }[];
   /** Ways to look at the same graph, as buttons under it. Each one says which ids it hides and which are only a pale background. */

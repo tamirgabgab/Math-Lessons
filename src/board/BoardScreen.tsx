@@ -200,6 +200,7 @@ import { onEquations, useRepeat } from "./useRepeat";
 import { pens, widthOf, type Pen } from "./pens";
 import { PointsPanel } from "../graph/PointsPanel";
 import { AreaPanel } from "../graph/AreaPanel";
+import { WherePanel } from "../graph/WherePanel";
 import type { GraphSeed } from "../graph/seed";
 import { TangentPanel } from "../graph/TangentPanel";
 import { BUILTIN } from "../library/content";
@@ -241,7 +242,7 @@ interface OpenTool {
   /** The graph that the tool made and goes on changing. */
   linked?: string;
   /** What is done with the graph `replace`, when it isn't its functions: the important points, tangents or areas. */
-  on?: "points" | "tangent" | "area";
+  on?: "points" | "tangent" | "area" | "where";
 }
 
 interface BoardProps {
@@ -1777,6 +1778,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
       graphPoints: (id) => setTool({ id: "graphs", key: Date.now(), replace: id, on: "points" }),
       graphTangent: (id) => setTool({ id: "graphs", key: Date.now(), replace: id, on: "tangent" }),
       graphArea: (id) => setTool({ id: "graphs", key: Date.now(), replace: id, on: "area" }),
+      graphWhere: (id) => setTool({ id: "graphs", key: Date.now(), replace: id, on: "where" }),
       branches: (groupId) => { emptyHands(); closeEditor(); setBranching(groupId); },
       reverse: (groupId, first) => insertSafely((a) => reverseTree(a, groupId, first)),
       editSim,
@@ -2122,6 +2124,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
             {tool.on && onGraph ? (
               tool.on === "tangent" ? <TangentPanel key={tool.key} {...onGraph} onLine={(latex) => toBoard([latex])} />
               : tool.on === "area" ? <AreaPanel key={tool.key} {...onGraph} volumes={profileId !== "u4"} onLines={toBoard} onDiagram={(skeletons, source) => insertSafely((a) => insertDiagram(a, skeletons, source))} />
+              : tool.on === "where" ? <WherePanel key={tool.key} {...onGraph} onLines={toBoard} />
               : <PointsPanel key={tool.key} {...onGraph} inflections={profileId !== "u4"} />
             ) : <ToolHost profile={profileId} linked={tool.linked} key={tool.key} id={tool.id} selected={tool.selected} editing={Boolean(tool.replace)} board={toolActions} onClose={closeTool} />}
           </div>

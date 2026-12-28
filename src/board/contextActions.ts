@@ -74,6 +74,7 @@ interface Handlers {
   graphTangent: (id: string) => void;
   /** Areas that are put on a graph by a click. */
   graphArea: (id: string) => void;
+  graphWhere: (id: string) => void;
   /** A calculation from the branches of a tree, or from the cells of a two-way table. */
   branches: (groupId: string) => void;
   /** The same tree beside it, with this stage at the start. */
@@ -294,7 +295,7 @@ function actionsOf(api: ExcalidrawImperativeAPI, el: ExcalidrawElement, on: Hand
   const graph = getGraphData(el);
   if (graph && engineOf(graph) === "desmos")
     return [
-      ...(graph.app === "graphing" ? [{ id: "functions", label: "ערוך פונקציות", icon: "edit" as const, title: "רשימת הפונקציות והמחוונים של הגרף, בעברית", onSelect: () => on.editGraph(el.id) }, { id: "points", label: "נקודות חשובות", icon: "pin" as const, title: "חיתוכים, קיצון ופיתול. הערכים מכוסים, ולחיצה מציגה נקודה בגרף", onSelect: () => on.graphPoints(el.id) }, { id: "tangent", label: "משיק ונורמל", icon: "function" as const, title: "לוחצים על נקודה בגרף והישר מופיע בה. את הנקודה אפשר לגרור", onSelect: () => on.graphTangent(el.id) }, { id: "area", label: "שטח", icon: "graph" as const, title: "לוחצים בין גרף לציר, או בין שני גרפים. האזור נצבע, והאינטגרל שלו נכתב בלוח", onSelect: () => on.graphArea(el.id) }] : []),
+      ...(graph.app === "graphing" ? [{ id: "functions", label: "ערוך פונקציות", icon: "edit" as const, title: "רשימת הפונקציות והמחוונים של הגרף, בעברית", onSelect: () => on.editGraph(el.id) }, { id: "points", label: "נקודות חשובות", icon: "pin" as const, title: "חיתוכים, קיצון ופיתול. הערכים מכוסים, ולחיצה מציגה נקודה בגרף", onSelect: () => on.graphPoints(el.id) }, { id: "tangent", label: "משיק ונורמל", icon: "function" as const, title: "לוחצים על נקודה בגרף והישר מופיע בה. את הנקודה אפשר לגרור", onSelect: () => on.graphTangent(el.id) }, { id: "area", label: "שטח", icon: "graph" as const, title: "לוחצים בין גרף לציר, או בין שני גרפים. האזור נצבע, והאינטגרל שלו נכתב בלוח", onSelect: () => on.graphArea(el.id) }, { id: "where", label: "אי־שוויון", icon: "graph" as const, title: "לוחצים על שני גרפים, או על גרף ועל ציר x. לחיצה מציגה איפה האחד מעל השני", onSelect: () => on.graphWhere(el.id) }] : []),
       { id: "to-board", label: "פונקציות ללוח", icon: "function", title: "כותב בלוח, כמשוואות, את הפונקציות שבגרף", onSelect: () => on.graphRows(el.id) },
     ];
   if (getFrozenGraph(el))

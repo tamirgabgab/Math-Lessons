@@ -12,8 +12,8 @@ export interface GraphAccess {
   pick: (done: ((at: Point) => void) | null) => void;
 }
 
-/** What a panel puts on a graph by clicks. `listOf` reads all of it from the graph, and `put` is one more, where the click was. */
-export function useGraphClicks<T>({ read, change, pick }: GraphAccess, listOf: (items: DesmosItem[]) => T[], put: (items: DesmosItem[], view: Seen, at: Point) => GraphSeed) {
+/** What a panel puts on a graph by clicks. `listOf` reads all of it from the graph, and `put` is one more, where the click was. null: it needs another click. */
+export function useGraphClicks<T>({ read, change, pick }: GraphAccess, listOf: (items: DesmosItem[]) => T[], put: (items: DesmosItem[], view: Seen, at: Point) => GraphSeed | null) {
   const [list, setList] = useState(() => listOf(read().items));
   const [waiting, setWaiting] = useState(false);
   const latest = useRef(put);
@@ -35,7 +35,9 @@ export function useGraphClicks<T>({ read, change, pick }: GraphAccess, listOf: (
         setWaiting(false);
         safely(() => {
           const { items, view } = read();
-          apply(latest.current(items, view, at));
+          const seed = latest.current(items, view, at);
+          if (seed) apply(seed);
+          else wait();
         });
       });
       setWaiting(true);

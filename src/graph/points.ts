@@ -29,19 +29,19 @@ export interface PointGroup {
 }
 
 /** Where a function is looked at. `open`: ends that aren't in it. */
-interface Within { from: string; to: string; closed: true; ends: [number, number]; open: number[] }
+interface Within { from: string; to: string; closed: true; ends: [number, number]; open: number[]; /** Nothing was written for the left end or the right one, and the picture isn't a reason to stop. */ free?: [boolean, boolean] }
 export interface View { xmin: number; xmax: number }
 
 /** Waves meet the axis forever, so with them only what is seen is looked at. shortcut: at most 40 units of it. */
 function seen({ xmin, xmax }: View): Within {
   const [middle, half] = [(xmin + xmax) / 2, Math.min(20, (xmax - xmin) / 2)];
-  const [from, to] = [(middle - half).toFixed(4), (middle + half).toFixed(4)];
+  const [from, to] = [middle - half, middle + half].map((v) => String(Number(v.toFixed(4))));
   const ends: [number, number] = [Number(from), Number(to)];
   return { from, to, closed: true, ends, open: ends };
 }
 
 /** The range that is written after a function, 0 < x \le 2. With one end, the other one is where the picture ends. */
-function rangeIn(condition: string, v: string, view: View): Within {
+function rangeIn(condition: string, v: string, view: View, wave: boolean): Within {
   const part = readCondition(condition, v);
   if (part === "rest" || part.not) throw new Error();
   const { from, to, ends } = seen(view);
@@ -52,7 +52,7 @@ function rangeIn(condition: string, v: string, view: View): Within {
     open: !end?.within,
   }));
   if (lo.value >= hi.value) throw new Error();
-  return { from: lo.text, to: hi.text, closed: true, ends: [lo.value, hi.value], open: [lo, hi].filter((e) => e.open).map((e) => e.value) };
+  return { from: lo.text, to: hi.text, closed: true, ends: [lo.value, hi.value], open: [lo, hi].filter((e) => e.open).map((e) => e.value), free: [!wave && !part.lo, !wave && !part.hi] };
 }
 export const isOpen = (x: number, within: Within | null) => Boolean(within?.open.some((end) => Math.abs(end - x) < 1e-7));
 
@@ -98,7 +98,7 @@ export function functionsOf(items: readonly DesmosItem[], view: View): { read: G
       const input = readFunction(named);
       if (input.parameters.length) throw new Error();
       const f = substitute(input.expr, input.v, variable("x"));
-      return [{ id, latex: values, f, constant: !hasVariable(f), limited: Boolean(condition), within: condition ? rangeIn(condition, input.v, view) : input.trig ? seen(view) : null }];
+      return [{ id, latex: values, f, constant: !hasVariable(f), limited: Boolean(condition), within: condition ? rangeIn(condition, input.v, view, input.trig) : input.trig ? seen(view) : null }];
     } catch {
       skipped.push(values);
       return [];
@@ -148,4 +148,16 @@ export function pointsOf(items: readonly DesmosItem[], view: View, inflections: 
     }
   });
   return { groups, skipped };
+}
+
+/** The one that passes nearest to a click. null: none of them is near it. */
+export function nearestTo<T extends { value: (x: number) => number }>(at: { x: number; y: number }, view: View & { ymin?: number; ymax?: number }, list: readonly T[]): (T & { x: number }) | null {
+  const [w, h] = [view.xmax - view.xmin, (view.ymax ?? 0) - (view.ymin ?? 0) || view.xmax - view.xmin];
+  let best: { far: number; one: T & { x: number } } | null = null;
+  for (const one of list) for (let i = -40; i <= 40; i++) {
+    const x = at.x + (i / 40) * 0.06 * w;
+    const far = Math.hypot((x - at.x) / w, (one.value(x) - at.y) / h);
+    if (far <= 0.06 && (!best || far < best.far)) best = { far, one: { ...one, x } };
+  }
+  return best?.one ?? null;
 }
