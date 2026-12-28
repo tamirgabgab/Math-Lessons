@@ -18,7 +18,7 @@ export type SimId =
   | "charges" | "circuit" | "rc" | "cyclotron" | "resonance"
   | "series-area" | "stairs" | "complex-product" | "complex-power" | "slope-graph" | "parameters"
   | "body" | "section" | "lines" | "uvw" | "locus" | "transform" | "fourier" | "roots" | "area-rules"
-  | "tracer" | "rates" | "triple" | "compose" | "objective" | "paths" | "ellipse" | "power-steps" | "numberline" | "compare";
+  | "tracer" | "rates" | "triple" | "compose" | "objective" | "paths" | "ellipse" | "power-steps" | "two-triangles" | "regression" | "two-bases" | "numberline" | "compare";
 
 export type SimState = Record<string, string | number | boolean>;
 
@@ -76,6 +76,8 @@ export interface Sim<S extends SimState> {
   drag: (s: S, handle: string, x: number, y: number) => S;
   /** A click on a point, without dragging it. */
   tap?: (s: S, handle: string) => S;
+  /** What that click does, for screen readers. */
+  tapDoes?: string;
   /** A press anywhere on the picture. null: nothing special, so points are dragged as usual. */
   press?: (s: S, x: number, y: number) => S | null;
   /** Dragging an empty place turns what is drawn, by so much to the right and down. */

@@ -13,7 +13,7 @@ const held = (v: number, most: number) => Math.min(most, Math.max(-most, Math.ro
 /** Dragging stops at quarters, and stays inside the picture. */
 export const read = (x: number, y: number): P => [held(grid.toX(x), 7), held((O[1] - y) / UNIT, 4)];
 export const exact = (v: number) => { const n = nice(v); return n.exact ? n.text : rounded(v); };
-const tex = (v: number) => { const n = nice(v); return n.exact ? n.latex : String(Number(v.toFixed(2))); };
+export const tex = (v: number) => { const n = nice(v); return n.exact ? n.latex : String(Number(v.toFixed(2))); };
 
 export function arrow(from: P, to: P, color: string, width = 3): string {
   const [dx, dy] = [to[0] - from[0], to[1] - from[1]];

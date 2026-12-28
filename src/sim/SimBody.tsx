@@ -85,7 +85,7 @@ export function SimBody({ id }: { id: string }) {
             className="sim-handle"
             role="button"
             tabIndex={0}
-            aria-label={`${h.label}, אפשר לגרור או להזיז עם החיצים${sim.tap ? ", ו-Enter מחליף בין עיגול מלא לריק" : ""}`}
+            aria-label={`${h.label}, אפשר לגרור או להזיז עם החיצים${sim.tapDoes ? `, ו-Enter ${sim.tapDoes}` : ""}`}
             onPointerDown={(e) => {
               e.preventDefault();
               e.currentTarget.focus();

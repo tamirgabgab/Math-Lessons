@@ -135,6 +135,7 @@ export const numberline: Sim<State> = {
     const x = Math.min(s.right, Math.max(s.left, s.left + ((px - L) / (R - L)) * (s.right - s.left)));
     return { ...s, scanning: false, rows: JSON.stringify(rows.map((row, k) => (k === i ? moveKnob(row, j, x, niceStep(s.right - s.left, 40), s.v) : row))) };
   },
+  tapDoes: "מחליף בין עיגול מלא לריק",
   tap(s, handle) {
     const [i, j] = handle.split(":").map(Number);
     return { ...s, scanning: false, rows: JSON.stringify(read(s).map((row, k) => (k === i ? switchKnob(row, j, s.v) : row))) };

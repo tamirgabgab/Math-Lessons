@@ -60,6 +60,9 @@ import { trials } from "./trials";
 import { H, readState, W, type Sim, type SimId, type SimState } from "./types";
 import { beamSim, chargesSim, circuitSim, rcSim, resonanceSim } from "./electricity";
 import { uniform } from "./uniform";
+import { regressionSim } from "./regression";
+import { twoBases } from "./twoBases";
+import { twoTriangles } from "./twoTriangles";
 import { unitWave } from "./unitWave";
 import { walkSim } from "./walk";
 import { flowSim, workSim } from "./vectorField";
@@ -73,7 +76,8 @@ export const SIMS = {
   trials, bayes: bayesSim, normal: normalSim, clt: cltSim,
   bounds, poisson: poissonLimit, sum: sumSim,
   markov: markovSim, walk: walkSim,
-  coverage, power: powerSim,
+  coverage, power: powerSim, regression: regressionSim,
+  "two-triangles": twoTriangles, "two-bases": twoBases,
   projection, det: detSim, "linear-map": linearMap, eigen: eigenSim, ellipse: ellipseSim, "power-steps": repeatSim,
   level: levelSim, lagrange: lagrangeSim, sweep, work: workSim, flow: flowSim,
   slope, spring, phase,
@@ -101,14 +105,14 @@ export const SIM_GROUPS: { title: string; sims: SimId[] }[] = [
   { title: "מכניקה", sims: ["motion-graphs", "motion", "projectile", "pendulum", "collision"] },
   { title: "חשמל ומגנטיות", sims: ["charges", "circuit", "rc", "cyclotron", "resonance"] },
   { title: "הסתברות", sims: ["trials", "bayes", "poisson", "normal", "sum", "bounds", "clt", "markov", "walk"] },
-  { title: "סטטיסטיקה", sims: ["coverage", "power"] },
-  { title: "וקטורים ולינארית", sims: ["projection", "det", "linear-map", "eigen", "power-steps", "ellipse"] },
+  { title: "סטטיסטיקה", sims: ["regression", "coverage", "power"] },
+  { title: "וקטורים ולינארית", sims: ["projection", "det", "two-bases", "linear-map", "eigen", "power-steps", "ellipse"] },
   { title: "גאומטריה במרחב", sims: ["body", "section", "lines", "uvw"] },
-  { title: "גאומטריה וטריגונומטריה", sims: ["inscribed", "unit-wave", "locus"] },
+  { title: "גאומטריה וטריגונומטריה", sims: ["inscribed", "two-triangles", "unit-wave", "locus"] },
 ];
 
 /** What fits the program of 4 units. */
-export const FOUR_SIMS: readonly SimId[] = ["transform", "secant", "riemann", "optimum", "normal", "inscribed"];
+export const FOUR_SIMS: readonly SimId[] = ["transform", "secant", "riemann", "optimum", "normal", "regression", "inscribed", "two-triangles"];
 
 /** Everything is revealed. Used where answers aren't covered. */
 export const ALL = "*";
@@ -265,6 +269,11 @@ export const CARD_SIMS: Record<string, { sim: SimId; state?: SimState }> = {
   "mi.polar/polar-area": { sim: "tracer", state: { kind: "polar", latex: "1+\\cos\\theta", from: "0", to: "2π", t: 2, tangent: false, area: true, wheel: "none" } },
   "linalg.det/2x2": { sim: "det" },
   "linalg.maps/def": { sim: "linear-map" },
+  "linalg.maps/changebasis": { sim: "two-bases" },
+  "trig.plane/ambiguous": { sim: "two-triangles" },
+  "trig.plane/sine-law": { sim: "two-triangles" },
+  ...Object.fromEntries(["s4.regression/scatter", "s4.regression/r-meaning", "s4.regression/line", "stat.regression/model", "stat.regression/line", "stat.regression/r"].map((card) => [card, { sim: "regression" as const }])),
+  "stat.regression/least-squares": { sim: "regression", state: { guess: true } },
   "linalg.maps/repmatrix": { sim: "linear-map" },
   "linalg.eigen/def": { sim: "eigen" },
   "linalg.eigen/charpoly2": { sim: "eigen" },
