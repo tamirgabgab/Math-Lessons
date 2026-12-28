@@ -38,6 +38,7 @@ import { solid } from "./solid";
 import { bodySim, type BodyState } from "./space/bodySim";
 import { frontOf, type Kind } from "./space/bodies";
 import { camFor, linesSim } from "./space/linesSim";
+import { coneSim } from "./space/coneSim";
 import { sectionSim } from "./space/sectionSim";
 import { uvwSim } from "./space/uvwSim";
 import { spring } from "./spring";
@@ -50,6 +51,7 @@ import { motionGraphs } from "./motionGraphs";
 import { sweep } from "./sweep";
 import { taylorSim } from "./taylorSim";
 import { areaRulesSim } from "./areaRules";
+import { river } from "./river";
 import { rootsSim } from "./roots";
 import { fourierSim } from "./fourier";
 import { tracerSim } from "./tracer";
@@ -81,10 +83,10 @@ export const SIMS = {
   projection, det: detSim, "linear-map": linearMap, eigen: eigenSim, ellipse: ellipseSim, "power-steps": repeatSim,
   level: levelSim, lagrange: lagrangeSim, sweep, work: workSim, flow: flowSim,
   slope, spring, phase,
-  motion, "motion-graphs": motionGraphs, projectile: projectileSim, pendulum, collision: collisionSim,
+  motion, "motion-graphs": motionGraphs, projectile: projectileSim, pendulum, collision: collisionSim, river,
   charges: chargesSim, circuit: circuitSim, rc: rcSim, cyclotron: beamSim, resonance: resonanceSim,
   stairs, "series-area": seriesArea, "complex-product": complexProduct, "complex-power": complexPower, "slope-graph": slopeGraph, parameters: parametersSim,
-  body: bodySim, section: sectionSim, lines: linesSim, uvw: uvwSim, locus: locusSim, transform: transformSim, fourier: fourierSim,
+  body: bodySim, section: sectionSim, "cone-cut": coneSim, lines: linesSim, uvw: uvwSim, locus: locusSim, transform: transformSim, fourier: fourierSim,
   roots: rootsSim, "area-rules": areaRulesSim,
   tracer: tracerSim, rates: ratesSim, triple: tripleSim,
   numberline,
@@ -102,12 +104,12 @@ export const SIM_GROUPS: { title: string; sims: SimId[] }[] = [
   { title: "שני משתנים", sims: ["level", "paths", "lagrange", "sweep", "triple"] },
   { title: "שדות וקטוריים", sims: ["work", "flow"] },
   { title: "משוואות דיפרנציאליות", sims: ["slope", "spring", "phase"] },
-  { title: "מכניקה", sims: ["motion-graphs", "motion", "projectile", "pendulum", "collision"] },
+  { title: "מכניקה", sims: ["motion-graphs", "motion", "projectile", "river", "pendulum", "collision"] },
   { title: "חשמל ומגנטיות", sims: ["charges", "circuit", "rc", "cyclotron", "resonance"] },
   { title: "הסתברות", sims: ["trials", "bayes", "poisson", "normal", "sum", "bounds", "clt", "markov", "walk"] },
   { title: "סטטיסטיקה", sims: ["regression", "coverage", "power"] },
   { title: "וקטורים ולינארית", sims: ["projection", "det", "two-bases", "linear-map", "eigen", "power-steps", "ellipse"] },
-  { title: "גאומטריה במרחב", sims: ["body", "section", "lines", "uvw"] },
+  { title: "גאומטריה במרחב", sims: ["body", "section", "cone-cut", "lines", "uvw"] },
   { title: "גאומטריה וטריגונומטריה", sims: ["inscribed", "two-triangles", "unit-wave", "locus"] },
 ];
 
@@ -139,6 +141,7 @@ export const CARD_SIMS: Record<string, { sim: SimId; state?: SimState }> = {
   "vec.basics/decompose": { sim: "uvw" }, "vec.basics/division": { sim: "uvw" }, "vec.basics/between": { sim: "uvw" },
   "vec.lines/two-lines": lines("skew"), "vec.lines/angle": lines("skew"), "vec.lines/point-line": lines("off"), "vec.lines/point-line-f": lines("off"), "vec.lines/skew": lines("skew"), "vec.lines/skew-steps": lines("skew"), "space.angles/skew": lines("skew"),
   "vec.planes/line-plane": lines("cut"), "vec.planes/line-plane-angle": lines("cut"), "vec.planes/planes-angle": lines("planes"), "vec.planes/intersection": lines("planes"), "vec.planes/point-plane": lines("point"), "vec.planes/foot": lines("point"),
+  "ana.parabola/equation": { sim: "cone-cut", state: { tilt: 45, beta: 45, h: 2 } }, "ana.ellipse/equation": { sim: "cone-cut" },
   "ana.locus/steps": { sim: "locus" }, "ana.locus/known": { sim: "locus" }, "ana.locus/midpoints": { sim: "locus", state: { kind: "chords", ax: 2, ay: 0, bx: 0, by: 0, k: 4, deg: 60 } },
   "ana.parabola/definition": { sim: "locus", state: { kind: "directrix", ax: 1, ay: 0, k: -1, px: 3, py: 1 } }, "ana.ellipse/definition": { sim: "locus", state: { kind: "sum", ax: -3, ay: 0, bx: 3, by: 0, k: 10, px: 2, py: 2 } },
   "cx.locus/steps": { sim: "locus", state: { kind: "z", cond: "|z-1|=|z+i|", px: 3, py: 2 } }, "cx.locus/bisector": { sim: "locus", state: { kind: "z", cond: "|z-1|=|z+i|", px: 3, py: 2 } }, "cx.locus/circle": { sim: "locus", state: { kind: "z", cond: "|z-3|=2|z|", px: 2, py: 3 } },
@@ -213,6 +216,7 @@ export const CARD_SIMS: Record<string, { sim: SimId; state?: SimState }> = {
   "inf.series/p-series": { sim: "integral-test", state: { latex: "f(x)=\\frac{1}{x^2}", side: "below" } },
   "me.kinematics/position": { sim: "motion" },
   "me.kinematics/throw-up": { sim: "motion", state: { x0: 0, v0: 20, a: -10, end: 4 } },
+  "me.kinematics/relative": { sim: "river" },
   "me.graphs/slope": { sim: "motion-graphs", state: { kind: "steady", points: "0,0; 3,6; 5,6; 9,-2", seeX: true, seeV: false, help: true } },
   "me.graphs/area": { sim: "motion-graphs", state: { help: true } },
   "me.graphs/shape": { sim: "motion", state: { x0: 0, v0: 8, a: -4, end: 5 } },

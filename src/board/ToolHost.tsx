@@ -64,6 +64,7 @@ import { TriplePanel } from "../triple/ui/TriplePanel";
 import { EigenQuestionsPanel } from "../linalg/ui/EigenQuestionsPanel";
 import { FormPanel } from "../linalg/ui/FormPanel";
 import { SvdPanel } from "../linalg/ui/SvdPanel";
+import { ComplementPanel } from "../linalg/ui/ComplementPanel";
 import { GramSchmidtPanel } from "../linalg/ui/GramSchmidtPanel";
 import { MatrixPanel } from "../linalg/ui/MatrixPanel";
 import { RowReducePanel } from "../linalg/ui/RowReducePanel";
@@ -139,6 +140,7 @@ const PANELS: Partial<Record<ToolId, ComponentType<ToolProps>>> = {
   eigenq: EigenQuestionsPanel,
   quadform: FormPanel,
   svd: SvdPanel,
+  complement: ComplementPanel,
   gramschmidt: GramSchmidtPanel,
   curves: CurvesPanel,
   implicit: ImplicitPanel,

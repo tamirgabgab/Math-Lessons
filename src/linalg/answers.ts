@@ -207,7 +207,7 @@ export type Write = (v: readonly El[]) => string;
 const names = (n: number, x: string) => Array.from({ length: n }, (_, i) => `${x}_{${i + 1}}`);
 const columns = (vs: readonly V[]): Matrix<El> => transpose(vs);
 /** A basis out of the vectors themselves. */
-const independent = (F: F_, vs: readonly V[]) => rref(F, columns(vs)).pivots.map((c) => vs[c]);
+export const independent = (F: F_, vs: readonly V[]) => rref(F, columns(vs)).pivots.map((c) => vs[c]);
 const zeroCombination = (k: readonly string[]) => k.map((c) => `${c} = 0`).join(",\\ ");
 
 export function dependence(F: F_, vs: readonly V[], write: Write): Worked {

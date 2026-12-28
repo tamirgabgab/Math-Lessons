@@ -43,6 +43,10 @@ describe("a joint density", () => {
     expect(r.answers.find((a) => a.id === "given-x")!.answer).toMatch(/E\(Y\\mid X=x\)=\\frac\{1\}\{2\} x\+\\frac\{1\}\{2\}/);
     expect(r.answers.find((a) => a.id === "given-x")!.answer).toContain("=\\frac{1}{1-x}$");
     valid(r.answers);
+    const whole = r.answers.filter((a) => /^(mean-of|parts-of)/.test(a.id));
+    expect(whole.map((a) => [a.id, a.verified])).toEqual([["mean-of-Y", true], ["parts-of-VY", true], ["mean-of-X", true], ["parts-of-VX", true]]);
+    expect(whole[2].answer).toContain("$E(X\\mid Y)=\\frac{1}{2} Y$");
+    expect(whole[1].answer).toContain("V(Y\\mid X)=\\frac{1}{12} X^{2}-\\frac{1}{6} X+\\frac{1}{12}");
   });
   it("independent exponentials, and a dependent pair on a rectangle", () => {
     const r = jointDensity(e("2ℯ^(-x-2y)"), R("x", 0, Infinity, "0", "inf"));
@@ -66,6 +70,7 @@ describe("a joint density", () => {
     expect(j.ex).toBeCloseTo(ex, 7);
     expect(j.ey).toBeCloseTo(ey, 7);
     expect(j.independent).toBe(false);
+    for (const a of j.answers) expect(a.verified, a.id).not.toBe(false);
     valid(j.answers);
   });
   it("x e^(-x(y+1)): a coefficient that has the other letter", () => {
@@ -90,6 +95,12 @@ describe("a joint table", () => {
     expect(r.cov).toBeCloseTo(3 / 8 - 0.5 * (3 / 8 + 0.5), 12);
     expect(r.independent).toBe(false);
     valid(r.answers);
+    const answer = (id: string) => r.answers.find((a) => a.id === id)!;
+    for (const id of ["mean-of-Y", "parts-of-VY", "mean-of-X", "parts-of-VX"]) expect(answer(id).verified, id).toBe(true);
+    expect(answer("mean-of-Y").answer).toContain("=\\frac{7}{8}$");
+    expect(answer("parts-of-VY").answer).toContain("=\\frac{19}{32}+\\frac{1}{64}=\\frac{39}{64}$");
+    // a value of X that never happens is left out
+    valid(jointTable({ xs: [-2, 0, 1], ys: [-1, 3], p: [[0.2, 0.3], [0, 0], [0.1, 0.4]], fractions: false }).answers);
     expect(jointTable({ xs: [0, 1], ys: [0, 1], p: [[0.12, 0.28], [0.18, 0.42]], fractions: false }).independent).toBe(true);
     // zero covariance without independence
     const z = jointTable({ xs: [-1, 0, 1], ys: [0, 1], p: [[0, 1 / 3], [1 / 3, 0], [0, 1 / 3]], fractions: true });

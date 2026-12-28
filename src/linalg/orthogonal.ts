@@ -70,7 +70,7 @@ export function integral(a: Rat, b: Rat, write: Write): Inner {
     },
     show: (u, v) => {
       const [s, t] = [write(u), write(v)];
-      const product = s === "1" ? t : t === "1" ? s : `${brackets(s)}${brackets(t)}`;
+      const product = s === "1" ? t : t === "1" ? s : `${brackets(s)}${beside(brackets(t))}`;
       return `\\int_{${Q.tex(a)}}^{${Q.tex(b)}} ${brackets(product, product !== s && product !== t)}\\,dx`;
     },
   };
@@ -78,7 +78,10 @@ export function integral(a: Rat, b: Rat, write: Write): Inner {
 /** Coefficients from the constant → 2x² − 1, the highest power first. */
 export const polynomialTex: Write = (p) => joinTerms(p.flatMap((c: Rat, k) => (c.n ? [times1(Q.tex(c), k === 0 ? "" : k === 1 ? "x" : `x^{${k}}`)] : [])).reverse());
 const trimmed = (p: readonly Rat[]) => p.slice(0, p.reduce((n, c, i) => (c.n ? i + 1 : n), 0));
-const brackets = (t: string, done = false) => (!done && compound(t) ? `\\left(${t}\\right)` : t);
+const negative = (t: string) => (t.startsWith("-") ? `\\left(${t}\\right)` : t);
+/** After another factor: 3·2x and 3(−2x), but 3x. */
+const beside = (t: string) => negative(t).replace(/^(?=\d|\\frac)/, "\\cdot ");
+export const brackets = (t: string, done = false) => (!done && compound(t) ? `\\left(${t}\\right)` : t);
 
 export interface Orthogonal {
   /** The orthogonal vectors, without zeros. */
@@ -127,7 +130,7 @@ export function gramSchmidt(F: F_, vs: readonly V[], inner: Inner, write: Write,
   return { ws, steps, dropped };
 }
 /** −2(1,0) or +½(1,0), as a term that isn't the first. */
-const signed = (F: F_, k: El, t: string) => { const s = t === "1" ? F.tex(k) : times1(F.tex(k), t); return s.startsWith("-") ? s : `+${s}`; };
+export const signed = (F: F_, k: El, t: string) => { const n = F.tex(k); const s = t === "1" ? n : /^-?1$/.test(n) ? times1(n, negative(t)) : n + beside(t); return s.startsWith("-") ? s : `+${s}`; };
 
 export const orthogonal = (F: F_, ws: readonly V[], inner: Inner) => ws.every((a, i) => !F.isZero(inner.of(a, a)) && ws.slice(0, i).every((b) => F.isZero(inner.of(a, b))));
 

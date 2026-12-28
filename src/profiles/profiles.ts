@@ -12,7 +12,7 @@ export type ToolId =
   | "sims" | "dynamic" | "graphs" | "family"
   | "induction" | "words" | "optimum" | "analytic"
   | "trig" | "progression" | "spatial"
-  | "rowreduce" | "matrix" | "space" | "linmap" | "eigen" | "eigenq" | "gramschmidt" | "quadform" | "svd"
+  | "rowreduce" | "matrix" | "space" | "linmap" | "eigen" | "eigenq" | "gramschmidt" | "complement" | "quadform" | "svd"
   | "surface" | "double" | "triple" | "fields"
   | "curves" | "implicit"
   | "ode" | "laplace" | "systems" | "fourier" | "powers" | "numeric"
@@ -108,7 +108,7 @@ export const PROFILES: Record<ProfileId, Profile> = {
       { id: "spaces", title: "מרחבים ובסיס", topics: ["linalg.spaces", "linalg.basis", "linalg.proofs"], tools: ["space", "rowreduce"] },
       { id: "maps", title: "העתקות", topics: ["linalg.maps"], tools: ["linmap", "space", "sims"] },
       { id: "eigen", title: "ערכים עצמיים", topics: ["linalg.eigen"], tools: ["eigen", "eigenq", "markov", "sims"] },
-      { id: "inner", title: "מכפלה פנימית", topics: ["linalg.inner"], tools: ["gramschmidt", "svd", "eigen", "sims"] },
+      { id: "inner", title: "מכפלה פנימית", topics: ["linalg.inner"], tools: ["complement", "gramschmidt", "svd", "eigen", "sims"] },
       { id: "jordan", title: "ז׳ורדן ותבניות", topics: ["linalg.jordan", "linalg.bilinear"], tools: ["quadform", "eigen", "eigenq", "svd", "analytic", "sims"] },
       { id: "geometry3", title: "וקטורים במרחב", topics: ["vec.basics", "vec.lines", "vec.planes"], tools: ["spatial", "sims", "solids"] },
       { id: "complex", title: "מרוכבים ושדות", topics: ["linalg.complex", "linalg.fields", "cx.algebra", "cx.polar"], tools: ["complex", "gauss"] },

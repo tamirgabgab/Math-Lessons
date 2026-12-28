@@ -2,12 +2,13 @@ import { useMemo } from "react";
 import { useFormula } from "../../analysis/ui/useFormula";
 import type { ToolProps } from "../../board/boardActions";
 import { bound, need } from "../../draw/nice";
-import { attempt, Choice, Field, Preview, Problem, useKept } from "../../draw/ui";
+import { attempt, Choice, Field, Pick, Preview, Problem, useKept } from "../../draw/ui";
 import { AnswerList } from "../../ui/AnswerList";
 import { ToolPanel } from "../../ui/ToolPanel";
 import { jointDensity, jointTable } from "../joint";
 import { readIn } from "../read";
 import { readSide } from "../region";
+import { ConditioningSection, type ConditioningMode } from "./ConditioningSection";
 
 const r = String.raw;
 const read = (latex: string) => readIn(latex, ["x", "y"], "parameters");
@@ -19,7 +20,7 @@ const EXAMPLES = [
 ] as const;
 
 export function JointPanel({ board, onClose, selected }: ToolProps) {
-  const [mode, setMode] = useKept<"table" | "density">("joint.mode", "density");
+  const [mode, setMode] = useKept<"table" | "density" | ConditioningMode>("joint.mode", "density");
   const [xs, setXs] = useKept("joint.xs", ["0", "1"]);
   const [ys, setYs] = useKept("joint.ys", ["0", "1", "2"]);
   const [cells, setCells] = useKept<string[][]>("joint.cells", [["1/8", "1/4", "1/8"], ["1/4", "1/8", ""]]);
@@ -31,7 +32,10 @@ export function JointPanel({ board, onClose, selected }: ToolProps) {
   const [high, setHigh] = useKept("joint.high", "y");
   const inner = outer === "x" ? "y" : "x";
 
+  const pair = mode === "table" || mode === "density";
+
   const { value, error } = useMemo(() => attempt(() => {
+    if (!pair) return null;
     if (mode === "table") {
       return jointTable({
         xs: xs.map((v) => need(v, "ערך של X")),
@@ -57,8 +61,13 @@ export function JointPanel({ board, onClose, selected }: ToolProps) {
 
   return (
     <ToolPanel title="מעבדה דו-ממדית" onClose={onClose}>
-      <Choice label="סוג המשתנים" value={mode} onChange={setMode} options={[["density", "רציפים: צפיפות ותחום"], ["table", "בדידים: טבלה"]]} />
-      {mode === "table" ? (
+      <Pick
+        label="מה נתון"
+        value={mode}
+        onChange={setMode}
+        options={[["density", "שני משתנים רציפים: צפיפות ותחום"], ["table", "שני משתנים בדידים: טבלה"], ["sum", "סכום של מספר מקרי של מחוברים"], ["stages", "ניסוי בשני שלבים"], ["first", "תהליך שחוזר על עצמו: התניה בצעד הראשון"]]}
+      />
+      {!pair ? <ConditioningSection mode={mode} board={board} /> : mode === "table" ? (
         <>
           <table className="table-editor" dir="ltr">
             <thead>
