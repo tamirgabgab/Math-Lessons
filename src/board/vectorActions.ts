@@ -23,7 +23,7 @@ const GUIDE = "#868e96";
 
 export const vectorOf = (el: ExcalidrawElement | undefined): (VectorSpec & { sum?: true }) | null => el?.customData?.vector ?? null;
 /** A straight arrow that was drawn by hand. A force has a tool of its own. */
-export const isArrow = (el: ExcalidrawElement): boolean => el.type === "arrow" && !el.locked && el.points.length === 2 && !el.customData?.label && (!isNote(el) || isInk(el)) && !el.customData?.kind && !isForce(el);
+export const isArrow = (el: ExcalidrawElement): boolean => el.type === "arrow" && !el.locked && el.points.length === 2 && !el.customData?.label && !el.customData?.axis && (!isNote(el) || isInk(el)) && !el.customData?.kind && !isForce(el);
 /** The arrows, when nothing else is selected with them. */
 export const arrowsIn = (items: readonly ExcalidrawElement[]): ExcalidrawElement[] | null => {
   const own = items.filter((el) => !isNote(el) || isInk(el));

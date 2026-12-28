@@ -11,6 +11,11 @@ const tree = (labels: [string, string][], probs: string[]): Branch[] => {
 const T = tree([["A", "A'"], ["B", "B'"]], ["0.3", "0.6", "0.4", "0.7", "0.2", "0.8"]);
 
 describe("a probability from the branches", () => {
+  it("an event with a line above it, or in Hebrew, is written as LaTeX also when it's the sum of all its branches", () => {
+    const words = tree([["A", "A'"], ["חולה", "B\u0304"]], ["0.3", "0.6", "0.4", "0.7", "0.2", "0.8"]);
+    expect(branchesTex(words, ["0.0", "1.0"], null)).toMatch(/^P\(\\text\{חולה\}\)=/);
+    expect(branchesTex(words, ["0.1"], ["0.1", "1.1"])).toMatch(/^P\(A\\mid \\overline\{B\}\)=/);
+  });
   it("one path is a product", () => {
     expect(branchesTex(T, ["0.0"], null)).toBe(r`P(A\cap B)=0.3\cdot 0.6=0.18`);
     expect(branchesTex(T, ["1"], null)).toBe("P(A')=0.7");

@@ -141,6 +141,7 @@ import { signsOf } from "../study/signs";
 import { splitCases, uniteCases } from "./caseActions";
 import { Lasso } from "./Lasso";
 import { JoinDrag } from "./JoinDrag";
+import { reverseTree } from "./treeActions";
 import { addUnder, breakLine, joinLines, putUnder, selectedEquations, splitSystem } from "./systemActions";
 import { BraceBar } from "./BraceBar";
 import { BrushTool } from "./BrushTool";
@@ -1777,6 +1778,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
       graphTangent: (id) => setTool({ id: "graphs", key: Date.now(), replace: id, on: "tangent" }),
       graphArea: (id) => setTool({ id: "graphs", key: Date.now(), replace: id, on: "area" }),
       branches: (groupId) => { emptyHands(); closeEditor(); setBranching(groupId); },
+      reverse: (groupId, first) => insertSafely((a) => reverseTree(a, groupId, first)),
       editSim,
       colour: (item) => setColouring(item.id),
       substitute: (item) => setSubstituting(item.id),

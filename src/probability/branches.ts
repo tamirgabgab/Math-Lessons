@@ -22,8 +22,13 @@ export function toggled(branches: readonly Branch[], picked: readonly string[], 
 /** Ā, in one sign or in two. */
 const COMPLEMENT = /^[A-Za-z][\u0304\u0305]$/;
 const HEBREW = /[\u0590-\u05FF]/;
+const BELOW = /^(.+?)([₀-₉]+)$/;
 /** A word, or a name with signs that LaTeX would take for its own. */
-export const wordTex = (s: string) => (COMPLEMENT.test(s.normalize("NFD")) ? `\\overline{${s.normalize("NFD")[0]}}` : HEBREW.test(s) || /[a-z]{2,}|[\s%&#${}\\]/i.test(s) ? s.split(/([%&#])/).map((x, i) => (i % 2 ? `\\${x}` : x && `\\text{${x.replace(/[${}\\]/g, "\\$&")}}`)).join("") : s);
+export const wordTex = (s: string): string => {
+  const low = BELOW.exec(s);
+  return low ? `${wordTex(low[1])}_{${[...low[2]].map((c) => "₀₁₂₃₄₅₆₇₈₉".indexOf(c)).join("")}}` : bareTex(s);
+};
+const bareTex = (s: string) => (COMPLEMENT.test(s.normalize("NFD")) ? `\\overline{${s.normalize("NFD")[0]}}` : HEBREW.test(s) || /[a-z]{2,}|[\s%&#${}\\]/i.test(s) ? s.split(/([%&#])/).map((x, i) => (i % 2 ? `\\${x}` : x && `\\text{${x.replace(/[${}\\]/g, "\\$&")}}`)).join("") : s);
 /** p/3 and (1-p)/2 are fractions. 1-p/2 isn't one. */
 const FRACTION = /^(?:\(([^()]+)\)|([\d.]*[a-z]?))\/(?:\(([^()]+)\)|([\d.]+|[a-z]))$/i;
 export const valueTex = (typed: string) => { const text = typed.replace(/\s*([-+*/()])\s*/g, "$1"); const f = FRACTION.exec(text); return f ? `\\frac{${f[1] ?? f[2]}}{${f[3] ?? f[4]}}` : wordTex(text); };
@@ -33,11 +38,12 @@ export const equal = (a: Fraction, text: string) => (text.includes("/") || Math.
 /** 8/15 has no short decimal form, so it stays a fraction. */
 export const exactly = (v: Fraction, style: "fraction" | "decimal") => { const text = formatFraction(v, style); return equal(v, text) === "=" ? text : formatFraction(v, "fraction"); };
 
+export const eventsTex = (list: readonly string[]) => list.map(wordTex).join(list.some((l) => HEBREW.test(l)) || new Set(list).size < list.length ? ",\\ " : "\\cap ");
+
 /** P(A∩B)+P(A'∩B)=0.3·0.6+0.7·0.2=0.32, and with a condition the quotient of two such sums. Throws a message for the teacher. */
 export function branchesTex(branches: readonly Branch[], picked: readonly string[], given: readonly string[] | null): string {
   const at = new Map(branches.map((b) => [b.path, b]));
   const chain = (path: string) => upTo(path).map((p) => at.get(p)!);
-  const events = (list: readonly string[]) => list.map(wordTex).join(list.some((l) => HEBREW.test(l)) || new Set(list).size < list.length ? ",\\ " : "\\cap ");
   /** B, when these are all the branches that end with it. */
   const whole = (paths: readonly string[]) => {
     const { label } = at.get(paths[0])!;
@@ -58,7 +64,7 @@ export function branchesTex(branches: readonly Branch[], picked: readonly string
     const total = sumAll(products.map((p) => p.value));
     return { tex: products.map((p) => p.tex).join("+"), total: total?.kind === "number" ? total : null };
   };
-  const name = (paths: readonly string[]) => whole(paths) ?? (paths.length === 1 ? events(chain(paths[0]).map((b) => b.label)) : null);
+  const name = (paths: readonly string[]) => { const all = whole(paths); return all !== null ? wordTex(all) : paths.length === 1 ? eventsTex(chain(paths[0]).map((b) => b.label)) : null; };
 
   const top = sum(picked);
   if (!given) {
@@ -70,8 +76,8 @@ export function branchesTex(branches: readonly Branch[], picked: readonly string
   const bottom = sum(given);
   const of = name(given);
   // what is left of the path after the condition
-  const labels = picked.length === 1 ? chain(picked[0]).filter((b) => (given.length === 1 ? !inside(given[0], b.path) : b.label !== of)).map((b) => b.label) : [];
-  const asked = labels.length ? events(labels) : picked.length > 1 ? whole(picked) : null;
+  const labels = picked.length === 1 ? chain(picked[0]).filter((b) => (given.length === 1 ? !inside(given[0], b.path) : b.label !== whole(given))).map((b) => b.label) : [];
+  const asked = labels.length ? eventsTex(labels) : picked.length > 1 ? name(picked) : null;
   const names = of !== null && asked ? `P(${asked}\\mid ${of})` : "P";
   const start = `${names}=\\frac{${top.tex}}{${bottom.tex}}`;
   if (!top.total || !bottom.total) return start;

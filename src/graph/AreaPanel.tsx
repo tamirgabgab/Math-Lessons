@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Choice, Field } from "../draw/ui";
+import { attempt, Choice, Field, Pick } from "../draw/ui";
 import { MathView } from "../math/MathView";
 import { answersHidden } from "../settings";
 import { figureOf } from "../revolve/revolve";
@@ -7,6 +7,7 @@ import { ToolPanel } from "../ui/ToolPanel";
 import type { FigureSource } from "../board/boardActions";
 import type { Skeleton } from "../probability/shapes";
 import { areaAt, areasOn, solved, volumeOf, withoutArea, type GraphArea } from "./area";
+import { BAR_KINDS, barsIn, barsOf, kindsFor, withoutBars, type BarKind } from "./bars";
 import { functionsOf } from "./points";
 import { useGraphClicks, type GraphAccess } from "./useGraphClicks";
 
@@ -80,6 +81,8 @@ export function AreaPanel({ onLines, onDiagram, volumes, onClose, ...graph }: Pr
         <section key={area.n} className="tool-section graph-tangent" aria-label={`שטח ${area.n}`}>
           <h3>{area.g === null ? "בין הציר ל־" : "בין "}<MathView latex={`y=${area.f}`} />{area.g !== null && <> ל־<MathView latex={`y=${area.g}`} /></>}</h3>
           <Answer area={area} onLines={(lines) => safely(() => onLines(lines))} />
+          <Pick<BarKind | ""> label="מלבנים בתוך השטח" value={barsOf(graph.read().items, area.n) ?? ""} options={[["", "ללא"], ...(attempt(() => kindsFor(area)).value ?? []).map((kind) => [kind, BAR_KINDS[kind]] as const)]}
+            onChange={(kind) => safely(() => apply(kind ? barsIn(graph.read().items, area, kind) : { expressions: [], removed: withoutBars(area.n) }))} />
           {volumes && <Turned area={area} safely={safely} onLines={onLines} onDiagram={onDiagram} />}
           <div className="tool-row"><button className="btn small" onClick={() => safely(() => apply(withoutArea(area.n)))}>מחק</button></div>
         </section>

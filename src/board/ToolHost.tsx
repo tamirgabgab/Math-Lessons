@@ -27,6 +27,7 @@ import { GaussPanel, GeometryPanel, SolidsPanel, UnitCirclePanel } from "../draw
 import { ProofPanel } from "../draw/ProofPanel";
 import { RelatedPanel } from "../investigate/RelatedPanel";
 import { EpsilonPanel } from "../analysis/ui/EpsilonPanel";
+import { LimitsPanel } from "../limits/ui/LimitsPanel";
 import { IntegralPanel } from "../analysis/ui/IntegralPanel";
 import { RiemannPanel } from "../analysis/ui/RiemannPanel";
 import { SeriesPanel } from "../analysis/ui/SeriesPanel";
@@ -115,6 +116,7 @@ const PANELS: Partial<Record<ToolId, ComponentType<ToolProps>>> = {
   growth: GrowthPanel,
   series: SeriesPanel,
   epsilon: EpsilonPanel,
+  limits: LimitsPanel,
   taylor: TaylorPanel,
   integral: IntegralPanel,
   riemann: RiemannPanel,

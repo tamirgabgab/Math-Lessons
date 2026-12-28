@@ -3,6 +3,7 @@ import { revolve, type RevolveAsk } from "../revolve/revolve";
 import type { Root } from "../steps/sets";
 import { number } from "../study/base";
 import { solveArea } from "../tangent/area";
+import { withoutBars } from "./bars";
 import { desmosNumber, type GraphSeed } from "./seed";
 import type { DesmosItem } from "./list";
 import { functionsOf, meetings, type GraphFunction } from "./points";
@@ -85,7 +86,7 @@ export function areaAt(items: readonly DesmosItem[], view: Seen, at: { x: number
     ],
   };
 }
-export const withoutArea = (n: number): GraphSeed => ({ expressions: [], removed: (["s", "g", "f"] as const).map((part) => id(n, part)) });
+export const withoutArea = (n: number): GraphSeed => ({ expressions: [], removed: [...withoutBars(n), ...(["s", "g", "f"] as const).map((part) => id(n, part))] });
 
 export interface SolvedArea { /** S = ∫, in one line. */ integral: string; /** The integral, the antiderivative with the limits, and the value. */ way: string[]; answer: string; verified: boolean }
 export function solved({ f, g, from, to }: GraphArea): SolvedArea {

@@ -33,6 +33,7 @@ export const TOOLS: Partial<Record<ToolId, ToolInfo>> = {
   spatial: { title: "וקטורים ומרחב בצעדים", description: "מכפלות והיטל, ישרים ומישורים, u, v, w בתוך גוף, תיבה ופירמידה: זוויות, מרחקים ונפח, עם ציור", icon: "cube" },
   prob: { title: "ציור עץ, ון וטבלה", description: "ציור של עץ הסתברויות, דיאגרמת ון או טבלה, בלי שאלה", icon: "tree", shortcut: "Alt+P" },
   series: { title: "מעבדת סדרות וטורים", description: "מבחני התכנסות עם נימוק, סכומים חלקיים ונסיגה", icon: "list" },
+  limits: { title: "קריאת גבולות מגרף", description: "גרף אקראי עם חורים, קפיצות ואסימפטוטות, ולידו טבלה מכוסה: גבולות חד־צדדיים, ערך, רציפות וגבול באינסוף", icon: "graph" },
   epsilon: { title: "גבול לפי ההגדרה", description: "הוכחה עם ε ו-δ, N או M, או הפרכה, ושרטוט שמראה איך הם קשורים", icon: "graph" },
   taylor: { title: "מעבדת טיילור", description: "פולינום, שארית לגרנז' והסדר הדרוש", icon: "graph" },
   integral: { title: "אינטגרלים", description: "פתרון בצעדים, אינטגרל לא אמיתי ושימושים", icon: "function" },
@@ -113,7 +114,7 @@ export const toolInfo = (id: ToolId, profile: ProfileId): ToolInfo => {
 export const TOOL_GROUPS: { title: string; tools: ToolId[] }[] = [
   { title: "המחשה", tools: ["sims", "compare", "dynamic", "graphs", "family", "axes", "instruments", "calculator"] },
   { title: "פונקציות וסדרות", tools: ["steps", "numberline", "parameter", "region", "study", "piecewise", "properties", "fprime", "tangent", "revolve", "related", "optimum", "words", "progression", "sequence", "induction", "growth"] },
-  { title: "חדו״א 1", tools: ["implicit", "curves", "series", "epsilon", "taylor", "integral", "riemann", "numeric"] },
+  { title: "חדו״א 1", tools: ["implicit", "curves", "series", "limits", "epsilon", "taylor", "integral", "riemann", "numeric"] },
   { title: "חדו״א 2", tools: ["approach", "surface", "double", "triple", "fields", "powers", "fourier"] },
   { title: "משוואות דיפרנציאליות", tools: ["ode", "laplace", "systems"] },
   { title: "הסתברות", tools: ["chance", "prob", "distribution", "counting", "transform", "joint", "clt", "markov"] },

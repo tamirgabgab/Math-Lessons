@@ -1,6 +1,6 @@
 import { COLORS, dot, estimateTextWidth, line, text, type Anchor, type Skeleton } from "./shapes";
 import type { Branch } from "./branches";
-import { formatProb, multiplyAll, parseProb, sumAll, isOne, type ProbValue } from "./fraction";
+import { formatProb, multiplyAll, parseProb, shortProb, sumAll, isOne, type ProbValue } from "./fraction";
 
 export type TreeDirection = "ltr" | "rtl" | "ttb";
 
@@ -127,6 +127,8 @@ export function buildTree(config: TreeConfig): Skeleton[] {
   const flipAnchor = (a: Anchor): Anchor => (direction === "rtl" && a !== "center" ? (a === "left" ? "right" : "left") : a);
 
   const out: Skeleton[] = [];
+  /** A probability knows its stage, so that a tree can be uncovered one stage after the other. */
+  const value = (stage: number, ...args: Parameters<typeof text>) => { const s = text(...args); out.push({ ...s, customData: { ...s.customData, stage } } as Skeleton); };
   const root = toXY(0, spread.get("")!);
   out.push(dot(root.x, root.y));
 
@@ -152,17 +154,17 @@ export function buildTree(config: TreeConfig): Skeleton[] {
     }
 
     // probability on the outer side of the branch
-    const prob = formatProb(b.prob);
+    const prob = shortProb(b.prob);
     if (prob) {
       const midU = (startU + endU) / 2;
       const midV = (startV + endV) / 2;
       const side = endV < startV ? -1 : endV > startV ? 1 : -1;
       if (horizontal) {
         const p = toXY(midU, midV + side * 16);
-        out.push(text(p.x, p.y, prob, { size: PROB_SIZE, color: COLORS.prob }));
+        value(depth - 1, p.x, p.y, prob, { size: PROB_SIZE, color: COLORS.prob });
       } else {
         const p = toXY(midU, midV + side * 14);
-        out.push(text(p.x, p.y, prob, { size: PROB_SIZE, color: COLORS.prob, anchor: side < 0 ? "right" : "left" }));
+        value(depth - 1, p.x, p.y, prob, { size: PROB_SIZE, color: COLORS.prob, anchor: side < 0 ? "right" : "left" });
       }
     }
   }
@@ -170,15 +172,15 @@ export function buildTree(config: TreeConfig): Skeleton[] {
   if (showProducts) {
     const lastRoom = labelRoom[stages.length - 1];
     for (const leaf of leafProducts(stages, probs)) {
-      const value = formatProb(leaf.product);
-      if (!value) continue;
+      const product = shortProb(leaf.product);
+      if (!product) continue;
       const v = spread.get(leaf.path)!;
       if (horizontal) {
         const p = toXY(depthPos[stages.length] + lastRoom + 24, v);
-        out.push(text(p.x, p.y, `= ${value}`, { size: PROB_SIZE, color: COLORS.result, anchor: flipAnchor("left") }));
+        value(stages.length - 1, p.x, p.y, product.startsWith("≈") ? product : `= ${product}`, { size: PROB_SIZE, color: COLORS.result, anchor: flipAnchor("left") });
       } else {
         const p = toXY(depthPos[stages.length] + 52, v);
-        out.push(text(p.x, p.y, value, { size: PROB_SIZE, color: COLORS.result }));
+        value(stages.length - 1, p.x, p.y, product, { size: PROB_SIZE, color: COLORS.result });
       }
     }
   }

@@ -1,12 +1,14 @@
 import { niceStep } from "../sim/plane";
-import { arrow, polyline, type P } from "../draw/figures";
-import { COLORS, dot, line, text, type Skeleton } from "../probability/shapes";
+import { arrow, polyline, seg, type P } from "../draw/figures";
+import { circle, COLORS, dot, line, text, type Skeleton } from "../probability/shapes";
 import type { Curve, Pt } from "./curve";
 
 /** What is drawn next to a solution: the axes, the curves and the points. */
 export interface Figure {
   curves: { curve: Curve; color?: string; dashed?: boolean; name?: string }[];
-  points: { p: Pt; name: string; color?: string }[];
+  points: { p: Pt; name: string; color?: string; /** A hole in the graph. */ open?: boolean }[];
+  /** Light lines at every unit. */
+  grid?: boolean;
   /** Curves that are given as points. The arrow stands in the middle and shows the direction. */
   traces?: { ps: Pt[]; color?: string; dashed?: boolean; arrow?: boolean; name?: string }[];
   segments?: { a: Pt; b: Pt; color?: string; dashed?: boolean }[];
@@ -98,6 +100,11 @@ export function drawFigure(f: Figure): Skeleton[] {
   const out: Skeleton[] = [];
   const [w, h] = [(b.right - b.left) * k, (b.top - b.bottom) * k];
   for (const { ps, color = "#a5d8ff" } of f.areas ?? []) out.push({ ...polyline([...ps, ps[0]].map(at), { color: "transparent", width: 1 }), backgroundColor: color, fillStyle: "solid", opacity: 60 } as Skeleton);
+  if (f.grid) {
+    const light = { color: "#dee2e6", width: 1 };
+    for (let x = Math.ceil(b.left); x <= b.right; x++) out.push(seg(at({ x, y: b.bottom }), at({ x, y: b.top }), light));
+    for (let y = Math.ceil(b.bottom); y <= b.top; y++) out.push(seg(at({ x: b.left, y }), at({ x: b.right, y }), light));
+  }
   // an axis that is out of the picture is drawn at its edge
   const [ox, oy] = [Math.min(w, Math.max(0, -b.left * k)), Math.min(h, Math.max(0, b.top * k))];
   out.push(arrow([0, oy], [w + 16, oy], { color: COLORS.muted, width: 1 }), arrow([ox, h], [ox, -16], { color: COLORS.muted, width: 1 }));
@@ -134,13 +141,13 @@ export function drawFigure(f: Figure): Skeleton[] {
     if (name && last) { const [x, y] = at(last); out.push(text(x - 14, y - 14, name, { size: 18, color })); }
   });
   const middle: P = [w / 2, h / 2];
-  for (const { p, name, color = COLORS.ink } of f.points) {
+  for (const { p, name, color = COLORS.ink, open } of f.points) {
     const [x, y] = at(p);
     const d = Math.hypot(x - middle[0], y - middle[1]) || 1;
     // away from the middle, and never on an axis that goes through the point
     const right = x - middle[0] < -d / 3 ? -1 : 1;
     const down = y - middle[1] > d / 3 ? 1 : -1;
-    out.push(dot(x, y, 4, color));
+    out.push(open ? { ...circle(x, y, 5, { stroke: color }), backgroundColor: "#ffffff", fillStyle: "solid" } as Skeleton : dot(x, y, f.grid ? 5 : 4, color));
     if (name) out.push(text(x + right * 17, y + down * 17, name, { size: 20, color }));
   }
   return out;

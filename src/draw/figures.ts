@@ -53,6 +53,8 @@ export function arrow(a: P, b: P, { color = COLORS.sets[0], width = 2 } = {}): S
     strokeWidth: width,
     roughness: 0,
     endArrowhead: "triangle",
+    // a thin arrow is an axis, and not a vector that can be added to others
+    ...(width === 1 ? { customData: { axis: true } } : {}),
   };
 }
 

@@ -48,7 +48,9 @@ import { gotoOf } from "./links";
 import { isLong } from "./systemActions";
 import { holdsIntegral } from "../substitute/integral";
 import { holdsLimit } from "../steps/hopital";
+import { nextStage } from "./coverActions";
 import { branchOf, cellOf } from "./PickTool";
+import { stagesOf } from "../probability/reverse";
 import { arrowsIn, isArrow } from "./vectorActions";
 import { hasPanel } from "./ToolHost";
 
@@ -74,6 +76,8 @@ interface Handlers {
   graphArea: (id: string) => void;
   /** A calculation from the branches of a tree, or from the cells of a two-way table. */
   branches: (groupId: string) => void;
+  /** The same tree beside it, with this stage at the start. */
+  reverse: (groupId: string, first: number) => void;
   cases: (el: ExcalidrawImageElement) => void;
   unite: (el: ExcalidrawElement) => void;
   signs: (el: ExcalidrawImageElement, full: boolean) => void;
@@ -263,9 +267,16 @@ function actionsOf(api: ExcalidrawImperativeAPI, el: ExcalidrawElement, on: Hand
     return [...(visibleAxes(api) ? [to("axes", "נקודות על הצירים", "מסמן את כל הנקודות של הטבלה על הצירים הריקים שעל המסך")] : []), to("graph", "נקודות בגרף", "מסמן את כל הנקודות של הטבלה בגרף שעל המסך, או בגרף חדש")];
   }
   if (figure && source && (source.tool === "prob" || source.tool === "wires" || hasPanel(source.tool))) {
-    const actions: ContextAction[] = [{ id: "figure", label: "ערוך ציור", icon: "edit", title: "פותח את הכלי עם הנתונים של הציור הזה", onSelect: () => on.editFigure(figure.groupId, source) }];
+    // the tool would show the answers of a tree that is still covered
+    const covered = nextStage(figure.elements) !== undefined;
+    const actions: ContextAction[] = covered ? [] : [{ id: "figure", label: "ערוך ציור", icon: "edit", title: "פותח את הכלי עם הנתונים של הציור הזה", onSelect: () => on.editFigure(figure.groupId, source) }];
     if (source.tool === "solids" && isFlat(String(source.config["solids.kind"]))) actions.push({ id: "inside", label: "קווים וזוויות בגוף", icon: "ruler", title: "אלכסונים, גבהים וזוויות עם פאה, בלחיצה על הקודקודים. עם מידות אפשר גם לגלות אורכים וזוויות", onSelect: () => on.inside(figure.groupId) });
-    if (figure.elements.some(branchOf)) actions.push({ id: "branches", label: "חישוב מהענפים", icon: "plus", title: "לוחצים על ענפים בעץ, והמכפלה והסכום נכתבים מתחת. גם הסתברות מותנית", onSelect: () => on.branches(figure.groupId) });
+    const stages = stagesOf(figure.elements.flatMap((el) => branchOf(el) ?? []));
+    const open = stages.length > 0 && !covered;
+    /** Red and then red again: only the number of the draw says which one. */
+    const called = (labels: string[], s: number) => (stages.filter((x) => x.includes(labels[0])).length > 1 ? `שלב ${s + 1}` : labels[0]);
+    if (open) actions.push(...stages.slice(1).map((labels, i): ContextAction => ({ id: `reverse${i}`, label: stages.length > 2 ? `הפוך: ${called(labels, i + 1)} קודם` : "הפוך את העץ", icon: "swap", title: `מצייר ליד העץ אותו עץ, אבל עם שלב ${i + 2} (${labels.join(" / ")}) בהתחלה. ההסתברויות מכוסות, ולחיצה חושפת שלב שלם`, onSelect: () => on.reverse(figure.groupId, i + 1) })));
+    if (open) actions.push({ id: "branches", label: "חישוב מהענפים", icon: "plus", title: "לוחצים על ענפים בעץ, והמכפלה והסכום נכתבים מתחת. גם הסתברות מותנית", onSelect: () => on.branches(figure.groupId) });
     if (figure.elements.some(cellOf)) actions.push({ id: "branches", label: "חישוב מהתאים", icon: "plus", title: "לוחצים על תאים בטבלה, וההסתברות נכתבת מתחת. גם הסתברות מותנית", onSelect: () => on.branches(figure.groupId) });
     if (source.tool === "prob" && source.config["prob.tab"] === "venn") actions.push({ id: "branches", label: "חישוב מהאזורים", icon: "plus", title: "לוחצים על אזורים או כותבים ביטוי, והאזור נצבע וההסתברות נכתבת מתחת", onSelect: () => on.branches(figure.groupId) });
     const { config } = source;

@@ -212,13 +212,29 @@
             return el;
           };
 
+          // the rectangles of an area (src/graph/bars.ts) are on any graph, also one that no tool made
+          var BARS = /^bars:(\d+):n$/;
+          var barsNow = function () { return calc.getExpressions().map(function (e) { return BARS.exec(e.id); }).filter(Boolean).map(function (m) { return m[1]; }); };
+          var barsShown = "";
+          function barsFacts() {
+            var list = barsNow();
+            return list.flatMap(function (n) {
+              var name = function (text) { return list.length > 1 ? text + " " + n : text; };
+              var sum = "S_{s" + n + "}", whole = "I_{s" + n + "}\\left(0\\right)";
+              return [{ label: name("הסכום"), latex: sum, open: true }, { label: name("השטח"), latex: whole }, { label: name("ההפרש"), latex: "\\left|" + sum + "-" + whole + "\\right|", open: true }];
+            });
+          }
+
           /** Every number that can be moved: the tool's own sliders, and letters that were added to its graph. */
           function sliders() {
-            if (!seed) return [];
-            var out = [];
+            var out = [], counts = [];
             calc.getExpressions().forEach(function (e) {
               var m = NUMBER.exec(e.latex || "");
-              if (!m || /^tangent:/.test(e.id) || (seed.modes && mode >= 0 && seed.modes[mode].hidden.indexOf(e.id) >= 0)) return;
+              var bars = BARS.exec(e.id);
+              if (m && bars) {
+                counts.push({ id: e.id, name: m[1], title: "מספר המלבנים (n)" + (barsNow().length > 1 ? ", שטח " + bars[1] : ""), value: Number(m[2]), min: 1, max: 100, step: 1, log: true, stops: [] });
+              }
+              if (!seed || !m || /:/.test(e.id) || (seed.modes && mode >= 0 && seed.modes[mode].hidden.indexOf(e.id) >= 0)) return;
               var made = seed.expressions.filter(function (x, i) { return idOf(x, i) === e.id; })[0];
               var own = made ? made.slider : null;
               if (made && !own) return; // a constant of the tool, such as the ends of the interval
@@ -228,7 +244,8 @@
               var max = number(b.max, own ? own.max : 10);
               out.push({ id: e.id, name: m[1], value: Number(m[2]), min: min, max: max, step: number(b.step, own ? own.step : 0) || (max - min) / 200, caption: own && own.caption, down: own && own.down, log: own && own.log && min > 0, stops: (own && own.stops) || [] });
             });
-            return out.slice(0, 4);
+            // the number of the rectangles always has a slider
+            return out.slice(0, 4).concat(counts);
           }
 
           function setValue(row, v) {
@@ -269,7 +286,7 @@
 
           function buildRow(s) {
             var row = { data: s, box: element("div", "slider") };
-            row.name = element("span", "name", s.caption ? s.caption + " (" + pretty(s.name) + ")" : pretty(s.name));
+            row.name = element("span", "name", s.title || (s.caption ? s.caption + " (" + pretty(s.name) + ")" : pretty(s.name)));
             row.value = element("span", "value");
             row.playButton = element("button", "", "▶ הפעל");
             row.playButton.onclick = function () { play(row); };
@@ -305,12 +322,13 @@
 
           function buildFacts() {
             facts.forEach(function (f) { f.box.remove(); f.helper.unobserve("numericValue"); });
-            facts = (seed.readouts || []).map(function (r) {
+            barsShown = barsNow().join();
+            facts = ((seed && seed.readouts) || []).concat(barsFacts()).map(function (r) {
               var fact = { box: element("button", "fact"), helper: calc.HelperExpression({ latex: r.latex }) };
               var number = element("b");
               fact.box.append(r.label + " ", number);
               var show = function () {
-                var on = shown[r.label] !== undefined ? shown[r.label] : !init.covered;
+                var on = shown[r.label] !== undefined ? shown[r.label] : r.open || !init.covered;
                 var v = fact.helper.numericValue;
                 fact.box.className = on ? "fact on" : "fact";
                 fact.box.title = on ? "לחיצה מכסה" : "לחיצה חושפת";
@@ -324,9 +342,9 @@
           }
 
           function refreshBar() {
-            if (!seed) return;
+            if (barsNow().join() !== barsShown) buildFacts();
             var list = sliders();
-            var same = list.length === rows.length && list.every(function (s, i) { return s.id === rows[i].data.id && s.name === rows[i].data.name && JSON.stringify(s.stops) === JSON.stringify(rows[i].data.stops); });
+            var same = list.length === rows.length && list.every(function (s, i) { return s.id === rows[i].data.id && s.name === rows[i].data.name && s.title === rows[i].data.title && JSON.stringify(s.stops) === JSON.stringify(rows[i].data.stops); });
             if (!same) {
               rows.forEach(function (r) { if (r.stop) r.stop(); });
               rows = list.map(buildRow);

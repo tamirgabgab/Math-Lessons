@@ -14,7 +14,11 @@ export function frac(n: number, d = 1): Fraction {
 }
 
 export const mul = (a: Fraction, b: Fraction) => frac(a.n * b.n, a.d * b.d);
-export const add = (a: Fraction, b: Fraction) => frac(a.n * b.d + b.n * a.d, a.d * b.d);
+/** Through the common denominator, so that long decimals stay exact. */
+export function add(a: Fraction, b: Fraction): Fraction {
+  const k = frac(b.d, a.d);
+  return frac(a.n * k.n + b.n * k.d, a.d * k.n);
+}
 export const isOne = (a: Fraction) => a.n === a.d;
 export const toNumber = (a: Fraction) => a.n / a.d;
 
@@ -50,8 +54,18 @@ function decimalToFraction(text: string, shift: number): Fraction {
 export function formatFraction(a: Fraction, style: "fraction" | "decimal"): string {
   if (a.d === 1) return String(a.n);
   if (style === "fraction") return `${a.n}/${a.d}`;
-  return String(Number(toNumber(a).toFixed(4)));
+  const x = toNumber(a);
+  // a rare event isn't 0
+  return x !== 0 && Math.abs(x) < 0.001 ? decimal(x, 2 - Math.floor(Math.log10(Math.abs(x)))) : String(Number(x.toFixed(4)));
 }
+/** Without the zeros at its end, and never as 1e-7. */
+export const decimal = (x: number, digits: number) => x.toFixed(digits).replace(/\.?0+$/, "");
+/** On a drawing there is no room for a long fraction. */
+export function shortProb(v: ProbValue): string {
+  const text = formatProb(v);
+  return v.kind === "number" && v.style === "fraction" && text.length > LONG ? `≈ ${formatFraction(v.value, "decimal")}` : text;
+}
+export const LONG = 9;
 
 export function formatProb(v: ProbValue): string {
   if (v.kind === "empty") return "";
