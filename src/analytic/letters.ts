@@ -9,7 +9,7 @@ import { ONE, World, type Frac } from "../letters/world";
 import type { Step } from "../linalg/answers";
 import { Notes, NoWay, tex } from "../steps/common";
 import { sortRoots, writeSet } from "../steps/sets";
-import { at, curveOf, on, same, X, Y, type Curve, type Pt, type Quad } from "./curve";
+import { at, curveOf as anyCurve, on, same, X, Y, type Curve, type Pt, type Quad } from "./curve";
 import type { Figure } from "./figure";
 
 /**
@@ -206,6 +206,12 @@ class Plane {
   given = (what: string) => `${this.known ? `ידוע ש-$${this.known}$. ` : ""}${what}`;
 }
 
+/** A hyperbola isn't worked out with letters. */
+function curveOf(q: Quad): Exclude<Curve, { kind: "hyperbola" }> {
+  const c = anyCurve(q);
+  if (c.kind === "hyperbola") throw new NoWay("זו היפרבולה, ועם אותיות הכלי עובד עם ישר, מעגל, פרבולה ואליפסה");
+  return c;
+}
 const HEB = { line: "ישר", circle: "מעגל", ellipse: "אליפסה", upright: "פרבולה", sideways: "פרבולה" } as const;
 const name = (p: Point, letter: string, P: Plane) => `$${letter}${P.point(p)}$`;
 

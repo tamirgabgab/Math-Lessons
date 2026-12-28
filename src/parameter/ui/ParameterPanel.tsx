@@ -17,6 +17,7 @@ const EXAMPLES: [string, string][] = [
   ["אי־שוויון לפי m", r`x^2-(m+1)x+m<0`],
   ["עם x⁴", r`x^4-2mx^2+m+2=0`],
   ["מעריכית", r`4^x-2m\cdot 2^x+m+2=0`],
+  ["אי־שוויון מעריכי", r`4^x-2m\cdot 2^x+9>0`],
 ];
 const WHERE: [Where, string][] = [["positive", "שניהם חיוביים"], ["negative", "שניהם שליליים"], ["opposite", "סימנים שונים"], ["above", "שניהם גדולים ממספר"], ["below", "שניהם קטנים ממספר"], ["between", "המספר ביניהם"]];
 const BETWEEN: [Between, string][] = [["squares", "סכום הריבועים"], ["inverse", "סכום ההופכיים"], ["difference", "ההפרש ביניהם"], ["ratio", "אחד גדול פי"], ["sum", "הסכום"], ["product", "המכפלה"]];

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { readings } from "./solve";
 import { broken } from "../steps/broken";
 import { changed, drawn, EMPTY, type Circuit, type Kind, type Spot } from "./circuit";
-import { graphOf, lawOf, MOMENTS, shownOf, timeText, transient, wayOf } from "./transient";
+import { graphOf, lawOf, MOMENTS, shownOf, timeText, transient, waveAt, wayOf } from "./transient";
 
 const build = (list: [Kind, Spot, Spot, string?][]) =>
   list.reduce((c, [kind, a, b, value]) => { const next = drawn(c, kind, a, b); return next.id && value !== undefined ? changed(next.circuit, next.id, { value }) : next.circuit; }, EMPTY as Circuit);
@@ -19,6 +20,8 @@ const loop = (...rest: [Kind, string][]) => build([
   ["W", [3 + 3 * rest.length, 0], [3 + 3 * rest.length, 4]], ["W", [3 + 3 * rest.length, 4], [0, 4]],
 ]);
 /** 12V, S, R1 = 4, and then the part with R2 = 6 in parallel to it. */
+/** The same with an alternating source. */
+const wave = (E: string, ...rest: [Kind, string][]) => { const c = loop(...rest); return { ...c, parts: c.parts.map((p) => (p.kind === "V" ? { ...p, kind: "E" as Kind, value: E, name: "E1" } : p)) }; };
 const bridged = (kind: Kind, value: string) => build([
   ["V", [0, 0], [0, 4], "12"], ["S", [0, 0], [3, 0]], ["R", [3, 0], [6, 0], "4"], [kind, [6, 0], [6, 4], value], ["W", [6, 0], [9, 0]], ["R", [9, 0], [9, 4], "6"], ["W", [9, 4], [0, 4]],
 ]);
@@ -27,18 +30,64 @@ describe("a switch that is moved at t = 0", () => {
   it("one capacitor fills through a resistor", () => {
     const c = loop(["R", "2k"], ["C", "1u"]);
     const r = run(c);
-    expect(r.one).toMatchObject({ from: 0, to: 12 });
+    expect(r.one).toMatchObject({ from: 0, to: expect.closeTo(12, 9) });
     expect(r.one!.tau).toBeCloseTo(2e-3, 12);
     expect(r.T).toBeCloseTo(0.01, 9);
     follows(r, id(c, "C1"), "V", (t) => 12 * (1 - Math.exp(-t / 2e-3)));
     follows(r, id(c, "R1"), "I", (t) => 6e-3 * Math.exp(-t / 2e-3));
-    expect(r.before!.get(id(c, "R1"))!.I).toBe(0);
+    expect(r.before!.get(id(c, "R1"))!.I).toEqual({ dc: 0, ac: { re: 0, im: 0 } });
     expect(lawOf(r.one!)).toEqual({ tau: "\\tau=R\\,C_{1}=2\\,\\mathrm{ms}", formula: "V_{C_{1}}(t)=12\\left(1-e^{-t/0.002}\\right)\\,\\mathrm{V}" });
     expect(timeText(r.T / 4, r.T)).toBe("2.5 ms");
   });
   it("a battery that the switch shorts has no answer", () => {
     const c = build([["V", [0, 0], [0, 4], "12"], ["S", [0, 0], [3, 0]], ["W", [3, 0], [3, 4]], ["W", [3, 4], [0, 4]], ["R", [0, 0], [0, -3], "4"], ["C", [0, -3], [-3, -3], "1m"], ["W", [-3, -3], [-3, 4]], ["W", [-3, 4], [0, 4]]]);
     expect(() => run(c)).toThrow("אין פתרון");
+  });
+  it("an alternating source: what fades, and what is left", () => {
+    // x' + x = 10·cos(t): the steady part is 5cos t + 5 sin t
+    const c = { ...wave("10", ["R", "1"], ["C", "1"]), w: "1" };
+    const r = run(c);
+    follows(r, id(c, "C1"), "V", (t) => 5 * Math.cos(t) + 5 * Math.sin(t) - 5 * Math.exp(-t), 10);
+    follows(r, id(c, "C1"), "I", (t) => -5 * Math.sin(t) + 5 * Math.cos(t) + 5 * Math.exp(-t), 10);
+    expect(r.T).toBeCloseTo(5 + 4 * Math.PI, 9);
+    expect(lawOf(r.one!).formula).toContain("\\left(7.071\\cos\\left(t-45^{\\circ}\\right)-5\\,e^{-t}\\right)");
+    const g = graphOf(r, c.parts.find((p) => p.name === "C1")!, "V")!;
+    expect(g.steady.at(-1)![1]).toBeCloseTo(g.after.at(-1)![1], 3);
+    expect(broken({ steps: wayOf(c, id(c, "S1"), r) })).toEqual([]);
+    // the phase says when in the period the switch moves: here the current starts just where the steady one is
+    const coil = wave("10", ["R", "3"], ["L", "4"]);
+    const smooth = { ...coil, w: "1", parts: coil.parts.map((p) => (p.kind === "E" ? { ...p, phase: String((Math.atan2(4, 3) * 180) / Math.PI - 90) } : p)) };
+    follows(run(smooth), id(coil, "L1"), "I", (t) => 2 * Math.sin(t));
+    // when it opens it starts from the steady state of the closed one, at that moment
+    const both = bridged("C", "1");
+    const swing = { ...both, w: "2", parts: both.parts.map((p) => (p.kind === "V" ? { ...p, kind: "E" as Kind } : p)) };
+    const empty = run(opened(swing));
+    const start = 7.2 / (1 + 4.8 ** 2);
+    follows(empty, id(swing, "C1"), "V", (t) => start * Math.exp(-t / 6));
+    expect(waveAt(empty.before!.get(id(swing, "C1"))!.V!, 0)).toBeCloseTo(start, 9);
+    expect(graphOf(empty, both.parts.find((p) => p.name === "C1")!, "V")!.before).toHaveLength(64);
+    for (const s of [wayOf(opened(swing), id(swing, "S1"), empty), wayOf(smooth, id(smooth, "S1"), run(smooth))]) expect(broken({ steps: s })).toEqual([]);
+    // very fast swings are cut
+    expect(run({ ...c, w: "50Hz" })).toMatchObject({ cut: true });
+    // but not when what changes has lost its source: it only fades, five times τ
+    const lost = run({ ...opened(swing), w: "50Hz" });
+    expect(lost.cut).toBe(false);
+    expect(lost.T).toBeCloseTo(30, 6);
+    expect(graphOf(lost, both.parts.find((p) => p.name === "C1")!, "V")!.before[0][0]).toBeCloseTo(-0.04, 6);
+    // an angle that is almost zero isn't written, and nothing breaks
+    const tiny = run({ ...wave("10", ["R", "1"], ["C", "1n"]), w: "50Hz" });
+    expect(lawOf(tiny.one!).formula).toContain("\\left(314.2t\\right)");
+    expect(broken({ steps: wayOf(wave("10", ["R", "1"], ["C", "1n"]), id(c, "S1"), tiny) })).toEqual([]);
+  });
+  it("a battery and an alternating source together", () => {
+    const c = { ...loop(["E", "10"], ["R", "1"], ["C", "1"]), w: "1" };
+    const r = run(c);
+    // the first ends are on the left, so the two are opposite
+    follows(r, id(c, "C1"), "V", (t) => 12 * (1 - Math.exp(-t)) - (5 * Math.cos(t) + 5 * Math.sin(t) - 5 * Math.exp(-t)), 20);
+    expect(broken({ steps: wayOf(c, id(c, "S1"), r) })).toEqual([]);
+    expect(wayOf(c, id(c, "S1"), r).some((s) => s.why?.includes("הסוללה לבדה"))).toBe(true);
+    expect(waveAt(r.after!.get(id(c, "C1"))!.V!, 0)).toBeCloseTo(7, 9);
+    expect(() => readings(c)).toThrow("סוג אחד");
   });
   it("what is left of the rounding is zero", () => {
     const ring = loop(["R", "4"], ["L", "1m"], ["C", "1u"]);
@@ -138,7 +187,10 @@ describe("a switch that is moved at t = 0", () => {
     expect(() => run(loop(["R", "4"]))).toThrow("בלי קבל או סליל");
     expect(() => run(loop(["R", "4"], ["C", ""]))).toThrow("חסר ערך ל-C₁");
     expect(() => run(loop(["L", "1"]))).toThrow("בלי גבול");
-    const ac = drawn(loop(["R", "4"], ["C", "1"]), "E", [0, 8], [4, 8]).circuit;
-    expect(() => run(ac)).toThrow("זרם ישר");
+    expect(() => run({ ...wave("5", ["L", "1"]), w: "1" })).toThrow("לא דועך");
+    expect(() => run({ ...wave("5", ["R", "1"], ["C", "1"]), w: "" })).toThrow("תדירות");
+    // the source is zero just when the switch closes, and there is still no resistor
+    const bare = wave("10", ["C", "1u"]);
+    expect(() => run({ ...bare, w: "50Hz", parts: bare.parts.map((p) => (p.kind === "E" ? { ...p, phase: "90" } : p)) })).toThrow("אין נגד בדרך אל C1");
   });
 });

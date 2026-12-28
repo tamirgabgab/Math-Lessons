@@ -26,10 +26,10 @@ describe("reading curves and points", () => {
   it.each([
     ["3x-4y+2=0", "line"], ["x=5", "line"], ["y=2x+3", "line"], ["f(x)=2x+3", "line"],
     ["x^2+y^2-4x+6y-12=0", "circle"], ["(x-1)^2+(y-2)^2=25", "circle"], ["2x^2+2y^2=8", "circle"],
-    ["y^2=8x", "parabola"], ["y=x^2-4x+3", "parabola"], [String.raw`\frac{x^2}{25}+\frac{y^2}{9}=1`, "ellipse"],
+    ["y^2=8x", "parabola"], ["y=x^2-4x+3", "parabola"], [String.raw`\frac{x^2}{25}+\frac{y^2}{9}=1`, "ellipse"], ["x^2-y^2=1", "hyperbola"], ["9y^2-4x^2+8x=40", "hyperbola"],
     ["y=x^3", "graph"], [String.raw`y=\ln(x)`, "graph"],
   ])("%s is a %s", (latex, kind) => expect(c(latex).curve.kind).toBe(kind));
-  it.each([["x^2-y^2=1", "היפרבולה"], ["x^2+y^2=-4", "שלילי"], ["x^2+y^2=0", "רק נקודה"], ["y=ax+1", "a"], ["x^2+3", "שוויון"], ["xy=1", "ישר"], ["", "חסרה"]])("refuses %s", (latex, why) => expect(() => c(latex)).toThrow(why));
+  it.each([["x^2-4y^2=0", "שני ישרים שנחתכים ולא עקומה אחת: y=(1)/(2) x ו-y=-(1)/(2) x"], ["x^2+y^2=-4", "שלילי"], ["x^2+y^2=0", "רק נקודה"], ["y=ax+1", "a"], ["x^2+3", "שוויון"], ["xy=1", "ישר"], ["", "חסרה"]])("refuses %s", (latex, why) => expect(() => c(latex)).toThrow(why));
   it("reads points", () => {
     expect(p("(3, -1)")).toEqual({ x: 3, y: -1 });
     expect(p("A(1/2, 0)")).toEqual({ x: 0.5, y: 0 });
@@ -152,5 +152,41 @@ describe("loci", () => {
     has(T.locusMoving(p("(6,0)"), c("x^2+y^2=16"), 1, 1), "(x-3)^{2}+y^{2}=4");
     has(T.locusMoving(p("(0,3)"), c("y^2=4x"), 2, 1), "פרבולה");
     has(T.locusMoving(p("(0,4)"), c("y=2x"), 1, 1), "y=2x+2");
+  });
+});
+
+describe("a hyperbola", () => {
+  const H = String.raw`\frac{x^2}{16}-\frac{y^2}{9}=1`;
+  it("its foci, vertices and asymptotes", () => {
+    has(T.study(c(H)), "a^2=16", "b^2=9", "c=5", "F_{1}=(-5,0)", "(4,0)", String.raw`y=\frac{3}{4}x`, String.raw`y=-\frac{3}{4}x`, "=2a=8");
+    has(T.study(c("16y^2-9x^2=144")), String.raw`\frac{y^{2}}{9}-\frac{x^{2}}{16}=1`, "F_{2}=(0,5)", "(0,-3)", String.raw`y=\frac{3}{4}x`);
+    has(T.study(c("x^2-y^2-4x+2y=6")), String.raw`\frac{(x-2)^{2}}{9}-\frac{(y-1)^{2}}{9}=1`, "O=(2,1)", "y=x-1", "y=-x+3");
+    has(T.study(c("x^2-y^2=1")), String.raw`F_{2}=(\sqrt{2},0)`);
+  });
+  it("tangents", () => {
+    has(T.tangents(c(H), p("(5, 9/4)")), String.raw`y=\frac{5}{4}x-4`);
+    has(T.tangents(c("y^2-x^2=9"), p("(4,5)")), String.raw`y=\frac{4}{5}x+\frac{9}{5}`);
+    has(T.tangents(c("x^2-y^2=16"), p("(4,0)")), "x=4");
+    has(T.tangents(c("x^2-y^2=16"), p("(4,4)")), "m=1y=x", "A=(4,0)");
+    has(T.tangents(c("x^2-y^2=9"), p("(0,3)")), String.raw`n^2=a^2m^2-b^2`, String.raw`y=\sqrt{2}x+3`);
+    has(T.tangents(c("y^2-x^2=9"), p("(1,0)")), String.raw`n^2=a^2-b^2m^2`);
+    has(T.tangents(c("(x-1)^2-y^2=9"), p("(1,3)")), String.raw`y=\sqrt{2}x+`);
+    has(T.tangents(c("x^2-y^2=9"), p("(0,0)")), "אין משיק");
+    has(T.tangents(c("x^2-y^2=9"), p("(10,0)")), "בתוך אחד הענפים");
+  });
+  it("crossings", () => {
+    has(T.intersect(c("x^2-y^2=9"), c("y=x-1")), "(5,4)", "מקביל לאסימפטוטה");
+    has(T.intersect(c("x^2-y^2=9"), c("5x-4y=9")), "(5,4)", "**משיק**");
+    has(T.intersect(c("x^2-y^2=9"), c("x^2+y^2=41")), "(5,4)", "(-5,-4)");
+    has(T.intersect(c("x^2-y^2=9"), c("y=x")), "אין נקודות חיתוך");
+  });
+  it("as a locus", () => {
+    has(T.locusDifference(p("(-5,0)"), p("(5,0)"), 6), String.raw`\frac{x^{2}}{9}-\frac{y^{2}}{16}=1`);
+    has(T.locusDifference(p("(1,-3)"), p("(1,5)"), 4), String.raw`\frac{(y-1)^{2}}{4}-\frac{(x-1)^{2}}{12}=1`, "למעלה ולמטה");
+    has(T.locusDifference(p("(-5,0)"), p("(5,0)"), 6, "B"), String.raw`x\ge 3`);
+    has(T.locusMoving(p("(6,0)"), c("x^2-y^2=4"), 1, 1), "(x-3)^{2}-y^{2}=1");
+    expect(() => T.locusDifference(p("(-5,0)"), p("(5,0)"), 10)).toThrow("קטן מהמרחק");
+    expect(() => T.locusDifference(p("(-5,0)"), p("(5,0)"), 0)).toThrow("האנך האמצעי");
+    expect(() => T.locusDifference(p("(0,0)"), p("(5,3)"), 1)).toThrow("מקביל");
   });
 });

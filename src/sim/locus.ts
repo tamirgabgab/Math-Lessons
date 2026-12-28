@@ -116,7 +116,8 @@ export function ruleOf(s: State): Rule {
   }
 }
 
-const NAMES = { line: "ישר", circle: "מעגל", ellipse: "אליפסה", parabola: "פרבולה", graph: "עקומה" } as const;
+const BRANCH = [["תחתון", "עליון"], ["שמאלי", "ימני"]];
+const NAMES = { line: "ישר", circle: "מעגל", ellipse: "אליפסה", hyperbola: "היפרבולה", parabola: "פרבולה", graph: "עקומה" } as const;
 /** x² + y² − 4x + 3 = 0, as text. */
 export function quadText(q: Quad): string {
   const parts = whole(q).map((c, i) => [c, ["x²", "y²", "x", "y", ""][i]] as const).filter(([c]) => Math.abs(c) > 1e-9);
@@ -227,7 +228,7 @@ export const locusSim: Sim<State> = {
         : s.kind === "middle" || s.kind === "z" ? []
           : [line(to(now), to(A), { color: INK.blue, width: 2.5 }), ...(rule.usesB ? [line(to(now), to(B), { color: INK.green, width: 2.5 })] : [])];
     const facts: Fact[] = [
-      { id: "kind", label: "המקום הגאומטרי", value: rule.name && !rule.curve ? rule.name : rule.curve ? `${NAMES[rule.curve.kind]}${rule.name && s.kind === "chords" ? `, ${rule.name}` : ""}` : chains.length || isDriven ? "קו" : "אין נקודות כאלה" },
+      { id: "kind", label: "המקום הגאומטרי", value: rule.name && !rule.curve ? rule.name : rule.curve ? `${NAMES[rule.curve.kind]}${rule.curve.kind === "hyperbola" && rule.curve.side ? `, רק הענף ה${BRANCH[Number(rule.curve.wide)][Number(rule.curve.side > 0)]}` : rule.name && s.kind === "chords" ? `, ${rule.name}` : ""}` : chains.length || isDriven ? "קו" : "אין נקודות כאלה" },
       ...(rule.curve && rule.curve.kind !== "graph" ? [{ id: "equation", label: "המשוואה", value: equationText(rule.curve) }] : rule.quad ? [{ id: "equation", label: "המשוואה", value: quadText(rule.quad) }] : []),
       ...(rule.curve?.kind === "circle" ? [{ id: "circle", label: "המרכז והרדיוס", value: `(${exactly(rule.curve.c.x, 2)}, ${exactly(rule.curve.c.y, 2)}), R = ${exactly(rule.curve.r, 2)}` }] : []),
     ];

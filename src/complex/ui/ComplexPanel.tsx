@@ -4,6 +4,7 @@ import type { ToolProps } from "../../board/boardActions";
 import { attempt, Pick, Preview, Problem, useKept } from "../../draw/ui";
 import { StepList } from "../../linalg/ui/parts";
 import { ParaView } from "../../para/ParaView";
+import { useUniversity } from "../../profiles/scope";
 import { ToolPanel } from "../../ui/ToolPanel";
 import { complexKind, solveAs, type Kind } from "../read";
 
@@ -31,6 +32,7 @@ const EXAMPLES: Record<Kind, [string, string][]> = {
     ["אנך אמצעי", r`\left|z-2\right|=\left|z+4i\right|`],
     ["אפולוניוס", r`\left|z+3\right|=2\left|z\right|`],
     ["אליפסה", r`\left|z-4\right|+\left|z+4\right|=10`],
+    ["הפרש מרחקים", r`\left|z+5\right|-\left|z-5\right|=6`],
     ["פרבולה", r`\left|z-1\right|=\operatorname{Re}\left(z\right)+1`],
     ["חלק ממשי", r`\operatorname{Re}\left(\frac{z-2}{z+2i}\right)=0`],
   ],
@@ -50,11 +52,14 @@ export function ComplexPanel({ board, onClose, selected }: ToolProps) {
     locus: useFormula("cx.locus", EXAMPLES.locus[0][1], own("locus"), () => {}),
   };
   const [latex, field] = forms[kind];
+  // a hyperbola isn't in the program of the school, so there it only works when it's typed
+  const more = useUniversity();
+  const examples = EXAMPLES[kind].filter(([name]) => more || name !== "הפרש מרחקים");
   const { value, error } = useMemo(() => attempt(() => solveAs(kind, latex)), [kind, latex]);
   return (
     <ToolPanel title="מרוכבים בצעדים" onClose={onClose} footer={value?.drawing && <button className="btn primary" onClick={() => board.diagram(value.drawing!)}>הוסף את הציור</button>}>
       <Pick label="השאלה" value={kind} onChange={(k) => { setKept(k); setChosen(k); }} options={[["calc", "חישוב והצגות"], ["equation", "משוואה"], ["locus", "מקום גאומטרי"]]} />
-      <Fragment key={kind}>{field(LABELS[kind], EXAMPLES[kind])}</Fragment>
+      <Fragment key={kind}>{field(LABELS[kind], examples)}</Fragment>
       <p className="tool-hint">
         {kind === "calc" ? <>הצגה קוטבית כותבים <bdi dir="ltr">2cis(30°)</bdi>. הזוויות במעלות.</> : <>הצמוד הוא <bdi dir="ltr">\bar z</bdi> (או <bdi dir="ltr">\overline</bdi>), והערך המוחלט <bdi dir="ltr">|z|</bdi>. אפשר גם <bdi dir="ltr">Re(z)</bdi> ו-<bdi dir="ltr">Im(z)</bdi>.</>}
       </p>

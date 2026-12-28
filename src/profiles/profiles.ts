@@ -109,7 +109,7 @@ export const PROFILES: Record<ProfileId, Profile> = {
       { id: "maps", title: "העתקות", topics: ["linalg.maps"], tools: ["linmap", "space", "sims"] },
       { id: "eigen", title: "ערכים עצמיים", topics: ["linalg.eigen"], tools: ["eigen", "eigenq", "markov", "sims"] },
       { id: "inner", title: "מכפלה פנימית", topics: ["linalg.inner"], tools: ["gramschmidt", "svd", "eigen", "sims"] },
-      { id: "jordan", title: "ז׳ורדן ותבניות", topics: ["linalg.jordan", "linalg.bilinear"], tools: ["quadform", "eigen", "eigenq", "svd", "sims"] },
+      { id: "jordan", title: "ז׳ורדן ותבניות", topics: ["linalg.jordan", "linalg.bilinear"], tools: ["quadform", "eigen", "eigenq", "svd", "analytic", "sims"] },
       { id: "geometry3", title: "וקטורים במרחב", topics: ["vec.basics", "vec.lines", "vec.planes"], tools: ["spatial", "sims", "solids"] },
       { id: "complex", title: "מרוכבים ושדות", topics: ["linalg.complex", "linalg.fields", "cx.algebra", "cx.polar"], tools: ["complex", "gauss"] },
     ],
@@ -132,7 +132,7 @@ export const PROFILES: Record<ProfileId, Profile> = {
       { id: "investigation", title: "טיילור וחקירה", filters: ["calc", "infi"], topics: ["inf.taylor", "calc.investigation", "calc.related", "calc.optimization"], tools: ["study", "sims", "compare", "taylor", "related", "optimum", "axes", "family"] },
       { id: "integral", title: "אינטגרלים", filters: ["calc", "infi"], topics: ["inf.integration", "inf.riemann", "inf.applications", "inf.improper", "calc.integral", "explog.integral", "calc.volume"], tools: ["sims", "compare", "integral", "riemann", "curves", "numeric"] },
       { id: "proofs", title: "תבניות הוכחה", filters: ["infi"], topics: ["inf.proofs", "seq.induction"], tools: ["induction", "proof"] },
-      { id: "base", title: "בסיס", filters: ["calc"], topics: ["trig.identities", "exp.powers", "exp.logs", "alg.inequalities"], tools: ["steps", "numberline", "trig", "sims", "unit-circle"] },
+      { id: "base", title: "בסיס", filters: ["calc"], topics: ["trig.identities", "exp.powers", "exp.logs", "alg.inequalities"], tools: ["steps", "numberline", "trig", "analytic", "sims", "unit-circle"] },
     ],
   },
   calc2: {
@@ -141,7 +141,7 @@ export const PROFILES: Record<ProfileId, Profile> = {
     short: "חדו״א 2",
     filters: [],
     tabs: [
-      { id: "functions", title: "שני משתנים", topics: ["mv.functions", "mv.partial"], tools: ["approach", "surface", "implicit", "sims", "compare", "graph"] },
+      { id: "functions", title: "שני משתנים", topics: ["mv.functions", "mv.partial"], tools: ["approach", "surface", "implicit", "analytic", "sims", "compare", "graph"] },
       { id: "gradient", title: "גרדיאנט", topics: ["mv.gradient"], tools: ["surface", "sims"] },
       { id: "extrema", title: "קיצון ולגרנז'", topics: ["mv.extrema", "mv.lagrange"], tools: ["surface", "sims"] },
       { id: "double", title: "אינטגרל כפול", topics: ["mi.double", "mi.polar"], tools: ["double", "region", "curves", "sims", "integral"] },

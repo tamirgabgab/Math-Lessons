@@ -1,10 +1,12 @@
 import { constant, degree, fromPoly, hasVariable, polyAdd, polyMul, trim, type Poly } from "../analysis/poly";
 import { cancel } from "../analysis/simplify";
 import { bin, call, evaluate, num, type Expr } from "../investigate/expr";
-import { at, Notes, NoWay, tex, writePoly, type Solved } from "../steps/common";
+import { at, gcd, Notes, NoWay, tex, writePoly, type Solved } from "../steps/common";
 import { factored, solveEquation, solvePoly } from "../steps/equation";
 import { solveInequality, type Relation } from "../steps/inequality";
+import { written } from "../steps/radical";
 import { between, sortRoots, writeSet, type Root } from "../steps/sets";
+import { isIn, numbersIn, sameSpans, spansOf, toX, writeSpans, type Span } from "./inside";
 import { readGiven, writeIn, type Given, type Sign } from "./read";
 
 /** Questions about an equation or an inequality with a parameter. */
@@ -33,7 +35,7 @@ const check = (rel: Sign, y: number) => (rel === "=" ? Math.abs(y) < 1e-9 : rel 
 
 /** Which questions fit the exercise. */
 export function tasksFor(g: Given): Task[] {
-  if (g.rel !== "=") return g.c.length === 3 && !g.inside ? ["always", "never", "solve"] : g.inside ? [] : ["solve"];
+  if (g.rel !== "=") return g.c.length === 3 || g.inside ? ["always", "never", "solve"] : ["solve"];
   if (g.inside) return ["count"];
   return g.c.length === 3 ? ["count", "signs", "root", "relation", "solve"] : ["solve", "bigger"];
 }
@@ -41,7 +43,6 @@ export function tasksFor(g: Given): Task[] {
 export function solveParameter(latex: string, ask: Ask): Answer {
   const g = readGiven(latex);
   const fits = tasksFor(g);
-  if (!fits.length) throw new NoWay("אי־שוויון עם הצבה עוד לא נחקר כאן");
   const task = fits.includes(ask.task) ? ask.task : fits[0];
   return new Solver(g, { ...ask, task }).run();
 }
@@ -72,10 +73,10 @@ class Solver {
     const shown = `${tex(g.L)}${g.rel}${tex(g.R)}`;
     notes.say(g.rel === "=" ? "המשוואה" : "אי־השוויון", shown);
     if (g.inside) {
-      notes.aside(`מציבים $${this.x}=${tex(g.inside.expr)}$`, `${writeIn(g.c, g.m, this.x)}=0`);
+      notes.aside(`מציבים $${this.x}=${tex(g.inside.expr)}$`, `${writeIn(g.c, g.m, this.x)}${g.rel}0`);
       notes.tell(g.inside.why.replace(/\$t/g, `$${this.x}`) + ".");
     } else notes.say("מסדרים: הכול באגף אחד, לפי חזקות של הנעלם", `${writeIn(g.c, g.m, this.x)}${g.rel}0`);
-    const out = this.quadratic() ? this.second() : this.first();
+    const out = g.inside && g.rel !== "=" ? (ask.task === "solve" ? this.solveInside() : this.everyT(ask.task === "never")) : this.quadratic() ? this.second() : this.first();
     return { question: `${g.rel === "=" ? "נתונה המשוואה" : "נתון אי־השוויון"} $\\displaystyle ${shown}$ ($${g.m}$ פרמטר).\n${this.question(ask)}`, ...out };
   }
   private quadratic = () => this.g.c.length === 3;
@@ -205,7 +206,8 @@ class Solver {
     if (degree(a) < 1) return fromPoly(b.map((c) => c / a[0]), this.g.m);
     if (zero(b)) return num(0);
     // the sign goes to the numerator, so the denominator starts with a plus
-    const s = a[a.length - 1] < 0 ? -1 : 1;
+    const all = [...a, ...b];
+    const s = (a[a.length - 1] < 0 ? -1 : 1) / (all.every(Number.isInteger) ? all.reduce((x, y) => gcd(x, y), 0) : 1);
     const e = cancel(bin("/", factored(times(b, s), this.g.m), factored(times(a, s), this.g.m)), this.g.m);
     return e;
   }
@@ -567,6 +569,135 @@ class Solver {
     const probe = Array.from({ length: 400 }, (_, i) => Math.sinh(-7 + (14 * (i + 0.37)) / 400));
     const ok = this.samples(points).every((v) => holds(v) === [...probe, -this.n(this.B, v) / (2 * this.n(this.A, v))].every((y) => check(rel, this.g.value(y, v))));
     return this.end(writeSet(points, holds, m), points, ok);
+  }
+
+  /** The left side as a polynomial of t. */
+  private inT = (t: number, m: number) => (this.n(this.A, m) * t + this.n(this.B, m)) * t + this.n(this.C, m);
+
+  /** For which m does it hold for every x, when only some values of t are possible. */
+  private everyT(never: boolean): Omit<Answer, "question"> {
+    const { notes, x } = this;
+    const { m } = this.g;
+    const { positive, expr } = this.g.inside!;
+    const asked = this.g.rel as Relation;
+    const opposite: Record<Relation, Relation> = { "<": "\\ge ", ">": "\\le ", "\\le ": ">", "\\ge ": "<" };
+    const rel = never ? opposite[asked] : asked;
+    const range = { yes: `$${x}>0$`, zero: `$${x}\\ge 0$`, no: `$${x}$` }[positive];
+    if (never) notes.aside(`אין אף פתרון כאשר ההפך נכון לכל ${range}`, `${writeIn(this.g.c, m, x)}${rel}0`);
+    else notes.tell(`$${tex(expr)}$ עובר על כל הערכים האפשריים, ולכן צריך שאי־השוויון יתקיים לכל ${range}.`);
+    const up = rel === ">" || rel === "\\ge ";
+    const strict = rel === ">" || rel === "<";
+    const above: Relation = up ? ">" : "<";
+    /** With t = 0 in the domain a root there isn't allowed. */
+    const touch = !strict || positive === "yes";
+    const probe = [...Array.from({ length: 160 }, (_, i) => Math.exp(-14 + (28 * i) / 159)), ...(positive === "zero" ? [0] : positive === "no" ? Array.from({ length: 160 }, (_, i) => -Math.exp(-14 + (28 * i) / 159)) : [])];
+    const everywhere = (v: number) => { const top = -this.n(this.B, v) / (2 * this.n(this.A, v)); return [...probe, ...(Number.isFinite(top) && (positive === "no" || top > 0) ? [top] : [])].every((t) => { const y = this.inT(t, v); return check(rel, Math.abs(y) < 1e-10 * (1 + t * t) ? 0 : y); }); };
+    const bad = this.quadratic() ? this.notQuadratic(true) : [];
+    for (const r of bad) {
+      const [b, c] = [this.n(this.B, r.value), this.n(this.C, r.value)].map((v) => Number(v.toFixed(9)) + 0);
+      notes.aside(`כאשר $${m}=${tex(r.expr)}$ אין $${x}^2$, ובודקים בנפרד: ${everywhere(r.value) ? "מתקיים" : "לא מתקיים"} לכל ${range}`, `${writePoly([c, b], x)}${rel}0`);
+    }
+    const loose: Relation = up ? "\\ge " : "\\le ";
+    let points: Root[];
+    let holds: (v: number) => boolean;
+    if (!this.quadratic()) {
+      if (positive === "no") {
+        notes.tell(`זה ישר, ו-$${x}$ יכול להיות כל מספר. לכן השיפוע חייב להיות אפס, והמספר שנשאר מקיים את אי־השוויון.`);
+        points = this.zeros(this.B, notes);
+        holds = (v) => Math.abs(this.n(this.B, v)) < 1e-9 && check(rel, this.n(this.C, v));
+      } else {
+        notes.tell(`זה ישר, שמתחיל ב-$${x}=0$. הוא נשאר ${up ? "מעל" : "מתחת ל"}ציר כשהשיפוע לא ${up ? "שלילי" : "חיובי"}, וגם הערך ב-$${x}=0$ ${touch ? `לא ${up ? "שלילי" : "חיובי"}` : up ? "חיובי" : "שלילי"}.`);
+        const all = this.together([this.condition("השיפוע", this.e(this.B), loose), this.condition(`הערך ב-$${x}=0$`, this.e(this.C), touch ? loose : above)], (v) => !strict || Math.abs(this.n(this.B, v)) + Math.abs(this.n(this.C, v)) > 1e-9, [...this.zeros(this.B), ...this.zeros(this.C)]);
+        ({ points, holds } = all);
+      }
+    } else {
+      const none: Relation = strict ? "<" : "\\le ";
+      notes.tell(`הפרבולה צריכה להיות ${up ? "מחייכת ($a>0$)" : "בוכה ($a<0$)"}${positive === "no" ? `, בלי ${strict ? "חיתוך" : "יותר מנקודה אחת"} עם הציר` : `, ובנוסף אחת משתיים: ${strict ? "אין לה שורשים" : "אין לה שני שורשים שונים"}, או ששני השורשים ${touch ? "לא חיוביים" : "שליליים"}. אז החלק של ${range} נשאר ${up ? "מעל" : "מתחת ל"}ציר`}.`);
+      const a = this.condition(up ? "$a>0$" : "$a<0$", this.e(this.A), above);
+      this.delta();
+      const first = this.condition(`${positive === "no" ? "" : "אפשרות א: "}$\\Delta${none}0$`, this.e(this.D), none);
+      const ways = [first];
+      if (positive !== "no") {
+        const [sum, product] = [this.short(minus(this.B), this.A), this.short(this.C, this.A)];
+        notes.aside(`אפשרות ב: $\\Delta\\ge 0$ ושני השורשים ${touch ? "לא חיוביים" : "שליליים"}. נוסחאות וייטה`, `${x}_1+${x}_2=-\\frac{b}{a}=${tex(sum)},\\qquad ${x}_1\\cdot ${x}_2=\\frac{c}{a}=${tex(product)}`);
+        const second = this.together([
+          this.condition("$\\Delta\\ge 0$", this.e(this.D), "\\ge "),
+          this.condition(touch ? "הסכום לא חיובי" : "הסכום שלילי", sum, touch ? "\\le " : "<"),
+          this.condition(touch ? "המכפלה לא שלילית" : "המכפלה חיובית", product, touch ? "\\ge " : ">"),
+        ]);
+        notes.aside("אפשרות ב, שלושת התנאים יחד", second.set);
+        ways.push(second);
+      }
+      points = sortRoots([...a.points, ...ways.flatMap((w) => w.points), ...bad]);
+      holds = (v) => (bad.some((r) => Math.abs(r.value - v) < 1e-9) ? everywhere(v) : a.holds(v) && ways.some((w) => w.holds(v)));
+      notes.tell(positive === "no" ? "**שני התנאים צריכים להתקיים יחד.**" : `**לוקחים את האיחוד של שתי האפשרויות, ורק את הערכים שבהם ${up ? "$a>0$" : "$a<0$"}.**`);
+    }
+    const ok = this.samples(points).every((v) => holds(v) === everywhere(v)) && this.follows();
+    return this.end(writeSet(points, holds, m), points, ok);
+  }
+  /** The polynomial of t is really the exercise. */
+  private follows() {
+    const { m, value, inside, x } = this.g;
+    return [0.31, 1.7, 2.9].every((y) => [-2.3, 0.7, 4.1].every((v) => { const [p, q] = [value(y, v), this.inT(evaluate(inside!.expr, { [x]: y }), v)]; return Math.abs(p - q) < 1e-7 * (1 + Math.abs(q)); })) && !!m;
+  }
+
+  /** By the parameter, through t: the order of the roots and their signs decide. */
+  private solveInside(): Omit<Answer, "question"> {
+    const { notes, x } = this;
+    const { m, inside } = this.g;
+    const rel = this.g.rel as Relation;
+    const { positive } = inside!;
+    const bad = this.quadratic() ? this.notQuadratic(true) : [];
+    let roots: Expr[];
+    if (this.quadratic()) {
+      this.delta();
+      const pair = this.pair();
+      if (!pair) throw new NoWay("השורשים כאן לא נכתבים בלי שורש של ביטוי עם הפרמטר. אפשר לשאול מתי אי־השוויון מתקיים לכל x, או מתי אין לו פתרון");
+      roots = pair;
+      notes.aside("השורשים של המשוואה המתאימה", `${x}_1=${tex(pair[0])},\\quad ${x}_2=${tex(pair[1])}`);
+    } else {
+      roots = [this.short(minus(this.C), this.B)];
+      notes.aside("מתי יש שוויון", `${x}=${tex(roots[0])}`);
+    }
+    const points = sortRoots([...bad, ...this.zeros(this.D), ...(positive === "no" ? [] : this.zeros(this.C)), ...(this.quadratic() ? [] : this.zeros(this.B))]);
+    if (points.length) notes.tell(`הסדר של השורשים, ${positive === "no" ? "" : "הסימנים שלהם, "}והכיוון של הפרבולה משתנים רק ב-$${points.map((p) => `${m}=${tex(p.expr)}`).join(",\\ ")}$. לכן בודקים כל תחום בנפרד${positive === "no" ? "" : `, וזוכרים ש-$${x}${positive === "yes" ? ">" : "\\ge "}0$`}.`.replace("של הפרבולה", this.quadratic() ? "של הפרבולה" : "של הישר"));
+    const from = { yes: "open", zero: "closed", no: "none" }[positive] as "open" | "closed" | "none";
+    const onRoot = rel === "\\le " || rel === "\\ge ";
+    /** What holds for this m: in t and in x. At a special value the ends are numbers. */
+    const cell = (v: number, special: boolean): { t: Span[]; x: Span[] } => {
+      const found = special ? (() => { const s = this.solutions(v); return s === "all" ? [] : s.map((value) => ({ value, expr: written(Math.abs(value) < 1e-9 ? 0 : value).expr })); })() : roots.map((expr) => ({ expr, value: at(expr, m, v) }));
+      const ends = found.map((e) => (Math.abs(e.value) < 1e-9 ? { ...e, value: 0 } : e)).filter((e) => positive === "no" || e.value > 0 || (e.value === 0 && positive === "zero")).sort((p, q) => p.value - q.value);
+      const spans = spansOf(ends, from, (t) => check(rel, this.solutions(v) === "all" ? 0 : this.inT(t, v)), onRoot);
+      return { t: spans, x: toX(spans, inside!) };
+    };
+    const gaps = between(points).map((v) => cell(v, false));
+    const cells = gaps.flatMap((g, i) => {
+      if (!points[i]) return [g];
+      const own = cell(points[i].value, true);
+      const env = { [m]: points[i].value };
+      // what is written for the part beside it may be right here too
+      const beside = [g, gaps[i + 1]].find((c) => sameSpans(numbersIn(c.x, env), numbersIn(own.x, env)));
+      return [g, beside ?? own];
+    });
+    const unknown = this.g.x;
+    const text = cells.map((c) => writeSpans(c.x, unknown));
+    const indexOf = (v: number) => { const i = points.findIndex((p) => Math.abs(p.value - v) < 1e-9); return i >= 0 ? 2 * i + 1 : 2 * points.filter((p) => p.value < v).length; };
+    const lines: string[] = [];
+    for (const t of new Set(text)) {
+      const set = writeSet(points, (v) => text[indexOf(v)] === t, m);
+      const inT = writeSpans(cells[text.indexOf(t)].t, x);
+      const all = set === `${m}\\in\\mathbb{R}`;
+      const shown = positive === "yes" && inT === `${x}\\in\\mathbb{R}` ? `${x}>0` : positive === "zero" && inT === `${x}\\in\\mathbb{R}` ? `${x}\\ge 0` : inT;
+      notes.aside(all ? "לכל ערך של הפרמטר" : `כאשר $${set}$`, t === "\\varnothing" ? t : `${shown}\\ \\Rightarrow\\ ${t}`);
+      lines.push(all ? t : `${set}:\\quad ${t}`);
+    }
+    if (lines.length > 1) notes.aside("סיכום", `\\begin{array}{l}${lines.join(" \\\\ ")}\\end{array}`);
+    const xs = Array.from({ length: 120 }, (_, i) => Math.sinh(-5 + (10 * (i + 0.37)) / 120));
+    const ok = [...this.samples(points), ...points.map((p) => p.value)].every((v) => {
+      const now = numbersIn(cells[indexOf(v)].x, { [m]: v });
+      return xs.every((y) => { const f = this.g.value(y, v); return isIn(now, y) === (Number.isFinite(f) && check(rel, f)) || Math.abs(f) < 1e-7; });
+    });
+    return { steps: notes.steps, answer: lines.join(";\\ "), verified: ok, note: points.some((p) => p.approx) ? "חלק מהערכים מעוגלים, כי אין להם צורה פשוטה." : undefined };
   }
 
   /** The roots are written with m, so the answer depends on which of them is bigger. */

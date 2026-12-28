@@ -3,7 +3,7 @@ import type { ToolProps } from "../../board/boardActions";
 import { useFormula } from "../../analysis/ui/useFormula";
 import { need } from "../../draw/nice";
 import { attempt, Choice, Field, Pick, Preview, Problem, useKept } from "../../draw/ui";
-import { useFourUnits } from "../../profiles/scope";
+import { useFourUnits, useUniversity } from "../../profiles/scope";
 import { StepList } from "../../linalg/ui/parts";
 import { ParaView } from "../../para/ParaView";
 import { ToolPanel } from "../../ui/ToolPanel";
@@ -54,15 +54,20 @@ const GROUPS: { id: string; label: string; tasks: Task[] }[] = [
     ],
   },
 ];
+/** Not in the program of the school, so there it only works when it's typed. */
+const DIFFERENCE: Task = { id: "difference", label: "הפרש מרחקים", points: [["A", "(-5, 0)"], ["B", "(5, 0)"]], numbers: [["|PA − PB| =", "6"]], solve: ([a, b], _, [s]) => T.locusDifference(a, b, s) };
+const MORE_GROUPS = GROUPS.map((g) => (g.id === "locus" ? { ...g, tasks: g.tasks.flatMap((t) => (t.id === "sum" ? [t, DIFFERENCE] : [t])) } : g));
 const FOUR_GROUPS = GROUPS.filter((g) => g.id !== "locus").map((g) => (g.id === "curves" ? { ...g, label: "ישר, מעגל ופרבולה" } : g));
 const CURVES: [string, string][] = [["מעגל", "x^2+y^2=25"], ["מעגל בצורה כללית", "x^2+y^2-4x+6y-12=0"], ["פרבולה", "y^2=8x"], ["אליפסה", r`\frac{x^2}{25}+\frac{y^2}{9}=1`], ["פונקציה", "y=x^2-4x+3"]];
 const FOUR_CURVES = CURVES.filter(([name]) => name !== "פרבולה" && name !== "אליפסה");
+const MORE_CURVES: typeof CURVES = CURVES.flatMap((c) => (c[0] === "אליפסה" ? [c, ["היפרבולה", r`\frac{x^2}{16}-\frac{y^2}{9}=1`]] : [c]));
 const LINES: [string, string][] = [["ישר", "3x-4y+2=0"], ["מפורש", "y=2x-3"], ["אנכי", "x=-3"]];
 
 export function AnalyticPanel({ board, onClose, selected }: ToolProps) {
   const [id, setId] = useKept("analytic.task", selected ? "study" : "tangent");
   const four = useFourUnits();
-  const [groups, examples] = four ? [FOUR_GROUPS, FOUR_CURVES] : [GROUPS, CURVES];
+  const more = useUniversity();
+  const [groups, examples] = more ? [MORE_GROUPS, MORE_CURVES] : four ? [FOUR_GROUPS, FOUR_CURVES] : [GROUPS, CURVES];
   const group = groups.find((g) => g.tasks.some((t) => t.id === id)) ?? groups[0];
   const task = group.tasks.find((t) => t.id === id) ?? group.tasks[0];
   // each question remembers its own points and numbers

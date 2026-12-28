@@ -6,7 +6,7 @@ import { MathView } from "../../math/MathView";
 import { Examples, Solution } from "../../steps/ui/Solution";
 import { Covered } from "../../study/ui/Covered";
 import { useFourUnits } from "../../profiles/scope";
-import { DATA, findLetters, type Datum, type DatumKind } from "../find";
+import { DATA, findLetters, WAVE_DATA, type Datum, type DatumKind } from "../find";
 
 const r = String.raw;
 const row = (kind: DatumKind, x = "", y = "", line = ""): Datum => ({ kind, x, y, line });
@@ -18,7 +18,11 @@ const EXAMPLES: [string, string, Datum[]][] = [
   ["מעריכית", r`f(x)=(x^2+a)e^{bx}`, [row("extremum", "1"), row("extremum", "3")]],
   ["לוגריתמית", r`f(x)=a\ln x+\frac{b}{x}`, [row("point", "1", "2"), row("extremum", "e")]],
   ["טריגונומטרית", r`f(x)=a\sin x+b\cos(2x)`, [row("extremum", "π/6", "3")]],
+  ["פרמטר בתוך הסינוס", r`f(x)=a\sin(bx)+c`, [row("greatest", "", "5"), row("least", "", "1"), row("extremum", "π/4", "5")]],
+  ["פרמטר במעריך", r`f(x)=a\cdot 2^{bx}`, [row("point", "0", "3"), row("point", "2", "48")]],
 ];
+
+const isWave = (d: Datum) => WAVE_DATA.some(([kind]) => kind === d.kind);
 
 /** The letters of a function from what is given about its graph. */
 export function FindLetters({ board, latex, setLatex, investigate }: { board: ToolProps["board"]; latex: string; setLatex: (l: string) => void; investigate: (l: string) => void }) {
@@ -26,6 +30,9 @@ export function FindLetters({ board, latex, setLatex, investigate }: { board: To
   const [data, setData] = useKept<Datum[]>("letters.data", EXAMPLES[0][2]);
   const [known, setKnown] = useKept("letters.known", "");
   const { value, error } = useMemo(() => attempt(() => findLetters(latex, data, known)), [latex, data, known]);
+  // a period belongs only to a wave
+  const wave = /\\(sin|cos)/.test(latex);
+  const kinds = [...(four ? DATA.filter(([k]) => k !== "inflection") : DATA), ...(wave || data.some(isWave) ? WAVE_DATA : [])];
   const change = (i: number, part: Partial<Datum>) => setData(data.map((d, k) => (k === i ? { ...d, ...part } : d)));
   return (
     <>
@@ -34,10 +41,10 @@ export function FindLetters({ board, latex, setLatex, investigate }: { board: To
         <h3>הנתונים</h3>
         {data.map((d, i) => (
           <div key={i} className="tool-row datum">
-            <Pick label={`נתון ${i + 1}`} value={d.kind} onChange={(kind) => change(i, { kind })} options={four ? DATA.filter(([k]) => k !== "inflection") : DATA} />
-            {d.kind !== "horizontal" && d.kind !== "relation" && <Field label="x =" value={d.x} onChange={(x) => change(i, { x })} width={64} />}
-            {(d.kind === "point" || d.kind === "horizontal" || d.kind === "extremum" || d.kind === "inflection" || d.kind === "slope") && (
-              <Field label={d.kind === "slope" ? "השיפוע" : "y ="} value={d.y} onChange={(y) => change(i, { y })} width={64} hint={d.kind === "extremum" || d.kind === "inflection" ? "לא חובה" : undefined} />
+            <Pick label={`נתון ${i + 1}`} value={d.kind} onChange={(kind) => change(i, { kind })} options={kinds} />
+            {d.kind !== "horizontal" && d.kind !== "relation" && !isWave(d) && <Field label="x =" value={d.x} onChange={(x) => change(i, { x })} width={64} />}
+            {(d.kind === "point" || d.kind === "horizontal" || d.kind === "extremum" || d.kind === "inflection" || d.kind === "slope" || isWave(d)) && (
+              <Field label={d.kind === "slope" ? "השיפוע" : d.kind === "period" ? "T =" : "y ="} value={d.y} onChange={(y) => change(i, { y })} width={64} hint={d.kind === "extremum" || d.kind === "inflection" ? "לא חובה" : undefined} />
             )}
             {(d.kind === "tangent" || d.kind === "relation") && <Field label={d.kind === "tangent" ? "המשיק" : "השוויון"} value={d.line} onChange={(line) => change(i, { line })} width={110} hint={d.kind === "tangent" ? "y=3x-1" : "a+b=5"} />}
             {data.length > 1 && <button className="btn small" aria-label={`הסר את נתון ${i + 1}`} onClick={() => setData(data.filter((_, k) => k !== i))}>✕</button>}
@@ -45,7 +52,8 @@ export function FindLetters({ board, latex, setLatex, investigate }: { board: To
         ))}
         {data.length < 6 && <button className="btn small" onClick={() => setData([...data, row("point", "0", "0")])}>הוסף נתון</button>}
       </section>
-      <Field label="תנאים על הפרמטרים (לא חובה)" value={known} onChange={setKnown} hint="למשל a>0" />
+      <Field label="תנאים על הפרמטרים (לא חובה)" value={known} onChange={setKnown} hint={wave ? "0<a<4" : "למשל a>0"} />
+      {wave && <p className="tool-hint">לפרמטר בתוך סינוס או קוסינוס יש אינסוף ערכים מתאימים. בלי תנאי נבחר החיובי הקטן ביותר.</p>}
       {error && <Problem text={error} />}
       {value && (
         <>

@@ -1,7 +1,7 @@
 import { circleQuad, circleTex, curveOf, curveTex, distance, point as pointTex, quadOf, same, whole, general, X, Y, type Curve, type Pt } from "../analytic/curve";
 import { drawFigure, type Figure } from "../analytic/figure";
-import { locusSum, samples, shape } from "../analytic/tasks";
-import { bin, evaluate, num, type Expr } from "../investigate/expr";
+import { locusDifference, locusSum, samples, shape } from "../analytic/tasks";
+import { bin, evaluate, type Expr } from "../investigate/expr";
 import { Notes, NoWay, tex } from "../steps/common";
 import type { Answer } from "./calc";
 import { real, realExpr, radd, rmul, split, type Real, type Split } from "./equation";
@@ -107,7 +107,13 @@ export function locus(L0: Expr, R0: Expr): Answer {
 
   const terms: Term[] = [];
   const rest: { p: Split } = { p: { re: none, im: none } };
-  collect(bin("-", L, R), 1, terms, rest);
+  // ||z − 3| − |z + 3|| = 4: the two branches
+  const both = L.t === "call" && L.fn === "abs" && !hasZ(R) && !split(L.args[0]);
+  if (both) {
+    collect((L as Extract<Expr, { t: "call" }>).args[0], 1, terms, rest);
+    if (terms.length !== 2 || terms[0].k * terms[1].k > 0 || constant(rest.p.re) !== 0 || rest.p.im.size) throw new NoWay("ערך מוחלט של ביטוי עם ערכים מוחלטים נפתר כאן רק כשבפנים יש הפרש של שני מרחקים");
+    rest.p = { re: real([["0,0", -value(R).re]]), im: none };
+  } else collect(bin("-", L, R), 1, terms, rest);
   if (terms.length === 0) {
     if (!literal(L) || !literal(R)) {
       notes.tell("מציבים $z=x+yi$, כאשר $x$ ו-$y$ ממשיים.");
@@ -179,7 +185,28 @@ export function locus(L0: Expr, R0: Expr): Answer {
     notes.steps.push(...known.steps.slice(1));
     return finish(known.figure.curves[0].curve, marks, known.verified && samples(known.figure.curves[0].curve).every((x) => holds(cx(x.x, x.y))));
   }
-  if (!zero(n)) throw new NoWay("הפרש מרחקים קבוע הוא ענף של היפרבולה, והכלי לא יודע לפתור את זה");
+  if (!zero(n) || both) {
+    if (!same(k, -l)) throw new NoWay("כשמחסרים מרחקים, המקדמים שלהם צריכים להיות שווים");
+    const gap = -n / k;
+    const [p, q] = [pt(a.a), pt(b.a)];
+    const d = distance(p, q);
+    notes.tell(`$${distanceTex(a.a)}$ ו-$${distanceTex(b.a)}$ הם המרחקים של $z$ מהנקודות $A${pointTex(p)}$ ו-$B${pointTex(q)}$.`);
+    if (both && value(R).re < 0) { notes.tell("ערך מוחלט לא יכול להיות שלילי, ולכן **אין מספרים כאלה**."); return finish(null, [], true); }
+    if (!zero(gap)) {
+      if (Math.abs(gap) > d + 1e-9) { notes.tell("לפי אי-שוויון המשולש, הפרש המרחקים לא יכול להיות גדול מהמרחק בין הנקודות, ולכן **אין מספרים כאלה**."); return finish(null, [], true); }
+      if (same(Math.abs(gap), d)) {
+        // beyond the nearer point, away from the other one
+        const ray = (near: Pt, far: Pt) => ({ from: near, to: { x: near.x + (near.x - far.x) * 0.7, y: near.y + (near.y - far.y) * 0.7 } });
+        const rays = [...(gap > 0 || both ? [ray(q, p)] : []), ...(gap < 0 || both ? [ray(p, q)] : [])];
+        notes.tell(`ההפרש שווה בדיוק למרחק בין הנקודות, ולכן המקום הגאומטרי הוא **${both ? "שתי קרניים" : "קרן"}** על הישר $AB$: ${both ? "כל הישר חוץ מפנים הקטע $AB$" : `מתחילה ב-$${gap > 0 ? "B" : "A"}$ ומתרחקת מ-$${gap > 0 ? "A" : "B"}$`}.`);
+        return { question, steps: notes.steps, drawing: drawFigure({ curves: [], points: marks, segments: rays.map(({ from, to }) => ({ a: from, b: to })) }), verified: rays.every(({ from, to }) => [0, 1, 4].every((x) => holds(cx(from.x + (to.x - from.x) * x, from.y + (to.y - from.y) * x)))) };
+      }
+      const known = locusDifference(p, q, Math.abs(gap), both ? undefined : gap > 0 ? "B" : "A");
+      notes.steps.push(...known.steps.slice(1));
+      const { curve } = known.figure.curves[0];
+      return finish(curve, marks, known.verified && samples(curve).every((x) => holds(cx(x.x, x.y))));
+    }
+  }
   const times = Math.abs(l / k);
   const equal = same(times, 1);
   const first = times < 1 ? [b, a] as const : [a, b] as const;
@@ -249,8 +276,6 @@ function byEquation(p: Real, notes: Notes, finish: (c: Curve | null, points: Fig
   if (A * B < 0) {
     const [x0, y0] = [-cX / (2 * A), -D / (2 * B)];
     const right = A * x0 ** 2 + B * y0 ** 2 - E;
-    const w = [A, B].map((k) => right / k);
-    const sq = (v: Expr, k: number) => { const s = tex(bin("^", zero(k) ? v : bin(k < 0 ? "+" : "-", v, num(Math.abs(k))), num(2))); return s; };
     notes.say("מסדרים", general(whole(q)));
     if (zero(right)) {
       const m = Math.sqrt(-A / B);
@@ -258,13 +283,9 @@ function byEquation(p: Real, notes: Notes, finish: (c: Curve | null, points: Fig
       notes.tell(`הפרש של ריבועים ששווה לאפס מתפרק לשני גורמים, ולכן **המקום הגאומטרי** הוא שני ישרים: ${lines.map((c) => `$${curveTex(c)}$`).join(" ו-")}.`);
       return { ...finish(lines[0], points, lines.every((c) => samples(c).every((s) => holds(cx(s.x, s.y))))), drawing: drawFigure({ curves: lines.map((curve) => ({ curve })), points }) };
     }
-    const [plus, less] = w[0] > 0 ? [[sq(X, x0), w[0]], [sq(Y, y0), -w[1]]] as const : [[sq(Y, y0), w[1]], [sq(X, x0), -w[0]]] as const;
-    const over = ([s, k]: readonly [string, number]) => (same(k, 1) ? s : r`\frac{${s}}{${W(k)}}`);
-    notes.tell(`**המקום הגאומטרי** הוא היפרבולה: $${over(plus)}-${over(less)}=1$.`);
-    const branch = (sign: number): Curve => ({ kind: "graph", f: (x) => y0 + sign * Math.sqrt((right - A * (x - x0) ** 2) / B) });
-    const near0 = Math.sqrt(Math.abs(w[0] > 0 ? w[0] : w[1]));
-    const test = [2.5, 4, -3.5].map((k) => x0 + k * near0).flatMap((x) => [1, -1].map((s) => cx(x, y0 + s * Math.sqrt((right - A * (x - x0) ** 2) / B)))).filter((z) => Number.isFinite(z.im));
-    return { ...finish(null, [], test.length > 0 && test.every(holds)), drawing: drawFigure({ curves: [branch(1), branch(-1)].map((curve) => ({ curve, color: "#1971c2" })), points }) };
+    const curve = curveOf(q);
+    notes.tell(`**המקום הגאומטרי** הוא היפרבולה: $${curveTex(curve)}$.`);
+    return finish(curve, points);
   }
   return finish(shape(q, notes), points);
 }

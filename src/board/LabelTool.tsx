@@ -2,7 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { toast } from "../ui/dialogs";
 import { lineOf } from "./inkActions";
-import { labelsOn, setLabels, toggleLine } from "./labelActions";
+import { drawToScale, labelsOn, setLabels, toggleLine } from "./labelActions";
+import { NOTHING } from "./toScale";
 import { LINES, lineKey, nextLetter, nextMark, placesFor, targetsOf, written, type LabelMode, type LabelPlace, type LabelSpot, type LineKind } from "./labels";
 import { focusBoard, keepFocus, passWheel, useInHand } from "./overlay";
 
@@ -90,6 +91,16 @@ export function LabelTool({ api, ids, onClose }: { api: ExcalidrawImperativeAPI;
     if (letter !== text) setLabels(api, shape, new Map([[spot.key, letter]]));
     type({ shape, spot, text: letter });
   };
+  const scale = () => {
+    save();
+    type(null);
+    setStart(null);
+    // each shape by itself: one without sizes doesn't stop the others
+    const { selectedElementIds } = api.getAppState();
+    const failed = ids.filter((id) => selectedElementIds[id]).map((id) => { try { drawToScale(api, id); return ""; } catch (e) { return (e as Error).message; } });
+    const message = failed.find((m) => m && m !== NOTHING) ?? (failed.every(Boolean) ? failed[0] : "");
+    if (message) toast(message, "error");
+  };
   const current = typing && dots.find((d) => d.shape === typing.shape && d.spot.key === typing.spot.key);
   const lines = (Object.keys(LINES) as LineKind[]).map((k) => [k, LINES[k]] as const);
   const hint = mode !== "lines" ? MODES.find(([id]) => id === mode)![2] : start ? `לוחצים על ${kind === "d" ? "הקודקוד השני" : "הצלע שהקו מגיע אליה"}` : dots.length ? "לוחצים על הקודקוד שהקו יוצא ממנו. עוד לחיצה מוחקת" : kind === "d" ? "אלכסון יש רק במרובע ובמצולע" : "קווי עזר יש רק בצורה סגורה";
@@ -123,6 +134,7 @@ export function LabelTool({ api, ids, onClose }: { api: ExcalidrawImperativeAPI;
         {mode === "lines" && <span className="divider" />}
         {mode === "lines" && lines.map(([id, name]) => <button key={id} type="button" className={kind === id ? "on" : ""} aria-pressed={kind === id} onClick={() => { setStart(null); setKind(id); }}>{name}</button>)}
         <span className="hint">{hint}</span>
+        <button type="button" title="מצייר את הצורה מחדש, ביחסים שכתובים עליה" onClick={scale}>צייר לפי המידות</button>
         <span className="divider" />
         <button type="button" onClick={onClose}>סיום (Esc)</button>
       </div>

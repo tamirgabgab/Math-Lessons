@@ -1,7 +1,9 @@
 import { fromPoly, hasVariable, toPoly, trim, type Poly } from "../analysis/poly";
-import { bin, evaluate, num, parseExpr, variable, type Expr } from "../investigate/expr";
+import { bin, call, evaluate, num, parseExpr, variable, type Expr } from "../investigate/expr";
 import { latexToGgb } from "../solve/latexToGgb";
 import { NoWay, tex, writePoly } from "../steps/common";
+import { logOf } from "./inside";
+import { written } from "../steps/radical";
 import type { Relation } from "../steps/inequality";
 import { ring, stretch, termsOfRing, times, toRing, type Ring } from "../steps/ring";
 
@@ -16,6 +18,13 @@ export interface Inside {
   why: string;
   /** Only positive (or non-negative) values of t give a solution. */
   positive: "yes" | "zero" | "no";
+  /** x that gives this t, or the positive one of the two. */
+  back: (t: Expr) => Expr;
+  both?: true;
+  /** t goes down when x goes up. */
+  falls?: boolean;
+  /** x begins at zero. */
+  start?: "open" | "closed";
 }
 /** L rel R with an unknown and a parameter, as a polynomial of the unknown whose coefficients are polynomials of the parameter. */
 export interface Given {
@@ -92,7 +101,7 @@ function polynomialIn(D: Expr, x: string, m: string): Pick<Given, "c" | "inside"
     const c = coefficients(plain);
     // x⁴ − 2mx² + m = 0
     if (c.length === 5 && !c[1].some(Boolean) && !c[3].some(Boolean)) {
-      return { c: [c[0], c[2], c[4]], inside: { t: x === "t" ? "u" : "t", expr: bin("^", variable(x), num(2)), count: (t) => (t > 1e-9 ? 2 : t > -1e-9 ? 1 : 0), why: `$t=${x}^2$ לא יכול להיות שלילי. כל $t$ חיובי נותן שני פתרונות, ו-$t=0$ נותן אחד`, positive: "zero" } };
+      return { c: [c[0], c[2], c[4]], inside: { t: x === "t" ? "u" : "t", expr: bin("^", variable(x), num(2)), count: (t) => (t > 1e-9 ? 2 : t > -1e-9 ? 1 : 0), why: `$t=${x}^2$ לא יכול להיות שלילי. כל $t$ חיובי נותן שני פתרונות, ו-$t=0$ נותן אחד`, positive: "zero", both: true, back: (e) => call("sqrt", e) } };
     }
     if (c.length > 3) throw new NoWay(`הנעלם ${x} מופיע כאן בחזקה גבוהה מ-2. הכלי חוקר משוואות ממעלה ראשונה ושנייה, ומשוואות שמגיעות אליהן בהצבה`);
     return { c, inside: null };
@@ -116,9 +125,9 @@ function polynomialIn(D: Expr, x: string, m: string): Pick<Given, "c" | "inside"
       if (read) {
         const c = coefficients(read);
         if (c.length <= 3) {
-          const name: Expr = Math.abs(base - Math.E) < 1e-12 ? { t: "const", name: "e" } : num(base);
+          const name: Expr = Math.abs(base - Math.E) < 1e-12 ? { t: "const", name: "e" } : written(base).expr;
           const expr = bin("^", name, fromPoly([0, unit], x));
-          return { c, inside: { t, expr, count: (v) => (v > 1e-9 ? 1 : 0), why: `$t=${tex(expr)}$ הוא תמיד חיובי. כל $t$ חיובי נותן פתרון אחד`, positive: "yes" } };
+          return { c, inside: { t, expr, count: (v) => (v > 1e-9 ? 1 : 0), why: `$t=${tex(expr)}$ הוא תמיד חיובי. כל $t$ חיובי נותן פתרון אחד`, positive: "yes", falls: base < 1, back: logOf(name, unit) } };
         }
       }
     }
@@ -130,11 +139,11 @@ function polynomialIn(D: Expr, x: string, m: string): Pick<Given, "c" | "inside"
     return c && c.length <= 3 ? c : null;
   };
   const root = find("sqrt");
-  if (root) return { c: root, inside: { t, expr: parseExpr(`sqrt(${x})`), count: (v) => (v > -1e-9 ? 1 : 0), why: `$t=\\sqrt{${x}}$ לא יכול להיות שלילי. כל $t\\ge 0$ נותן פתרון אחד`, positive: "zero" } };
+  if (root) return { c: root, inside: { t, expr: parseExpr(`sqrt(${x})`), count: (v) => (v > -1e-9 ? 1 : 0), why: `$t=\\sqrt{${x}}$ לא יכול להיות שלילי. כל $t\\ge 0$ נותן פתרון אחד`, positive: "zero", start: "closed", back: (e) => bin("^", e, num(2)) } };
   const abs = find("abs");
-  if (abs) return { c: abs, inside: { t, expr: parseExpr(`abs(${x})`), count: (v) => (v > 1e-9 ? 2 : v > -1e-9 ? 1 : 0), why: `$t=|${x}|$ לא יכול להיות שלילי. כל $t$ חיובי נותן שני פתרונות, ו-$t=0$ נותן אחד`, positive: "zero" } };
+  if (abs) return { c: abs, inside: { t, expr: parseExpr(`abs(${x})`), count: (v) => (v > 1e-9 ? 2 : v > -1e-9 ? 1 : 0), why: `$t=|${x}|$ לא יכול להיות שלילי. כל $t$ חיובי נותן שני פתרונות, ו-$t=0$ נותן אחד`, positive: "zero", both: true, back: (e) => e } };
   const log = find("ln");
-  if (log) return { c: log, inside: { t, expr: parseExpr(`ln(${x})`), count: () => 1, why: `$t=\\ln ${x}$ יכול להיות כל מספר, וכל $t$ נותן פתרון אחד`, positive: "no" } };
+  if (log) return { c: log, inside: { t, expr: parseExpr(`ln(${x})`), count: () => 1, why: `$t=\\ln ${x}$ יכול להיות כל מספר, וכל $t$ נותן פתרון אחד`, positive: "no", start: "open", back: (e) => bin("^", { t: "const", name: "e" }, e) } };
   throw new NoWay("הכלי חוקר משוואות ממעלה ראשונה ושנייה, ומשוואות שמגיעות אליהן בהצבה כמו $t=x^2$ או $t=2^x$. אם יש מכנה, צריך לכפול בו קודם".replace(/\$/g, ""));
 }
 const repeat = (a: Ring, n: number, one: Ring) => Array.from({ length: n }).reduce<Ring>((s) => times(s, a), one);

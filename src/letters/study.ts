@@ -13,6 +13,7 @@ import { middle, spansOf, spanTex, study, table, type Section, type Span } from 
 import { describe, niceSamples, readConditions, samplesOf, signFactors, solveLetter, uniqueRings, writeRegion, writeSign } from "./cases";
 import { plainText } from "./plain";
 import { exists, solveFor, type Zero } from "./solve";
+import { waveCases } from "./wave";
 import { byPower, LETTERS, ONE, slotRing, slotsOf, World, type Frac } from "./world";
 
 /** The investigation of a function with letters: a list of cases, each with a solution of its own. */
@@ -34,17 +35,15 @@ interface Spot { root: Root; value: Frac }
 
 export function studyLetters(latex: string, assumptions: string, second = true): LetterStudy {
   const { expr, v, name, parameters, trig } = readFunction(latex);
-  if (trig) throw new NoWay("פונקציה טריגונומטרית עם פרמטר: אפשר למצוא את הפרמטר לפי נתונים (הבחירה למעלה), אבל לא לחקור אותה באותיות");
   const assumed = readConditions(assumptions);
   const stranger = assumed.flatMap((c) => c.letters).find((l) => !parameters.includes(l));
   if (stranger) throw new NoWay(`בתנאי מופיעה האות ${stranger}, שלא נמצאת בפונקציה`);
   const holds = (env: Env) => assumed.every((c) => c.holds(env));
   const letters = [...parameters].sort();
-  const model = new Model(expr, v, name, letters, holds, second);
-  const { cases, note } = model.cases();
+  const { cases, note } = trig ? waveCases({ f: expr, v, name, letters }, holds, second) : new Model(expr, v, name, letters, holds, second).cases();
   const known = assumed.map((c) => c.latex).join(",\\ ");
   const many = letters.length > 1;
-  const given = `נתונה הפונקציה $\\displaystyle ${model.head}=${tex(expr)}$${known ? `, כאשר $${known}$` : ""}. ${many ? `$${letters.join(", ")}$ הם פרמטרים` : `$${letters[0]}$ הוא פרמטר`}.`;
+  const given = `נתונה הפונקציה $\\displaystyle ${name === "y" ? "y" : `${name}(${v})`}=${tex(expr)}$${known ? `, כאשר $${known}$` : ""}. ${many ? `$${letters.join(", ")}$ הם פרמטרים` : `$${letters[0]}$ הוא פרמטר`}.`;
   return { letters, given, cases, ...(note ? { note } : {}) };
 }
 
@@ -653,6 +652,7 @@ export function derivativeSteps(W: World, f: Expr, prime: string, notes: Notes) 
 }
 
 const namesOf = (e: Expr): string[] => (e.t === "var" ? [e.name] : e.t === "neg" ? namesOf(e.a) : e.t === "bin" ? [...namesOf(e.a), ...namesOf(e.b)] : e.t === "call" ? e.args.flatMap(namesOf) : []);
-const inX = (e: Expr, v: string) => toLatex(e).replace(new RegExp(`(?<![\\\\a-zA-Z])${v}(?![a-zA-Z])`, "g"), "x");
+/** The function for Desmos, whose variable is always x. */
+export const inX = (e: Expr, v: string) => toLatex(e).replace(new RegExp(`(?<![\\\\a-zA-Z])${v}(?![a-zA-Z])`, "g"), "x");
 export const writeEnv = (env: Env) => Object.entries(env).map(([k, x]) => `${k}=${Number(x.toFixed(2))}`).join(",\\ ");
 const cost = (env: Env) => Object.values(env).reduce((s, x) => s + Math.abs(x) + (x < 0 ? 0.5 : 0), 0);
