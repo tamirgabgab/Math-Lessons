@@ -7,6 +7,7 @@ import { polyline } from "../instruments/draw";
 import { isInk, lineOf, selectionWith } from "./inkActions";
 import { drawingsOf, textPlace, toggled, type Drawing, type Labels } from "./labels";
 import { isNote } from "./sceneUtils";
+import { toScale } from "./toScale";
 
 /**
  * Names and sizes on a shape that was drawn. A shape and its labels are a group of their own, inside the one that the shape
@@ -54,18 +55,18 @@ function elementsOf({ lines, text }: Drawing, { strokeColor }: ExcalidrawElement
   return [...drawn, { ...el, ...textPlace(text.spot, el.width, el.height) }];
 }
 
-/** Writes texts, lines and marks at places of the shape, instead of what was there. "" takes one away. One step of undo. */
-export function setLabels(api: ExcalidrawImperativeAPI, id: string, changes: Labels) {
+/** Writes texts, lines and marks at places of the shape, instead of what was there. "" takes one away. `reshaped`: the shape is changed too. One step of undo. */
+export function setLabels(api: ExcalidrawImperativeAPI, id: string, changes: Labels, reshaped?: ExcalidrawElement) {
   const scene = api.getSceneElementsIncludingDeleted();
   const shape = scene.find((el) => el.id === id && !el.isDeleted);
   if (!shape) return;
   const old = labelsOf(scene, shape);
   const before = labelsOn(scene, shape);
   const after = new Map([...new Map([...before, ...changes])].filter(([, text]) => text));
-  const [was, now] = [before, after].map((labels) => drawingsOf(lineOf(shape), labels));
+  const [was, now] = [drawingsOf(lineOf(shape), before), drawingsOf(lineOf(reshaped ?? shape), after)];
   // a label also moves when a line is added beside it
   const redrawn = new Set([...before.keys(), ...after.keys()].filter((key) => before.get(key) !== after.get(key) || JSON.stringify(was.get(key)) !== JSON.stringify(now.get(key))));
-  if (!redrawn.size) return;
+  if (!redrawn.size && !reshaped) return;
   const gone = old.filter((el) => redrawn.has(labelOf(el)!.at));
   const made = [...redrawn].flatMap((at) => (now.has(at) ? elementsOf(now.get(at)!, shape).map((el) => ({ el, label: { at, text: after.get(at)! } })) : []));
   // the group of the labels begins with the first one, and ends with the last
@@ -74,7 +75,7 @@ export function setLabels(api: ExcalidrawImperativeAPI, id: string, changes: Lab
   const data = { note: true, ...(isInk(shape) ? { ink: true } : {}) };
   const elements = scene.flatMap((el) => {
     if (gone.includes(el)) return [newElementWith(el, { isDeleted: true })];
-    return el.id === id ? [newElementWith(el, { groupIds }), ...made.map((m) => ({ ...m.el, groupIds, customData: { ...data, label: m.label }, index: null }) as ExcalidrawElement)] : [el];
+    return el.id === id ? [newElementWith(reshaped ?? el, { groupIds }), ...made.map((m) => ({ ...m.el, groupIds, customData: { ...data, label: m.label }, index: null }) as ExcalidrawElement)] : [el];
   });
   // it can be saved when something else is already selected
   const selected = api.getAppState().selectedElementIds[id];
@@ -86,4 +87,23 @@ export function toggleLine(api: ExcalidrawImperativeAPI, id: string, key: string
   const scene = api.getSceneElements();
   const shape = scene.find((el) => el.id === id);
   if (shape) setLabels(api, id, toggled(lineOf(shape), labelsOn(scene, shape), key));
+}
+
+/** Draws the shape again by the sizes that are written on it. Throws a message for the teacher. */
+export function drawToScale(api: ExcalidrawImperativeAPI, id: string) {
+  const scene = api.getSceneElements();
+  const el = scene.find((x) => x.id === id);
+  if (!el) return;
+  const kind = el.type === "rectangle" || el.type === "diamond" ? el.type : null;
+  const now = toScale(lineOf(el), labelsOn(scene, el), kind);
+  const between = (i: number, j: number) => Math.hypot(now[i].x - now[j].x, now[i].y - now[j].y);
+  let next: ExcalidrawElement;
+  if (kind) {
+    const [width, height] = kind === "rectangle" ? [between(0, 1), between(1, 2)] : [between(1, 3), between(0, 2)];
+    next = newElementWith(el, { width, height, x: el.x + (el.width - width) / 2, y: el.y + (el.height - height) / 2 });
+  } else {
+    const { points, x, y, width, height } = polyline(now, { color: "", width: 1 }) as unknown as { points: [number, number][]; x: number; y: number; width: number; height: number };
+    next = newElementWith(el, { points, x, y, width, height, angle: 0 } as object);
+  }
+  setLabels(api, id, new Map(), next);
 }

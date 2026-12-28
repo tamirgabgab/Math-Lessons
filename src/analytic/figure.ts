@@ -24,6 +24,7 @@ function boxOf(f: Figure): Box {
   for (const { curve: c } of f.curves) {
     if (c.kind === "circle") ps.push({ x: c.c.x - c.r, y: c.c.y - c.r }, { x: c.c.x + c.r, y: c.c.y + c.r });
     if (c.kind === "ellipse") ps.push({ x: c.c.x - c.a, y: c.c.y - c.b }, { x: c.c.x + c.a, y: c.c.y + c.b });
+    if (c.kind === "hyperbola") for (const s of [1, -1]) ps.push(c.wide ? { x: c.c.x + 2 * s * c.a, y: c.c.y + 1.5 * s * c.b } : { x: c.c.x + 1.5 * s * c.b, y: c.c.y + 2 * s * c.a });
     if (c.kind === "parabola") {
       const v = -c.b / (2 * c.a);
       const w = c.a * v * v + c.b * v + c.c;
@@ -47,6 +48,7 @@ function boxOf(f: Figure): Box {
 function sample(c: Curve, b: Box): Pt[][] {
   const N = 160;
   const range = (lo: number, hi: number, f: (t: number) => Pt) => Array.from({ length: N + 1 }, (_, i) => f(lo + ((hi - lo) * i) / N));
+  if (c.kind === "hyperbola" && !c.side) return [1, -1].flatMap((side) => sample({ ...c, side: side as 1 | -1 }, b));
   let list: Pt[];
   if (c.kind === "line") {
     const [, , A, B, C] = c.q;
@@ -55,6 +57,9 @@ function sample(c: Curve, b: Box): Pt[][] {
   else if (c.kind === "parabola") {
     const g = (t: number) => c.a * t * t + c.b * t + c.c;
     list = c.upright ? range(b.left, b.right, (x) => ({ x, y: g(x) })) : range(b.bottom, b.top, (y) => ({ x: g(y), y }));
+  } else if (c.kind === "hyperbola") {
+    const far = (t: number, mid: number) => c.side! * c.a * Math.hypot(1, (t - mid) / c.b);
+    list = c.wide ? range(b.bottom, b.top, (y) => ({ x: c.c.x + far(y, c.c.y), y })) : range(b.left, b.right, (x) => ({ x, y: c.c.y + far(x, c.c.x) }));
   } else {
     const [rx, ry] = c.kind === "circle" ? [c.r, c.r] : [c.a, c.b];
     list = range(0, 2 * Math.PI, (t) => ({ x: c.c.x + rx * Math.cos(t), y: c.c.y + ry * Math.sin(t) }));

@@ -37,7 +37,8 @@ export function relate(L: Expr, rel: Constraint["rel"], R: Expr): Constraint {
   const value = (x: number, y: number) => { const [l, r] = [evaluate(L, { x, y }), evaluate(R, { x, y })]; return less ? r - l : l - r; };
   const quad = quadOf(g);
   let curve: Curve | null = null;
-  try { curve = quad && curveOf(quad); } catch { /* a hyperbola, or two lines: only its points are needed */ }
+  try { curve = quad && curveOf(quad); } catch { /* two lines: only their points are needed */ }
+  if (curve?.kind === "hyperbola") curve = null; // here too
   const alone = (a: Expr, b: Expr) => (a.t === "var" && a.name === "y" && isConstant(b, "y") ? b : null);
   const h = alone(L, R) ?? alone(R, L);
   return { L, R, rel, strict: rel === "<" || rel === ">", latex: `${tex(L)}${rel}${tex(R)}`, edge: hasVariable(L) ? `${tex(L)}=${tex(R)}` : `${tex(R)}=${tex(L)}`, g, value, quad, curve, h };

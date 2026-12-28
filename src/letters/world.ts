@@ -324,7 +324,7 @@ export class World {
       const k = this.numberOf(this.div(rest, a.inner));
       if (k !== null && Number.isInteger(k)) return this.mul(out, this.pow({ n: slotRing(i + LETTERS + 1), d: ONE }, k));
     }
-    return this.mul(out, this.atom("exp", power_(E, this.write(rest)), rest));
+    return this.mul(out, this.atom("exp", this.writePower(rest), rest));
   }
   private e(k: number): Frac {
     const f = fraction(k, 24);
@@ -368,8 +368,8 @@ export class World {
   read(e: Expr): Frac {
     const powers: Frac[] = [];
     const scan = (x: Expr) => {
-      const w = exponent(x);
-      if (w) { try { powers.push(this.split(this.walk(w))); } catch { /* read again below, where the message is shown */ } }
+      const w = this.powerOf(x);
+      if (w) { try { powers.push(this.split(w())); } catch { /* read again below, where the message is shown */ } }
       if (x.t === "neg") scan(x.a);
       else if (x.t === "bin") { scan(x.a); scan(x.b); } else if (x.t === "call") x.args.forEach(scan);
     };
@@ -381,10 +381,26 @@ export class World {
     }
     return this.walk(e);
   }
-  /** Without the number that stands alone: e^{x+1} is e·e^x. */
+  /** Without the number that stands alone: e^{x+1} is e·e^x, and 2^{x+1} is 2·2^x. */
   private split(w: Frac): Frac {
     const d = asNumber(w.d);
-    return d === null ? w : this.make(new Map([...w.n].filter(([k]) => /[1-9]/.test(k))), w.d);
+    return d === null ? w : this.make(new Map([...w.n].filter(([k]) => k.split(",").some((p, i) => p !== "0" && (i <= LETTERS || this.atomAt(i)!.inner && !this.isNumber(i))))), w.d);
+  }
+  /** ln 2, which holds no letter. */
+  private isNumber = (slot: number): boolean => { const a = this.atomAt(slot); return a?.kind === "const" || (!!a?.inner && this.numberOf(a.inner) !== null); };
+  /** The w of e^w. A power of another number is one too: 2^{ax} = e^{ax·ln 2}. */
+  private powerOf(e: Expr): (() => Frac) | null {
+    const w = exponent(e);
+    if (w) return () => this.walk(w);
+    if (e.t !== "bin" || e.op !== "^" || !named(e.b)) return null;
+    const base = named(e.a) ? NaN : evaluate(e.a, {});
+    return base > 0 && base !== 1 && fraction(base) ? () => this.mul(this.ln(this.num(base)), this.walk(e.b)) : null;
+  }
+  /** e^w, with the base that it was given with: 2^{ax} and not e^{ax·ln 2}. */
+  private writePower(w: Frac): Expr {
+    const s = slotsOf(w.n).find((i) => this.atomAt(i)?.kind === "ln" && this.isNumber(i) && [...w.n.keys()].every((k) => k.split(",")[i] === "1"));
+    if (s === undefined) return power_(E, this.write(w));
+    return power_(this.write(this.atomAt(s)!.inner!), this.write(this.make(divideRing(w.n, slotRing(s))!, w.d)));
   }
   private walk(e: Expr): Frac {
     switch (e.t) {
@@ -402,10 +418,10 @@ export class World {
       }
       case "bin": {
         if (e.op === "^") {
-          const w = exponent(e);
-          if (w) return this.exp(this.walk(w));
+          const w = this.powerOf(e);
+          if (w) return this.exp(w());
           const k = this.numberOf(this.walk(e.b));
-          if (k === null) throw new NoWay("חזקה עם אות במעריך נקראת כאן רק כשהבסיס הוא e");
+          if (k === null) throw new NoWay("חזקה עם אות במעריך נקראת כאן רק כשהבסיס הוא מספר חיובי, כמו $e$ או $2$");
           if (Number.isInteger(k) && Math.abs(k) <= 12) return this.pow(this.walk(e.a), k);
           if (Number.isInteger(2 * k)) return this.pow(this.sqrt(this.walk(e.a)), 2 * k);
           throw new NoWay("יש כאן חזקה שהכלי לא עובד איתה באותיות");
@@ -541,7 +557,7 @@ export class World {
   private powered(i: number, p: number): Expr {
     const a = this.atomAt(i);
     if (p === 1) return this.nameOf(i);
-    if (a?.kind === "exp") return power_(E, this.write(this.times(a.inner!, p)));
+    if (a?.kind === "exp") return this.writePower(this.times(a.inner!, p));
     if (a?.kind === "const" && a.expr.t !== "const") return power_(E, constant(p * Math.log(evaluate(a.expr, {}))));
     return bin("^", this.nameOf(i), num(p));
   }
@@ -588,7 +604,7 @@ export class World {
     const isExp = ({ s }: { s: number }) => this.atomAt(s)!.kind === "exp";
     if (down.some(isExp) || (up.some(isExp) && down.length)) {
       const w = [...up.map((x) => ({ ...x, k: x.p })), ...down.map((x) => ({ ...x, k: -x.p }))].reduce((sum, { s, k }) => this.add(sum, isExp({ s }) ? this.times(this.atomAt(s)!.inner!, k) : this.num(k * Math.log(evaluate(this.nameOf(s), {})))), this.zero);
-      const e = power_(E, this.write(w));
+      const e = this.writePower(w);
       const [n1, d1] = [up.reduce((r, x) => divideRing(r, slotRing(x.s, x.p))!, f.n), down.reduce((r, x) => divideRing(r, slotRing(x.s, x.p))!, f.d)];
       const top1 = best(n1);
       const top = top1.t === "num" && top1.v === 1 ? e : top1.t === "neg" ? ({ t: "neg", a: bin("*", top1.a, e) } as Expr) : bin("*", top1, e);
@@ -609,6 +625,8 @@ export class World {
 const E: Expr = { t: "const", name: "e" };
 const power_ = (a: Expr, b: Expr): Expr => (b.t === "num" && b.v === 1 ? a : { t: "bin", op: "^", a, b });
 const exponent = (e: Expr): Expr | null => (e.t === "bin" && e.op === "^" && e.a.t === "const" && e.a.name === "e" ? e.b : e.t === "call" && e.fn === "exp" ? e.args[0] : null);
+/** Is there a letter in it? */
+const named = (e: Expr): boolean => e.t === "var" || (e.t === "neg" ? named(e.a) : e.t === "bin" ? named(e.a) || named(e.b) : e.t === "call" && e.args.some(named));
 /** c·e, without calculating what is written with e or √2. */
 const counted = (c: number, e: Expr): Expr => (c < 0 ? { t: "neg", a: counted(-c, e) } : c === 1 ? e : bin("*", constant(c), e));
 const joined = (c: number, a: Expr | null, b: Expr): Expr => counted(c, a ? bin("*", a, b) : b);

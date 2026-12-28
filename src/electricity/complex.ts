@@ -26,7 +26,7 @@ export function rect(z: Cx): string {
   const j = `j${Math.abs(im) === 1 ? "" : amount(Math.abs(im))}`;
   return re ? `${amount(re)}${im < 0 ? "-" : "+"}${j}` : `${im < 0 ? "-" : ""}${j}`;
 }
-export const angle = (z: Cx) => `${amount(arg(z))}^{\\circ}`;
+export const angle = (z: Cx) => { const a = amount(arg(z)); return `${a.includes("^") ? `{${a}}` : a}^{\\circ}`; };
 export const phasor = (z: Cx, u = "") => (isReal(z) && z.re >= 0 ? `${amount(clean(z).re)}${unit(u)}` : `${amount(abs(z))}\\angle{${angle(z)}}${unit(u)}`);
 /** In a product or as a denominator that isn't alone. */
 export const paren = (z: Cx) => { const c = clean(z); return (c.re && c.im) || c.re < 0 || (!c.re && c.im < 0) ? `\\left(${rect(z)}\\right)` : rect(z); };

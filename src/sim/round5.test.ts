@@ -84,6 +84,11 @@ describe("a locus", () => {
     expect(equation("|z-3|")).toBe("x² + y² + 2x - 3 = 0");
     expect(equation("Re(z²)")).toBe("x² - y² - 4 = 0");
   });
+  it("says when it is only one branch", () => {
+    const kind = (cond: string) => facts("locus", { kind: "z", cond }).kind;
+    expect(kind("|z-3|-|z+3|=4")).toBe("היפרבולה, רק הענף השמאלי");
+    expect(kind("||z-3|-|z+3||=4")).toBe("היפרבולה");
+  });
   it("its rule is zero on the curve and only there", () => {
     const s = { ...SIMS.locus.initial, ...example("locus", "אליפסה") } as Parameters<typeof ruleOf>[0];
     const { g } = ruleOf(s);

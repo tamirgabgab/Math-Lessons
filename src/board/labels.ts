@@ -32,11 +32,11 @@ const dot = (a: Point, b: Point) => a.x * b.x + a.y * b.y;
 const cross = (a: Point, b: Point) => a.x * b.y - a.y * b.x;
 const long = (a: Point) => Math.hypot(a.x, a.y);
 const unit = (a: Point): Point => ({ x: a.x / (long(a) || 1), y: a.y / (long(a) || 1) });
-const middle = (points: readonly Point[]): Point => ({ x: points.reduce((s, p) => s + p.x, 0) / points.length, y: points.reduce((s, p) => s + p.y, 0) / points.length });
+export const middle = (points: readonly Point[]): Point => ({ x: points.reduce((s, p) => s + p.x, 0) / points.length, y: points.reduce((s, p) => s + p.y, 0) / points.length });
 
 /** `line`: the corners in order. In a closed shape the first one comes again at the end. */
-const isClosed = (line: readonly Point[]) => line.length > 3 && long(minus(line[0], line[line.length - 1])) < 1;
-const cornersOf = (line: readonly Point[]) => (isClosed(line) ? line.slice(0, -1) : line);
+export const isClosed = (line: readonly Point[]) => line.length > 3 && long(minus(line[0], line[line.length - 1])) < 1;
+export const cornersOf = (line: readonly Point[]) => (isClosed(line) ? line.slice(0, -1) : line);
 
 /** `inside`: the middle of the shape, which the text is away from. A line alone has its length over it. */
 function sideSpot(key: string, a: Point, b: Point, inside?: Point, parted = false): LabelSpot {
@@ -194,6 +194,19 @@ export function spotsOf(line: readonly Point[], labels: Iterable<string> = []): 
     out.push(spot);
   }
   return out;
+}
+
+/** What a size at this place measures, from the corners alone: from a to b, or the angle between p–a and p–b. null for a name, and for the angle of a height, which is always right. */
+export function measured(line: readonly Point[], key: string): { a: Point; b: Point; p?: Point } | null {
+  const corners = cornersOf(line);
+  const at = (i: number) => (isClosed(line) ? corners[(i + corners.length) % corners.length] : corners[i]);
+  const spot = (name: string) => (/^\d$/.test(name) ? at(Number(name)) : addedIn(corners, name)?.end);
+  const m = /^(?:([sa])(\d)|(.+)~(.+)|([hmbd](\d)\.\d)([sab]))$/.exec(key);
+  if (!m) return null;
+  const from = Number(m[2] ?? m[6]);
+  const end = m[5] && spot(m[5]);
+  const [a, b, p] = m[1] === "s" ? [at(from), at(from + 1)] : m[1] ? [at(from - 1), at(from + 1), at(from)] : m[3] ? [spot(m[3]), spot(m[4])] : m[7] === "s" ? [at(from), end] : m[7] === "a" ? [at(from - 1), end, at(from)] : [end, at(from + 1), at(from)];
+  return a && b ? { a, b, ...(p ? { p } : {}) } : null;
 }
 
 /** What a click does: writes a text, adds a line, or adds a mark. */

@@ -15,7 +15,7 @@ import { drawSketch, windowOf, type Sketch } from "./sketch";
 
 /** The whole investigation of a function, in the order and in the words that it's written on a board. */
 export interface Section {
-  id: "domain" | "symmetry" | "intercepts" | "asymptotes" | "derivative" | "extrema" | "monotonic" | "second" | "count";
+  id: "domain" | "symmetry" | "intercepts" | "asymptotes" | "derivative" | "extrema" | "monotonic" | "second" | "count" | "period" | "range";
   title: string;
   question: string;
   steps: Step[];

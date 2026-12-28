@@ -12,6 +12,8 @@ export type Curve =
   | { kind: "circle"; q: Quad; c: Pt; r: number }
   /** x²/a² + y²/b² = 1 around c. */
   | { kind: "ellipse"; q: Quad; c: Pt; a: number; b: number }
+  /** x²/a² − y²/b² = 1 around c, or y²/a² − x²/b² = 1 when it isn't wide. `side`: only the branch on the right or above (1), or the other one (−1). */
+  | { kind: "hyperbola"; q: Quad; c: Pt; a: number; b: number; wide: boolean; side?: 1 | -1 }
   /** y = ax² + bx + c, or x = ay² + by + c. */
   | { kind: "parabola"; q: Quad; upright: boolean; a: number; b: number; c: number }
   /** Any other y = f(x). It can be cut with another curve and drawn. */
@@ -79,12 +81,22 @@ export function lineTex(q: Quad): string {
 export const circleQuad = (c: Pt, r2: number): Quad => [1, 1, -2 * c.x, -2 * c.y, c.x ** 2 + c.y ** 2 - r2];
 export const circleTex = (c: Pt, r2: number) => `${tex(sum([[1, square(shift(X, c.x))], [1, square(shift(Y, c.y))]]))}=${W(r2)}`;
 export const ellipseTex = (a2: number, b2: number, c: Pt = { x: 0, y: 0 }) => `\\frac{${tex(square(shift(X, c.x)))}}{${W(a2)}}+\\frac{${tex(square(shift(Y, c.y)))}}{${W(b2)}}=1`;
+type Hyperbola = Pick<Extract<Curve, { kind: "hyperbola" }>, "a" | "b" | "c" | "wide">;
+/** The squares over a² and b², with a minus before the second one. */
+export function hyperbolaTex({ a, b, c, wide }: Hyperbola): string {
+  const over = (v: Expr, k: number, s2: number) => { const s = tex(square(shift(v, k))); return same(s2, 1) ? s : `\\frac{${s}}{${W(s2)}}`; };
+  const [first, second] = wide ? [over(X, c.x, a * a), over(Y, c.y, b * b)] : [over(Y, c.y, a * a), over(X, c.x, b * b)];
+  return `${first}-${second}=1`;
+}
+/** The two asymptotes: the one that goes up first. */
+export const asymptotes = ({ a, b, c, wide }: Hyperbola) => [1, -1].map((s) => { const m = (s * (wide ? b : a)) / (wide ? a : b); return lineOf(m, c.y - m * c.x); });
 
 /** The way this curve is written in class. */
 export function curveTex(c: Curve): string {
   if (c.kind === "line") return lineTex(c.q);
   if (c.kind === "circle") return circleTex(c.c, c.r ** 2);
   if (c.kind === "ellipse") return ellipseTex(c.a ** 2, c.b ** 2, c.c);
+  if (c.kind === "hyperbola") return hyperbolaTex(c);
   if (c.kind === "graph") return "";
   if (!c.upright && small(c.b) && small(c.c)) return `y^{2}=${tex(sum([[1 / c.a, X]]))}`;
   return c.upright ? `y=${tex(sum([[c.a, X2], [c.b, X], [c.c, null]]))}` : `x=${tex(sum([[c.a, Y2], [c.b, Y], [c.c, null]]))}`;
@@ -104,9 +116,14 @@ export function curveOf(q: Quad): Curve {
     if (small(D)) throw new NoWay("המשוואה הזאת מתארת ישרים אנכיים ולא עקומה אחת");
     return { kind: "parabola", q, upright: true, a: -A / D, b: -C / D, c: -E / D };
   }
-  if (A * B < 0) throw new NoWay("זו היפרבולה, והכלי עובד עם ישר, מעגל, פרבולה ואליפסה");
   const c = { x: -C / (2 * A), y: -D / (2 * B) };
   const right = A * c.x ** 2 + B * c.y ** 2 - E;
+  if (A * B < 0) {
+    if (small(right)) throw new NoWay(`המשוואה הזאת מתארת שני ישרים שנחתכים ולא עקומה אחת: ${asymptotes({ a: 1 / Math.sqrt(Math.abs(A)), b: 1 / Math.sqrt(Math.abs(B)), c, wide: true }).map((l) => lineTex(l).replace(/\\frac\{([^{}]*)\}\{([^{}]*)\}/g, "($1)/($2)").replace(/\\sqrt\{([^{}]*)\}/g, "√$1")).join(" ו-")}`);
+    const wide = right / A > 0;
+    const [a, b] = [Math.sqrt(Math.abs(right / A)), Math.sqrt(Math.abs(right / B))];
+    return { kind: "hyperbola", q, c, a: wide ? a : b, b: wide ? b : a, wide };
+  }
   if (right / A < -ZERO) throw new NoWay("אין נקודות שמקיימות את המשוואה הזאת: סכום של ריבועים שווה למספר שלילי");
   if (right / A < ZERO) throw new NoWay(`המשוואה הזאת מתארת רק נקודה אחת: (${written(c.x).expr.t === "num" ? c.x : c.x.toFixed(2)}, ${written(c.y).expr.t === "num" ? c.y : c.y.toFixed(2)})`);
   if (same(A, B)) return { kind: "circle", q, c, r: Math.sqrt(right / A) };
@@ -155,7 +172,7 @@ export function readCurve(latex: string): Read {
   if (q) return { L, R, curve: curveOf(q), latex: `${tex(L)}=${tex(R)}` };
   if (L.t === "var" && L.name === "y" && !letters(R).has("y")) return { L, R, curve: { kind: "graph", f: (x) => evaluate(R, { x }) }, latex: `${tex(L)}=${tex(R)}` };
   // 1/x = y − 2: the denominators go first
-  throw new NoWay("הכלי עובד עם ישר, מעגל, פרבולה ואליפסה שהצירים שלהם מקבילים לצירי המערכת");
+  throw new NoWay("הכלי עובד עם ישר, מעגל, פרבולה, אליפסה והיפרבולה שהצירים שלהם מקבילים לצירי המערכת");
 }
 
 /** "(3,-1)", "3, -1" or "A(3,-1)". */

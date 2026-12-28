@@ -51,7 +51,7 @@ export function LettersStudy({ board, latex, second }: { board: ToolProps["board
           <div className="tool-row">
             <button className="btn primary" onClick={() => void board.diagram(value.sketch)}>הוסף את הסקיצה</button>
             <GraphButton board={board} seed={value.seed} slot="study">הוסף גרף</GraphButton>
-            <button className="btn" title="הדמיה: מזיזים את הפרמטר ורואים איך הגרף והמקרה משתנים" onClick={() => board.simulation("parameters", ownParameters(latex))}>הוסף הדמיה</button>
+            {!value.sections.some((s) => s.id === "period") && <button className="btn" title="הדמיה: מזיזים את הפרמטר ורואים איך הגרף והמקרה משתנים" onClick={() => board.simulation("parameters", ownParameters(latex))}>הוסף הדמיה</button>}
           </div>
         </>
       )}

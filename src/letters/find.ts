@@ -1,22 +1,20 @@
 import { simplify } from "../analysis/simplify";
-import type { GraphSeed } from "../graph/seed";
-import { bin, derive, evaluate, neg, num, substitute, toLatex, type Env, type Expr } from "../investigate/expr";
+import { bin, derive, evaluate, neg, num, substitute, type Env, type Expr } from "../investigate/expr";
 import { readFunction } from "../investigate/investigate";
 import { guessLimit } from "../investigate/numeric";
-import { COLORS, type Skeleton } from "../probability/shapes";
-import { isLong, Notes, NoWay, tex, type Solved } from "../steps/common";
+import { isLong, Notes, NoWay, tex } from "../steps/common";
 import { conditions, satisfied } from "../steps/equation";
 import { degreeIn } from "../steps/ring";
 import { written } from "../steps/radical";
-import { drawSketch, windowOf, type Sketch } from "../study/sketch";
 import { namesIn, niceSamples, readConditions, typed } from "./cases";
-import { plainText } from "./plain";
-import { derivativeSteps, writeEnv } from "./study";
+import { report, valuesTex, type FoundFunction } from "./report";
+import { derivativeSteps } from "./study";
 import { eliminate, putAll, valuesOf, type Equation, type Found } from "./system";
+import { findWave, waveLetters } from "./wave";
 import { byPower, ONE, World, type Frac } from "./world";
 
 /** What is given about the graph. Finding the letters from it is the first part of most Bagrut questions. */
-export type DatumKind = "point" | "extremum" | "slope" | "tangent" | "inflection" | "vertical" | "horizontal" | "relation";
+export type DatumKind = "point" | "extremum" | "slope" | "tangent" | "inflection" | "vertical" | "horizontal" | "relation" | "period" | "greatest" | "least";
 export interface Datum { kind: DatumKind; x: string; y: string; line: string }
 export const DATA: readonly (readonly [DatumKind, string])[] = [
   ["point", "עובר בנקודה"],
@@ -28,23 +26,16 @@ export const DATA: readonly (readonly [DatumKind, string])[] = [
   ["horizontal", "אסימפטוטה אופקית"],
   ["relation", "קשר בין הפרמטרים"],
 ];
-export interface FoundFunction extends Solved {
-  question: string;
-  /** The function after the letters were found, one for every solution. */
-  functions: { latex: string; values: string }[];
-  sketch: Skeleton[];
-  seed: GraphSeed;
-}
-
+/** Only for a wave: a·sin(bx+d)+c. */
+export const WAVE_DATA: typeof DATA = [["period", "המחזור"], ["greatest", "הערך הגדול ביותר"], ["least", "הערך הקטן ביותר"]];
 const WAVES = new Set(["sin", "cos", "tan", "cot"]);
-/** sin(π/6) becomes 1/2. An angle with a letter can't be solved here. */
+/** sin(π/6) becomes 1/2. An angle with a letter is solved in wave.ts. */
 function settled(e: Expr): Expr {
   if (e.t === "neg") return neg(settled(e.a));
   if (e.t === "bin") return bin(e.op, settled(e.a), settled(e.b));
   if (e.t !== "call") return e;
   const args = e.args.map(settled);
   if (!WAVES.has(e.fn)) return { ...e, args };
-  if (namesIn(args[0]).length) throw new NoWay("הפרמטר נמצא בתוך הפונקציה הטריגונומטרית. כאן אפשר למצוא רק פרמטרים שמחוץ לה");
   const value = evaluate({ ...e, args }, {});
   const w = Number.isFinite(value) ? written(value) : null;
   if (!w?.exact) throw new NoWay(`$${tex({ ...e, args })}$ הוא לא ערך מוכר. צריך $x$ של זווית מוכרת, כמו $\\frac{\\pi}{6}$`);
@@ -56,10 +47,10 @@ export function findLetters(latex: string, data: readonly Datum[], assumptions: 
   const letters = [...parameters].sort();
   if (!letters.length) throw new NoWay("אין בפונקציה פרמטרים. כדי למצוא פרמטר כותבים אותו באות, למשל f(x)=ax²+b");
   const assumed = readConditions(assumptions);
+  if (data.some((d) => WAVE_DATA.some(([kind]) => kind === d.kind)) || waveLetters(f, letters)) return findWave({ f, v, name, letters }, data, assumed);
   const holds = (env: Env) => assumed.every((c) => c.holds(env));
   const W = new World(v, letters);
   const y = name === "y";
-  const head = y ? "y" : `${name}(${v})`;
   const mark = (n: number) => (y ? `y${"'".repeat(n)}` : `${name}${"'".repeat(n)}`);
   const F = trig ? null : W.read(f);
   const slopes: Expr[] = [f];
@@ -71,7 +62,6 @@ export function findLetters(latex: string, data: readonly Datum[], assumptions: 
   }
   const notes = new Notes();
   const equations: Equation[] = [];
-  const told: string[] = [];
   const given: string[] = [];
   const points: { x: Expr; y: Expr }[] = [];
   const checks: ((g: (x: number) => number, env: Env) => string | null)[] = [];
@@ -188,7 +178,7 @@ export function findLetters(latex: string, data: readonly Datum[], assumptions: 
   let refused = "";
   for (const found of solutions) {
     const free = letters.filter((l) => !found.has(W.slot(l)));
-    const values = letters.filter((l) => found.has(W.slot(l))).map((l) => `${l}=${W.tex(found.get(W.slot(l))!)}`).join(",\\ ");
+    const values = valuesTex(W, letters, found);
     let why = "";
     let ok: Env | null = null;
     const seen: string[][] = [];
@@ -221,45 +211,9 @@ export function findLetters(latex: string, data: readonly Datum[], assumptions: 
     const same = [-2.1, -0.4, 0.3, 1.7, 4.2].every((x) => { const [a, b] = [short, own].map((e) => evaluate(e, { ...env, [v]: x })); return Number.isNaN(a) === Number.isNaN(b) && !(Math.abs(a - b) > 1e-9 * (1 + Math.abs(b))); });
     return same && !isLong(tex(short)) && !tex(short).includes("\\cdot \\frac") ? short : W.write(foundFrac(W, F, found));
   }
-  const functions = good.map((s) => ({
-    values: letters.filter((l) => s.found.has(W.slot(l))).map((l) => `${l}=${W.tex(s.found.get(W.slot(l))!)}`).join(",\\ "),
-    latex: `${head}=${tex(s.g)}`,
-  }));
-  good.forEach((s, i) => {
-    notes.aside(good.length > 1 ? `פתרון ${i + 1}` : "הפרמטרים", functions[i].values);
-    notes.aside("הפונקציה", functions[i].latex);
-    if (s.kinds.length) notes.tell(`בדיקה: ${s.kinds.join(", ")}.`);
-  });
-  const free = letters.filter((l) => good.every((s) => !s.found.has(W.slot(l))));
-  if (free.length) notes.tell(`${free.length > 1 ? "הפרמטרים" : "הפרמטר"} $${free.join(", ")}$ ${free.length > 1 ? "נשארו חופשיים" : "נשאר חופשי"}: הנתונים לא קובעים ${free.length > 1 ? "אותם" : "אותו"}.`);
-  told.push(...given);
-
   const verified = good.every(({ env }) => equations.every((e) => Math.abs(W.at(e.value, env)) < 1e-6));
-  const { env, g } = good[0];
-  const value = (x: number) => { const full = { ...env, [v]: x }; return conds.every((c) => satisfied(c, evaluate(c.e, full))) ? evaluate(f, full) : NaN; };
-  const shape: Sketch = {
-    curves: [{ f: value, color: COLORS.sets[0] }],
-    points: points.map((p) => ({ x: evaluate(p.x, env), y: evaluate(p.y, env), label: `(${plainText(p.x)}, ${plainText(p.y)})`, color: COLORS.sets[1] })),
-  };
-  shape.box = windowOf(shape);
-  const inX = (e: Expr) => toLatex(e).replace(new RegExp(`(?<![\\\\a-zA-Z])${v}(?![a-zA-Z])`, "g"), "x");
-  const known = assumed.map((c) => c.latex).join(",\\ ");
-  return {
-    question: `נתונה הפונקציה $\\displaystyle ${head}=${tex(f)}$${known ? `, כאשר $${known}$` : ""}.\n${told.map((t) => `- ${t}.`).join("\n")}\nמצא את ${letters.length > 1 ? "הפרמטרים" : "הפרמטר"} $${letters.join(", ")}$.`,
-    steps: notes.steps,
-    answer: functions.map((s) => s.values).join("\\ \\lor\\ "),
-    verified,
-    ...(free.length ? { note: `בציור: $${writeEnv(Object.fromEntries(free.map((l) => [l, env[l]])))}$.` } : {}),
-    functions,
-    sketch: drawSketch(shape),
-    seed: {
-      expressions: [
-        ...free.map((l) => ({ latex: `${l}=${env[l]}`, slider: { min: -5, max: 5, step: 0.1, caption: `הפרמטר ${l}` } })),
-        { latex: `${/^[fgh]$/.test(name) ? `${name}\\left(x\\right)` : "y"}=${inX(g)}`, color: "#2d70b3" },
-        ...points.map((p) => ({ latex: `\\left(${toLatex(p.x)},${toLatex(p.y)}\\right)`, color: "#c74440" })),
-      ],
-      bounds: shape.box,
-    },
-  };
+  const value = (env: Env) => (x: number) => { const full = { ...env, [v]: x }; return conds.every((c) => satisfied(c, evaluate(c.e, full))) ? evaluate(f, full) : NaN; };
+  return report({ W, f, v, name, letters, assumed, given, good, points, value, verified, notes });
 }
-const foundFrac = (W: World, F: Frac, found: Found): Frac => [...found].reduce((g, [slot, by]) => W.put(g, slot, by), F);
+/** A value with the found letters in it. */
+export const foundFrac = (W: World, F: Frac, found: Found): Frac => [...found].reduce((g, [slot, by]) => W.put(g, slot, by), F);

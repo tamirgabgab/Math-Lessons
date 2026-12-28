@@ -6,6 +6,8 @@ import { PROFILES, type ProfileId, type TabDef } from "./profiles";
 /** The profile that a tool was opened from. A few tools leave out what is beyond the program of 4 units. */
 export const ProfileContext = createContext<ProfileId>("u5");
 export const useFourUnits = () => useContext(ProfileContext) === "u4";
+/** Not in the program of the school. */
+export const useUniversity = () => !["u4", "u5"].includes(useContext(ProfileContext));
 
 /** The tab of a profile that shows a topic. */
 export const tabOf = (profile: ProfileId, topic: TopicId): TabDef | undefined =>

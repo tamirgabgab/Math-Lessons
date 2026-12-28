@@ -219,7 +219,7 @@ export function CircuitTool({ api, groupId, fresh, board, onSteps, onClose }: { 
           <span className="hand-row">
             <button type="button" className={circuit.solved ? "on" : ""} aria-pressed={circuit.solved} title="הזרמים והמתחים נכתבים על הציור" onClick={solve}>{circuit.solved ? "הסתר פתרון" : "פתור"}</button>
             {covered.length > 0 && <button type="button" onClick={() => write({ ...circuit, seen: [...answers!.of.keys()] })}>גלה הכול</button>}
-            {switches.length > 0 && !isAc(circuit) && circuit.parts.some((p) => p.kind === "C" || p.kind === "L") && <button type="button" className={mover ? "on" : ""} aria-pressed={Boolean(mover)} title="הזרם והמתח מרגע שהמפסק זז, עם גרף ומחוון של זמן" onClick={inTime}>בזמן</button>}
+            {switches.length > 0 && circuit.parts.some((p) => p.kind === "C" || p.kind === "L") && <button type="button" className={mover ? "on" : ""} aria-pressed={Boolean(mover)} title="הזרם והמתח מרגע שהמפסק זז, עם גרף ומחוון של זמן" onClick={inTime}>בזמן</button>}
             <button type="button" title="פותח את הכלי של המעגלים, עם המעגל הזה" onClick={steps}>פתור בצעדים</button>
             {error && <span className="hint" role="status">{error}</span>}
           </span>

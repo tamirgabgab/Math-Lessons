@@ -7,7 +7,7 @@ import { ALL, solveIt, solvePoly } from "../steps/equation";
 import { written } from "../steps/radical";
 import { solveSystem } from "../steps/system";
 import {
-  at, circleQuad, circleTex, curveOf, curveTex, distance, ellipseTex, eq, general, lineOf, lineTex, on, paren, point, same, samePoint, shift, sum, W, whole, X, Y,
+  asymptotes, at, circleQuad, circleTex, curveOf, curveTex, distance, ellipseTex, eq, general, hyperbolaTex, lineOf, lineTex, on, paren, point, same, samePoint, shift, sum, W, whole, X, Y,
   type Curve, type Pt, type Quad, type Read,
 } from "./curve";
 import type { Figure } from "./figure";
@@ -33,7 +33,7 @@ const upright = (x: number): Quad => [0, 0, 1, 0, -x];
 const vertical = (q: Quad) => zero(q[3]);
 /** What stands under a root, or a value whose square is nice. */
 const root = (square: number) => { const [s, v] = [r`\sqrt{${W(square)}}`, eq(Math.sqrt(square))]; return v === `=${s}` ? s : s + v; };
-const KIND: Record<Curve["kind"], string> = { line: "ישר", circle: "מעגל", ellipse: "אליפסה", parabola: "פרבולה", graph: "גרף" };
+const KIND: Record<Curve["kind"], string> = { line: "ישר", circle: "מעגל", ellipse: "אליפסה", hyperbola: "היפרבולה", parabola: "פרבולה", graph: "גרף" };
 const slopeOf = (a: Pt, b: Pt) => (b.y - a.y) / (b.x - a.x);
 
 function distinct(a: Pt, b: Pt, names: string) {
@@ -302,6 +302,26 @@ export function study(given: Read): Answer {
     notes.say("הקדקודים", [move(c.a, true), move(-c.a, true), move(c.b, false), move(-c.b, false)].map(point).join(r`,\ `));
     notes.say("סכום המרחקים של כל נקודה על האליפסה מהמוקדים", `${wide ? "2a" : "2b"}=${W(2 * Math.max(c.a, c.b))}`);
     figure.points = foci.map((p, i) => ({ p, name: `F${"₁₂"[i]}` }));
+  } else if (c.kind === "hyperbola") {
+    asked = "את המוקדים, את הקדקודים ואת האסימפטוטות";
+    const [a2, b2] = [c.a ** 2, c.b ** 2];
+    const centred = zero(c.c.x) && zero(c.c.y);
+    const tidy = hyperbolaTex(c);
+    if (given.latex !== tidy) notes.say(centred ? "מחלקים, כדי שבאגף ימין יהיה 1" : "משלימים לריבוע ומחלקים, כדי שבאגף ימין יהיה 1", tidy);
+    notes.tell(`יש מינוס בין הריבועים, ולכן זו **היפרבולה**. הריבוע עם הפלוס הוא של $${c.wide ? "x" : "y"}$, ולכן היא נפתחת ${c.wide ? "ימינה ושמאלה" : "למעלה ולמטה"}.`);
+    notes.say("$a^2$ הוא המספר שמתחת לריבוע החיובי, ו-$b^2$ זה שמתחת לשלילי", r`a^2=${W(a2)},\ a=${W(c.a)},\qquad b^2=${W(b2)},\ b=${W(c.b)}`);
+    if (!centred) notes.say("המרכז", named("O", c.c));
+    const f = Math.sqrt(a2 + b2);
+    notes.say("המרחק מהמרכז למוקד. בהיפרבולה מחברים", r`c^2=a^2+b^2=${W(a2 + b2)}\ \Rightarrow\ c=${W(f)}`);
+    const move = (t: number) => (c.wide ? pt(c.c.x + t, c.c.y) : pt(c.c.x, c.c.y + t));
+    const foci = [move(-f), move(f)];
+    notes.say("המוקדים", foci.map((p, i) => named(`F_{${i + 1}}`, p)).join(r`,\qquad `));
+    notes.say("הקדקודים", [move(-c.a), move(c.a)].map(point).join(r`,\ `));
+    const lines = asymptotes(c);
+    notes.say(`האסימפטוטות: ישרים דרך המרכז, שהשיפוע שלהם הוא $${c.wide ? r`\pm\frac ba` : r`\pm\frac ab`}$`, lines.map(lineTex).join(r`,\qquad `));
+    notes.say("הפרש המרחקים של כל נקודה על ההיפרבולה מהמוקדים", r`\left|PF_1-PF_2\right|=2a=${W(2 * c.a)}`);
+    figure.curves.push(...lines.map((l) => ({ curve: line(l), dashed: true, color: "#868e96" })));
+    figure.points = foci.map((p, i) => ({ p, name: `F${"₁₂"[i]}` }));
   } else {
     const V = c.upright ? pt(-c.b / (2 * c.a), 0) : pt(0, -c.b / (2 * c.a));
     const t = c.upright ? V.x : V.y;
@@ -333,6 +353,12 @@ export function study(given: Read): Answer {
 /** The focus and the directrix, the two foci, or the crossings: do they keep what defines the curve? */
 function checked(c: Curve, f: Figure): boolean {
   if (c.kind === "ellipse") return [0.3, 1.9, 4].every((t) => { const p = pt(c.c.x + c.a * Math.cos(t), c.c.y + c.b * Math.sin(t)); return same(distance(p, f.points[0].p) + distance(p, f.points[1].p), 2 * Math.max(c.a, c.b)); });
+  if (c.kind === "hyperbola") {
+    // the difference of the distances, and far away the curve is on its asymptote
+    const [far] = samples({ ...c, side: 1 }, [16]);
+    return samples(c).every((p) => same(Math.abs(distance(p, f.points[0].p) - distance(p, f.points[1].p)), 2 * c.a))
+      && f.curves.slice(1).some(({ curve: l }) => l.kind === "line" && Math.abs(at(l.q, far)) / Math.hypot(l.q[2], l.q[3]) < 1e-5 * (c.a + c.b));
+  }
   if (c.kind === "parabola") {
     const d = f.curves[1].curve;
     return d.kind === "line" && [0.7, -2, 5].every((t) => {
@@ -408,6 +434,9 @@ export function intersect(one: Read, two: Read): Answer {
   } else points = system([one.L, one.R], [two.L, two.R]);
   if (points.length) notes.aside("נקודות החיתוך", points.map((x, i) => named("ABCDEFGH"[i] ?? `P_{${i + 1}}`, x)).join(r`,\qquad `));
   else notes.tell("**אין נקודות חיתוך.**");
+  const bent = p.kind === "hyperbola" ? p : q.kind === "hyperbola" ? q : null;
+  const straight = p.kind === "line" ? p : q.kind === "line" ? q : null;
+  if (points.length === 1 && bent && straight) notes.tell(touches(bent, straight.q, points[0]) ? "יש רק נקודה משותפת אחת, והישר לא מקביל לאסימפטוטה. לכן הוא **משיק**." : "יש רק נקודה משותפת אחת, אבל הישר לא משיק: הוא **מקביל לאסימפטוטה**, ולכן חותך רק ענף אחד, פעם אחת.");
   if (points.length === 1 && [p.kind, q.kind].includes("line") && (p.kind === "circle" || q.kind === "circle" || p.kind === "ellipse" || q.kind === "ellipse")) notes.tell("יש רק נקודה משותפת אחת, ולכן הישר **משיק**.");
   if (points.length === 2) length(points[0], points[1], "AB", notes);
   return {
@@ -494,6 +523,15 @@ function tangentAt(c: Curve, given: Read, p: Pt, notes: Notes): Quad {
     notes.say("מסדרים", lineTex(q));
     return q;
   }
+  if (c.kind === "hyperbola" && zero(c.c.x) && zero(c.c.y)) {
+    const [a2, b2] = [c.a ** 2, c.b ** 2];
+    notes.say("המשוואה הקנונית", hyperbolaTex(c));
+    const [u, v, U, V] = c.wide ? ["x", "y", p.x, p.y] : ["y", "x", p.y, p.x];
+    notes.say("נוסחת המשיק בנקודה שעל ההיפרבולה", r`\frac{${u}\,${u}_0}{a^2}-\frac{${v}\,${v}_0}{b^2}=1\ \Rightarrow\ \frac{${paren(U)}${u}}{${W(a2)}}-\frac{${paren(V)}${v}}{${W(b2)}}=1`);
+    const q: Quad = [0, 0, c.wide ? p.x / a2 : -p.x / b2, c.wide ? -p.y / b2 : p.y / a2, -1];
+    notes.say("מסדרים", lineTex(q));
+    return q;
+  }
   // moved from the origin: the slope from the derivative of both sides
   const [A, B, C, D] = c.q;
   const [gx, gy] = [2 * A * p.x + C, 2 * B * p.y + D];
@@ -561,6 +599,11 @@ function fromOutside(c: Exclude<Curve, { kind: "graph" } | { kind: "line" }>, p:
     notes.say("המשוואה הקנונית", ellipseTex(a2, b2));
     notes.say("תנאי ההשקה לאליפסה", r`n^2=a^2m^2+b^2\ \Rightarrow\ \left(${nTex}\right)^2=${tex(sum([[a2, sq(M_)], [b2, null]]))}`);
     poly = [p.y ** 2 - b2, -2 * p.x * p.y, p.x ** 2 - a2];
+  } else if (c.kind === "hyperbola" && zero(c.c.x) && zero(c.c.y)) {
+    const [a2, b2] = [c.a ** 2, c.b ** 2];
+    notes.say("המשוואה הקנונית", hyperbolaTex(c));
+    notes.say("תנאי ההשקה להיפרבולה", r`n^2=${c.wide ? "a^2m^2-b^2" : "a^2-b^2m^2"}\ \Rightarrow\ \left(${nTex}\right)^2=${tex(c.wide ? sum([[a2, sq(M_)], [-b2, null]]) : sum([[a2, null], [-b2, sq(M_)]]))}`);
+    poly = [p.y ** 2 + (c.wide ? b2 : -a2), -2 * p.x * p.y, p.x ** 2 + (c.wide ? -a2 : b2)];
   } else {
     // put y = mx + n in the equation: one common point, so the discriminant is zero
     // −x² + … = 0 is written with a positive beginning
@@ -579,13 +622,16 @@ function fromOutside(c: Exclude<Curve, { kind: "graph" } | { kind: "line" }>, p:
     const w = whole([poly[2] ?? 0, 0, poly[1], 0, poly[0]]);
     notes.say("פותחים סוגריים ומסדרים", `${tex(sum([[w[0], sq(M_)], [w[2], M_], [w[4], null]]))}=0`);
     const found = solvePoly(poly.length > 2 ? [w[4], w[2], w[0]] : [w[4], w[2]], "m", notes);
-    if (found !== ALL && !found.length) notes.tell("אין שיפוע מתאים: הנקודה נמצאת בתוך העקום.");
+    if (found !== ALL && !found.length) notes.tell(c.kind === "hyperbola" ? "אין שיפוע מתאים: הנקודה נמצאת בתוך אחד הענפים." : "אין שיפוע מתאים: הנקודה נמצאת בתוך העקום.");
     for (const x of found === ALL ? [] : found) {
       const m = x.value;
       const k = p.y - m * p.x;
       // the double root
       const lead = A + B * m * m;
-      if (zero(lead)) continue;
+      if (zero(lead)) {
+        if (c.kind === "hyperbola") notes.aside(`כאשר $m=${tex(x.expr)}$ מתקבלת אסימפטוטה. היא מתקרבת לעקום ולא נוגעת בו, ולכן היא לא משיק`, lineTex(lineOf(m, k)));
+        continue;
+      }
       const tx = -(2 * B * m * k + C + D * m) / (2 * lead);
       notes.aside(`כאשר $m=${tex(x.expr)}$`, r`n${eq(k)}\ \Rightarrow\ ${lineTex(lineOf(m, k))}`);
       out.push({ q: lineOf(m, k), t: pt(tx, m * tx + k) });
@@ -604,16 +650,17 @@ export function shape(q: Quad, notes: Notes): Curve {
   notes.say("פותחים סוגריים, מעבירים אגפים ומכנסים איברים דומים", general(w));
   const c = curveOf(w);
   if (c.kind === "circle") complete(w, notes, "Q");
-  else notes.say(c.kind === "ellipse" ? "משלימים לריבוע ומחלקים" : "מבודדים", curveTex(c));
+  else notes.say(c.kind === "ellipse" || c.kind === "hyperbola" ? "משלימים לריבוע ומחלקים" : "מבודדים", curveTex(c));
   notes.tell(`**המקום הגאומטרי** הוא ${KIND[c.kind]}: $${curveTex(c)}$.`);
   return c;
 }
 /** Some points of the curve, for the check. */
-export function samples(c: Curve): Pt[] {
-  return [0.4, 1.3, 2.9, 4.4].map((t) => {
+export function samples(c: Curve, at: readonly number[] = [0.4, 1.3, 2.9, 4.4]): Pt[] {
+  return at.map((t, i) => {
     if (c.kind === "line") return vertical(c.q) ? pt(-c.q[4] / c.q[2], t) : pt(t, (-c.q[4] - c.q[2] * t) / c.q[3]);
     if (c.kind === "graph") return pt(t, c.f(t));
     if (c.kind === "parabola") { const g = c.a * t * t + c.b * t + c.c; return c.upright ? pt(t, g) : pt(g, t); }
+    if (c.kind === "hyperbola") { const [u, v] = [(c.side ?? (i % 2 ? -1 : 1)) * c.a * Math.cosh(t - 2), c.b * Math.sinh(t - 2)]; return c.wide ? pt(c.c.x + u, c.c.y + v) : pt(c.c.x + v, c.c.y + u); }
     const [rx, ry] = c.kind === "circle" ? [c.r, c.r] : [c.a, c.b];
     return pt(c.c.x + rx * Math.cos(t), c.c.y + ry * Math.sin(t));
   });
@@ -691,6 +738,38 @@ export function locusSum(a: Pt, b: Pt, s: number): Answer {
   };
 }
 
+/** |PA − PB| = s: a hyperbola whose foci are A and B. With `near` only the branch around that focus. */
+export function locusDifference(a: Pt, b: Pt, s: number, near?: "A" | "B"): Answer {
+  distinct(a, b, "A ו-B");
+  const flat = same(a.y, b.y);
+  if (!flat && !same(a.x, b.x)) throw new NoWay("שתי הנקודות צריכות להיות על ישר שמקביל לאחד הצירים");
+  const d = distance(a, b);
+  if (!(s > 1e-9)) throw new NoWay("הפרש המרחקים צריך להיות חיובי. כשהוא 0 זה האנך האמצעי, ובוחרים \"יחס מרחקים\" עם 1:1");
+  if (!(s < d - 1e-9)) throw new NoWay(`ההפרש צריך להיות קטן מהמרחק בין הנקודות (${Number(d.toFixed(3))}), אחרת אין היפרבולה`);
+  const notes = new Notes();
+  start(notes);
+  const [far, close] = near === "A" ? ["PB", "PA"] : ["PA", "PB"];
+  notes.say("התנאי: הפרש המרחקים קבוע. זו ההגדרה של היפרבולה שמוקדיה $A$ ו-$B$", near ? `${far}-${close}=${W(s)}` : r`\left|PA-PB\right|=${W(s)}`);
+  const o = middle(a, b, "O", notes, "מרכז ההיפרבולה: אמצע הקטע בין המוקדים");
+  const [A, f] = [s / 2, d / 2];
+  const [A2, B2] = [A * A, f * f - A * A];
+  notes.say("ההפרש הוא המרחק בין הקדקודים", r`2a=${W(s)}\ \Rightarrow\ a=${W(A)}`);
+  notes.say("חצי המרחק בין המוקדים", r`2c=${W(d)}\ \Rightarrow\ c=${W(f)}`);
+  notes.say("בהיפרבולה", r`b^2=c^2-a^2=${W(f * f)}-${W(A2)}=${W(B2)}`);
+  const [kx, ky] = flat ? [B2, -A2] : [-A2, B2];
+  const whole = curveOf([kx, ky, -2 * kx * o.x, -2 * ky * o.y, kx * o.x ** 2 + ky * o.y ** 2 - A2 * B2]);
+  const focus = near === "A" ? a : b;
+  const side = (flat ? focus.x - o.x : focus.y - o.y) > 0 ? 1 : -1;
+  const c: Curve = near && whole.kind === "hyperbola" ? { ...whole, side } : whole;
+  const edge = flat ? o.x + side * A : o.y + side * A;
+  notes.tell(`**המקום הגאומטרי** הוא ${near ? "ענף אחד של היפרבולה" : "היפרבולה"}${flat ? "" : ". המוקדים על ישר אנכי, ולכן היא נפתחת למעלה ולמטה"}: $${curveTex(c)}$${near ? `, רק הענף שקרוב ל-$${near}$: $${flat ? "x" : "y"}${side > 0 ? r`\ge ` : r`\le `}${W(edge)}$` : ""}.`);
+  return {
+    question: `מצא את המקום הגאומטרי של הנקודות שהפרש מרחקיהן מ-$A${point(a)}$ ומ-$B${point(b)}$ הוא $${W(s)}$.`,
+    steps: notes.steps, figure: { curves: [{ curve: c }], points: [{ p: a, name: "A" }, { p: b, name: "B" }] },
+    verified: samples(c).every((p) => { const gap = distance(p, a) - distance(p, b); return same(near === "A" ? -gap : near ? gap : Math.abs(gap), s); }),
+  };
+}
+
 /** AB is seen at a right angle. */
 export function locusRight(a: Pt, b: Pt): Answer {
   distinct(a, b, "A ו-B");
@@ -711,7 +790,7 @@ export function locusRight(a: Pt, b: Pt): Answer {
 /** M moves on the curve, and P divides AM so that AP : PM = k : l. */
 export function locusMoving(a: Pt, given: Read, k: number, l: number): Answer {
   const c = given.curve;
-  if (c.kind === "graph") throw new NoWay("כאן העקום צריך להיות ישר, מעגל, פרבולה או אליפסה");
+  if (c.kind === "graph") throw new NoWay("כאן העקום צריך להיות ישר, מעגל, פרבולה, אליפסה או היפרבולה");
   if (!(k > 0 && l > 0)) throw new NoWay("היחס צריך להיות בין מספרים חיוביים");
   const notes = new Notes();
   start(notes);

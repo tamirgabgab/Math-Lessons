@@ -31,6 +31,8 @@ const EXAMPLES: [string, string][] = [
   ["טריגונומטרית", r`f(x)=\sin x+\cos x`],
   ["עם פרמטר", r`f(x)=x^3-3ax`],
   ["שני פרמטרים", r`f(x)=\frac{x^2+a}{x-b}`],
+  ["פרמטר בתוך הסינוס", r`f(x)=a\sin(bx)+c`],
+  ["פרמטר במעריך", r`f(x)=2^{ax}-x`],
 ];
 
 /** 4 units: no waves, and no asymptote that is neither vertical nor horizontal. */

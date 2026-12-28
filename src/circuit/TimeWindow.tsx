@@ -16,7 +16,7 @@ import { Icon } from "../ui/icons";
 import { useFloating, type Place } from "../ui/useFloating";
 import { valueOf, type Circuit, type Part } from "./circuit";
 import { answerOf, answerPlace, STEP } from "./picture";
-import { graphOf, lawOf, MOMENTS, shownOf, timeText, transient, wayOf, type Graph } from "./transient";
+import { graphOf, isStain, lawOf, MOMENTS, shownOf, timeText, transient, wayOf, type Graph } from "./transient";
 
 const [W, H] = [324, 190];
 const BOX: Box = { x: 14, y: 16, w: W - 28, h: H - 34 };
@@ -24,14 +24,14 @@ const BOX: Box = { x: 14, y: 16, w: W - 28, h: H - 34 };
 const SECONDS = 6;
 const kept = { place: null as Place | null };
 
-function drawn({ before, after, x, y }: Graph, k: number): string {
-  const ys = [...before, ...after].map((p) => p[1]);
+function drawn({ before, after, steady, x, y }: Graph, k: number): string {
+  const ys = [...before, ...after, ...steady].map((p) => p[1]);
   const [low, high] = [Math.min(0, ...ys), Math.max(0, ...ys)];
   const pad = (high - low || 2) * 0.12;
   const p = planeOf(before[0]?.[0] ?? 0, after[MOMENTS][0], low - pad, high + pad, BOX);
   const at = ([a, b]: readonly [number, number]) => [p.X(a), p.Y(b)] as const;
   const now = at(after[k]);
-  return axes(p) + poly(before.map(at), { color: INK.soft, width: 2.5 })
+  return axes(p) + poly(before.map(at), { color: INK.soft, width: 2.5 }) + (steady.length ? poly(steady.map(at), { color: INK.green, width: 1.5, dashed: true }) : "")
     + poly(after.map(at), { color: INK.blue, width: 1.5, opacity: 0.35 }) + poly(after.slice(0, k + 1).map(at), { color: INK.blue, width: 3 })
     + line([now[0], BOX.y], [now[0], BOX.y + BOX.h], { color: INK.red, width: 1, dashed: true }) + dot(now, INK.red, 5)
     + text(W - 6, H - 6, x, { size: 13, anchor: "end" }) + text(8, 9, y, { size: 13, anchor: "start" });
@@ -89,7 +89,7 @@ export function TimeWindow({ circuit, mover, board, px, onMove, onWay, onClose }
   }, [playing]);
   useEffect(() => { if (k >= MOMENTS) setPlaying(false); }, [k]);
 
-  const options = r ? circuit.parts.filter((p) => r.of.has(p.id)).flatMap((p) => shownOf(p).filter((s) => r.of.get(p.id)![s]).map((s) => ({ key: `${s}${p.id}`, p, s }))) : [];
+  const options = r ? circuit.parts.filter((p) => r.of.has(p.id)).flatMap((p) => shownOf(p).filter((s) => r.of.get(p.id)![s] && !isStain(r, p, s)).map((s) => ({ key: `${s}${p.id}`, p, s }))) : [];
   const first = r?.one?.part ?? circuit.parts.find((p) => p.kind === "C" || p.kind === "L");
   const now = options.find((o) => o.key === chosen) ?? options.find((o) => o.p.id === first?.id && o.s === (first.kind === "C" ? "V" : "I")) ?? options[0];
   const graph = r && now ? graphOf(r, now.p, now.s) : null;
@@ -143,13 +143,14 @@ export function TimeWindow({ circuit, mover, board, px, onMove, onWay, onClose }
                 onChange={(e) => { const next = new Map(given); if (e.target.value.trim()) next.set(p.id, e.target.value); else next.delete(p.id); setGiven(next); setK(0); }} /><bdi>V</bdi></label>
           ))}
         </div>
+        {graph && r!.w > 0 && <p className="tool-hint">המקור הוא <bdi dir="ltr">E·cos(ωt+φ)</bdi>, ולכן המופע שלו קובע מתי במחזור המפסק זז. {graph.steady.length > 0 && "הקו המקווקו הוא המצב היציב. "}{r!.cut && "התנודות מהירות לעומת השינוי, ולכן רואים רק 20 מחזורים."}</p>}
         {r && !r.before && ![...given.values()].length && <p className="tool-hint">המצב שלפני ידוע רק חלקית, ולכן מתחילים מאפס. אפשר לכתוב מתח התחלתי.</p>}
         {law && (seen
           ? <div className="lin-formula" dir="ltr"><MathView latex={law.tau} fontSize={15} /><MathView latex={law.formula} fontSize={15} /></div>
           : <button className="btn small" onClick={() => setSeen(true)}>גלה את τ ואת הנוסחה</button>)}
         {graph && (
           <footer>
-            <button className="btn small" onClick={() => { board.diagram(axesBox([graph.before, graph.after.filter((_, i) => i % 5 === 0)].filter((c) => c.length), graph, { marks: false, colors: graph.before.length ? [COLORS.muted, COLORS.sets[0]] : COLORS.sets })); focusBoard(); }}>הגרף ללוח</button>
+            <button className="btn small" onClick={() => { board.diagram(onBoard(graph)); focusBoard(); }}>הגרף ללוח</button>
             {r!.one && <button className="btn small" onClick={() => { onWay(); void addSteps(board, wayOf(circuit, mover.id, r!), true); }}>הדרך ללוח</button>}
           </footer>
         )}
@@ -158,4 +159,10 @@ export function TimeWindow({ circuit, mover, board, px, onMove, onWay, onClose }
   );
 }
 
+/** What was before, the steady swing, and the real curve over them. */
+function onBoard(graph: Graph) {
+  const thin = (c: Graph["after"]) => c.filter((_, i) => i % (graph.steady.length ? 2 : 5) === 0);
+  const curves = [[graph.before, COLORS.muted], [thin(graph.steady), COLORS.sets[2]], [thin(graph.after), COLORS.sets[0]]].filter(([c]) => c.length) as [Graph["after"], string][];
+  return axesBox(curves.map(([c]) => c), graph, { marks: false, colors: curves.map(([, color]) => color) });
+}
 const short = (v: number) => { const [m, u] = scaled(v, ""); return `${Number(m.toPrecision(4))}${u}`; };

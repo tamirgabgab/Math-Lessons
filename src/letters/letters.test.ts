@@ -41,7 +41,7 @@ describe("the investigation of a function with letters", () => {
   });
 
   it("says what it can't do", () => {
-    expect(() => studyLetters(r`f(x)=a\sin x`, "")).toThrow("טריגונומטרית");
+    expect(() => studyLetters(r`f(x)=x\sin(ax)`, "")).toThrow("פונקציה אחת כזו");
     expect(() => studyLetters(r`f(x)=x^2+a`, "b>0")).toThrow("האות b");
     expect(() => studyLetters(r`f(x)=x^2+a`, "a>0, a<-1")).toThrow("אין ערכים");
     expect(() => studyLetters(r`f(x)=x^5+ax^2+x`, "")).toThrow("לא נפתרת באותיות");
@@ -56,6 +56,8 @@ describe("the letters of a function from what is given", () => {
     [r`f(x)=\frac{ax^2+b}{x-c}`, [d("vertical", "1"), d("extremum", "3", "6")], r`a=1,\ b=3,\ c=1`, "המכנה מתאפס"],
     [r`f(x)=\frac{ax+b}{cx-4}`, [d("vertical", "2"), d("horizontal", "", "3"), d("point", "0", "1")], r`a=6,\ b=-4,\ c=2`, "יחס המקדמים"],
     [r`f(x)=a\sin x+b\cos(2x)`, [d("extremum", "π/6", "3")], r`a=4,\ b=2`, "מקסימום"],
+    [r`f(x)=a\cdot 2^{bx}`, [d("point", "0", "3"), d("point", "2", "48")], r`a=3,\ b=2`, ""],
+    [r`f(x)=2^{ax}-x`, [d("extremum", "0")], r`a=\frac{1}{\ln 2}`, "מינימום"],
     [r`f(x)=(x^2+a)e^{bx}`, [d("extremum", "1"), d("extremum", "3")], r`a=3,\ b=-\frac{1}{2}`, "מינימום"],
     [r`f(x)=x^2+ax+b`, [d("relation", "", "", "a+b=5"), d("point", "2", "7")], r`a=-2,\ b=7`, "הקשר"],
     [r`f(x)=x\sqrt{a-x}`, [d("extremum", "2")], "a=3", "מקסימום"],

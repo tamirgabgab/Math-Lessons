@@ -13,11 +13,14 @@ export const isClosed = (p: Part) => p.kind === "S" && !p.open;
 const isSource = (kind: Kind) => kind === "V" || kind === "E" || kind === "I";
 export const isAc = (circuit: Circuit) => circuit.parts.some((p) => p.kind === "E");
 
-/** The numbers of the circuit. Throws a message for the teacher about what is missing. `alone`: it may have no source, when a capacitor is full at the start. */
-export function numbersOf(circuit: Circuit, alone = false): { w: number; value: (p: Part) => number; phase: (p: Part) => number } {
+/** Goes up and down with the frequency of the circuit. In a circuit with an alternating source, a source of current is alternating too. */
+export const alternates = (circuit: Circuit, p: Part) => p.kind === "E" || (p.kind === "I" && isAc(circuit));
+
+/** The numbers of the circuit. Throws a message for the teacher about what is missing. `alone`: it may have no source, when a capacitor is full at the start. `mixed`: a battery may stand beside an alternating source. */
+export function numbersOf(circuit: Circuit, alone = false, mixed = false): { w: number; value: (p: Part) => number; phase: (p: Part) => number } {
   const ac = isAc(circuit);
   if (!alone && !circuit.parts.some((p) => isSource(p.kind))) throw new Error("אין מקור במעגל. מוסיפים סוללה או מקור זרם");
-  if (ac && circuit.parts.some((p) => p.kind === "V")) throw new Error("יש במעגל גם סוללה וגם מקור חילופין. פותרים מעגל עם סוג אחד של מקורות");
+  if (ac && !mixed && circuit.parts.some((p) => p.kind === "V")) throw new Error("יש במעגל גם סוללה וגם מקור חילופין. פותרים מעגל עם סוג אחד של מקורות");
   const values = new Map<number, number>();
   for (const p of circuit.parts) {
     if (!KINDS[p.kind].unit) continue;
@@ -59,10 +62,11 @@ export function solveAll(edges: readonly Edge[], ground: string): { V: Map<strin
 }
 
 export const NONE = "למעגל אין פתרון. בודקים אם יש קצר (מקור מתח שמחובר בחוט לעצמו, או שתי סוללות שונות במקביל), או מקור זרם שהמעגל שלו פתוח";
-/** Every current and every voltage. In direct current a capacitor is full and an inductor is a wire. Throws a message for the teacher. */
-export function readings(circuit: Circuit): Readings {
-  const { w, value, phase } = numbersOf(circuit);
-  const source = (p: Part) => polar(value(p), phase(p));
+/** Every current and every voltage. In direct current a capacitor is full and an inductor is a wire. `only`: what one kind of sources does, when the others are zero. Throws a message for the teacher. */
+export function readings(circuit: Circuit, only?: "dc" | "ac"): Readings {
+  const { w: omega, value, phase } = numbersOf(circuit, false, !!only);
+  const w = only === "dc" ? 0 : omega;
+  const source = (p: Part) => (only && (only === "ac") !== alternates(circuit, p) ? cx(0) : polar(value(p), phase(p)));
   const at = nodesOf(circuit.parts, isClosed);
   const live = circuit.parts.filter((p) => p.kind !== "W" && p.kind !== "S" && p.kind !== "U");
   const caps = w ? [] : live.filter((p) => p.kind === "C");
