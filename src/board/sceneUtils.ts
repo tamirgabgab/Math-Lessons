@@ -115,13 +115,12 @@ export function itemsAt(api: ExcalidrawImperativeAPI, at: Point): readonly Excal
   return top ? ([...unitsOf(scene).values()].find((els) => els.includes(top)) ?? null) : null;
 }
 
-/** Selects a whole item, ready for the hand. */
+/** Selects whole items, ready for the hand. */
 export function selectItem(api: ExcalidrawImperativeAPI, els: readonly ExcalidrawElement[]) {
   if (api.getAppState().activeTool.type !== "selection") api.setActiveTool({ type: "selection" });
-  const group = els[0].groupIds.at(-1);
   api.updateScene({
     // the text inside a shape goes with it
-    appState: { selectedElementIds: Object.fromEntries(els.filter((el) => !("containerId" in el && el.containerId)).map((el) => [el.id, true as const])), selectedGroupIds: group ? { [group]: true } : {}, editingGroupId: null },
+    appState: { selectedElementIds: Object.fromEntries(els.filter((el) => !("containerId" in el && el.containerId)).map((el) => [el.id, true as const])), selectedGroupIds: Object.fromEntries(els.flatMap((el) => el.groupIds.slice(-1)).map((id) => [id, true])), editingGroupId: null },
     captureUpdate: CaptureUpdateAction.NEVER,
   });
 }

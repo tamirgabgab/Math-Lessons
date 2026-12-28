@@ -6,17 +6,20 @@ import { boardSize, type Crop } from "./crop";
 export const opened: { doc: PDFDocumentProxy | null; name: string; page: number } = { doc: null, name: "", page: 1 };
 
 /** The PDF library is large, so it is loaded only when a file is opened. The file never leaves the computer. */
-export async function openPdf(file: File): Promise<PDFDocumentProxy> {
+export async function loadPdf(data: ArrayBuffer): Promise<PDFDocumentProxy> {
   const [pdfjs, { default: workerUrl }] = await Promise.all([import("pdfjs-dist"), import("pdfjs-dist/build/pdf.worker.min.mjs?url")]);
   pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
-  let doc: PDFDocumentProxy;
   try {
     // wasm decodes scanned pages, standard_fonts are for files that don't embed theirs (see scripts/copy-assets.mjs)
-    doc = await pdfjs.getDocument({ data: await file.arrayBuffer(), wasmUrl: assetUrl("pdfjs/wasm/"), standardFontDataUrl: assetUrl("pdfjs/standard_fonts/") }).promise;
+    return await pdfjs.getDocument({ data, wasmUrl: assetUrl("pdfjs/wasm/"), standardFontDataUrl: assetUrl("pdfjs/standard_fonts/") }).promise;
   } catch (e) {
     const name = (e as Error).name;
     throw new Error(name === "PasswordException" ? "הקובץ מוגן בסיסמה. אפשר לשמור עותק בלי סיסמה ולנסות שוב" : "לא הצלחתי לפתוח את הקובץ. כדאי לבדוק שהוא קובץ PDF תקין");
   }
+}
+
+export async function openPdf(file: File): Promise<PDFDocumentProxy> {
+  const doc = await loadPdf(await file.arrayBuffer());
   void opened.doc?.loadingTask.destroy();
   Object.assign(opened, { doc, name: file.name, page: 1 });
   return doc;
@@ -38,20 +41,24 @@ export async function renderPage(doc: PDFDocumentProxy, n: number, width: number
   return canvas;
 }
 
+/** A drawing on white paper, as a file. */
+export function onWhite(width: number, height: number, draw: (ctx: CanvasRenderingContext2D) => void): string {
+  const out = document.createElement("canvas");
+  [out.width, out.height] = [Math.max(1, Math.round(width)), Math.max(1, Math.round(height))];
+  const ctx = out.getContext("2d")!;
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, out.width, out.height);
+  draw(ctx);
+  const png = out.toDataURL("image/png");
+  // printed text is small as PNG; a scanned page isn't
+  return png.length > 2_000_000 ? out.toDataURL("image/jpeg", 0.88) : png;
+}
+
 /** A part of a page as a picture for the board, sharp also when the board is zoomed in. */
 export async function cropPage(doc: PDFDocumentProxy, n: number, crop: Crop) {
   const size = await pageSize(doc, n);
   const board = boardSize(size, crop);
   const full = await renderPage(doc, n, Math.min(5000, (2 * board.width) / crop.w));
-  const out = document.createElement("canvas");
-  out.width = Math.max(1, Math.round(full.width * crop.w));
-  out.height = Math.max(1, Math.round(full.height * crop.h));
-  const ctx = out.getContext("2d")!;
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, out.width, out.height);
-  ctx.drawImage(full, -Math.round(full.width * crop.x), -Math.round(full.height * crop.y));
-  let dataURL = out.toDataURL("image/png");
-  // printed text is small as PNG; a scanned page isn't
-  if (dataURL.length > 2_000_000) dataURL = out.toDataURL("image/jpeg", 0.88);
+  const dataURL = onWhite(full.width * crop.w, full.height * crop.h, (ctx) => ctx.drawImage(full, -Math.round(full.width * crop.x), -Math.round(full.height * crop.y)));
   return { dataURL, ...board };
 }

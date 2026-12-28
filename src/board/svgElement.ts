@@ -1,5 +1,5 @@
 import { CaptureUpdateAction, convertToExcalidrawElements, newElementWith } from "@excalidraw/excalidraw";
-import type { BinaryFileData, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+import type { BinaryFileData, BinaryFiles, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawImageElement, FileId } from "@excalidraw/excalidraw/element/types";
 import { svgToDataURL } from "../math/latexToSvg";
 import { withInk } from "./inkActions";
@@ -16,11 +16,18 @@ type SvgData = { kind: string; baseWidth: number; lead?: number };
 /** Where new pictures go: the board, or a page that isn't on it now. */
 export type FileStore = Pick<ExcalidrawImperativeAPI, "addFiles">;
 
+/** A lesson that isn't on the board. */
+export const storeIn = (files: BinaryFiles): FileStore => ({ addFiles: (list) => list.forEach((f) => { files[f.id] = f; }) });
+
 export function addFile(api: FileStore, svg: string): FileId {
   const file: BinaryFileData = { id: crypto.randomUUID() as FileId, dataURL: svgToDataURL(svg) as BinaryFileData["dataURL"], mimeType: "image/svg+xml", created: Date.now() };
   api.addFiles([file]);
   return file.id;
 }
+
+/** A new element for a picture, at any place. */
+export const pictureElement = (fileId: FileId, { width, height }: { width: number; height: number }, customData: object, { x, y }: Point = { x: 0, y: 0 }): ExcalidrawImageElement =>
+  convertToExcalidrawElements([{ type: "image", fileId, x, y, width, height, status: "saved", customData: { ...customData } }])[0] as ExcalidrawImageElement;
 
 /**
  * The same element with another picture, in the user's own size. `down`: how far the picture moves at scale 1,
@@ -65,9 +72,7 @@ export function upsertSvg(
   }
 
   const pos = corner ? { x: corner.x - rendered.width, y: corner.y } : placeNewItem(api, rendered.width, rendered.height, { align, x, above });
-  const [el] = convertToExcalidrawElements([
-    { type: "image", fileId: addFile(api, rendered.svg), x: pos.x, y: pos.y, width: rendered.width, height: rendered.height, status: "saved", customData: data },
-  ]);
+  const el = pictureElement(addFile(api, rendered.svg), rendered, data, pos);
   api.updateScene({
     elements: [...elements.map((old) => (old.id === above?.id ? above : old)), el],
     appState: { selectedElementIds: { [el.id]: true } },

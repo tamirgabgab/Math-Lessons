@@ -16,7 +16,7 @@ const nameOf = ({ kind, n }: Mark) => (kind === "number" ? String(n) : (LETTERS[
 
 /** The mark as it's shown: א. or (1). */
 export const labelOf = (m: Mark) => (m.deep ? `(${nameOf(m)})` : `${nameOf(m)}${m.close}`);
-const written = (m: Mark) => `${m.deep ? "\t" : ""}${labelOf(m)} `;
+export const written = (m: Mark) => `${m.deep ? "\t" : ""}${labelOf(m)} `;
 
 /** The mark that a line starts with, and how many characters it takes. */
 export function readMark(line: string): { mark: Mark; length: number } | null {

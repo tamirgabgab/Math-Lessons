@@ -1,15 +1,16 @@
 import { convertToExcalidrawElements, getCommonBounds } from "@excalidraw/excalidraw";
-import type { BinaryFileData, BinaryFiles } from "@excalidraw/excalidraw/types";
-import type { ExcalidrawElement, FileId } from "@excalidraw/excalidraw/element/types";
+import type { BinaryFiles } from "@excalidraw/excalidraw/types";
+import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import { embedElement } from "../board/embed";
+import { firstView } from "../board/firstView";
+import { addFile, pictureElement, storeIn } from "../board/svgElement";
 import { makeThumbnail } from "../export/snapshots";
 import { graphEmbed } from "../graph/graphs";
 import { renderEquation } from "../math/insertEquation";
-import { svgToDataURL } from "../math/latexToSvg";
 import { renderPara } from "../para/insertParagraph";
 import { materialize } from "../probability/materialize";
 import type { ProfileId } from "../profiles/profiles";
-import { DEFAULTS, loadSetting } from "../settings";
+import { DEFAULTS } from "../settings";
 import { SIMS } from "../sim";
 import { simEmbed } from "../sim/simElement";
 import { H, W, readState } from "../sim/types";
@@ -47,11 +48,7 @@ function blockElements(b: Block, width: number, files: BinaryFiles, zoom: number
   const { rendered, data } = b.kind === "math"
     ? renderEquation({ latex: b.latex, fontSize: DEFAULTS.equationSize, color: DEFAULTS.equationColor })
     : renderPara({ source: b.source, fontSize: DEFAULTS.paragraphSize, color: DEFAULTS.paragraphColor, width });
-  const id = crypto.randomUUID() as FileId;
-  files[id] = { id, dataURL: svgToDataURL(rendered.svg) as BinaryFileData["dataURL"], mimeType: "image/svg+xml", created: Date.now() };
-  return convertToExcalidrawElements([
-    { type: "image", fileId: id, x: 0, y: 0, width: rendered.width, height: rendered.height, status: "saved", customData: data as unknown as Record<string, unknown> },
-  ]);
+  return [pictureElement(addFile(storeIn(files), rendered.svg), rendered, data)];
 }
 
 /** A circle that was drawn by hand around something. */
@@ -77,21 +74,12 @@ function pageElements({ text, side }: DemoPage, files: BinaryFiles, zoom: number
   return [...column(text, 0, TEXT), ...column(side, -TEXT - GAP, SIDE)];
 }
 
-/** Where the page opens: everything across, from the top, whatever the size of the window. */
-function viewOf(): NonNullable<Page["view"]> {
-  const pages = 140;
-  const width = Math.max(500, window.innerWidth - pages - (loadSetting("panelOpen") ? 365 : 0));
-  const zoom = Math.min(1, Math.max(0.5, Math.floor((width / (TEXT + GAP + SIDE + 80)) * 100) / 100));
-  // the bar of the drawing tools covers the top
-  return { scrollX: width / zoom - 40, scrollY: 100 / zoom, zoom, width };
-}
-
 /** Writes the demo lesson of a profile, over the one that was there, and returns its id. */
 export async function buildDemo(profile: ProfileId): Promise<string> {
   const files: BinaryFiles = {};
   const pages: Page[] = [];
   for (const p of demoLesson(profile).pages) {
-    const view = viewOf();
+    const view = firstView(TEXT + GAP + SIDE);
     const elements = pageElements(p, files, view.zoom);
     pages.push({ ...newPage(), elements, view, thumbnail: await makeThumbnail(elements, files) });
   }

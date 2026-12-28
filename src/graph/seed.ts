@@ -15,6 +15,8 @@ export interface GraphSeed {
     hidden?: boolean;
     slider?: GraphSlider;
   }[];
+  /** Ways to look at the same graph, as buttons under it. Each one says which ids it hides and which are only a pale background. */
+  modes?: { title: string; hidden: string[]; pale?: string[] }[];
   /** Ids to take out, when an existing graph is changed. */
   removed?: string[];
   bounds?: { left: number; right: number; bottom: number; top: number };
@@ -33,6 +35,8 @@ export interface GraphSlider {
   down?: boolean;
   /** Playing starts slowly and speeds up, such as the number of rectangles. */
   log?: boolean;
+  /** Values where something happens. Each gets a button that is covered until it's clicked, and moves the slider there. */
+  stops?: { value: number; text: string }[];
 }
 
 /** A number for Desmos, which can't read 1e-7. */

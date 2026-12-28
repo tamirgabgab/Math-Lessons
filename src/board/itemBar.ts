@@ -4,6 +4,7 @@ import type { IconName } from "../ui/icons";
 export const ITEM_BUTTONS: { id: string; title: string; icon: IconName }[] = [
   { id: "edit", title: "ערוך", icon: "edit" },
   { id: "graph", title: "הצג בגרף", icon: "graph" },
+  { id: "family", title: "משפחת פונקציות", icon: "graph" },
   { id: "solve", title: "פתור בצעדים", icon: "list" },
   { id: "units", title: "בדוק יחידות", icon: "ruler" },
   { id: "substitute", title: "הצב", icon: "solve" },

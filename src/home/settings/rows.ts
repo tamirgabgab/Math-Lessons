@@ -79,6 +79,7 @@ export const GROUPS: SettingGroup[] = [
         { kind: "number", key: "markerOpacity", title: "אטימות המרקר", unit: "%", hint: "ככל שהיא נמוכה יותר, רואים טוב יותר את מה שמתחת" },
         { kind: "color", key: "studentColor", title: "צבע העט של התלמיד", hint: "כשהתלמיד מקבל שליטה ב-Zoom וכותב על הלוח" },
         { kind: "number", key: "studentWidth", title: "עובי העט של התלמיד" },
+        { kind: "switch", key: "selectLasso", title: "בחירה בקו ביד", hint: "מקיפים את הפריטים בקו במקום במלבן. אפשר לבחור גם ליד כפתור הבחירה בלוח" },
         { kind: "switch", key: "eraserPart", title: "המחק מוחק רק מה שעוברים עליו", hint: "במקום קו שלם. אפשר לבחור גם ליד המחק בלוח" },
         { kind: "switch", key: "stickInk", title: "הצמד כתב יד לפריט שמתחתיו", hint: "ציור על משוואה או על גרף זז, משתנה בגודל ונמחק יחד איתם. לפריט המסומן יש כפתור שמנתק" },
         { kind: "switch", key: "straighten", title: "יישר ציור כשעוצרים בסופו", hint: "קו, חץ, עיגול, מצולע או פרבולה: מחזיקים את העכבר חצי שנייה לפני שמרימים. Ctrl+Z מחזיר את הציור" },

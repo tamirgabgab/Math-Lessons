@@ -2,7 +2,8 @@ import { notZero } from "../both/operate";
 import { BEYOND, readSide, readValue } from "../both/read";
 import { Engine, envs, sameValue, tex } from "../both/tidy";
 import { termsOf, total } from "../analysis/poly";
-import { bin, evaluate, substitute, variable, type Expr } from "../investigate/expr";
+import { bin, derive, evaluate, num, substitute, variable, type Expr } from "../investigate/expr";
+import { findRoots } from "../investigate/numeric";
 import { byPower, ONE, slotRing, slotsOf } from "../letters/world";
 import { ladder, readParts, rowAt, withoutColors, write, type Part, type Range, type Row } from "../math/parts";
 import { isLong, isSum, NoWay, parts } from "../steps/common";
@@ -17,6 +18,8 @@ export interface Changed {
   latex: string;
   /** Where the new part is in it. */
   range: Range;
+  /** On what values it's true, when that is less than before. */
+  note?: string;
 }
 
 export const solid = (p: Part) => p.kind !== "space";
@@ -37,7 +40,7 @@ const slice = (root: Row, { path, from, to }: Range) => write(rowAt(root, path).
 /** Something that is read as one letter: f(x + h), or the sign of degrees. */
 export interface Atom { fn: string; arg: Expr | null; name: string }
 const LETTERS = [..."ΑΒΕΙΜΡ"];
-const DEGREE = "^{\\circ}";
+export const DEGREE = "^{\\circ}";
 const CALL = new RegExp(String.raw`(?<!\\[a-zA-Z]*|sin|cos|tan|cot|l)${FN}(?:'|\^\{?(?:\\prime|\s|\d)+\}?|_\{?\w+\}?)*\s*(?:\\left)?\(`);
 
 /** Reads with every f(…) and ° as one letter. Two calls are the same letter when what is in their brackets has the same value. */
@@ -103,6 +106,7 @@ export function partsAt(root: Row, target: readonly number[]): Range[] {
     // of sin x(x+3) and f(x+1)² only what is in the brackets, and not a part that starts in the middle of the function
     const [before, own] = [near(row, range.from - 1, -1), row.slice(range.from, range.to).filter(solid)];
     if ((isName(before) || isFn(before)) && own.some(isBracket) && (own.length > 1 || own[0].kind !== "bracket")) continue;
+    if (cutsFunction(row, range)) continue;
     // a number that is a whole term can be split. A letter, or the 2 of 2x, is only the start of something
     const term = e.t === "num" && stop(row[range.from - 1]) && stop(row[range.to]);
     if (!term && e.t !== "bin" && e.t !== "neg" && e.t !== "call") continue;
@@ -113,6 +117,13 @@ export function partsAt(root: Row, target: readonly number[]): Range[] {
     else out.push({ range, value });
   }
   return out.map((x) => x.range);
+}
+
+/** Of sin 2x there is no sin 2: the part ends in the middle of what the function is applied to. */
+function cutsFunction(row: Row, { from, to }: Range): boolean {
+  const own = row.slice(from, to).filter(solid);
+  const after = near(row, to, 1);
+  return own[own.length - 1]?.kind === "number" && isName(own[own.length - 2]) && !!after && !stop(after) && !isName(after) && !isBracket(after);
 }
 
 /** From one part to another, with what is between them. Over a + or a − it takes whole terms, with the sign before them. */
@@ -128,7 +139,7 @@ export function partBetween(root: Row, a: readonly number[], b: readonly number[
     while (!stop(row[to])) to++;
   }
   const range = trimmed(root, { path, from, to });
-  return valueOf(root, range) ? range : null;
+  return valueOf(root, range) && !cutsFunction(row, range) ? range : null;
 }
 
 const minus = (t: string) => t.startsWith("-");
@@ -154,7 +165,8 @@ export function put(root: Row, range: Range, e: Expr, boxed: boolean): { root: R
     text = own;
     if (minus(own)) from = row.lastIndexOf(before!, from);
   } else text = box(loose || isFn(before) || (isName(before) && !/^(?:\d+|[a-z]|\\frac.*)$/.test(own)));
-  if (before && /\d$/.test(write([before])) && /^\d/.test(text)) text = `\\cdot ${text}`;
+  // √2·2√2, and not √22√2
+  if (before && /^\d/.test(text) && !edge(before) && before.kind !== "sign" && !isName(before) && !isBig(before) && !/^\\(?:cdot|times|text|mbox)/.test(before.pieces[0])) text = `\\cdot ${text}`;
   if (after && /^\d/.test(write([after])) && /\d$/.test(text)) text += "\\cdot ";
   const inside = readParts(text);
   const go = (level: Row, depth: number): Row =>
@@ -188,6 +200,11 @@ export function valuesAround(root: Row, path: readonly number[], known: Atom[]):
   return out;
 }
 
+/** ° is a letter while an equation is read, and a number when it's checked. */
+export const inRadians = (e: Expr) => substitute(e, DEGREE, bin("/", { t: "const", name: "pi" }, { t: "num", v: 180 }));
+/** Do they have the same value everywhere? */
+export const equal = (a: Expr, b: Expr) => sameValue(inRadians(a), inRadians(b));
+
 /** The equation with the part changed, after a check with numbers that nothing else changed with it. */
 function change(root: Row, range: Range, e: Expr): Changed {
   const known: Atom[] = [];
@@ -195,7 +212,7 @@ function change(root: Row, range: Range, e: Expr): Changed {
   for (const boxed of [false, true]) {
     const out = put(root, range, e, boxed);
     const now = valuesAround(out.root, range.path, known);
-    if (now.length === old.length && now.every((x, i) => (x && old[i] ? sameValue(x, old[i]!) : !x === !old[i]))) return { latex: write(out.root), range: out.range };
+    if (now.length === old.length && now.every((x, i) => (x && old[i] ? equal(x, old[i]!) : !x === !old[i]))) return { latex: write(out.root), range: out.range };
   }
   throw new NoWay("לא הצלחתי להחליף את החלק הזה בתוך המשוואה");
 }
@@ -245,17 +262,20 @@ function rewrite(op: PartOp, e: Expr): Expr | null {
 /** The same signs in another order are the same line. */
 const letters = (latex: string) => [...latex.replace(/\\left|\\right|\\cdot|\s|[{}=]/g, "")].sort().join("");
 
-interface Condition { latex: string; /** Is it broken here? Only for a condition that is a range. */ broken?: (env: Record<string, number>) => boolean }
+/** A range says if it's broken in a place. In the others, `zero` is what isn't zero. */
+type Condition = { latex: string } & ({ broken: (env: Record<string, number>) => boolean; zero?: undefined } | { zero: Expr; broken?: undefined });
 /** What has to hold so that the expression has a value. */
 const conditionsOf = (e: Expr): Condition[] =>
   parts(e, () => true).flatMap((x): Condition[] => {
     const range = (of: Expr, sign: string, ok: (v: number) => boolean) => (namesOf(of).length ? [{ latex: `${tex(of)}${sign} 0`, broken: (env: Record<string, number>) => !ok(evaluate(of, env)) }] : []);
-    if (x.t === "bin" && x.op === "/") return notZero(x.b).map((latex) => ({ latex }));
+    const point = (zero: Expr) => notZero(zero).map((latex) => ({ latex, zero: inRadians(zero) }));
+    if (x.t === "bin" && x.op === "/") return point(x.b);
+    if (x.t === "call" && x.fn === "tan") return point({ ...x, fn: "cos" });
     if (x.t === "call" && x.fn === "sqrt") return range(x.args[0], "\\ge", (v) => v >= 0);
-    if (x.t === "call" && x.fn === "ln") return range(x.args[0], ">", (v) => v > 0);
+    if (x.t === "call" && ["ln", "lg", "log"].includes(x.fn)) return range(x.args[x.args.length - 1], ">", (v) => v > 0);
     if (x.t !== "bin" || x.op !== "^" || namesOf(x.b).length) return [];
     const n = evaluate(x.b, {});
-    return [...(n < 0 ? notZero(x.a).map((latex) => ({ latex })) : []), ...(Math.abs(n % 1) === 0.5 ? range(x.a, "\\ge", (v) => v >= 0) : [])];
+    return [...(n < 0 ? point(x.a) : []), ...(Math.abs(n % 1) === 0.5 ? range(x.a, "\\ge", (v) => v >= 0) : [])];
   });
 
 /** Is the part under a limit, a sum or an integral? The letter there isn't one that is solved for. */
@@ -266,8 +286,32 @@ const isBound = (root: Row, { path, from }: Range) =>
     return false;
   });
 
+/** Where an expression is zero, by its first letter. The other letters have some value. */
+function zerosNear(e: Expr): Record<string, number>[] {
+  const [name] = namesOf(e);
+  let slope: Expr;
+  try { slope = derive(e, name); } catch { slope = num(NaN); }
+  return envs(namesOf(e)).slice(0, 3).flatMap((env) => {
+    const at = (of: Expr) => (x: number) => evaluate(of, { ...env, [name]: x });
+    return findRoots(at(e), at(slope), Array.from({ length: 401 }, (_, i) => (i - 200) * 0.0501)).map((x) => ({ ...env, [name]: x }));
+  });
+}
+
+/** What the new part needs and the old one didn't, such as x > 0 when ln x² becomes 2 ln x, or cos x ≠ 0 when tan x comes in. */
+function newConditions(old: Expr, e: Expr): string[] {
+  const before = inRadians(old);
+  const places = envs(namesOf(e)).filter((env) => Number.isFinite(evaluate(old, env)));
+  const had = conditionsOf(old);
+  /** The old part has a value where this is zero. */
+  const lost = (zero: Expr) => zerosNear(zero).some((at) => {
+    const env = { ...envs(namesOf(before))[0], ...at };
+    return !had.some((c) => c.zero && Math.abs(evaluate(c.zero, env)) < 1e-6) && Math.abs(evaluate(before, env)) < 1e6;
+  });
+  return [...new Set(conditionsOf(e).filter((c) => !had.some((h) => h.latex === c.latex) && (c.zero ? lost(c.zero) : places.some(c.broken))).map((c) => c.latex))];
+}
+
 /** The new line. An expression goes on with =, and what is gone, such as a denominator that was cancelled, leaves its condition. */
-function lineOf(root: Row, range: Range, old: Expr, e: Expr): Changed {
+export function lineOf(root: Row, range: Range, old: Expr, e: Expr): Changed {
   const out = change(root, range, e);
   let { latex } = out;
   const bare = (s: string) => s.replace(/\s/g, "");
@@ -276,9 +320,11 @@ function lineOf(root: Row, range: Range, old: Expr, e: Expr): Changed {
   if (!isBound(root, range))
     for (const c of conditionsOf(old))
       if (!kept.includes(c.latex) && !bare(latex).includes(bare(c.latex)) && (!c.broken || places.some((env) => c.broken!(env) && Number.isFinite(evaluate(e, env))))) latex += `,\\ ${c.latex}`;
-  if (root.some((p) => p.kind === "relation")) return { latex, range: out.range };
+  const when = newConditions(old, e);
+  const note = when.length ? { note: `השורה נכונה רק כש-${when.map((c) => `$${c}$`).join(" ו-")}` } : {};
+  if (root.some((p) => p.kind === "relation")) return { latex, range: out.range, ...note };
   const { path, from, to } = out.range;
-  return { latex: `=${latex}`, range: path.length ? { path: [path[0] + 1, ...path.slice(1)], from, to } : { path, from: from + 1, to: to + 1 } };
+  return { latex: `=${latex}`, ...note, range: path.length ? { path: [path[0] + 1, ...path.slice(1)], from, to } : { path, from: from + 1, to: to + 1 } };
 }
 
 /** What a button would do with the part. null when it has nothing to change. */
@@ -288,7 +334,7 @@ export function work(latex: string, range: Range, op: PartOp): Changed | null {
   if (!e) return null;
   try {
     const out = rewrite(op, e);
-    if (!out || !sameValue(out, e) || isLong(tex(out))) return null;
+    if (!out || !equal(out, e) || isLong(tex(out))) return null;
     if (/(?<!\d)\^\{\\circ\}/.test(tex(out))) return null; // the sign of degrees only fits after a number
     const line = lineOf(root, range, e, out);
     return letters(line.latex) === letters(write(root)) ? null : line;
@@ -304,7 +350,7 @@ export function replaceWith(latex: string, range: Range, typed: string): Changed
   const e = valueOf(root, range, known);
   if (!e) throw new NoWay("את החלק הזה אי אפשר להחליף");
   const by = readWith((text) => readValue(text.replace(/[{}]/g, ""), "כותבים ביטוי ששווה לחלק המסומן, למשל 2(x+3)"), typed, known);
-  if (!sameValue(by, e)) throw new NoWay(`הביטוי לא שווה ל-$${slice(root, range)}$`);
+  if (!equal(by, e)) throw new NoWay(`הביטוי לא שווה ל-$${slice(root, range)}$`);
   return lineOf(root, range, e, by);
 }
 

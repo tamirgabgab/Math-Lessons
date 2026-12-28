@@ -64,6 +64,8 @@ export interface Settings {
   partColor: boolean;
   /** Deleting an equation or a paragraph brings what is under it to its place. */
   closeGaps: boolean;
+  /** Items are selected with a line that is drawn around them, and not with a rectangle. */
+  selectLasso: boolean;
   /** The eraser takes only the part of a line that it passes over. */
   eraserPart: boolean;
   /** Excalidraw's own bar of shapes, above the board. */
@@ -179,6 +181,7 @@ export const DEFAULTS: Settings = {
   straighten: true,
   partColor: false,
   closeGaps: true,
+  selectLasso: false,
   eraserPart: false,
   shapesBar: false,
   lastShape: "rectangle",

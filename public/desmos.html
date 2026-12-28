@@ -33,6 +33,10 @@
       .slider .step { width: 30px; padding: 0; }
       .fact { min-height: 30px; padding: 3px 12px; border-style: dashed; background: transparent; color: var(--muted); }
       .fact.on { border-style: solid; background: var(--raised); color: var(--text); }
+      .modes { display: flex; gap: 4px; }
+      .modes button { height: 30px; padding: 0 14px; }
+      .modes button[aria-pressed="true"] { border-color: var(--primary); color: var(--primary); font-weight: 600; }
+      .stops { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
       .fact b { display: inline-block; min-width: 1.5em; direction: ltr; font-variant-numeric: tabular-nums; }
     </style>
   </head>
@@ -130,6 +134,34 @@
           var rows = [];
           var facts = [];
           var shown = {};
+          var modes = document.createElement("div");
+          modes.className = "modes";
+          /** Which of the seed's ways to look at the graph is on. The graph itself knows it, so nothing else has to be saved. */
+          var mode = -1;
+          var findMode = function () {
+            var found = -1;
+            var there = calc.getExpressions().filter(function (e) { return seed.expressions.some(function (x) { return x.id === e.id; }); });
+            seed.modes.forEach(function (m, i) { if (found < 0 && there.length && there.every(function (e) { return !!e.hidden === (m.hidden.indexOf(e.id) >= 0); })) found = i; });
+            return found;
+          };
+          var dress = function (id) {
+            var m = seed.modes[mode];
+            return { hidden: m.hidden.indexOf(id) >= 0, lineOpacity: (m.pale || []).indexOf(id) >= 0 ? 0.3 : 1 };
+          };
+          var setMode = function (i) {
+            mode = i;
+            rows.forEach(function (r) { if (r.stop) r.stop(); });
+            seed.expressions.forEach(function (x) { calc.setExpression(Object.assign({ id: x.id }, dress(x.id))); });
+            refreshBar();
+          };
+          function buildModes() {
+            modes.replaceChildren.apply(modes, (seed.modes || []).map(function (m, i) {
+              var b = element("button", "", m.title);
+              b.onclick = function () { setMode(i); };
+              return b;
+            }));
+          }
+
 
           var idOf = function (x, i) { return x.id || "seed" + i; };
 
@@ -137,8 +169,10 @@
           function applySeed(next) {
             var before = seed;
             seed = next;
+            // the way that the teacher chose stays when the tool changes the graph
+            if (next.modes) mode = Math.max(0, before ? Math.min(mode, next.modes.length - 1) : findMode());
             next.expressions.forEach(function (x, i) {
-              var old = before && before.expressions[i];
+              var old = before && before.expressions.filter(function (o, k) { return idOf(o, k) === idOf(x, i); })[0];
               var expression = {
                 id: idOf(x, i),
                 lineStyle: x.dashed ? "DASHED" : "SOLID",
@@ -148,6 +182,8 @@
               };
               if (!(x.slider && old && old.slider && old.latex === x.latex)) expression.latex = x.latex;
               if (x.color) expression.color = x.color;
+              if (next.modes) Object.assign(expression, dress(x.id));
+              else if (before && before.modes) Object.assign(expression, { hidden: false, lineOpacity: 1 }); // what a way hid
               if (x.fixed) expression.dragMode = "NONE";
               if (x.slider) expression.sliderBounds = { min: x.slider.min, max: x.slider.max, step: x.slider.step || "" };
               calc.setExpression(expression);
@@ -157,6 +193,7 @@
             if (next.bounds && !(before && JSON.stringify(before.bounds) === JSON.stringify(next.bounds))) calc.setMathBounds(next.bounds);
             // the formulas are already on the board; the graph gets the room
             if (!before) calc.updateSettings({ expressionsCollapsed: true });
+            buildModes();
             buildFacts();
             refreshBar();
           }
@@ -181,7 +218,7 @@
             var out = [];
             calc.getExpressions().forEach(function (e) {
               var m = NUMBER.exec(e.latex || "");
-              if (!m || /^tangent:/.test(e.id)) return;
+              if (!m || /^tangent:/.test(e.id) || (seed.modes && mode >= 0 && seed.modes[mode].hidden.indexOf(e.id) >= 0)) return;
               var made = seed.expressions.filter(function (x, i) { return idOf(x, i) === e.id; })[0];
               var own = made ? made.slider : null;
               if (made && !own) return; // a constant of the tool, such as the ends of the interval
@@ -189,7 +226,7 @@
               var number = function (s, other) { return s === undefined || s === "" || !isFinite(s) ? other : Number(s); };
               var min = number(b.min, own ? own.min : -10);
               var max = number(b.max, own ? own.max : 10);
-              out.push({ id: e.id, name: m[1], value: Number(m[2]), min: min, max: max, step: number(b.step, own ? own.step : 0) || (max - min) / 200, caption: own && own.caption, down: own && own.down, log: own && own.log && min > 0 });
+              out.push({ id: e.id, name: m[1], value: Number(m[2]), min: min, max: max, step: number(b.step, own ? own.step : 0) || (max - min) / 200, caption: own && own.caption, down: own && own.down, log: own && own.log && min > 0, stops: (own && own.stops) || [] });
             });
             return out.slice(0, 4);
           }
@@ -197,7 +234,9 @@
           function setValue(row, v) {
             var s = row.data;
             var steps = Math.round((v - s.min) / s.step);
-            var value = Math.min(s.max, Math.max(s.min, s.min + steps * s.step));
+            putValue(s, Math.min(s.max, Math.max(s.min, s.min + steps * s.step)));
+          }
+          function putValue(s, value) {
             var text = String(Number(value.toFixed(8)));
             if (/e/.test(text)) text = value.toFixed(12);
             calc.setExpression({ id: s.id, latex: s.name + "=" + text });
@@ -246,6 +285,21 @@
               return b;
             };
             row.box.append(row.playButton, row.name, row.value, step(1, "+", "צעד קדימה"), row.input, step(-1, "−", "צעד אחורה"));
+            row.stops = element("span", "stops");
+            row.stops.append.apply(row.stops, s.stops.map(function (stop) {
+              var b = element("button");
+              var name = s.name + "=" + stop.text;
+              var show = function () {
+                var on = shown[name] || !init.covered;
+                b.className = on ? "fact on" : "fact";
+                b.textContent = on ? pretty(s.name) + " = " + stop.text : "ערך מיוחד: ?";
+                b.title = on ? "המחוון עובר לערך הזה" : "ערך שבו משהו בגרף משתנה. לחיצה חושפת אותו, והמחוון עובר אליו";
+              };
+              // the slider moves in steps, and such a value can be between two of them
+              b.onclick = function () { if (row.stop) row.stop(); shown[name] = true; show(); putValue(row.data, stop.value); };
+              show();
+              return b;
+            }));
             return row;
           }
 
@@ -272,7 +326,7 @@
           function refreshBar() {
             if (!seed) return;
             var list = sliders();
-            var same = list.length === rows.length && list.every(function (s, i) { return s.id === rows[i].data.id && s.name === rows[i].data.name; });
+            var same = list.length === rows.length && list.every(function (s, i) { return s.id === rows[i].data.id && s.name === rows[i].data.name && JSON.stringify(s.stops) === JSON.stringify(rows[i].data.stops); });
             if (!same) {
               rows.forEach(function (r) { if (r.stop) r.stop(); });
               rows = list.map(buildRow);
@@ -285,7 +339,11 @@
               row.input.value = s.value;
               row.value.textContent = String(s.value);
             });
-            if (!same || bar.childElementCount !== rows.length + facts.length) bar.replaceChildren.apply(bar, rows.concat(facts).map(function (r) { return r.box; }));
+            Array.prototype.forEach.call(modes.children, function (b, i) { b.setAttribute("aria-pressed", String(i === mode)); });
+            var boxes = modes.childElementCount ? [modes] : [];
+            rows.forEach(function (r) { boxes.push(r.box); if (r.data.stops.length) boxes.push(r.stops); });
+            facts.forEach(function (f) { boxes.push(f.box); });
+            if (!same || bar.childElementCount !== boxes.length) bar.replaceChildren.apply(bar, boxes);
             var hidden = bar.childElementCount === 0;
             if (bar.hidden !== hidden) { bar.hidden = hidden; calc.resize(); }
           }
@@ -296,6 +354,8 @@
           if (init.seed) {
             if (init.state && !init.pending) {
               seed = init.seed; // the saved state already has it
+              if (seed.modes) mode = findMode();
+              buildModes();
               buildFacts();
             } else applySeed(init.seed);
           }

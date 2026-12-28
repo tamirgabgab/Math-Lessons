@@ -58,6 +58,8 @@ describe("a button on a part", () => {
 describe("what a click and a drag choose", () => {
   it("goes from the smallest expression to the whole side, and leaves out letters that are alone", () => {
     const steps = (latex: string, path: number[]) => partsAt(readParts(latex), path).map((x) => at(latex, x));
+    // sin 2 isn't a part of sin 2x
+    expect(steps(r`\sin2x=\cos x`, [0])).toEqual([r`\sin2x`]);
     expect(steps("3x+2x-5=0", [1])).toEqual(["3x", "3x+2x-5"]);
     expect(steps("3x+2x-5=0", [6])).toEqual(["5", "3x+2x-5"]);
     expect(steps("2(x+3)=4", [1, 0, 0])).toEqual(["(x+3)", "2(x+3)"]);
@@ -70,6 +72,9 @@ describe("what a click and a drag choose", () => {
     expect(drag("5-3x+2x=0", [6], [3])).toBe("-3x+2x");
     expect(drag("2(x+1)(x-1)=0", [1, 0, 0], [2, 0, 0])).toBe("(x+1)(x-1)");
     expect(drag("3x=5", [0], [3])).toBeNull();
+    // sin 2 is only a piece of sin 2x
+    expect(drag(r`\sin2x=1`, [0], [1])).toBeNull();
+    expect(drag(r`\sin2x=1`, [0], [2])).toBe(r`\sin2x`);
   });
   it("knows when there is nothing to work on", () => {
     expect(["x=5", "=", r`\begin{pmatrix}1&2\end{pmatrix}`, r`\text{abc}`].map(hasParts)).toEqual([false, false, false, false]);
@@ -118,6 +123,10 @@ describe("what the review found", () => {
     for (const latex of [r`\int \sin x(x+1+2)dx`, r`\int \ln x(x+1)dx=5`, "f(x+1)^2=4"]) expect(all(latex).map((x) => at(latex, x)).filter((x) => /^x\(|^\(x\+1\)\^/.test(x))).toEqual([]);
   });
   it("a typed function is read too", () => {
+    // 90° and π/2 are the same, and a line that holds on fewer places says so
+    expect(plain(replaceWith(r`\sin(90^\circ-x)=0`, find(r`\sin(90^\circ-x)=0`, r`\sin(90^{\circ}-x)`), "cos(x)").latex)).toBe(r`\cos x=0`);
+    expect(replaceWith(r`\ln x^2=4`, find(r`\ln x^2=4`, r`\ln x^{2}`), "2ln(x)").note).toContain("$x> 0$");
+    expect(replaceWith("x^2-1=0", find("x^2-1=0", "x^{2}-1"), "(x-1)(x+1)").note).toBeUndefined();
     expect(plain(replaceWith("f(x+h)+f(x+h)=1", find("f(x+h)+f(x+h)=1", "f(x+h)+f(x+h)"), "2f(h+x)").latex)).toBe("2f(x+h)=1");
     expect(plain(replaceWith(r`x+90^{\circ}+x=1`, find(r`x+90^{\circ}+x=1`, r`x+90^{\circ}+x`), "2x+90°").latex)).toBe(r`2x+90^{\circ}=1`);
   });

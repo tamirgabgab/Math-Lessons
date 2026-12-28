@@ -18,7 +18,7 @@ export const CHOICES: ActionId[] = ACTION_IDS.filter((id) => !FIXED.has(id));
 
 /** A name that is short enough for a button. */
 const SHORT: Partial<Record<ActionId, string>> = {
-  paragraph: "פסקה", writer: "דף", graph3: "תלת-ממד", graphBeside: "גרף לצד", import: "מ-PDF",
+  paragraph: "פסקה", writer: "דף", graph3: "תלת-ממד", graphBeside: "גרף לצד", import: "מ-PDF", openFile: "מקובץ",
   addPage: "עמוד חדש", deletePage: "מחק עמוד", overview: "עמודים", squares: "משבצות", lines: "שורות", dots: "נקודות", plain: "חלק",
   nextLine: "שורה הבאה", prevLine: "שורה קודמת", lineDown: "הורד שורה", lineUp: "העלה שורה", part: "פעולה על חלק", changes: "מה השתנה",
   tidy: "סדר", space: "רווח", letter: "החלף אות", frame: "מסגרת", brace: "סוגר", link: "קישור", style: "עיצוב", repeat: "שוב", zoom: "התקרב",

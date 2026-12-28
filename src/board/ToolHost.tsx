@@ -53,6 +53,7 @@ import { JointPanel } from "../stats/ui/JointPanel";
 import { TransformPanel } from "../stats/ui/TransformPanel";
 import { KeptScope, PreviewDrag } from "../draw/ui";
 import { DynamicPanel } from "../geo/DynamicPanel";
+import { FamilyPanel } from "../graph/FamilyPanel";
 import { GraphsPanel } from "../graph/GraphsPanel";
 import { GraphLinksContext, linksFrom } from "../graph/GraphButton";
 import { MapPanel } from "../linalg/ui/MapPanel";
@@ -129,6 +130,7 @@ const PANELS: Partial<Record<ToolId, ComponentType<ToolProps>>> = {
   sims: SimsPanel,
   dynamic: DynamicPanel,
   graphs: GraphsPanel,
+  family: FamilyPanel,
   rowreduce: RowReducePanel,
   matrix: MatrixPanel,
   space: SpacePanel,

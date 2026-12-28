@@ -149,6 +149,7 @@ export function TopBar({
                 more("latex", "הורד כקובץ LaTeX", "ל-Overleaf: טקסט ומשוואות, והציורים כתמונות. בלי כתב יד"),
                 more("copyText", "העתק ל-WhatsApp", "הפריטים המסומנים, או כל העמוד, כטקסט קריא"),
                 more("copyPicture", "העתק כתמונה", "הפריטים המסומנים, או כל העמוד, כולל ציורים וגרפים"),
+                more("openFile", "הוסף עמודים מקובץ Word או LaTeX", "הטקסט, המשוואות והתמונות, אחרי העמוד הנוכחי"),
                 more("import", "ייבא שאלה מ-PDF", "סימון שאלה מתוך קובץ במחשב"),
                 ...(loadSetting("teacherWindow") ? [{ id: "teacher", icon: "window" as const, label: "פתח חלון מורה", description: "פאנל, תשובות והערות. ב-Zoom משתפים רק את חלון הלוח", onSelect: onTeacher }] : []),
                 ...(meta.isTemplate ? [] : [more("template", "שמור כתבנית", "עותק לשימוש חוזר")]),

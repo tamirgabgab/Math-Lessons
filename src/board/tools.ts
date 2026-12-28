@@ -54,6 +54,7 @@ export const TOOLS: Partial<Record<ToolId, ToolInfo>> = {
   circuits: { title: "מעגלי חשמל בצעדים", description: "נגדים וקבלים, קירכהוף, RC ו-RL, מתחי צמתים, תוונן ונורטון, פאזורים, עכבות ו-RLC, עם שרטוט המעגל", icon: "function" },
   sims: { title: "הדמיות", description: "הדמיות לחדו״א, הסתברות, סטטיסטיקה, וקטורים ולינארית", icon: "play", shortcut: "Alt+L" },
   dynamic: { title: "גאומטריה דינמית", description: "סרטוט שגוררים את נקודותיו, מוכן או בבנייה חופשית", icon: "shapes" },
+  family: { title: "משפחת פונקציות", description: "פונקציה עם פרמטר: הגרפים של כמה ערכים יחד, או גרף אחד שזז עם מחוון, עם הערכים המיוחדים", icon: "graph" },
   graphs: { title: "פונקציות וגרפים מוכנים", description: "כמה פונקציות יחד ב-Desmos, עם מחוונים", icon: "graph" },
   geometry: { title: "סרטוטי גאומטריה", description: "משולשים, מרובעים ומעגלים מוכנים", icon: "shapes" },
   proofs: { title: "הוכחות וחישובים בגאומטריה", description: "הוכחות מוכנות שורה אחר שורה עם סימון בציור, וחישוב לפי תלס, דמיון ומעגל", icon: "shapes" },
@@ -110,7 +111,7 @@ export const toolInfo = (id: ToolId, profile: ProfileId): ToolInfo => {
 
 /** All the tools by subject. The graph has its own button. */
 export const TOOL_GROUPS: { title: string; tools: ToolId[] }[] = [
-  { title: "המחשה", tools: ["sims", "compare", "dynamic", "graphs", "axes", "instruments", "calculator"] },
+  { title: "המחשה", tools: ["sims", "compare", "dynamic", "graphs", "family", "axes", "instruments", "calculator"] },
   { title: "פונקציות וסדרות", tools: ["steps", "numberline", "parameter", "region", "study", "piecewise", "properties", "fprime", "tangent", "revolve", "related", "optimum", "words", "progression", "sequence", "induction", "growth"] },
   { title: "חדו״א 1", tools: ["implicit", "curves", "series", "epsilon", "taylor", "integral", "riemann", "numeric"] },
   { title: "חדו״א 2", tools: ["approach", "surface", "double", "triple", "fields", "powers", "fourier"] },

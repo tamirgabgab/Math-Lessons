@@ -9,6 +9,7 @@ import { GEOMETRY } from "../draw/geometry";
 import { isFlat } from "../draw/inside";
 import { fromDrawing, isWorth } from "../geo/fromDrawing";
 import { buildDynamic } from "../geo/templates";
+import { hasParameter } from "../graph/family";
 import { graphExpressions } from "../graph/fromLatex";
 import { engineOf, getFrozenGraph, getGraphData, thawGraph } from "../graph/graphs";
 import { rowsIn } from "../linalg/rowOps";
@@ -198,6 +199,7 @@ function actionsOf(api: ExcalidrawImperativeAPI, el: ExcalidrawElement, on: Hand
       const { fontSize, color } = math;
       const latex = withoutColors(math.latex);
       if (canGraph(latex)) actions.push({ id: "graph", label: "הצג בגרף", icon: "graph", title: "מוסיף לגרף שעל המסך, או פותח גרף חדש", onSelect: () => on.graph(latex) });
+      if (hasParameter(latex)) actions.push({ id: "family", label: "משפחת פונקציות", icon: "graph", title: "הגרפים של כמה ערכים של הפרמטר יחד, או גרף אחד שזז עם מחוון", onSelect: () => on.tool("family") });
       const solver = solverFor(latex);
       // a matrix has its own button
       if (solver && solver !== "rowreduce") actions.push({ id: "solve", label: "פתור בצעדים", icon: "list", title: "פותח את הכלי שפותר את התרגיל שלב אחרי שלב", onSelect: () => on.tool(solver) });

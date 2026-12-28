@@ -12,8 +12,9 @@ import { ParaView } from "../para/ParaView";
 import { loadSetting, saveSetting } from "../settings";
 import type { Outcome } from "../both/operate";
 import { crosses, moved, movingOf, takenAt, type Moving } from "./across";
+import { identitiesFor } from "./identities";
 import { hasLetter, isName, nameIt } from "./name";
-import { partBetween, partsAt, replaceWith, work, type PartOp } from "./work";
+import { partBetween, partsAt, replaceWith, work, type Changed, type PartOp } from "./work";
 
 const OPS: { id: PartOp; label: string; title: string }[] = [
   { id: "simplify", label: "פשט ופתח סוגריים", title: "כינוס איברים, צמצום ופתיחת סוגריים בחלק המסומן בלבד" },
@@ -30,12 +31,15 @@ export interface PartLine {
   /** What to know about it. */
   notes?: string[];
 }
+const lineFrom = ({ latex, range, note }: Changed): PartLine => ({ latex, ranges: [range], notes: note ? [note] : [] });
 
 interface Props {
   api: ExcalidrawImperativeAPI;
   id: string;
   /** What to know about the line that was just written. */
   notes?: string[];
+  /** The profile of 4 units: only the identities of its program. */
+  four?: boolean;
   /** Writes the next line. `range`: the part that was changed, in the equation itself. */
   onAdd: (el: ExcalidrawImageElement, range: Range, next: PartLine) => void;
   onClose: () => void;
@@ -53,7 +57,7 @@ function carry(latex: string, moving: Moving | null): Carry | null {
 }
 
 /** Work on one part of an equation: a click chooses it, and the next line has only this part changed. A drag over the relation sign moves it. */
-export function PartBar({ api, id, notes, onAdd, onClose }: Props) {
+export function PartBar({ api, id, notes, four, onAdd, onClose }: Props) {
   const bar = useRef<HTMLFormElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const [pick, setPick] = useState<{ latex: string; range: Range | null; spot: Spot; level: number } | null>(null);
@@ -72,6 +76,7 @@ export function PartBar({ api, id, notes, onAdd, onClose }: Props) {
   const range = pick?.latex === latex ? pick.range : null;
   const held = carried?.latex === latex ? carried : null;
   const ops = useMemo(() => OPS.map((op) => ({ ...op, next: range && work(latex, range, op.id) })), [latex, range]);
+  const identities = useMemo(() => (range ? identitiesFor(latex, range, four) : []), [latex, range, four]);
   const across = useMemo(() => range && carry(latex, movingOf(latex, range)), [latex, range]);
   const own = useMemo((): { next: PartLine | null; error?: string } => {
     if (!range || !typed.trim()) return { next: null };
@@ -80,8 +85,7 @@ export function PartBar({ api, id, notes, onAdd, onClose }: Props) {
         const { left, ...named } = nameIt(latex, range, typed);
         return { next: { ...named, notes: left ? [`נשאר $${left}$ בשורה. ${/\\int/.test(latex) ? "באינטגרל מחליפים גם אותו ואת ה-d" : "כדי שתהיה משוואה באות אחת צריך להחליף גם אותו"}`] : [] } };
       }
-      const { latex: line, range: at } = replaceWith(latex, range, typed);
-      return { next: { latex: line, ranges: [at] } };
+      return { next: lineFrom(replaceWith(latex, range, typed)) };
     } catch (e) {
       return { next: null, error: (e as Error).message };
     }
@@ -120,13 +124,24 @@ export function PartBar({ api, id, notes, onAdd, onClose }: Props) {
       <form ref={bar} className="context-bar substitute-bar" aria-label="פעולה על חלק" onSubmit={(e) => { e.preventDefault(); if (own.next) add(own.next); }}>
         <div className="row signs">
           {ops.map((op) => (
-            <button key={op.id} type="button" disabled={!op.next} title={op.title} onMouseDown={(e) => e.preventDefault()} onClick={() => add({ latex: op.next!.latex, ranges: [op.next!.range] })}>{op.label}</button>
+            <button key={op.id} type="button" disabled={!op.next} title={op.title} onMouseDown={(e) => e.preventDefault()} onClick={() => add(lineFrom(op.next!))}>{op.label}</button>
           ))}
           <button type="button" disabled={!across} title="החלק המסומן עובר לאגף השני, והשורה מחושבת. אפשר גם לגרור אותו מעבר לסימן השווה" onMouseDown={(e) => e.preventDefault()} onClick={() => (across!.next ? move(across!) : setHeld(across))}>העבר לאגף השני</button>
           <label className="end" title="החלק נצבע בשתי השורות, כדי לראות מה השתנה">
             <input type="checkbox" checked={colour} onChange={(e) => { setColour(e.target.checked); saveSetting("partColor", e.target.checked); field.current?.focus(); }} /> צבע את החלק
           </label>
         </div>
+        {identities.length > 0 && !held && !typed.trim() && (
+          <div className="identities" role="group" aria-label="זהויות שמתאימות לחלק">
+            {identities.map((x) => (
+              <button key={x.line.latex} type="button" title="לחיצה כותבת את השורה הבאה עם הזהות הזאת" onMouseDown={(e) => e.preventDefault()} onClick={() => add(x.line)}>
+                <span>{x.title}</span>
+                <MathView latex={x.formula} fontSize={13} />
+                <span className="identity-result" dir="ltr"><MathView latex={x.result} fontSize={16} /></span>
+              </button>
+            ))}
+          </div>
+        )}
         <div className="row">
           <input ref={field} autoFocus dir="ltr" aria-label="ביטוי אחר או אות במקום החלק" placeholder="2(x+3) / t" value={typed} onChange={(e) => { setTyped(e.target.value); setHeld(null); }} />
           <button type="submit" disabled={!own.next}>הוסף שורה</button>

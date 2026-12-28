@@ -26,6 +26,7 @@ import {
   putDemo,
   restoreBackup,
   saveAsTemplate,
+  createFilled,
   saveBoardContent,
   saveSnippet,
   updateStudent,
@@ -180,6 +181,15 @@ describe("boards", () => {
     const saved = (await getBoard(b.id))!;
     expect(Object.keys(saved.content.files)).toEqual(["f1"]);
     expect(saved.meta.pageCount).toBe(2);
+  });
+
+  it("a lesson that comes with its pages is saved whole, or not at all", async () => {
+    const page = { id: "p1", elements: [image("e1", "f1")] };
+    const made = await createFilled({ title: "מקובץ", student: "", subject: "" }, { pages: [page, { id: "p2", elements: [] }], files: { f1: file("f1") } });
+    expect((await getBoard(made.id))!.meta.pageCount).toBe(2);
+    // a function can't be saved, like a file that has no room
+    await expect(createFilled({ title: "נכשל", student: "", subject: "" }, { pages: [{ ...page, bad: () => 0 } as never], files: {} })).rejects.toThrow();
+    expect((await listBoards()).map((b) => b.title)).not.toContain("נכשל");
   });
 
   it("templates are copies without the student, and lessons made from them are independent", async () => {

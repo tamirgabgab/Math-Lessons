@@ -262,6 +262,14 @@ export async function indexOldBoards(): Promise<number> {
   return ids.length;
 }
 
+/** A lesson that comes with its pages. Nothing is left of it when they can't be saved. */
+export const createFilled = (fields: Parameters<typeof createBoard>[0], content: Pick<BoardContent, "pages" | "files">): Promise<BoardMeta> =>
+  db.transaction("rw", db.boards, db.contents, async () => {
+    const board = await createBoard(fields);
+    await saveBoardContent({ id: board.id, ...content });
+    return board;
+  });
+
 /** Copies a board (or template) with fresh ids. */
 export async function duplicateBoard(
   id: string,

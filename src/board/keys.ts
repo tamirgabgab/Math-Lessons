@@ -9,7 +9,7 @@ import { TOOLS } from "./tools";
  */
 
 export type BoardAction =
-  | "equation" | "equationWord" | "paragraph" | "writer" | "graph" | "graph3" | "graphBeside" | "import"
+  | "equation" | "equationWord" | "paragraph" | "writer" | "graph" | "graph3" | "graphBeside" | "import" | "openFile"
   | "addPage" | "duplicatePage" | "deletePage" | "nextPage" | "prevPage" | "overview" | "squares" | "lines" | "dots" | "plain"
   | "nextLine" | "prevLine" | "lineDown" | "lineUp" | "part" | "changes"
   | "tidy" | "space" | "letter" | "frame" | "brace" | "stamps" | "link" | "pin" | "toPage" | "style" | "repeat" | "zoom"
@@ -43,6 +43,7 @@ export const ACTIONS: Record<BoardAction, ActionInfo> = {
   graph: { title: "גרף", about: "מערכת צירים של Desmos", icon: "graph", group: ADD, keys: "Alt+G" },
   graph3: { title: "גרף תלת-ממדי", about: "משטחים במרחב", icon: "cube", group: ADD, keys: "Alt+3" },
   graphBeside: { title: "גרף לצד הלוח", about: "חצי מסך לוח, חצי מסך Desmos", icon: "columns", group: ADD },
+  openFile: { title: "הוסף עמודים מקובץ Word או LaTeX", about: "קובץ docx, קובץ tex או ZIP של Overleaf: הטקסט, המשוואות והתמונות, אחרי העמוד הנוכחי", icon: "upload", group: ADD },
   import: { title: "ייבא שאלה מ-PDF", about: "סימון שאלה מתוך קובץ במחשב", icon: "upload", group: ADD },
 
   addPage: { title: "עמוד חדש", about: "הוסף עמוד אחרי העמוד הנוכחי", icon: "plus", group: PAGES },
@@ -60,7 +61,7 @@ export const ACTIONS: Record<BoardAction, ActionInfo> = {
   prevLine: { title: "עבור לשורה שמעל", about: "מסמן את המשוואה או הפסקה הקודמת", icon: "up", group: EDIT, keys: "Alt+↑" },
   lineDown: { title: "הורד את השורה", about: "השורה המסומנת מתחלפת עם זו שמתחתיה", icon: "down", group: EDIT, keys: "Alt+Shift+↓" },
   lineUp: { title: "העלה את השורה", about: "השורה המסומנת מתחלפת עם זו שמעליה", icon: "up", group: EDIT, keys: "Alt+Shift+↑" },
-  part: { title: "פעולה על חלק ממשוואה", about: "פישוט, פירוק לגורמים, מכנה משותף או השלמה לריבוע של חלק אחד, והשורה הבאה נכתבת מתחת", icon: "function", group: EDIT, keys: "Alt+1" },
+  part: { title: "פעולה על חלק ממשוואה", about: "פישוט, פירוק לגורמים, מכנה משותף, השלמה לריבוע או זהות שמתאימה לחלק אחד, והשורה הבאה נכתבת מתחת", icon: "function", group: EDIT, keys: "Alt+1" },
   changes: { title: "מה השתנה בין שתי שורות", about: "מסמן את האיברים שהשתנו: בשתי המשוואות המסומנות, או במסומנת ובזו שמעליה", icon: "marker", group: EDIT, keys: "Alt+2" },
   tidy: { title: "סדר את העמוד", about: "רווחים שווים וסימני = זה מתחת לזה, או רק הפריטים המסומנים", icon: "tidy", group: EDIT, keys: "Alt+O" },
   space: { title: "הוסף רווח באמצע העמוד", about: "גוררים קו, וכל מה שמתחתיו זז", icon: "space", group: EDIT, keys: "Alt+J" },

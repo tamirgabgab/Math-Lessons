@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type ButtonHTMLAttributes, type Mouse
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { loadSetting, saveSetting } from "../settings";
 import { Icon } from "../ui/icons";
-import { Menu, type MenuSection } from "../ui/Menu";
+import { Menu, type MenuItem, type MenuSection } from "../ui/Menu";
 import { keepFocus, pressUndo } from "./overlay";
 import { ACTIONS, keysOf, SHAPES, withKeys, type Shape } from "./keys";
 import { PenEdit } from "./PenEdit";
@@ -77,9 +77,21 @@ export function PenBar({
     </button>
   );
 
+  /** One of the two ways of a tool. Choosing it takes the tool too. */
+  const choice = (key: "selectLasso" | "eraserPart", value: boolean, run: () => void, item: Omit<MenuItem, "onSelect">): MenuItem => ({ ...item, on: loadSetting(key) === value, onSelect: () => { saveSetting(key, value); run(); } });
+
   return (
     <div className="pen-bar" role="toolbar" aria-label="עטים">
-      {button("selection", withKeys("בחירה והזזה", "select"), onSelect, <Icon name="cursor" />)}
+      <span className="pen-pair">
+        {button("selection", withKeys("בחירה והזזה", "select"), onSelect, <Icon name={loadSetting("selectLasso") ? "lasso" : "cursor"} />)}
+        <Menu
+          name="selection" title="איך בוחרים כמה פריטים" className="icon-btn narrow" button={<Icon name="up" size={14} />}
+          sections={[{ items: [
+            choice("selectLasso", false, onSelect, { id: "box", label: "מלבן", description: "גוררים מלבן מסביב לפריטים", icon: "cursor" }),
+            choice("selectLasso", true, onSelect, { id: "free", label: "חופשית", description: "מקיפים את הפריטים בקו ביד. נבחר מה שרובו בתוך הקו", icon: "lasso" }),
+          ] }]}
+        />
+      </span>
       <span className="divider" />
       {pens().map((pen, i) => {
         const title = `עט ${NAMES[pen.color] ?? `${i + 1}, בצבע שלך`}`;
@@ -96,8 +108,8 @@ export function PenBar({
         <Menu
           name="eraser" title="איך המחק מוחק" className="icon-btn narrow" button={<Icon name="up" size={14} />}
           sections={[{ items: [
-            { id: "whole", label: "קו שלם", description: "נגיעה מוחקת את כל הקו או הפריט", icon: "eraser", on: !loadSetting("eraserPart"), onSelect: () => { saveSetting("eraserPart", false); onEraser(); } },
-            { id: "part", label: "רק מה שעוברים עליו", description: "קו נחתך, וחץ או צורה נמחקים שלמים. משוואות ופסקאות לא נמחקות", icon: "eraser", on: loadSetting("eraserPart"), onSelect: () => { saveSetting("eraserPart", true); onEraser(); } },
+            choice("eraserPart", false, onEraser, { id: "whole", label: "קו שלם", description: "נגיעה מוחקת את כל הקו או הפריט", icon: "eraser" }),
+            choice("eraserPart", true, onEraser, { id: "part", label: "רק מה שעוברים עליו", description: "קו נחתך, וחץ או צורה נמחקים שלמים. משוואות ופסקאות לא נמחקות", icon: "eraser" }),
           ] }, { items: [{ id: "clear", label: ACTIONS.clearInk.title, description: "כל מה שצויר ביד בעמוד, או רק על הפריטים המסומנים", icon: "trash", shortcut: keysOf("clearInk"), onSelect: onClear }] }]}
         />
       </span>

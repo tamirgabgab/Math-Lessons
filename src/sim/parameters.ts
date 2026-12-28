@@ -44,7 +44,7 @@ export function casesOn(m: Behaviour, letter: string, env: Env, R: number): Case
   const others = m.letters.filter((l) => l !== letter).map((l) => env[l]).join(",");
   return kept(axisStore, `${m.formula}|${letter}|${others}|${R}`, () => {
     const sign = (x: number) => m.signature({ ...env, [letter]: x });
-    const N = 160;
+    const N = Math.max(160, 16 * R); // borders that are close are found in a wide range too
     const xs = Array.from({ length: N }, (_, i) => -R + (2 * R * (i + 0.5017)) / N);
     const spans: Cases["spans"] = [];
     const marks: Cases["marks"] = [];

@@ -7,6 +7,7 @@ import {
   listBoards,
   listStudents,
   listTrash,
+  createFilled,
   updateBoardMeta,
   type BoardMeta,
   type Student,
@@ -17,6 +18,8 @@ import { DEFAULT_PROFILE, PROFILES } from "../profiles/profiles";
 import { actionOf, keysOf, withKeys } from "../board/keys";
 import type { Hit } from "../search/find";
 import type { HomeAction } from "../search/homeActions";
+import { toast } from "../ui/dialogs";
+import { choosePages } from "../open/choose";
 import { leave } from "../search/handoff";
 import { toggleTheme } from "../theme/theme";
 import { ThemeSwitch } from "../theme/ThemeSwitch";
@@ -92,6 +95,17 @@ export function HomeScreen({ onOpen, onOpenStudent }: { onOpen: (id: string, pag
     setSettingsAt(at);
     setTab("settings");
   };
+  /** A file of Word or LaTeX is a new lesson with its name. */
+  const openFile = async () => {
+    const built = await choosePages("פתח שיעור");
+    if (!built) return;
+    try {
+      onOpen((await createFilled({ title: built.title, student: "", subject: "" }, built)).id);
+    } catch (e) {
+      console.error(e);
+      toast("לא הצלחתי לשמור את השיעור. אולי אין מקום פנוי בדפדפן", "error");
+    }
+  };
   const homeActions: Record<HomeAction, () => void> = {
     newLesson: () => setForm({ mode: "new" }),
     newStudent: () => setAddingStudent(true),
@@ -101,6 +115,7 @@ export function HomeScreen({ onOpen, onOpenStudent }: { onOpen: (id: string, pag
     demos: () => setDemosOpen(true),
     backup: () => void downloadBackup(),
     homeTheme: toggleTheme,
+    homeOpen: () => void openFile(),
   };
   /** A lesson or a student is opened. Anything else goes to a new lesson. */
   const openHit = async (hit: Hit) => {
@@ -185,6 +200,7 @@ export function HomeScreen({ onOpen, onOpenStudent }: { onOpen: (id: string, pag
           <button className="btn" onClick={() => setSearching(true)} title={withKeys("שיעור, תלמיד, נוסחה, כלי, פעולה, הדמיה או תרגיל", "search")}><Icon name="search" /> חיפוש</button>
           <button className="btn" onClick={() => setSheetsOpen(true)}><Icon name="book" /> דפי נוסחאות</button>
           <button className="btn" onClick={() => setDemosOpen(true)}><Icon name="star" /> שיעורי דוגמה</button>
+          <button className="btn" onClick={() => void openFile()} title="קובץ Word, קובץ LaTeX או ZIP של Overleaf נהיה שיעור חדש"><Icon name="upload" /> פתח קובץ</button>
           <button className="btn" onClick={() => setAddingStudent(true)}><Icon name="user" /> תלמיד חדש</button>
           <button className="btn primary" onClick={() => setForm({ mode: "new" })}><Icon name="plus" /> שיעור חדש</button>
         </div>

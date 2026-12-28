@@ -5,7 +5,7 @@ export const FAKE_DESMOS = `window.Desmos = { GraphingCalculator(el) {
   let list = []; const changed = [];
   const show = () => { el.textContent = list.map((x) => x.latex).join(" | "); };
   return {
-    setExpression(e) { list = list.filter((x) => x.id !== e.id).concat({ type: "expression", ...e }); show(); changed.forEach((f) => f()); },
+    setExpression(e) { list = list.filter((x) => x.id !== e.id).concat({ type: "expression", ...list.find((x) => x.id === e.id), ...e }); show(); changed.forEach((f) => f()); },
     removeExpression(e) { list = list.filter((x) => x.id !== e.id); show(); changed.forEach((f) => f()); },
     getState: () => ({ expressions: { list } }),
     setState(s) { list = s.expressions.list; show(); },

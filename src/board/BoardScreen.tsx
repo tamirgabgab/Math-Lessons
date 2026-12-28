@@ -136,6 +136,7 @@ import { PickTool } from "./PickTool";
 import { addRows } from "./matrixActions";
 import { signsOf } from "../study/signs";
 import { splitCases, uniteCases } from "./caseActions";
+import { Lasso } from "./Lasso";
 import { JoinDrag } from "./JoinDrag";
 import { addUnder, breakLine, joinLines, putUnder, selectedEquations, splitSystem } from "./systemActions";
 import { BraceBar } from "./BraceBar";
@@ -212,6 +213,7 @@ import { SmallGraph } from "../graph/SmallGraph";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { insertPicture, newPhotos, setPhotoColors } from "./photoActions";
 import { PdfDialog } from "../pdf/PdfDialog";
+import { choosePages } from "../open/choose";
 import { openTeacherWindow, type BoardState, type ToBoard } from "../teacher/channel";
 
 const SearchWindow = lazy(() => import("../search/SearchWindow"));
@@ -546,6 +548,18 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
       const shown = after.show ? pages.findIndex((p) => p.id === after.show) : -1;
       return shown < 0 ? stay(before, pages, cur) : shown;
     });
+  /** The pages of a file of Word or LaTeX, after the page on the screen. */
+  const addFromFile = async () => {
+    const built = await choosePages("הוסף עמודים");
+    if (!built || !contentRef.current) return;
+    await setAllPages((pages) => {
+      const content = contentRef.current!;
+      content.files = { ...content.files, ...built.files };
+      const at = pages.findIndex((p) => currentId().has(p.id)) + 1;
+      return { pages: [...pages.slice(0, at), ...built.pages, ...pages.slice(at)], show: built.pages[0].id };
+    });
+    toast(built.pages.length === 1 ? `נוסף עמוד מהקובץ "${built.title}".` : `נוספו ${built.pages.length} עמודים מהקובץ "${built.title}".`);
+  };
   const duplicatePages = async (ids: Ids, show = false): Promise<string[]> => {
     let copies: string[] = [];
     await setAllPages((pages) => {
@@ -1565,6 +1579,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     graph3: () => addGraph("3d"),
     graphBeside,
     import: () => setPdfOpen(true),
+    openFile: () => void addFromFile(),
     addPage: () => void addPage(),
     duplicatePage: () => void duplicatePage(),
     deletePage: () => (pages.length > 1 ? void deletePage() : toast("זה העמוד היחיד בשיעור, ולכן אי אפשר למחוק אותו.")),
@@ -1959,7 +1974,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           )}
           {api && tabling && !editor && !colouring && <ValuesBar key={tabling} api={api} id={tabling} onAdd={addValues} onClose={() => setTabling(null)} />}
           {api && operating && !editor && !colouring && <OperateBar key={operating} api={api} id={operating} numbers={numbers()} onAdd={addOperation} onClear={(el) => insertSafely((a) => { upsertEquation(a, { ...getMathData(el)!, mark: undefined }, el); })} onClose={() => setOperating((now) => (now === operating ? null : now)) /* the bar may already be at the next line */} />}
-          {api && parting && !editor && !colouring && <PartBar key={parting} api={api} id={parting} notes={partNotes} onAdd={addPart} onClose={() => setParting((now) => (now === parting ? null : now))} />}
+          {api && parting && !editor && !colouring && <PartBar key={parting} api={api} id={parting} notes={partNotes} four={profileId === "u4"} onAdd={addPart} onClose={() => setParting((now) => (now === parting ? null : now))} />}
           {api && compared && !editor && <ChangesView key={compared.lines.map((x) => x.id).join()} api={api} {...compared} onKeep={() => insertSafely((a) => { keepChanges(a, compared, partColor()); setCompared(null); })} onClose={() => setCompared(null)} />}
           {api && <Straighten api={api} />}
           {api && !presenting && loadSetting("sheetLines") && <SheetLines key={`sheets-${page.id}`} api={api} first={pages.slice(0, pageIndex).every((p) => p.elements.every((el) => el.isDeleted))} />}
@@ -1971,6 +1986,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
             <>
               <SmallGraph api={api} />
               {!inHand && !colouring && <JoinDrag api={api} />}
+              {!inHand && !colouring && <Lasso api={api} />}
               <Covers api={api} />
               <RefLinks api={api} known={numbers} isPage={isPage} onJump={(n) => void jumpTo(n)} onPage={(n) => isPage(n) && void jump(n - 1)} />
               {!inHand && !colouring && !typing && <GotoMarks api={api} describe={describeLink} onGo={follow} />}

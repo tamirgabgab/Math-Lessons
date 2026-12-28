@@ -12,7 +12,7 @@ const PIECE = new RegExp(
   "g",
 );
 
-const clean = (latex: string) =>
+export const clean = (latex: string) =>
   latex
     .replace(/(?<!\\)%.*\n/g, "\n") // a comment
     .replace(/(?<!\\)%/g, "\\%")
