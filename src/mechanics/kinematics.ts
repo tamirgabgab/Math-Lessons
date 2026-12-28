@@ -313,7 +313,7 @@ export function river(width: number, boat: number, stream: number, aim: "across"
     n.say("בינתיים הזרם סוחף אותה", `x=v_2\\,t=${amount(stream)}\\cdot ${amount(time)}${is(stream * time, "m")}`);
     const v = Math.hypot(boat, stream);
     n.say("המהירות ביחס לקרקע", `v=\\sqrt{${sq(boat)}+${sq(stream)}}${is(v, "m/s")}`);
-    return { question: `נהר ברוחב ${say(width, "m")} זורם במהירות ${say(stream, "m/s")}. סירה שמהירותה ביחס למים ${say(boat, "m/s")} מכוונת את החרטום בניצב לגדה. תוך כמה זמן היא חוצה, ובאיזה מרחק במורד הנהר היא מגיעה לגדה השנייה?`, steps: n.steps, verified: same(v * time, Math.hypot(width, stream * time)), time, drift: stream * time };
+    return { question: `נהר ברוחב ${say(width, "m")} זורם במהירות ${say(stream, "m/s")}. סירה שמהירותה ביחס למים ${say(boat, "m/s")} מכוונת את החרטום בניצב לגדה. תוך כמה זמן היא חוצה, ובאיזה מרחק במורד הנהר היא מגיעה לגדה השנייה?`, steps: n.steps, verified: same(v * time, Math.hypot(width, stream * time)), time, drift: stream * time, sim: { id: "river", state: { d: width, boat, stream, deg: 0, goal: false, t: 0 } } };
   }
   if (stream >= boat) throw new Error("הזרם מהיר מהסירה או שווה לה, ולכן היא לא יכולה לחצות ישר");
   const angle = Math.asin(stream / boat);
@@ -322,7 +322,7 @@ export function river(width: number, boat: number, stream: number, aim: "across"
   const v = Math.sqrt(boat ** 2 - stream ** 2);
   n.say("הרכיב שנשאר לחצייה", `v=\\sqrt{v_1^2-v_2^2}=\\sqrt{${sq(boat)}-${sq(stream)}}${is(v, "m/s")}`);
   n.say("זמן החצייה", `t=\\frac{d}{v}=\\frac{${amount(width)}}{${amount(v)}}${is(width / v, "s")}`);
-  return { question: `נהר ברוחב ${say(width, "m")} זורם במהירות ${say(stream, "m/s")}. מהירות הסירה ביחס למים היא ${say(boat, "m/s")}. באיזו זווית צריך לכוון אותה כדי שתחצה ישר אל הנקודה שממול, ותוך כמה זמן תגיע?`, steps: n.steps, verified: same(boat * Math.cos(angle), v), time: width / v, drift: 0 };
+  return { question: `נהר ברוחב ${say(width, "m")} זורם במהירות ${say(stream, "m/s")}. מהירות הסירה ביחס למים היא ${say(boat, "m/s")}. באיזו זווית צריך לכוון אותה כדי שתחצה ישר אל הנקודה שממול, ותוך כמה זמן תגיע?`, steps: n.steps, verified: same(boat * Math.cos(angle), v), time: width / v, drift: 0, sim: { id: "river", state: { d: width, boat, stream, deg: deg(angle), goal: false, t: 0 } } };
 }
 
 const body = (g: Given, i: 1 | 2): Body => ({ x: g.num(`x${i}`), v: g.num(`v${i}`), a: g.num(`a${i}`), late: i === 2 ? g.least("late") : 0 });

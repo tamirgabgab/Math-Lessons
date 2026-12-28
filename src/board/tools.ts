@@ -74,6 +74,7 @@ export const TOOLS: Partial<Record<ToolId, ToolInfo>> = {
   eigenq: { title: "שאלות על ערכים עצמיים", description: "A² ו-A⁻¹, פרמטר, קיילי-המילטון, פולינום מינימלי, דמיון, בניית מטריצה, עקבה ודטרמיננטה ושיטת החזקות", icon: "matrix" },
   quadform: { title: "תבניות ריבועיות", description: "הסימן לפי סילבסטר, גם עם פרמטר, השלמה לריבועים וסיגנטורה, וצירים ראשיים של אליפסה והיפרבולה", icon: "matrix" },
   svd: { title: "ריבועים פחותים ו-SVD", description: "התאמת ישר או פרבולה לנקודות, היטל, פירוק SVD, פסאודו-הופכית וקירוב מדרגה נמוכה", icon: "matrix" },
+  complement: { title: "הטלה ומשלים מאונך", description: "בסיס ל-U⊥, פירוק של וקטור ומרחק מתת-מרחב, בצעדים", icon: "list" },
   gramschmidt: { title: "תהליך גרם-שמידט", description: "בסיס אורתונורמלי, לווקטורים ולפולינומים", icon: "list" },
   surface: { title: "קיצון ולגרנז'", description: "נגזרות חלקיות, מישור משיק, נקודות קריטיות וכופלי לגרנז', בצעדים", icon: "cube" },
   double: { title: "אינטגרל כפול", description: "ציור התחום, גבולות, החלפת סדר וקואורדינטות קוטביות", icon: "function" },
@@ -121,7 +122,7 @@ export const TOOL_GROUPS: { title: string; tools: ToolId[] }[] = [
   { title: "סטטיסטיקה", tools: ["data", "interval", "hypothesis", "stats4"] },
   { title: "גאומטריה וטריגונומטריה", tools: ["geometry", "proofs", "proof", "analytic", "triangle", "plane", "trig", "unit-circle"] },
   { title: "פיזיקה", tools: ["mechanics", "forces", "electric", "circuits", "wires", "units"] },
-  { title: "אלגברה לינארית", tools: ["rowreduce", "matrix", "space", "linmap", "eigen", "eigenq", "gramschmidt", "quadform", "svd"] },
+  { title: "אלגברה לינארית", tools: ["rowreduce", "matrix", "space", "linmap", "eigen", "eigenq", "complement", "gramschmidt", "quadform", "svd"] },
   { title: "מרחב, וקטורים ומרוכבים", tools: ["spatial", "solids", "complex", "gauss"] },
 ];
 

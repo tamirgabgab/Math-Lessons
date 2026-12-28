@@ -223,5 +223,5 @@ export const columnTex = <T>(F: Field<T>, v: readonly T[]) => matrixTex(F, v.map
 export const spanTex = <T>(vs: readonly (readonly T[])[], write: (v: readonly T[]) => string) => (vs.length ? `\\operatorname{span}\\left\\{${vs.map(write).join(",\\ ")}\\right\\}` : "\\{0\\}");
 export const arrowTex = <T>(F: Field<T>, ops: readonly RowOp<T>[]) => `\\xrightarrow{${ops.length > 1 ? `\\substack{${ops.map((o) => opTex(F, o)).join("\\\\")}}` : opTex(F, ops[0])}}`;
 
-export const VARIABLES = (n: number) => (n <= 4 ? ["x", "y", "z", "w"].slice(0, n) : Array.from({ length: n }, (_, i) => `x_{${i + 1}}`));
+export const VARIABLES = (n: number, numbered = n > 4) => (!numbered ? ["x", "y", "z", "w"].slice(0, n) : Array.from({ length: n }, (_, i) => `x_{${i + 1}}`));
 

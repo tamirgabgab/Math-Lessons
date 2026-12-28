@@ -1,7 +1,7 @@
 import { equalsTo, exact } from "../analysis/exact";
 import { clean } from "../analysis/improper";
 import { quad } from "../analysis/quadrature";
-import { constant } from "../analysis/poly";
+import { constant, fromPoly, toPoly } from "../analysis/poly";
 import { cancel, simplify } from "../analysis/simplify";
 import type { Answer } from "../draw/answers";
 import { grid } from "../draw/grid";
@@ -56,6 +56,23 @@ export function jointTable({ xs, ys, p: raw, fractions }: JointTable): { answers
   const cells = p.flatMap((r, i) => r.map((v, j) => ({ v, x: xs[i], y: ys[j] }))).filter((c) => c.v > 0 && c.x !== 0 && c.y !== 0);
   const condition = (name: string, other: string, v: number[], q: number[], w: number[], at: (i: number, j: number) => number) =>
     v.map((x, i) => (q[i] < 1e-12 ? null : `$${name}=${show(x)}$: ${w.map((y, j) => `$P(${other}=${show(y)}\\mid ${name}=${show(x)})${eq(at(i, j) / q[i])}$`).join(", ")}\n$E(${other}\\mid ${name}=${show(x)})${eq(clean(w.reduce((s, y, j) => s + (y * at(i, j)) / q[i], 0)))}$`)).filter(Boolean).join("\n");
+  /** E(other | name) as a random variable, and what it says about the mean and the variance of the other one. */
+  const whole = (name: string, other: string, v: number[], q: number[], w: number[], at: (i: number, j: number) => number, m: number, s: number): Answer[] => {
+    const rows = v.flatMap((x, i) => {
+      if (q[i] < 1e-12) return [];
+      const law = w.map((_, j) => at(i, j) / q[i]);
+      const [e, e2] = [clean(mean(w, law)), clean(mean(w, law, 2))];
+      return [{ x: `${name}=${show(x)}`, q: q[i], e, e2, s: clean(e2 - e * e) }];
+    });
+    const [E, S] = [`E(${other}\\mid ${name})`, `V(${other}\\mid ${name})`];
+    const [within, among] = [clean(rows.reduce((t, r) => t + r.s * r.q, 0)), clean(rows.reduce((t, r) => t + r.e ** 2 * r.q, 0) - m * m)];
+    const sum = (f: (r: (typeof rows)[number]) => string) => rows.map((r) => `${f(r)} \\cdot ${show(r.q)}`).join("+");
+    const par = (x: number) => (x < 0 ? `\\left(${show(x)}\\right)` : show(x));
+    return [
+      { id: `mean-of-${other}`, title: `E(${other}|${name}) ונוסחת התוחלת השלמה`, question: `מצא את ההתפלגות של $${E}$, וחשב בעזרתה את $E(${other})$.`, answer: `$${E}$ הוא משתנה מקרי, כי הוא תלוי בערך ש-$${name}$ קיבל:\n${rows.map((r) => `כש-$${r.x}$, בהסתברות $${show(r.q)}$, הערך הוא $${show(r.e)}$`).join("\n")}\nהתוחלת שלו היא התוחלת של $${other}$:\n$E(${other})=E\\left(${E}\\right)=${sum((r) => par(r.e))}${eq(m)}$`, verified: Math.abs(rows.reduce((t, r) => t + r.e * r.q, 0) - m) < 1e-9 },
+      { id: `parts-of-V${other}`, title: `פירוק השונות של ${other}`, question: `חשב את $V(${other})$ בעזרת $${E}$ ו-$${S}$.`, answer: `$V(${other})=E\\left(${S}\\right)+V\\left(${E}\\right)$\n${rows.map((r) => `$V(${other}\\mid ${r.x})=${show(r.e2)}-${square(r.e)}${eq(r.s)}$`).join("\n")}\nבתוך הקבוצות: $E\\left(${S}\\right)=${sum((r) => show(r.s))}${eq(within)}$\nבין הקבוצות: $V\\left(${E}\\right)=${sum((r) => square(r.e))}-${square(m)}${eq(among)}$\nביחד: $V(${other})=${show(within)}+${show(among)}${eq(clean(s))}$`, verified: Math.abs(within + among - s) < 1e-9 },
+    ];
+  };
   const answers: Answer[] = [
     ...(missing ? [{ id: "missing", title: "התא החסר", answer: `סכום כל התאים הוא 1, ולכן התא החסר הוא $${show(filled)}$.` }] : []),
     { id: "marginals", title: "ההתפלגויות השוליות", answer: `**X** (סכום כל שורה): ${law("X", xs, px)}\n**Y** (סכום כל עמודה): ${law("Y", ys, py)}` },
@@ -64,6 +81,8 @@ export function jointTable({ xs, ys, p: raw, fractions }: JointTable): { answers
     { id: "cov", title: "שונות משותפת ומתאם", answer: `$E(XY)=${cells.length ? cells.map((c) => `${show(c.x)} \\cdot ${c.y < 0 ? `(${show(c.y)})` : show(c.y)} \\cdot ${show(c.v)}`).join("+") : "0"}${cells.length ? eq(clean(exy)) : ""}$\n$\\operatorname{Cov}(X,Y)=E(XY)-E(X)E(Y)${eq(cov)}$\n${rho === null ? "אחד המשתנים קבוע, ולכן $\\rho$ לא מוגדר." : `$\\rho=\\frac{\\operatorname{Cov}(X,Y)}{\\sigma_X\\sigma_Y}${equalsTo(clean(rho))}$`}${!bad || Math.abs(cov) > 1e-9 ? "" : "\nהשונות המשותפת 0, ובכל זאת המשתנים תלויים."}` },
     { id: "given-x", title: "ההתפלגות של Y בהינתן X", answer: condition("X", "Y", xs, px, ys, (i, j) => p[i][j]) },
     { id: "given-y", title: "ההתפלגות של X בהינתן Y", answer: condition("Y", "X", ys, py, xs, (i, j) => p[j][i]) },
+    ...whole("X", "Y", xs, px, ys, (i, j) => p[i][j], ey, vy),
+    ...whole("Y", "X", ys, py, xs, (i, j) => p[j][i], ex, vx),
   ];
   const picture = grid([["X \\ Y", ...ys.map(plain), "P(X=x)"], ...p.map((r, i) => [plain(xs[i]), ...r.map(plain), plain(px[i])]), ["P(Y=y)", ...py.map(plain), "1"]], { headerColumn: true });
   return { answers, picture, p, cov, rho, independent: !bad };
@@ -86,6 +105,8 @@ export interface JointResult {
   rho: number;
   independent: boolean;
 }
+/** For the values between `from` and `to`: the mean and the variance of the other variable, and the density of this one. */
+interface Known { from: number; to: number; e: Expr; s: Expr; f: Expr }
 interface Marginal {
   /** The formula in every part of the range, null when none was found. */
   zones: { from: number; to: number; f: Expr }[] | null;
@@ -207,19 +228,45 @@ export function jointDensity(raw: Expr, R: Region, unknown: string | null = null
     const z = innerOf(v);
     const [V, Z] = [v.toUpperCase(), z.toUpperCase()];
     if (!zones || !m.zones) return null;
-    return m.zones.map((k, i) => {
+    const known: Known[] = [];
+    const answer = m.zones.map((k, i) => {
       const p = zones[i].parts;
       const c = between(k.from, k.to, 0.4);
       const point = { [v]: c, [z]: between(sideAt(p[0].low, v, c), sideAt(p[0].high, v, c), 0.5) };
       const q = simplify(bin("/", f, k.f), point);
-      const whole = p.length === 1 ? partialIntegral(bin("*", variable(z), q), z, p[0].low, p[0].high, point) : null;
-      const e = whole && cancel(whole, v);
-      const good = e && [0.2, 0.7].every((t) => {
-        const at0 = between(k.from, k.to, t);
-        return Math.abs(evaluate(e, { [v]: at0 }) - quad((s) => s * evaluate(q, { [v]: at0, [z]: s }), sideAt(p[0].low, v, at0), sideAt(p[0].high, v, at0))) < 1e-7;
-      });
-      return `עבור $${strip(v, L(k.from), L(k.to))}$:\n$f_{${Z}\\mid ${V}}(${z}\\mid ${v})=\\frac{f(x,y)}{f_${V}(${v})}=${tex(q)}$, $${p.map((s) => strip(z, sideTex(s.low), sideTex(s.high))).join("$ או $")}$${good ? `\n$E(${Z}\\mid ${V}=${v})=${tex(e!)}$` : ""}`;
+      /** The formula of E(g(Z) | V=v), null when none was found. */
+      const moment = (g: Expr) => {
+        const whole = p.length === 1 ? partialIntegral(bin("*", g, q), z, p[0].low, p[0].high, point) : null;
+        const e = whole && cancel(whole, v);
+        return e && [0.2, 0.7].every((t) => {
+          const at0 = between(k.from, k.to, t);
+          return Math.abs(evaluate(e, { [v]: at0 }) - quad((s) => evaluate(g, { [z]: s }) * evaluate(q, { [v]: at0, [z]: s }), sideAt(p[0].low, v, at0), sideAt(p[0].high, v, at0))) < 1e-7;
+        }) ? e : null;
+      };
+      const [e, second] = [moment(variable(z)), moment(bin("^", variable(z), num(2)))];
+      if (e && second) {
+        const s = bin("-", second, bin("^", e, num(2)));
+        const p = toPoly(s, v);
+        known.push({ from: k.from, to: k.to, e, s: p ? fromPoly(p, v) : cancel(simplify(s, point), v), f: k.f });
+      }
+      return `עבור $${strip(v, L(k.from), L(k.to))}$:\n$f_{${Z}\\mid ${V}}(${z}\\mid ${v})=\\frac{f(x,y)}{f_${V}(${v})}=${tex(q)}$, $${p.map((s) => strip(z, sideTex(s.low), sideTex(s.high))).join("$ או $")}$${e ? `\n$E(${Z}\\mid ${V}=${v})=${tex(e)}$` : ""}`;
     }).join("\n");
+    return { answer, more: known.length === m.zones.length ? whole(V, Z, v, known, Z === "Y" ? ey : ex, Z === "Y" ? vy : vx) : [] };
+  };
+  /** The mean and the variance of the other variable, from its law given this one. */
+  const whole = (V: string, Z: string, v: string, known: readonly Known[], m: number, s: number): Answer[] => {
+    const [E, S] = [`E(${Z}\\mid ${V})`, `V(${Z}\\mid ${V})`];
+    const over = (g: (k: Known) => Expr) => clean(known.reduce((t, k) => t + quad((x) => evaluate(g(k), { [v]: x }) * evaluate(k.f, { [v]: x }), k.from, k.to), 0));
+    const factor = (e: Expr) => { const t = tex(e); return /^[^+-]*$/.test(t) ? t : `\\left(${t}\\right)`; };
+    const written = (g: (k: Known) => Expr) => known.map((k) => `\\int_{${L(k.from)}}^{${L(k.to)}}${factor(g(k))}\\cdot ${factor(k.f)}\\,d${v}`).join("+");
+    const [mean, squares, within] = [over((k) => k.e), over((k) => bin("^", k.e, num(2))), over((k) => k.s)];
+    const among = clean(squares - m * m);
+    if (![mean, squares, within, s].every(Number.isFinite)) return [];
+    const variableOf = (g: (k: Known) => Expr) => known.map((k) => `${tex(substitute(g(k), v, variable(V)))}${known.length > 1 ? `\\quad (${strip(V, L(k.from), L(k.to))})` : ""}`).join(",\\ ");
+    return [
+      { id: `mean-of-${Z}`, title: `E(${Z}|${V}) ונוסחת התוחלת השלמה`, question: `מצא את המשתנה המקרי $${E}$, וחשב בעזרתו את $E(${Z})$.`, answer: `$${E}=${variableOf((k) => k.e)}$\nזה משתנה מקרי, כי הוא תלוי בערך ש-$${V}$ קיבל. התוחלת שלו היא התוחלת של $${Z}$:\n$$E(${Z})=E\\left(${E}\\right)=${written((k) => k.e)}${equalsTo(m)}$$`, verified: Math.abs(mean - m) < 1e-7 * (1 + Math.abs(m)) },
+      { id: `parts-of-V${Z}`, title: `פירוק השונות של ${Z}`, question: `חשב את $V(${Z})$ בעזרת $${E}$ ו-$${S}$.`, answer: `$V(${Z})=E\\left(${S}\\right)+V\\left(${E}\\right)$\n$${S}=${variableOf((k) => k.s)}$\nבתוך הקבוצות:\n$$E\\left(${S}\\right)=${written((k) => k.s)}${equalsTo(within)}$$\nבין הקבוצות:\n$$V\\left(${E}\\right)=E\\left(${E}^2\\right)-E^2(${Z})${equalsTo(among)}$$\nביחד: $V(${Z})${equalsTo(s)}$`, verified: Math.abs(within + among - s) < 1e-7 * (1 + s) },
+    ];
   };
 
   answers.push(
@@ -231,8 +278,9 @@ export function jointDensity(raw: Expr, R: Region, unknown: string | null = null
     Number.isFinite(rho) ? { id: "cov", title: "שונות משותפת ומתאם", answer: `$E(XY)=\\iint xy \\cdot f(x,y)\\,dx\\,dy${equalsTo(exy)}$\n$\\operatorname{Cov}(X,Y)=E(XY)-E(X)E(Y)${equalsTo(cov)}$\n$\\rho=\\frac{\\operatorname{Cov}(X,Y)}{\\sigma_X\\sigma_Y}${equalsTo(rho)}$` } : { id: "cov", title: "שונות משותפת ומתאם", verified: false, answer: "אחת התוחלות או השונויות לא סופית, ולכן $\\rho$ לא חושב." },
   );
   const [cy, cx] = [conditional("x", fx, zx), conditional("y", fy, zy)];
-  if (cy) answers.push({ id: "given-x", title: "הצפיפות של Y בהינתן X", answer: cy });
-  if (cx) answers.push({ id: "given-y", title: "הצפיפות של X בהינתן Y", answer: cx });
+  if (cy) answers.push({ id: "given-x", title: "הצפיפות של Y בהינתן X", answer: cy.answer });
+  if (cx) answers.push({ id: "given-y", title: "הצפיפות של X בהינתן Y", answer: cx.answer });
+  answers.push(...(cy?.more ?? []), ...(cx?.more ?? []));
   return { answers, picture: regionPicture(R, other), f, fx, fy, ex, ey, cov, rho, independent };
 }
 
