@@ -47,6 +47,7 @@ import { frontOf, type Kind } from "./space/bodies";
 import { camFor, linesSim } from "./space/linesSim";
 import { coneSim } from "./space/coneSim";
 import { directional } from "./space/directional";
+import { gram } from "./space/gramSim";
 import { sectionSim } from "./space/sectionSim";
 import { uvwSim } from "./space/uvwSim";
 import { spring } from "./spring";
@@ -75,6 +76,8 @@ import { regressionSim } from "./regression";
 import { twoBases } from "./twoBases";
 import { twoTriangles } from "./twoTriangles";
 import { unitWave } from "./unitWave";
+import { waves } from "./waves";
+import { circles } from "./circles/circlesSim";
 import { walkSim } from "./walk";
 import { flowSim, workSim } from "./vectorField";
 
@@ -98,7 +101,7 @@ export const SIMS = {
   body: bodySim, section: sectionSim, "cone-cut": coneSim, lines: linesSim, uvw: uvwSim, locus: locusSim, transform: transformSim, fourier: fourierSim, heat: heatSim, string: stringSim,
   roots: rootsSim, "area-rules": areaRulesSim,
   tracer: tracerSim, rates: ratesSim, triple: tripleSim,
-  improper, directional, density, converge, warp, "p-value": pValueSim, beam,
+  improper, directional, density, converge, warp, "p-value": pValueSim, beam, gram, waves, circles,
   numberline,
   compare: compareSim,
 } as unknown as Record<SimId, Sim<SimState>>;
@@ -109,16 +112,16 @@ export const SIM_GROUPS: { title: string; sims: SimId[] }[] = [
   { title: "פונקציות וגרפים", sims: ["transform", "compose", "tracer", "objective"] },
   { title: "גבולות, רציפות ונגזרות", sims: ["limit", "ivt", "uniform", "inverse", "secant", "slope-graph", "mean-value", "taylor", "roots", "optimum", "rates", "parameters"] },
   { title: "אינטגרלים", sims: ["riemann", "area-rules", "ftc", "improper", "solid"] },
-  { title: "סדרות וטורים", sims: ["stairs", "series-area", "sequence", "cobweb", "integral-test", "converge", "fourier"] },
+  { title: "סדרות וטורים", sims: ["stairs", "series-area", "sequence", "cobweb", "integral-test", "converge", "fourier", "circles"] },
   { title: "מספרים מרוכבים", sims: ["complex-product", "complex-power"] },
   { title: "שני משתנים", sims: ["level", "directional", "paths", "lagrange", "sweep", "warp", "triple"] },
   { title: "שדות וקטוריים", sims: ["work", "flow"] },
   { title: "משוואות דיפרנציאליות", sims: ["slope", "spring", "phase", "heat", "string"] },
-  { title: "מכניקה", sims: ["motion-graphs", "motion", "projectile", "river", "pendulum", "collision", "beam"] },
+  { title: "מכניקה", sims: ["motion-graphs", "motion", "projectile", "river", "pendulum", "waves", "collision", "beam"] },
   { title: "חשמל ומגנטיות", sims: ["charges", "circuit", "rc", "cyclotron", "resonance"] },
   { title: "הסתברות", sims: ["trials", "bayes", "poisson", "arrivals", "density", "normal", "sum", "bounds", "clt", "markov", "walk"] },
   { title: "סטטיסטיקה", sims: ["regression", "coverage", "p-value", "power"] },
-  { title: "וקטורים ולינארית", sims: ["projection", "det", "two-bases", "linear-map", "eigen", "power-steps", "ellipse"] },
+  { title: "וקטורים ולינארית", sims: ["projection", "gram", "det", "two-bases", "linear-map", "eigen", "power-steps", "ellipse"] },
   { title: "גאומטריה במרחב", sims: ["body", "section", "cone-cut", "lines", "uvw"] },
   { title: "גאומטריה וטריגונומטריה", sims: ["inscribed", "two-triangles", "unit-wave", "locus"] },
 ];
@@ -148,6 +151,7 @@ export const CARD_SIMS: Record<string, { sim: SimId; state?: SimState }> = {
   "space.angles/planes": solidFigure("pyramid4", { a: 6, b: 6, h: 4, pick: "plane" }), "space.solids/box": { sim: "body" }, "space.solids/cube": { sim: "section" },
   "space.solids/prism": solidFigure("prism", { a: 4, b: 4, h: 5 }), "space.solids/pyramid": solidFigure("pyramid4", { a: 6, b: 6, h: 4 }), "space.solids/equal-edges": solidFigure("pyramid3", { a: 6, h: 5 }),
   "space.round/cylinder": solidFigure("cylinder", { a: 3, h: 5, show: "net" }), "space.round/cone": solidFigure("cone", { a: 3, h: 4, show: "net" }),
+  "linalg.inner/gramschmidt": { sim: "gram" }, "linalg.inner/ex-gramschmidt": { sim: "gram" },
   "vec.basics/decompose": { sim: "uvw" }, "vec.basics/division": { sim: "uvw" }, "vec.basics/between": { sim: "uvw" },
   "vec.lines/two-lines": lines("skew"), "vec.lines/angle": lines("skew"), "vec.lines/point-line": lines("off"), "vec.lines/point-line-f": lines("off"), "vec.lines/skew": lines("skew"), "vec.lines/skew-steps": lines("skew"), "space.angles/skew": lines("skew"),
   "vec.planes/line-plane": lines("cut"), "vec.planes/line-plane-angle": lines("cut"), "vec.planes/planes-angle": lines("planes"), "vec.planes/intersection": lines("planes"), "vec.planes/point-plane": lines("point"), "vec.planes/foot": lines("point"),

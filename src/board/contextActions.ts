@@ -27,6 +27,7 @@ import { canSubstitute } from "../substitute/substitute";
 import { readAll } from "../numberline/ranges";
 import { selectedFigure } from "../probability/materialize";
 import type { ToolId } from "../profiles/profiles";
+import { ofLines } from "../sim/circles/circlesSim";
 import { getSimData } from "../sim/simElement";
 import { loadSetting } from "../settings";
 import { solverFor } from "../steps/read";
@@ -43,7 +44,7 @@ import { givenAbove, solutionLines } from "./lineActions";
 import { currentSource } from "./oldTools";
 import { getPhotoData, setPhotoColors } from "./photoActions";
 import { withKeys } from "./keys";
-import { hasCorners, shapesOf } from "./labelActions";
+import { drawingOf, hasCorners, shapesOf } from "./labelActions";
 import { gotoOf } from "./links";
 import { isLong } from "./systemActions";
 import { holdsIntegral } from "../substitute/integral";
@@ -65,6 +66,7 @@ interface Handlers {
   graph: (latex: string) => void;
   tool: (id: ToolId) => void;
   simulation: BoardActions["simulation"];
+  circles: (photo: ExcalidrawElement) => void;
   editFigure: (groupId: string, source: FigureSource) => void;
   /** Lines and angles inside a body. */
   inside: (groupId: string) => void;
@@ -179,8 +181,14 @@ export function dynamicActions(api: ExcalidrawImperativeAPI, items: readonly Exc
   return isWorth(shapes) ? [{ id: "dynamic", label: "פתח כדינמי", icon: "play", title: "מוסיף ליד הציור עותק שאפשר לגרור את הקודקודים שלו. האותיות, הגבהים, התיכונים וחוצי הזווית עוברים", onSelect: () => simulation("geo", { doc: JSON.stringify(fromDrawing(shapes)) }) }] : [];
 }
 
+/** For drawings of any kind, except a straight line. */
+export function circleActions(api: ExcalidrawImperativeAPI, items: readonly ExcalidrawElement[], simulation: Handlers["simulation"]): ContextAction[] {
+  const lines = drawingOf(api.getSceneElements(), items);
+  return lines.some((l) => l.length > 2) ? [{ id: "circles", label: "פרק לעיגולים", icon: "circle", title: "מוסיף הדמיה שבה הציור הוא טור פורייה: סכום של עיגולים שמסתובבים", onSelect: () => simulation("circles", ofLines(lines)) }] : [];
+}
+
 /** Whether one item has buttons: an item of ours, a shape that gets names, or a drawing on empty axes. */
-export const hasActions = (api: ExcalidrawImperativeAPI, el: ExcalidrawElement) => Boolean(el.customData || hasCorners(api.getSceneElements(), el) || axesUnder(api, el));
+export const hasActions = (api: ExcalidrawImperativeAPI, el: ExcalidrawElement) => Boolean(el.customData || hasCorners(api.getSceneElements(), el) || axesUnder(api, el) || drawingOf(api.getSceneElements(), [el]).length);
 
 /** Floating actions for the selected item. Every one of them can also be seen from close. */
 export function contextActions(api: ExcalidrawImperativeAPI, el: ExcalidrawElement, on: Handlers): ContextAction[] {
@@ -197,7 +205,7 @@ export function contextActions(api: ExcalidrawImperativeAPI, el: ExcalidrawEleme
   const arrows = isEditable(el) ? [] : selected.filter(isArrow);
   const components: ContextAction[] = arrowsIn(arrows) ? arrowActions(arrows, on) : arrows.length ? [{ id: "components", label: "רכיבים", icon: "ruler", title: "גודל וזווית לחץ, והרכיבים שלו על הצירים. עובד גם על צירים מוטים", onSelect: () => on.components(arrows[0]) }] : [];
   const drawn: ContextAction[] = axesUnder(api, el) ? [{ id: "axes-equation", label: "משוואה מהציור", icon: "function", title: "מזהה ישר, מעגל או פרבולה, מיישר את הציור לנקודות עגולות וכותב ליד הצירים את המשוואה, מכוסה", onSelect: () => on.equation(el) }] : [];
-  return [...actionsOf(api, el, on), ...drawn, ...components, ...forces, ...labels, ...(isEditable(el) ? [] : dynamicActions(api, selected, on.simulation)), ...style, link, ...ink, zoom];
+  return [...actionsOf(api, el, on), ...drawn, ...components, ...forces, ...labels, ...(isEditable(el) ? [] : [...dynamicActions(api, selected, on.simulation), ...circleActions(api, selected, on.simulation)]), ...style, link, ...ink, zoom];
 }
 
 function actionsOf(api: ExcalidrawImperativeAPI, el: ExcalidrawElement, on: Handlers): ContextAction[] {
@@ -322,6 +330,7 @@ function actionsOf(api: ExcalidrawImperativeAPI, el: ExcalidrawElement, on: Hand
         title: "ההבדל נראה רק בצבעים כהים",
         onSelect: () => void setPhotoColors(api, el as ExcalidrawElement as ExcalidrawImageElement, toOriginal ? "original" : "board"),
       },
+      { id: "circles", label: "פרק לעיגולים", icon: "circle", title: "מוצא את הקו של התמונה, ומוסיף הדמיה שבה הוא סכום של עיגולים שמסתובבים", onSelect: () => on.circles(el) },
     ];
   }
   return [];

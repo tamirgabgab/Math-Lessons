@@ -18,7 +18,7 @@ export type SimId =
   | "charges" | "circuit" | "rc" | "cyclotron" | "resonance"
   | "series-area" | "stairs" | "complex-product" | "complex-power" | "slope-graph" | "parameters"
   | "body" | "section" | "lines" | "uvw" | "locus" | "transform" | "fourier" | "roots" | "area-rules"
-  | "tracer" | "rates" | "triple" | "compose" | "objective" | "paths" | "ellipse" | "power-steps" | "two-triangles" | "regression" | "two-bases" | "cone-cut" | "river" | "improper" | "directional" | "density" | "converge" | "warp" | "p-value" | "beam" | "numberline" | "compare";
+  | "tracer" | "rates" | "triple" | "compose" | "objective" | "paths" | "ellipse" | "power-steps" | "two-triangles" | "regression" | "two-bases" | "cone-cut" | "river" | "improper" | "directional" | "density" | "converge" | "warp" | "p-value" | "beam" | "gram" | "waves" | "circles" | "numberline" | "compare";
 
 export type SimState = Record<string, string | number | boolean>;
 
@@ -61,7 +61,9 @@ export type Control<S> =
   | { kind: "check"; label: string; value: boolean; set: (value: boolean) => S }
   | { kind: "tools"; label: string; value: string; options: readonly (readonly [string, string])[]; set: (value: string) => S }
   | { kind: "text"; label: string; value: string; /** Room for an equation. */ wide?: boolean; set: (value: string) => S }
-  | { kind: "button"; label: string; apply: () => S };
+  | { kind: "button"; label: string; apply: () => S }
+  /** A file with a picture, which arrives as grey levels (circles/grey.ts). */
+  | { kind: "picture"; label: string; set: (grey: string) => S };
 
 export interface Sim<S extends SimState> {
   id: SimId;
@@ -80,6 +82,8 @@ export interface Sim<S extends SimState> {
   tapDoes?: string;
   /** A press anywhere on the picture. null: nothing special, so points are dragged as usual. */
   press?: (s: S, x: number, y: number) => S | null;
+  /** Drawing by hand on the picture, while `on`. A line arrives when it ends. */
+  pen?: { on: (s: S) => boolean; add: (s: S, line: [number, number][]) => S };
   /** Dragging an empty place turns what is drawn, by so much to the right and down. */
   turn?: (s: S, dx: number, dy: number) => S;
   /** Before playing, e.g. back to the beginning when the last run has ended. */

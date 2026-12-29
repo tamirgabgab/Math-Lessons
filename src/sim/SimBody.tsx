@@ -1,7 +1,9 @@
-import { useMemo, useRef, type KeyboardEvent, type PointerEvent } from "react";
+import { useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { Icon } from "../ui/icons";
+import { greyOf } from "./circles/grey";
 import { ALL, drawSim, isShown, SIMS } from "./index";
 import { patchSim, playSim, useOpenSim } from "./store";
+import { INK, poly } from "./svg";
 import { H, W, type SimState } from "./types";
 
 /** The picture with its draggable points, the covered values and the controls. Used on the board and over the whole screen. */
@@ -12,11 +14,15 @@ export function SimBody({ id }: { id: string }) {
   /** Where a point was pressed, until it moves: a point that didn't move was clicked. */
   const pressed = useRef<[number, number] | null>(null);
   const turning = useRef<[number, number] | null>(null);
+  /** A line that is being drawn by hand, and why a picture wasn't read. */
+  const [stroke, setStroke] = useState<[number, number][] | null>(null);
+  const [problem, setProblem] = useState("");
   const drawn = useMemo(() => (open ? drawSim(open.sim, open.state, open.shown) : null), [open?.sim, open?.state, open?.shown]);
   if (!open || !drawn) return null;
   const sim = SIMS[open.sim];
   const { state, view, controls } = drawn;
-  const set = (next: SimState) => patchSim(id, { state: next, playing: false });
+  const set = (next: SimState) => { setProblem(""); patchSim(id, { state: next, playing: false }); };
+  const pen = sim.pen?.on(state) ? sim.pen : null;
   const shown = isShown(open.shown);
   const ids = view.facts.map((f) => f.id);
   const allShown = ids.every(shown);
@@ -47,8 +53,13 @@ export function SimBody({ id }: { id: string }) {
         viewBox={`0 0 ${W} ${H}`}
         direction="ltr"
         aria-label={sim.title}
-        style={sim.turn ? { cursor: "move" } : sim.press && view.handles.length === 0 ? { cursor: "crosshair" } : undefined}
+        style={sim.turn ? { cursor: "move" } : pen || (sim.press && view.handles.length === 0) ? { cursor: "crosshair" } : undefined}
         onPointerDown={(e) => {
+          if (pen && e.button === 0) {
+            e.preventDefault();
+            svg.current!.setPointerCapture(e.pointerId);
+            return setStroke([place(e)]);
+          }
           if (e.button === 0 && sim.turn && !dragging.current) {
             e.preventDefault();
             turning.current = place(e);
@@ -61,6 +72,10 @@ export function SimBody({ id }: { id: string }) {
           set(next);
         }}
         onPointerMove={(e) => {
+          if (stroke) {
+            const p = place(e);
+            return setStroke((line) => line && [...line, p]);
+          }
           if (dragging.current) {
             const p = place(e);
             if (sim.tap && pressed.current && Math.hypot(p[0] - pressed.current[0], p[1] - pressed.current[1]) < 5) return;
@@ -73,12 +88,14 @@ export function SimBody({ id }: { id: string }) {
           set(sim.turn(state, now[0] - before[0], now[1] - before[1]));
         }}
         onPointerUp={() => {
+          if (stroke && pen) set(pen.add(state, stroke));
+          setStroke(null);
           if (dragging.current && pressed.current && sim.tap) set(sim.tap(state, dragging.current));
           dragging.current = turning.current = pressed.current = null;
         }}
-        onPointerCancel={() => (dragging.current = turning.current = pressed.current = null)}
+        onPointerCancel={() => { setStroke(null); dragging.current = turning.current = pressed.current = null; }}
       >
-        <g dangerouslySetInnerHTML={{ __html: view.svg }} />
+        <g dangerouslySetInnerHTML={{ __html: view.svg + (stroke ? poly(stroke, { color: INK.line, width: 3 }) : "") }} />
         {view.handles.map((h) => (
           <g
             key={h.id}
@@ -101,6 +118,7 @@ export function SimBody({ id }: { id: string }) {
         ))}
       </svg>
       {view.hint && <p className="sim-hint" role="status">{view.hint}</p>}
+      {problem && <p className="tool-warning" role="alert">{problem}</p>}
       {view.note && <p className="tool-warning" role="status">{view.note}</p>}
       {view.facts.length > 0 && (
         <div className="sim-facts">
@@ -139,6 +157,11 @@ export function SimBody({ id }: { id: string }) {
             </div>
           ) : c.kind === "text" ? (
             <label key={c.label} className="mini-field">{c.label}<input className={`sim-text ${c.wide ? "wide" : ""}`} dir="auto" value={c.value} onChange={(e) => set(c.set(e.target.value))} /></label>
+          ) : c.kind === "picture" ? (
+            <span key={c.label}>
+              <button className="btn small" onClick={(e) => (e.currentTarget.nextElementSibling as HTMLInputElement).click()}>{c.label}</button>
+              <input type="file" accept="image/*" hidden aria-label={c.label} onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) greyOf(file).then((grey) => set(c.set(grey)), (why: Error) => setProblem(why.message)); }} />
+            </span>
           ) : (
             <button key={c.label} className="btn small" onClick={() => set(c.apply())}>{c.label}</button>
           ),

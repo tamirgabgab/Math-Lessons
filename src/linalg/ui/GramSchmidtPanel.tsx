@@ -9,6 +9,7 @@ import { readVectors } from "../input";
 import { vectorTex } from "../matrix";
 import { gramSchmidtAnswers, integral, polynomialTex, standard } from "../orthogonal";
 import { readValue } from "../read";
+import { asState, canDraw } from "../../sim/space/gramSim";
 import { StepList } from "./parts";
 import { Lines } from "./SpacePanel";
 
@@ -44,6 +45,7 @@ export function GramSchmidtPanel({ board, onClose }: ToolProps) {
       {value && (
         <>
           <button className="btn small self-start" onClick={() => board.paragraph(`נתונים ${value.given}`)}>הוסף את הנתונים ללוח</button>
+          {space === "tuple" && canDraw(texts.tuple) && <button className="btn small self-start" onClick={() => board.simulation("gram", { vs: asState(texts.tuple), t: 0 })}>הוסף הדמיה: ההיטלים במרחב</button>}
           <StepList title="התהליך בצעדים" steps={value.steps} board={board} />
           <AnswerList title="תשובות" answers={value.answers} board={board} resetKey={value} />
         </>

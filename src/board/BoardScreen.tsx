@@ -148,7 +148,10 @@ import { BraceBar } from "./BraceBar";
 import { BrushTool } from "./BrushTool";
 import { WordsTool } from "./WordsTool";
 import { ContextBar, type ContextAction } from "./ContextBar";
-import { arrowActions, dynamicActions, contextActions } from "./contextActions";
+import { greyOf } from "../sim/circles/grey";
+import { ofPhoto } from "../sim/circles/circlesSim";
+import { unwrapRaster } from "./photo";
+import { arrowActions, circleActions, dynamicActions, contextActions } from "./contextActions";
 import { insertAxes } from "./axesActions";
 import { AxesBars } from "./AxesBars";
 import { equationOf } from "./axesEquation";
@@ -1109,7 +1112,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     arrowsIn(items)
       ? arrowActions(arrowsIn(items)!, { resultant: addSum, forces: startForces })
       : !items.some(isEditable)
-      ? [...(api ? dynamicActions(api, items, boardActions.simulation) : []), ...(items.some(customKind) ? aligning() : [])]
+      ? [...(api ? [...dynamicActions(api, items, boardActions.simulation), ...circleActions(api, items, boardActions.simulation)] : []), ...(items.some(customKind) ? aligning() : [])]
       : [
           items.some(isBrace)
             ? { id: "brace", label: "מתח את הסוגר על כולם", icon: "brace", title: "הסוגר המסומן נפתח על כל הפריטים המסומנים", onSelect: braceSelected }
@@ -1806,6 +1809,10 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
       branches: (groupId) => { emptyHands(); closeEditor(); setBranching(groupId); },
       reverse: (groupId, first) => insertSafely((a) => reverseTree(a, groupId, first)),
       editSim,
+      circles: (item) => {
+        const file = item.type === "image" && item.fileId ? apiRef.current?.getFiles()[item.fileId] : null;
+        if (file) void greyOf(unwrapRaster(file.dataURL)?.dataURL ?? file.dataURL).then((grey) => boardActions.simulation("circles", ofPhoto(grey)), (e: Error) => toast(e.message, "error"));
+      },
       colour: (item) => setColouring(item.id),
       words: markWords,
       substitute: (item) => setSubstituting(item.id),

@@ -4,6 +4,8 @@ import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import { isForce } from "../forces/forces";
 import type { Drawn } from "../geo/fromDrawing";
 import { polyline } from "../instruments/draw";
+import { curved, type Line } from "../sim/circles/trace";
+import { INK_TYPES } from "./ink";
 import { isInk, lineOf, selectionWith } from "./inkActions";
 import { drawingsOf, textPlace, toggled, type Drawing, type Labels } from "./labels";
 import { isNote } from "./sceneUtils";
@@ -39,6 +41,10 @@ export const shapesOf = (scene: readonly ExcalidrawElement[], items: readonly Ex
     const { x, y, width: w, height: h } = el;
     return el.type === "ellipse" && isDrawn(scene, el) && Math.abs(w - h) < 0.15 * Math.max(w, h) ? [{ kind: "circle", center: { x: x + w / 2, y: y + h / 2 }, r: (w + h) / 4 }] : [];
   });
+
+/** The lines of what was drawn, in the scene. An arrow isn't one, because it's usually a force or a pointer. */
+export const drawingOf = (scene: readonly ExcalidrawElement[], items: readonly ExcalidrawElement[]): Line[] =>
+  items.filter((el) => INK_TYPES.has(el.type) && el.type !== "arrow" && isDrawn(scene, el)).map((el) => { const line = lineOf(el).map((p): [number, number] => [p.x, p.y]); return el.type === "line" && el.roundness ? curved(line) : line; });
 
 /** The place of the components of an arrow, which `vectorActions` draws. They are a group with it like its labels, but nobody writes there. */
 export const COMPONENTS = "vector";
