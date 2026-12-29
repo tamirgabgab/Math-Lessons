@@ -61,9 +61,13 @@ const textTex = (text: string) =>
 
 const inlineTex = (inlines: readonly Inline[]) =>
   inlines.map((x) => {
-    const own = x.t === "math" ? `$${mathTex(x.latex)}$` : x.bold ? `\\textbf{${textTex(x.v)}}` : textTex(x.v);
+    const own = x.t === "math" ? `$${mathTex(x.latex)}$` : textTex(x.v);
+    const dressed = (s: string) => {
+      const bold = x.t === "text" && x.bold ? `\\textbf{${s}}` : s;
+      return x.tint === undefined ? bold : `\\highLight[marker${"ABC"[x.tint]}]{${bold}}`;
+    };
     // a marker can't go over the end of a line
-    return x.tint === undefined ? own : own.split("\\\\\n").map((s) => (s ? `\\highLight[marker${"ABC"[x.tint!]}]{${s}}` : "")).join("\\\\\n");
+    return x.tint === undefined ? dressed(own) : own.split("\\\\\n").map((s) => s && dressed(s)).join("\\\\\n");
   }).join("").replace(/^(?:\s|\\\\)+|(?:\s|\\\\)+$/g, "");
 
 // ---------- equations ----------

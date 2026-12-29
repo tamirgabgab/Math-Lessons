@@ -75,6 +75,9 @@ describe("the file", () => {
     const marked = latexFile("ש", "", [{ pieces: [{ source: "נתון ==משולש $x=3$== וגם !!זווית!!" }] }]);
     for (const x of [R`\highLight[markerA]{משולש`, R`\highLight[markerC]{זווית}`, R`\definecolor{markerB}{HTML}`]) expect(marked).toContain(x);
     expect(file).not.toContain("lua-ul");
+    // bold words over two lines: every line opens and closes its own commands
+    const lines = latexFile("ש", "", [{ pieces: [{ source: "==**אחד\nשתיים**== סוף" }] }]);
+    for (const x of ["אחד", "שתיים"]) expect(lines).toContain(R`\highLight[markerA]{\textbf{${x}}}`);
   });
   it("closes everything that it opens", () => {
     const names = (way: string) => [...file.matchAll(new RegExp(`\\\\${way}\\{(\\w+)\\}`, "g"))].map((m) => m[1]).sort();

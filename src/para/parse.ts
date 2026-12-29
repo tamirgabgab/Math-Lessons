@@ -31,7 +31,7 @@ export function piecesOf(source: string): Piece[] {
     else if (source.startsWith("**", i) && (bold || source.indexOf("**", i + 2) > 0)) {
       push("bold", i, (i += 2), "");
       bold = !bold;
-    } else if (sign >= 0 && (tint === undefined ? /\S/.test(source[i + 2] ?? " ") && closes(source, i + 2, sign) : tint === sign && isEnd(source, i, sign))) {
+    } else if (sign >= 0 && (tint === undefined ? opens(source, i) && closes(source, i + 2, sign) : tint === sign && isEnd(source, i, sign))) {
       tint = tint === undefined ? sign : undefined;
       push("tint", i, (i += 2), "");
     } else push("text", i, ++i, source[i - 1]);
@@ -39,7 +39,8 @@ export function piecesOf(source: string): Piece[] {
   return out;
 }
 
-/** "a == b" and "מה??" are what they are: a marker holds on to its words, and the question mark of the words is inside it. */
+/** "a == b", a==b, 5!! and "מה???" are what they are: a marker holds on to its words, and the question mark of the words is inside it. */
+const opens = (s: string, i: number) => /\S/.test(s[i + 2] ?? " ") && (s[i] === "=" || s[i + 2] !== s[i]) && s[i - 1] !== s[i] && !/[\w)\]]/.test(s[i - 1] ?? "");
 const isEnd = (s: string, i: number, tint: number) => /\S/.test(s[i - 1]) && s[i + 2] !== TINTS[tint][0];
 function closes(s: string, from: number, tint: number): boolean {
   for (let i = from; i < s.length; i++) {

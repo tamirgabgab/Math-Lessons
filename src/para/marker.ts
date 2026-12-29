@@ -61,6 +61,8 @@ export function wordsOf(source: string, page = false): Span[] {
  * marker, it's taken off. `at`: the place of `to` in the new source.
  */
 export function tinted(source: string, page: boolean, from: number, to: number, tint: number | null): { value: string; at: number } | null {
+  // a marker doesn't open in the middle of an English word or a number
+  while (/[\w)\]]/.test(source[from - 1] ?? "") && /\S/.test(source[from] ?? " ")) from--;
   const inside = (x: Piece) => x.from < to && x.to > from;
   const texts = textsOf(source, page).map((text) => ({ text, pieces: piecesIn(source, text) }));
   const chosen = texts.flatMap(({ pieces }) => pieces.filter((x) => isWord(x) && inside(x)));

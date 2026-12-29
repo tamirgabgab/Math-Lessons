@@ -898,6 +898,7 @@ button.sheet-row:hover { background: var(--primary-soft); }
 .rich .k + div { min-width: 0; }
 .rich .s { padding-inline-start: 1.6em; }
 .rich b { font-weight: 600; }
+.rich .m { color: #1e1e1e; }
 .rich h1, .rich h2 { font-size: 1.1em; }
 .rich .d { direction: ltr; text-align: center; overflow-x: auto; }
 .rich svg { display: inline-block; max-width: 100%; }

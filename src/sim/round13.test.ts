@@ -6,7 +6,7 @@ import { asState, canDraw, gram, process as gramSteps } from "./space/gramSim";
 import type { P } from "./svg";
 import { drawSim, SIMS } from "./index";
 import type { Sim, SimState } from "./types";
-import { first, hull, nodes, second, waves } from "./waves";
+import { first, hull, LONG, nodes, second, waves } from "./waves";
 
 const number = (r: { n: bigint; d: bigint }) => Number(r.n) / Number(r.d);
 const dot = (a: readonly number[], b: readonly number[]) => a.reduce((s, x, i) => s + x * b[i], 0);
@@ -64,6 +64,9 @@ describe("two waves", () => {
     expect(at.length).toBeGreaterThan(10);
     for (const x of at) for (const t of [0.1, 0.37, 0.9]) expect(first(s, x, t) + second(s, x, t)).toBeCloseTo(0, 9);
     expect(at[1] - at[0]).toBeCloseTo(1 / 3, 9);
+    // all along the picture, also when the waves are short
+    const short = nodes({ ...s, f1: 8, f2: 8 });
+    expect([short[0], LONG - short[short.length - 1]].every((gap) => gap < 1 / 16)).toBe(true);
     expect(nodes({ ...s, A2: 0.5 })).toEqual([]);
   });
   it("writes the sum as one wave", () => {

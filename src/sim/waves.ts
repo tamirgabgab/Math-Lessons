@@ -6,7 +6,7 @@ import type { Fact, Sim } from "./types";
 /** Two waves on one string: the sum at every place is y₁ + y₂. The speed of both is 1 m/s, so a wave of f Hz is 1/f metres long. */
 type State = { f1: number; A1: number; p1: number; f2: number; A2: number; p2: number; back: boolean; axis: string; x: number; t: number; hull: boolean };
 
-const LONG = 4; // metres in the picture, and seconds
+export const LONG = 4; // metres in the picture, and seconds
 const SLOW = 4;
 const box = (y: number, h: number): Box => ({ x: 44, y, w: 584, h });
 /** One scale for all three, so that the sum is seen as a sum. */
@@ -38,7 +38,7 @@ export function hull(s: State, x: number, t: number): number | null {
 export function nodes(s: State): number[] {
   if (!s.back || s.f1 !== s.f2 || s.A1 !== s.A2) return [];
   const from = -(s.p1 + s.p2) / 720 / s.f1;
-  return Array.from({ length: 60 }, (_, m) => from + m / (2 * s.f1)).filter((x) => x > -1e-9 && x <= LONG + 1e-9);
+  return Array.from({ length: 2 * s.f1 * LONG + 5 }, (_, m) => from + m / (2 * s.f1)).filter((x) => x > -1e-9 && x <= LONG + 1e-9);
 }
 /** "+ 45°" */
 const shift = (deg: number) => { const d = ((deg % 360) + 360) % 360; return d ? ` + ${d}°` : ""; };

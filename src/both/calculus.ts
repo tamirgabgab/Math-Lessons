@@ -29,16 +29,22 @@ function unprimed(name: string): string | null {
   const m = PRIMED.exec(name);
   return m && m[2] ? `${m[1]}${m[2].slice(1)}${m[3] ?? ""}` : null;
 }
-function by(rel: Relation, typed: string | null): string {
+/** What a function depends on, when only y′ is written: what is there, and otherwise x for y and time for v and N. */
+const under = (y: string, names: readonly string[]) => (y[0] !== "x" && (names.includes("x") || (/^[yzufgh]/.test(y) && !names.includes("t"))) ? "x" : "t");
+/** `end`: the upper end of an integral, which is usually the variable itself. */
+function by(rel: Relation, typed: string | null, end?: string): string {
   if (typed) return typed;
   const names = [...new Set(rel.sides.flatMap((s) => namesOf(s.e)))];
   for (const n of names) {
     const v = LEIBNIZ.exec(n)?.[2] ?? /\(([a-zA-Z])\)$/.exec(n)?.[1];
     if (v) return v;
   }
+  if (end) return end;
+  const y = names.map(unprimed).find((n) => n);
+  if (y) return under(y, names);
   const letters = byLikelyUnknown(names.filter(only)).filter((n) => n !== "y" || names.length === 1);
   if (letters.includes("x")) return "x";
-  if (letters.includes("t")) return "t";
+  if (letters.includes("t") || rel.sides.some(({ e }) => e.t === "var" && /^[av]$/.test(e.name))) return "t";
   return letters[0] ?? "x";
 }
 
@@ -114,13 +120,14 @@ function counted(e: Expr, E: Engine): Expr {
   return total(termsOf(inside).map((t) => E.tidy(t)));
 }
 
-export function integral(rel: Relation, { v: typed, from, to, value }: Extract<Operation, { kind: "integrate" }>): Outcome {
+export function integral(rel: Relation, { v: typed, from, to, value, of }: Extract<Operation, { kind: "integrate" }>): Outcome {
   if (rel.rels.some((x) => x !== "=") || rel.sides.length !== 2) throw new NoWay("אינטגרל עושים כאן על שני אגפים של שוויון");
   if (rel.sides.some((s) => s.pm)) throw new NoWay("קודם מפרידים לשתי האפשרויות של ±");
   const names = [...new Set(rel.sides.flatMap((s) => namesOf(s.e)))];
   const separated = names.filter((n) => /^d[a-zA-Z]$/.test(n)).map((n) => n[1]);
   const right = separated.find((n) => namesOf(rel.sides[1].e).includes(`d${n}`));
-  const v = typed ?? (separated.length ? separated.find((n) => /[xt]/.test(n)) ?? right! : by(rel, null));
+  const end = to?.t === "var" && (separated.length ? separated.includes(to.name) : /^[xt]$/.test(to.name)) ? to.name : undefined;
+  const v = typed ?? (separated.length ? end ?? ["t", "x"].find((n) => separated.includes(n)) ?? right! : by(rel, null, end));
   const E = new Engine([...rel.sides.map((s) => s.e), variable(v)]);
   /** What moves with the variable. */
   const functions = new Set(separated.filter((n) => n !== v));
@@ -180,6 +187,7 @@ export function integral(rel: Relation, { v: typed, from, to, value }: Extract<O
   }
 
   if (value && functions.size !== 1) throw new NoWay("תנאי ההתחלה צריך להיות של פונקציה אחת, שהנגזרת שלה במשוואה");
+  if (of && ![...functions][0].startsWith(of)) throw new NoWay(`תנאי ההתחלה הוא של $${of}$, והאינטגרל נותן את $${[...functions][0]}$`);
   const last = to ?? variable(v);
   const same = last.t === "var" && last.name === v;
   const at = (e: Expr, end: Expr, own: (n: string) => Expr) => [...functions].reduce((x, n) => swap(x, n, own(n)), swap(e, v, end));
@@ -258,7 +266,7 @@ export function separate(rel: Relation): Outcome {
   const letters = all.filter((n) => /^d[a-zA-Z]$/.test(n)).map((n) => n[1]);
   if (all.some((n) => /''/.test(n))) throw new NoWay("הפרדת משתנים היא למשוואה מסדר ראשון, וכאן יש נגזרת שנייה");
   if (slopes.length + (letters.length === 2 ? 1 : 0) !== 1) throw new NoWay("כדי להפריד משתנים צריך משוואה עם נגזרת אחת, למשל dy/dx=xy");
-  const x = slopes.length ? LEIBNIZ.exec(slopes[0])?.[2] ?? /\(([a-zA-Z])\)$/.exec(slopes[0])?.[1] ?? (all.includes("x") || !all.includes("t") ? (slopes[0][0] === "y" ? "x" : "t") : "t") : letters.find((n) => /[xt]/.test(n)) ?? letters[1];
+  const x = slopes.length ? LEIBNIZ.exec(slopes[0])?.[2] ?? /\(([a-zA-Z])\)$/.exec(slopes[0])?.[1] ?? under(slopes[0], all) : ["t", "x"].find((n) => letters.includes(n)) ?? letters[1];
   const y = slopes.length ? unprimed(slopes[0])!.replace(/\(.*\)$/, "") : letters.find((n) => n !== x)!;
   const D = "Δ";
   const whole = bin("-", rel.sides[0].e, rel.sides[1].e);
@@ -291,16 +299,16 @@ export function separate(rel: Relation): Outcome {
 }
 
 /** From ln|y| = x² + C to y = C₁e^{x²}: what the integral of a separable equation needs in the end. */
-export function isolate(rel: Relation, typed: string): Outcome {
+export function isolate(rel: Relation, typed: string | null): Outcome {
   if (rel.rels.join() !== "=" || rel.sides.some((s) => s.pm)) throw new NoWay("מבודדים במשוואה עם שני אגפים, בלי ±");
   const [L, R] = rel.sides.map((s) => s.e);
   const all = [...new Set([...namesOf(L), ...namesOf(R)])];
   if (all.some((n) => unprimed(n) !== null || /^d[a-zA-Z]$/.test(n))) throw new NoWay("קודם עושים אינטגרל, ואחר כך מבודדים את הפונקציה");
   const C = ["C_2", "C_1", "C"].find((n) => all.includes(n));
   // the unknown function: alone on the side without the constant
-  const [mine, other] = C && namesOf(L).includes(C) && !namesOf(R).includes(C) ? [R, L] : [L, R];
-  const y = [typed, "y", ...namesOf(mine).filter((n) => !fixed(n) && !/^[gkmxt]$/.test(n)), ...namesOf(mine).filter((n) => !fixed(n))].find((n) => namesOf(mine).includes(n) && !namesOf(other).includes(n));
-  if (!y) throw new NoWay("לא מצאתי מה לבודד: באגף אחד צריך להיות הפונקציה, ובאגף השני המשתנה");
+  const [mine, other] = (typed ? namesOf(R).includes(typed) : C && namesOf(L).includes(C) && !namesOf(R).includes(C)) ? [R, L] : [L, R];
+  const y = (typed ? [typed] : ["y", ...namesOf(mine).filter((n) => !fixed(n) && !/^[gkmxt]$/.test(n)), ...namesOf(mine).filter((n) => !fixed(n))]).find((n) => namesOf(mine).includes(n) && !namesOf(other).includes(n));
+  if (!y) throw new NoWay(typed ? `אי אפשר לבודד את $${typed}$: היא צריכה להופיע באגף אחד בלבד` : "לא מצאתי מה לבודד: באגף אחד צריך להיות הפונקציה, ובאגף השני המשתנה");
   if (mine.t === "var") throw new NoWay(`$${y}$ כבר מבודד`);
   let [left, right, given]: [Expr, Expr, string] = [mine, other, ""];
   const free = C && termsOf(other).some((t) => t.t === "var" && t.name === C) && termsOf(other).filter((t) => namesOf(t).includes(C)).length === 1;
@@ -327,12 +335,12 @@ export function isolate(rel: Relation, typed: string): Outcome {
     // ln x among the terms comes down: e^{2 ln x} is x²
     const up = rest.map((t) => { const e = E.scale(t, k, true); const l = logOf(e); const p = l && numberIn(l.k); return { e, down: l && p !== null ? { p: p!, l } : null }; });
     const exponent = up.filter((u) => !u.down).map((u) => u.e);
-    const all = up.flatMap(({ down }) => (down ? [raised(down.l.bars && !Number.isInteger(down.p) ? call("abs", down.l.of) : down.l.of, down.p)] : []));
+    const all = up.flatMap(({ down }) => (down ? [raised(down.l.bars && (!Number.isInteger(down.p) || (down.p % 2 && !list.some((x) => x.bars))) ? call("abs", down.l.of) : down.l.of, down.p)] : []));
     if (free) all.unshift(variable(fresh));
     if (exponent.length) all.push(bin("^", { t: "const", name: "e" }, E.sum(exponent)));
     right = all.reduce((s, x) => bin("*", s, x));
-    // without a constant the sign isn't known, unless a logarithm with bars on the other side carries it
-    if (!free && list.some((l) => l.bars) && !up.some((u) => u.down?.l.bars)) left = call("abs", left);
+    // without a constant the sign isn't known, unless v₀ carries it
+    if (!free && list.some((l) => l.bars) && !up.some((u) => u.down?.l.bars && namesOf(u.down.l.of).every(fixed))) left = call("abs", left);
     if (free) given = `${fresh}=${list.some((l) => l.bars) ? r`\pm ` : ""}e^{${tex(E.scale(variable(C), k, true))}}`;
   } else if (free && own.length === 1) {
     const k = E.tidy(bin("/", own[0], build(1, factorsOf(own[0]).items.filter((i) => namesOf(i.base).includes(y)))));
@@ -342,11 +350,14 @@ export function isolate(rel: Relation, typed: string): Outcome {
       given = `${fresh}=${tex(E.scale(variable(C), k, true))}`;
     }
   }
-  const out = solveFormula(left, right, y, true);
+  // the letters of a formula are positive there, and x here may be negative
+  const bars = parts(right, (e) => e.t === "call" && e.fn === "abs" && !namesOf(e).includes(y));
+  const spare = bars.map((_, i) => "ΥΗΚΝΤΖ"[i]);
+  const out = solveFormula(left, bars.reduce((e, x, i) => replacePart(e, x, variable(spare[i])), right), y, true);
   if (!out.found.length) throw new NoWay("לא הצלחתי לבודד את הפונקציה");
   return {
     mark: "",
-    next: withConditions(out.answer, given ? [given] : []),
+    next: withConditions(bars.reduce((s, x, i) => s.split(spare[i]).join(tex(x)), out.answer), given ? [given] : []),
     notes: [
       ...(given ? [`$${given}$ הוא קבוע חדש, ולכן נותנים לו שם חדש`] : []),
       ...(given.includes("e^") && logs.length === 1 ? [`עבור $${fresh}=0$ מקבלים גם את הפתרון הקבוע שאבד בחילוק`] : []),

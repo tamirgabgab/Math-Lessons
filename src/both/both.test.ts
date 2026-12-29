@@ -86,6 +86,28 @@ const LINES: [string, string, string, ((side: number, x: Record<string, number>)
   [r`\ln|y|=2\ln|x|+C`, "בידוד", r`y=C_1x^{2},C_1=\pm e^{C}`],
   [r`\ln|y|-\ln 3=\frac{x^2}{2}`, "בידוד", r`y=\pm 3e^{\frac{x^{2}}{2}}`],
   [r`\ln|v|-\ln|v_0|=-kt`, "v=", r`v=v_{0}e^{-kt}`],
+  // the variable is the one of the ends or of the derivative, never a constant such as g
+  ["v'=g", "∫_0^t, v(0)=0", "v=gt"],
+  ["y'=k", "∫_0^x", "y-y(0)=kx"],
+  ["y'=k", "∫", "y=kx+C"],
+  ["v'=xv", "הפרדה", r`\frac{dv}{v}=x\,dx,v\ne 0`],
+  [r`dx=v_0\,dt`, "∫_0^t, x(0)=0", "x=v_{0}t"],
+  [r`\frac{dx}{x}=-k\,dt`, "∫_0^t, x(0)=5", r`\ln x-\ln 5=-kt`],
+  [r`dx=-kx\,dt`, "הפרדה", r`\frac{dx}{x}=-k\,dt,x\ne 0`],
+  // kN(t) is a product with a function
+  ["N'(t)=kN(t)", "הפרדה", r`\frac{dN}{N}=k\,dt,N\ne 0`],
+  ["y'(x)=2y(x)", "הפרדה", r`\frac{dy}{y}=2\,dx,y\ne 0`],
+  ["2v(0)=6", ":2", "v(0)=3"],
+  ["2x(3)=y", ":2", r`3x=\frac{y}{2}`],
+  ["y=2x", "+x(0)-v(0)", "y+x(0)-v(0)=2x+x(0)-v(0)"],
+  ["y=2x", "+v(0)t", "y+v(0)t=2x+v(0)t"],
+  // no solution is lost, and |x| isn't x
+  [r`\ln|y|=2\ln|x|`, "בידוד", r`y=\pm x^{2}`],
+  [r`\ln|y|=\ln|x|`, "בידוד", r`y=\pm x`],
+  [r`\ln y=\ln|x|+C`, "בידוד", r`y=C_1|x|,C_1=e^{C}`],
+  [r`-\frac{1}{y}=\ln|x|+C`, "בידוד", r`y=\frac{1}{C_1-\ln|x|},C_1=-C`],
+  [r`y^2=|x|+C`, "בידוד", r`y=\pm\sqrt{C+|x|}`],
+  [r`\ln|y|=x+C`, "x=", r`x=\ln|y|-C`],
   [r`y=C_1e^{x},\ \ C_1=\pm e^{C}`, "·2", "2y=2C_{1}e^{x}"],
   [r`\alpha+\beta=180`, "-β", r`\alpha=180-\beta`, (s, { β }) => s - β],
 ];
@@ -125,6 +147,11 @@ describe("an operation on both sides", () => {
   it("tells about squaring, and about a derivative of an equation that is solved", () => {
     expect(run(r`\sqrt{x+1}=x-1`, "^2").all).toContain("בודקים");
     expect(run("x^2=3x", "'").all).toContain("לא גוזרים");
+  });
+  it("refuses a condition of another function, and a letter that can't be isolated", () => {
+    expect(() => run("v'=2t", "∫_0^t, x(0)=5")).toThrow("$v$");
+    expect(() => run("y'=2x", "∫, z(0)=5")).toThrow("$y$");
+    expect(() => run(r`\ln|y|=x+C`, "z=")).toThrow("$z$");
   });
   it("puts numbered equations together", () => {
     expect(run("x=1", "(1)-2(2)")).toMatchObject({ next: "5y=5", from: r`(1)-2\cdot (2)`, mark: "" });

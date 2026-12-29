@@ -23,7 +23,7 @@ describe("the marker in a source", () => {
     expect(read("==מהירות $v$== ו-??הזמן??")).toEqual([{ t: "text", v: "מהירות ", tint: 0 }, { t: "math", latex: "v", tint: 0 }, { t: "text", v: " ו-" }, { t: "text", v: "הזמן", tint: 1 }]);
     expect(read("!!שימו **לב**!!")).toEqual([{ t: "text", v: "שימו ", tint: 2 }, { t: "text", v: "לב", bold: true, tint: 2 }]);
   });
-  it.each(["a == b == c", "מה?? באמת??", "נכון!! כן!!", "x==5", "====", "??", "!! !!", "מה???", r`\$==`])("leaves %s as it is", (s) => expect(read(s).every((x) => x.tint === undefined)).toBe(true));
+  it.each(["a == b == c", "מה?? באמת??", "נכון!! כן!!", "x==5", "====", "??", "!! !!", "מה???", "מה??? למה???", "if (a==b && c==d)", "5!!=15 ו-7!!=105", r`\$==`])("leaves %s as it is", (s) => expect(read(s).every((x) => x.tint === undefined)).toBe(true));
   it("keeps the question mark of the words", () => expect(read("??מה השטח???")).toEqual([{ t: "text", v: "מה השטח?", tint: 1 }]));
   it("doesn't look inside formulas", () => {
     expect(read(r`==אם $x==5$ אז==`)).toHaveLength(3);

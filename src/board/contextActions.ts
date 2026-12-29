@@ -205,7 +205,7 @@ export function contextActions(api: ExcalidrawImperativeAPI, el: ExcalidrawEleme
   const arrows = isEditable(el) ? [] : selected.filter(isArrow);
   const components: ContextAction[] = arrowsIn(arrows) ? arrowActions(arrows, on) : arrows.length ? [{ id: "components", label: "רכיבים", icon: "ruler", title: "גודל וזווית לחץ, והרכיבים שלו על הצירים. עובד גם על צירים מוטים", onSelect: () => on.components(arrows[0]) }] : [];
   const drawn: ContextAction[] = axesUnder(api, el) ? [{ id: "axes-equation", label: "משוואה מהציור", icon: "function", title: "מזהה ישר, מעגל או פרבולה, מיישר את הציור לנקודות עגולות וכותב ליד הצירים את המשוואה, מכוסה", onSelect: () => on.equation(el) }] : [];
-  return [...actionsOf(api, el, on), ...drawn, ...components, ...forces, ...labels, ...(isEditable(el) ? [] : [...dynamicActions(api, selected, on.simulation), ...circleActions(api, selected, on.simulation)]), ...style, link, ...ink, zoom];
+  return [...actionsOf(api, el, on), ...drawn, ...components, ...forces, ...labels, ...(isEditable(el) ? [] : [...dynamicActions(api, selected, on.simulation), ...(getPhotoData(el) ? [] : circleActions(api, selected, on.simulation))]), ...style, link, ...ink, zoom];
 }
 
 function actionsOf(api: ExcalidrawImperativeAPI, el: ExcalidrawElement, on: Handlers): ContextAction[] {
