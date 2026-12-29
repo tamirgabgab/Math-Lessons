@@ -13,8 +13,8 @@ import { isEditable } from "./boardItems";
 import { isBrace } from "./braceActions";
 import { closeGaps, nextLine, swapLines, type PageItem } from "./lines";
 import { ensureVisible, isNote, selectItem, viewBox } from "./sceneUtils";
-import { isDrawing } from "./tidyPage";
-import { boxOf, unitsOf } from "./units";
+import { isDrawing, units as unitsOnPage } from "./tidyPage";
+import { boxOf } from "./units";
 
 type Units = Map<string, ExcalidrawElement[]>;
 
@@ -24,8 +24,7 @@ const lineOf = (els: readonly ExcalidrawElement[]): ExcalidrawImageElement | nul
   return own.length === 1 && isEditable(own[0]) ? own[0] : null;
 };
 const pageOf = (api: ExcalidrawImperativeAPI) => {
-  // a brace goes after its items by itself
-  const units: Units = unitsOf(api.getSceneElements().filter((el) => !isBrace(el)));
+  const units: Units = unitsOnPage(api);
   const items = [...units].map(([id, els]): PageItem => {
     const line = lineOf(els) !== null;
     return { id, box: boxOf(els), line, ink: !line && isDrawing(els), locked: els.some((el) => el.locked) };

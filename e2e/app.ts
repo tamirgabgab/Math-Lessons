@@ -2,19 +2,20 @@ import { test as base, expect, type BrowserContext, type Page } from "@playwrigh
 
 /** Stands in for Desmos, so that the tests don't depend on the internet. */
 export const FAKE_DESMOS = `window.Desmos = { GraphingCalculator(el) {
-  let list = []; const changed = [];
+  let list = []; const changed = []; let viewport = { xmin: -10, xmax: 10, ymin: -5, ymax: 5 };
   const show = () => { el.textContent = list.map((x) => x.latex).join(" | "); };
   return {
     setExpression(e) { list = list.filter((x) => x.id !== e.id).concat({ type: "expression", ...list.find((x) => x.id === e.id), ...e }); show(); changed.forEach((f) => f()); },
     removeExpression(e) { list = list.filter((x) => x.id !== e.id); show(); changed.forEach((f) => f()); },
-    getState: () => ({ expressions: { list } }),
-    setState(s) { list = s.expressions.list; show(); },
+    getState: () => ({ expressions: { list }, graph: { viewport } }),
+    setState(s) { list = s.expressions.list; viewport = s.graph?.viewport ?? viewport; show(); },
     getExpressions: () => list,
     HelperExpression: () => ({ observe() {}, unobserve() {}, numericValue: 1 }),
     observeEvent(_, f) { changed.push(f); },
     asyncScreenshot(_, f) { f(null); },
     pixelsToMath: ({ x, y }) => ({ x: (x - 300) / 30, y: (150 - y) / 30 }),
-    resize() {}, updateSettings() {}, setMathBounds() {},
+    resize() {}, updateSettings() {},
+    setMathBounds({ left, right, bottom, top }) { viewport = { xmin: left, xmax: right, ymin: bottom, ymax: top }; changed.forEach((f) => f()); },
   };
 } };`;
 

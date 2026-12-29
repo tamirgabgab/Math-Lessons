@@ -43,6 +43,13 @@ function touch(key: string) {
   timer = setTimeout(flushSims, 400);
 }
 
+/** An undo of the board brought back an old state, and the simulation goes on from its own. */
+export function keepSim(key: string, state: SimState | undefined, shown: string[] = []) {
+  const entry = open.get(key);
+  if (!entry || dirty.has(key) || (entry.state === state && entry.shown === shown)) return;
+  if (JSON.stringify([entry.state, entry.shown]) !== JSON.stringify([state, shown])) touch(key);
+}
+
 export function openSim(key: string, sim: SimId, state: Partial<SimState> | undefined, shown: string[]) {
   dirty.delete(key);
   open.set(key, { sim, state: readState(SIMS[sim].initial, state), shown, playing: false });

@@ -34,7 +34,7 @@ describe("settings", () => {
     saveSetting("equationSize", 40);
     expect(loadSetting("equationSize")).toBe(40);
     expect(isDefault("equationSize")).toBe(false);
-    const bad: [keyof Settings, unknown][] = [["equationSize", 9999], ["equationSize", "big"], ["equationColor", "red"], ["penColors", ["#000000"]], ["penWidths", [1, 2, 3, 99]], ["pageBackground", "stars"], ["frameStyle", 3], ["snapGrid", "yes"], ["shortcuts", null], ["trashDays", null]];
+    const bad: [keyof Settings, unknown][] = [["equationSize", 9999], ["equationSize", "big"], ["equationColor", "red"], ["penColors", ["#000000"]], ["penWidths", [1, 2, 3, 99]], ["pageBackground", "stars"], ["frameStyle", 3], ["snapGrid", "yes"], ["shortcuts", null], ["toolWindow", { x: 1, y: 2, width: "wide", height: 3 }], ["trashDays", null]];
     for (const [key, value] of bad) {
       store.set(`math-lessons:${key}`, JSON.stringify(value));
       expect(loadSetting(key), `${key}=${JSON.stringify(value)}`).toEqual(DEFAULTS[key]);

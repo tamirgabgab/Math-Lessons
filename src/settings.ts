@@ -78,6 +78,9 @@ export interface Settings {
   /** The knowledge panel, and all the tools, in pixels. */
   knowledgeWidth: number;
   toolWidth: number;
+  /** A tool opens in a window over the board, and not beside it. */
+  toolFloats: boolean;
+  toolWindow: { x: number; y: number; width: number; height: number };
   /** The field of an open editor, in pixels. */
   equationHeight: number;
   paragraphHeight: number;
@@ -189,6 +192,8 @@ export const DEFAULTS: Settings = {
   topBar: { main: ["equation", "paragraph", "writer", "graph"], side: ["knowledge", "tool:calculator", "pdf"] },
   knowledgeWidth: 364,
   toolWidth: 400,
+  toolFloats: false,
+  toolWindow: { x: 16, y: 16, width: 400, height: 560 },
   equationHeight: 60,
   paragraphHeight: 90,
   liveParagraph: true,
@@ -277,6 +282,7 @@ function fits<K extends keyof Settings>(key: K, value: unknown): value is Settin
   if (key === "frameStyle") return ["box", "color", "double"].includes(value as string);
   if (key === "homeTab") return ["students", "lessons", "templates"].includes(value as string);
   if (key === "stamps" || key === "itemBar") return (value as unknown[]).every((x) => typeof x === "string");
+  if (key === "toolWindow") return Object.keys(wanted).every((side) => Number.isFinite((value as Record<string, unknown>)[side]));
   if (key === "topBar") return ["main", "side"].every((zone) => { const list = (value as Record<string, unknown>)[zone]; return Array.isArray(list) && list.every((x) => typeof x === "string"); });
   return true;
 }
