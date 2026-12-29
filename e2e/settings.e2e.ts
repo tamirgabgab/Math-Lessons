@@ -132,7 +132,7 @@ test("another letter in the whole page, with a warning when it's already there",
   await newLesson(page);
   await equation(page, "x+t=1");
   await addParagraph(page, "נתון $x^2$ וגם x");
-  await page.locator(".canvas-wrap").click({ position: { x: 80, y: 700 } });
+  await page.locator(".canvas-wrap").click({ position: { x: 80, y: 600 } });
   await page.keyboard.press("Alt+x");
   const dialog = page.locator(".letter-dialog");
   await dialog.locator(".letter-list button").first().click();

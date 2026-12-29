@@ -77,10 +77,9 @@ export function LineBar<T>({ api, id, title, label, initial, offered, placeholde
   const shown = done.result === null ? null : show(done.result);
   const type = (text: string) => {
     setTyped(text);
-    requestAnimationFrame(() => {
-      field.current?.focus();
-      field.current?.setSelectionRange(text.length, text.length);
-    });
+    // at once, so that Enter right after the click already adds the line
+    field.current?.focus();
+    requestAnimationFrame(() => field.current?.setSelectionRange(text.length, text.length));
   };
   return (
     <form
