@@ -63,8 +63,10 @@ export function insertSim(api: ExcalidrawImperativeAPI, sim: SimId, state?: SimS
   // room for the bar, and for the values and the controls, about two in a row
   const { view, controls } = drawSim(sim, state, [ALL]);
   const around = Math.max(150, 50 + 40 * (Math.ceil((view.facts.length + 1) / 2) + Math.ceil(controls.length / 2)));
-  const width = Math.min(s.width - 40, (s.width - 40) * (empty ? 0.8 : 0.6), ((s.height - 60 - around) * W) / H);
-  insertEmbed(api, { width: Math.max(420, width) / s.zoom.value, height: ((Math.max(420, width) * H) / W + around) / s.zoom.value, ...simEmbed(sim, state) });
+  // the bar of the selected item needs a free strip above or below, or it covers the last controls
+  const most = Math.max(400, s.height - 140);
+  const width = Math.max(420, Math.min(s.width - 40, (s.width - 40) * (empty ? 0.8 : 0.6), ((most - around) * W) / H));
+  insertEmbed(api, { width: width / s.zoom.value, height: Math.min(most, (width * H) / W + around) / s.zoom.value, ...simEmbed(sim, state) });
 }
 
 /** Gives a simulation on the board another function, without touching its size or place. */
