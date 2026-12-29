@@ -1,13 +1,17 @@
 import { geo } from "../geo/sim";
 import { buildDynamic } from "../geo/templates";
 import { bayesSim } from "./bayes";
+import { beam } from "./beam";
 import { bounds } from "./bounds";
 import { cltSim } from "./cltSim";
 import { complexPower, complexProduct } from "./complexSims";
 import { cobweb } from "./cobweb";
+import { converge } from "./converge";
 import { composeSim } from "./compose";
 import { objective } from "./objective";
 import { pathsSim } from "./paths";
+import { pValueSim } from "./pValue";
+import { warp } from "./warp";
 import { coverage } from "./coverage";
 import { ftc } from "./ftc";
 import { inscribed } from "./inscribed";
@@ -92,7 +96,7 @@ export const SIMS = {
   body: bodySim, section: sectionSim, "cone-cut": coneSim, lines: linesSim, uvw: uvwSim, locus: locusSim, transform: transformSim, fourier: fourierSim,
   roots: rootsSim, "area-rules": areaRulesSim,
   tracer: tracerSim, rates: ratesSim, triple: tripleSim,
-  improper, directional, density,
+  improper, directional, density, converge, warp, "p-value": pValueSim, beam,
   numberline,
   compare: compareSim,
 } as unknown as Record<SimId, Sim<SimState>>;
@@ -103,15 +107,15 @@ export const SIM_GROUPS: { title: string; sims: SimId[] }[] = [
   { title: "פונקציות וגרפים", sims: ["transform", "compose", "tracer", "objective"] },
   { title: "גבולות, רציפות ונגזרות", sims: ["limit", "ivt", "uniform", "inverse", "secant", "slope-graph", "mean-value", "taylor", "roots", "optimum", "rates", "parameters"] },
   { title: "אינטגרלים", sims: ["riemann", "area-rules", "ftc", "improper", "solid"] },
-  { title: "סדרות וטורים", sims: ["stairs", "series-area", "sequence", "cobweb", "integral-test", "fourier"] },
+  { title: "סדרות וטורים", sims: ["stairs", "series-area", "sequence", "cobweb", "integral-test", "converge", "fourier"] },
   { title: "מספרים מרוכבים", sims: ["complex-product", "complex-power"] },
-  { title: "שני משתנים", sims: ["level", "directional", "paths", "lagrange", "sweep", "triple"] },
+  { title: "שני משתנים", sims: ["level", "directional", "paths", "lagrange", "sweep", "warp", "triple"] },
   { title: "שדות וקטוריים", sims: ["work", "flow"] },
   { title: "משוואות דיפרנציאליות", sims: ["slope", "spring", "phase"] },
-  { title: "מכניקה", sims: ["motion-graphs", "motion", "projectile", "river", "pendulum", "collision"] },
+  { title: "מכניקה", sims: ["motion-graphs", "motion", "projectile", "river", "pendulum", "collision", "beam"] },
   { title: "חשמל ומגנטיות", sims: ["charges", "circuit", "rc", "cyclotron", "resonance"] },
   { title: "הסתברות", sims: ["trials", "bayes", "poisson", "density", "normal", "sum", "bounds", "clt", "markov", "walk"] },
-  { title: "סטטיסטיקה", sims: ["regression", "coverage", "power"] },
+  { title: "סטטיסטיקה", sims: ["regression", "coverage", "p-value", "power"] },
   { title: "וקטורים ולינארית", sims: ["projection", "det", "two-bases", "linear-map", "eigen", "power-steps", "ellipse"] },
   { title: "גאומטריה במרחב", sims: ["body", "section", "cone-cut", "lines", "uvw"] },
   { title: "גאומטריה וטריגונומטריה", sims: ["inscribed", "two-triangles", "unit-wave", "locus"] },
@@ -315,6 +319,23 @@ export const CARD_SIMS: Record<string, { sim: SimId; state?: SimState }> = {
   "mv.gradient/directional-angle": { sim: "directional", state: { f: "x^2-y^2" } },
   "inf.improper/definition": { sim: "improper" },
   "inf.improper/split": { sim: "improper", state: { latex: "f(x)=\\frac{1}{\\sqrt{x}}", from: "0", to: "1", b: 0.5 } },
+  "fs.uniform/pointwise": { sim: "converge" },
+  "fs.uniform/uniform": { sim: "converge" },
+  "fs.uniform/check": { sim: "converge", state: { latex: "\\frac{nx}{1+n^2x^2}", range: "[0,2]" } },
+  "fs.uniform/disprove": { sim: "converge", state: { latex: "\\frac{nx}{1+n^2x^2}", range: "[0,2]" } },
+  "fs.uniform/limits": { sim: "converge", state: { latex: "\\arctan(nx)", range: "R", eps: 0.5 } },
+  "fs.power/uniform-inside": { sim: "converge", state: { kind: "series", latex: "x^n", first: 0, range: "[0,1)", eps: 0.5 } },
+  "mi.jacobian/jacobian": { sim: "warp" },
+  "mi.jacobian/change": { sim: "warp" },
+  "mi.jacobian/list": { sim: "warp" },
+  "mi.jacobian/ellipse": { sim: "warp", state: { x: "3r\\cos θ", y: "2r\\sin θ", us: "0, 1", u: 0.5, du: 0.25 } },
+  "mi.polar/polar": { sim: "warp" },
+  "mi.polar/jacobian-r": { sim: "warp" },
+  "stat.testing/p-value": { sim: "p-value" },
+  "stat.testing/p-meaning": { sim: "p-value" },
+  "stat.testing/one-or-two": { sim: "p-value", state: { border: true } },
+  "me.rotation/statics": { sim: "beam" },
+  "me.rotation/torque": { sim: "beam", state: { mode: "seesaw", loads: "2,200;9,150", own: 0 } },
   "prob.continuous/cdf": { sim: "density", state: { kind: "exponential", p1: 0.5, t: 2, u: 4 } },
   "prob.continuous/quantile": { sim: "density", state: { kind: "exponential", p1: 0.5, mode: "inverse" } },
   "prob.continuous/constant": { sim: "density", state: { kind: "typed", t: 2, u: 2.5 } },

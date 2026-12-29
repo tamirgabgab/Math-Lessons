@@ -5,6 +5,21 @@ import { INK, line, path, text, type P } from "./svg";
 
 export type Fn = (x: number) => number;
 
+/** x^12 and e^(-nx): in LaTeX only one sign goes up without braces. */
+function powers(s: string): string {
+  const out = s.replace(/\^(-?\d+(?:\.\d+)?|-[a-zA-Z])/g, "^{$1}");
+  const at = out.indexOf("^(");
+  if (at < 0) return out;
+  let depth = 0;
+  for (let i = at + 1; i < out.length; i++) {
+    depth += out[i] === "(" ? 1 : out[i] === ")" ? -1 : 0;
+    if (!depth) return `${out.slice(0, at)}^{${powers(out.slice(at + 2, i))}}${powers(out.slice(i + 1))}`;
+  }
+  return out;
+}
+/** A formula that was typed by hand in a small field: cos θ is \cos\theta. */
+export const typed = (raw: string) => powers(raw).replace(/(?<![\\a-zA-Z])(arctan|arcsin|arccos|sinh|cosh|sin|cos|tan|ln)(?![a-z])/g, "\\$1 ").replace(/θ/g, "\\theta ").replace(/π/g, "\\pi ");
+
 export interface Compiled {
   f: Fn;
   df: Fn;
@@ -97,7 +112,7 @@ export const clipped = (svg: string, box: Box = BOX) => `<svg x="${box.x}" y="${
 /** `rows`: about how many marks the y axis has. */
 export function axes(p: Plane, rows = Math.max(2, Math.round(p.box.h / 58))): string {
   const { box } = p;
-  const [x0, y0] = [Math.min(box.x + box.w, Math.max(box.x, p.X(0))), p.Y(0)];
+  const [x0, y0] = [Math.min(box.x + box.w, Math.max(box.x, p.X(0))), Math.min(box.y + box.h, Math.max(box.y, p.Y(0)))];
   const out: string[] = [];
   const marks = (from: number, to: number, step: number) => {
     const list: number[] = [];
