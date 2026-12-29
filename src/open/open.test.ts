@@ -244,6 +244,11 @@ printf("%d", x);
     expect(all(got)).toEqual(["א קישור http://a/%20b 50% x 5%", 'printf("%d", x);', "**לא נסגר**", "סוף"]);
   });
 
+  it("keeps the marker of our own files", async () => {
+    const source = "נתון ==משולש $x=3$ ישר== וגם !!זווית!!";
+    expect(all(await tex(latexFile("ש", "", [{ pieces: [{ source }] }])))).toEqual([source]);
+  });
+
   it("takes in files in every way that LaTeX has", async () => {
     const got = await readFile(file("p.zip", zip([
       { name: "main.tex", text: r`\documentclass{article}\begin{document}לפני \input one

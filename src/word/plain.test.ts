@@ -55,6 +55,9 @@ describe("a message", () => {
     const text = plainText([{ source: "# משוואה\nפתרו את $x^2=4$ **היום** ב-\\$5" }, { source: "$$x^2=4$$\n$$x=\\pm 2$$", page: { align: "center" } }, { source: "א. ראשון\nב. $x=1$\n- נקודה" }]);
     expect(bare(text)).toBe("*משוואה*\nפתרו את x² = 4 *היום* ב-$5\nx² = 4\nx = ±2\nא. ראשון\nב. x = 1\n• נקודה");
   });
+  it("a marker on words stays only as an emphasis", () => {
+    expect(bare(plainText([{ source: "נתון ==משולש $x=3$== וגם ??זווית??" }]))).toBe("נתון *משולש* x = 3 וגם *זווית*");
+  });
   it("an equation keeps its direction", () => {
     expect(plainText([{ source: "אם $x<3$ אז" }])).toBe("אם \u2066x < 3\u2069 אז");
     expect(plainText([{ source: "$$x<3$$" }])).toBe("\u200e\u2066x < 3\u2069");

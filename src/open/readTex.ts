@@ -1,3 +1,4 @@
+import { TINTS } from "../para/parse";
 import { readMark, written } from "../para/sections";
 import { DOWN, UP } from "../word/plain";
 import { clean } from "../word/readText";
@@ -328,6 +329,21 @@ class Reader {
       this.walk(inside.v);
       this.bold = bold;
       return inside.to;
+    }
+    if (plain === "highLight") {
+      // the marker of our own export (word/latex.ts), where text and formulas are one after the other
+      const which = optionAt(s, at);
+      const again = s.slice(i, which.to);
+      const mark = TINTS["ABC".indexOf(/^marker([ABC])$/.exec(which.v ?? "")?.[1] ?? "A")];
+      let to = i;
+      this.out.line.written(mark);
+      while (s.startsWith(again, to)) {
+        const inside = argAt(s, to + again.length);
+        this.walk(inside.v);
+        to = inside.to;
+      }
+      this.out.line.written(mark);
+      return to;
     }
     if (plain === "bfseries" || plain === "bf") this.bold = true;
     else if (plain === "mdseries" || plain === "normalfont") this.bold = false;

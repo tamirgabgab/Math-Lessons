@@ -71,6 +71,11 @@ describe("the file", () => {
   it("has the title, the names of the pages above the headings, and the pictures", () => {
     for (const x of [R`\title{שיעור 1}`, R`\date{1.2.2027}`, R`\section*{חקירה}`, R`\subsection*{שאלה}`, R`\includegraphics[width=9cm,height=20cm,keepaspectratio]{figures/figure-1.png}`]) expect(file).toContain(x);
   });
+  it("a marker on words is a colour, which is defined only when it's used", () => {
+    const marked = latexFile("ש", "", [{ pieces: [{ source: "נתון ==משולש $x=3$== וגם !!זווית!!" }] }]);
+    for (const x of [R`\highLight[markerA]{משולש`, R`\highLight[markerC]{זווית}`, R`\definecolor{markerB}{HTML}`]) expect(marked).toContain(x);
+    expect(file).not.toContain("lua-ul");
+  });
   it("closes everything that it opens", () => {
     const names = (way: string) => [...file.matchAll(new RegExp(`\\\\${way}\\{(\\w+)\\}`, "g"))].map((m) => m[1]).sort();
     expect(names("begin")).toEqual(names("end"));

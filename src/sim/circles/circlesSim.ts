@@ -128,7 +128,7 @@ export const circles: Sim<State> = {
       { kind: "slider" as const, label: "מה נחשב כהה", value: s.dark, text: `${Math.round(100 * s.dark)}%`, min: 0.02, max: 0.98, step: 0.01, set: (dark: number) => ({ ...s, dark }) },
       { kind: "check" as const, label: "כל הקווים, מחוברים לקו אחד", value: s.all, set: (all: boolean) => ({ ...s, all }) },
     ] : []),
-    { kind: "slider", label: "כמה איברים: N", value: whole(s), text: `${whole(s)}, ${2 * whole(s) + 1} איברים`, min: 0, max: MOST, step: 1, set: (n) => ({ ...s, n }) },
+    { kind: "slider", label: "כמה איברים: N", value: whole(s), text: String(whole(s)), min: 0, max: MOST, step: 1, set: (n) => ({ ...s, n }) },
     { kind: "slider", label: "המקום על הקו: t", value: s.t, text: s.t.toFixed(2), min: 0, max: 1, step: 0.005, set: (t) => ({ ...s, t, go: "trace" }) },
     { kind: "slider", label: "האיבר המסומן: n", value: chosen(s), text: String(chosen(s)), min: -Math.max(1, whole(s)), max: Math.max(1, whole(s)), step: 1, set: (pick) => ({ ...s, pick }) },
     { kind: "tools", label: "מה ההפעלה עושה", value: s.go, options: [["trace", "העיגולים מציירים"], ["grow", "מוסיפים עיגולים"]], set: (go) => ({ ...s, go }) },
