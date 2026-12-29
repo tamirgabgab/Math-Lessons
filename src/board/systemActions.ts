@@ -77,16 +77,17 @@ export function splitSystem(api: ExcalidrawImperativeAPI, el: ExcalidrawImageEle
   put(api, [...room.map((old) => (old.id === el.id ? first : old)), ...more], [el.id, ...more.map((m) => m.id)]);
 }
 
-/** Lines that come out of an equation, right under it, each with its relation sign under the one above. The last one is selected, to go on from it. */
-export function addUnder(api: ExcalidrawImperativeAPI, el: ExcalidrawImageElement, lines: readonly string[]) {
+/** Lines that come out of an equation, right under it, each with its relation sign under the one above. The last one is selected, to go on from it, and its id comes back. */
+export function addUnder(api: ExcalidrawImperativeAPI, el: ExcalidrawImageElement, lines: readonly (string | Pick<EquationValue, "latex" | "split">)[]): string {
   const math = getMathData(el)!;
   const scale = el.width / math.baseWidth;
   const sign = signAt(math);
-  const more = column(api, lines.map((latex) => ({ latex, fontSize: math.fontSize, color: math.color })), {
+  const more = column(api, lines.map((l) => ({ ...(typeof l === "string" ? { latex: l } : l), fontSize: math.fontSize, color: math.color })), {
     y: el.y + el.height + loadSetting("lineGap"), scale,
     x: (data) => { const own = signAt(data); return el.x + (sign === null || own === null ? (math.lead ?? 0) : sign - own) * scale; },
   });
   put(api, [...withPlace(api.getSceneElementsIncludingDeleted(), boxOf(more), loadSetting("lineGap")), ...more], [more.at(-1)!.id]);
+  return more.at(-1)!.id;
 }
 
 /** A long equation in two rows, or in one again. */

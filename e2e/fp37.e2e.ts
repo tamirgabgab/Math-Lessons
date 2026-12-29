@@ -1,109 +1,104 @@
+import { equation, expect, itemAction, lines, newLesson, pick, select, test } from "./app";
 import type { Page } from "@playwright/test";
-import { equation, expect, itemAction, newLesson, pick, select, test } from "./app";
 
-const shot = async (page: Page, name: string) => { if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` }); };
+const SHOTS = process.env.SHOTS; // a folder for pictures, only when someone wants to look
+const shot = async (page: Page, name: string) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png` }); };
+const all = async (page: Page) => (await lines(page)).filter((l) => l !== "undefined").map((l) => l.replace(/\s/g, ""));
+const simOf = async (page: Page, name: string) => {
+  await pick(page, "כלים", "הדמיות");
+  await page.locator(".tool-panel").getByRole("button", { name }).click();
+  await page.getByRole("button", { name: "הוסף את ההדמיה" }).click();
+  return page.locator(".sim-body").last();
+};
 
-test("complex numbers: a given root, sum and product of roots, and sequences", async ({ page }) => {
+test.beforeEach(async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
   await newLesson(page);
-  await pick(page, "כלים", "מרוכבים בצעדים");
-  const panel = page.locator(".tool-panel");
-  for (const kind of ["given", "sum", "sequence"]) {
-    await panel.getByRole("combobox", { name: "השאלה", exact: true }).selectOption(kind);
-    await expect(panel.getByRole("heading", { name: "הפתרון" }).first()).toBeVisible();
-    await expect(panel.locator(".tool-warning")).toHaveCount(0);
+});
+
+test("partial fractions: line by line, the whole way, and one step of undo", async ({ page }) => {
+  await equation(page, "\\int\\frac{2x+3}{x^2-x-2}dx");
+  await page.keyboard.press("Escape");
+  await itemAction(page, "שברים חלקיים");
+  const bar = page.getByRole("form", { name: "שברים חלקיים" });
+  // the bar says what comes next, and never the line itself
+  await expect(bar).toContainText("השורה הבאה:");
+  await bar.getByRole("button", { name: "השורה הבאה" }).click();
+  await expect.poll(async () => (await all(page)).length).toBe(2);
+  await bar.getByRole("button", { name: "השורה הבאה" }).click();
+  await expect.poll(async () => (await all(page)).length).toBe(3);
+  await bar.getByRole("button", { name: "השוואת מקדמים" }).click();
+  await shot(page, "fractions-bar");
+  await bar.getByRole("button", { name: "כל הדרך" }).click();
+  await expect.poll(async () => (await all(page)).at(-1)).toContain("\\frac{7}{3}\\int");
+  expect((await all(page)).some((l) => l.includes("\\begin{cases}"))).toBe(true);
+  await expect(bar).toBeHidden();
+  await shot(page, "fractions");
+  await page.keyboard.press("Control+z");
+  await expect.poll(async () => (await all(page)).length).toBe(3);
+});
+
+test("a development of partial fractions goes on after its letter is replaced", async ({ page }) => {
+  await equation(page, "\\frac{1}{x^2-1}");
+  await page.keyboard.press("Escape");
+  await itemAction(page, "שברים חלקיים");
+  const bar = page.getByRole("form", { name: "שברים חלקיים" });
+  for (const n of [2, 3, 4]) {
+    await bar.getByRole("button", { name: "השורה הבאה" }).click();
+    await expect.poll(async () => (await all(page)).length).toBe(n);
   }
-  await panel.getByRole("button", { name: "חשבונית", exact: true }).click();
-  await expect(panel.getByRole("heading", { name: "הפתרון" }).first()).toBeVisible();
-  await shot(page, "complex-sequence");
+  await bar.getByRole("button", { name: "ביטול" }).click();
+  await page.keyboard.press("Control+a");
+  await page.keyboard.press("Alt+x");
+  await page.getByRole("radio", { name: "x", exact: true }).click();
+  await page.locator(".modal input").fill("t");
+  await page.locator(".modal .btn.primary").click();
+  await expect.poll(async () => (await all(page)).filter((l) => l.includes("x")).length).toBe(0);
+  await page.keyboard.press("Escape");
+  await select(page, (await lines(page)).at(-1)!);
+  await itemAction(page, "שברים חלקיים");
+  await bar.getByRole("button", { name: "כל הדרך" }).click();
+  await expect.poll(async () => (await all(page)).at(-1)).toMatch(/^\\frac\{1\}\{t\^\{?2\}?-1\}=\\frac\{1\}\{2/);
 });
 
-test("a linear map by conditions, and by its kernel and image", async ({ page }) => {
-  await newLesson(page);
-  await pick(page, "כלים", "העתקות לינאריות");
-  const panel = page.locator(".tool-panel");
-  await panel.getByLabel("מה למצוא").selectOption("conditions");
-  await expect(panel.getByRole("heading", { name: "הפתרון בצעדים" })).toBeVisible();
-  await shot(page, "map-conditions");
-  await panel.getByLabel("מהמרחב").selectOption("poly");
-  await panel.getByLabel("הווקטורים, אחד בכל שורה").fill("1\nx\nx^2");
-  await expect(panel.getByLabel("המעלה עד").first()).toBeVisible();
-  await panel.getByLabel("מה למצוא").selectOption("build");
-  await expect(panel.getByLabel(/שפורשים את הגרעין/)).toBeVisible();
-  await expect(panel.getByRole("heading", { name: "הפתרון בצעדים" })).toBeVisible();
-});
-
-test("a Poisson process: the kinds of questions, and the simulation", async ({ page }) => {
-  await newLesson(page);
-  await pick(page, "כלים", "תהליך פואסון");
-  const panel = page.locator(".tool-panel");
-  for (const kind of ["count", "wait", "two", "split", "merge", "given"]) {
-    await panel.getByRole("combobox", { name: "השאלה", exact: true }).selectOption(kind);
-    await expect(panel.getByRole("heading", { name: "הפתרון בצעדים" })).toBeVisible();
-  }
-  await panel.getByLabel("הקצב λ").fill("-1");
-  await expect(panel.getByRole("heading", { name: "הפתרון בצעדים" })).toHaveCount(0);
-  await shot(page, "poisson");
-  await panel.getByRole("button", { name: "הוסף הדמיה" }).click();
-  await expect(page.locator(".sim-body")).toBeVisible();
-});
-
-test("a differential equation by a power series: a letter, another point and conditions", async ({ page }) => {
-  await newLesson(page);
-  await pick(page, "כלים", "מד״ר בצעדים");
-  const panel = page.locator(".tool-panel");
-  await panel.getByRole("button", { name: "טור חזקות" }).click();
-  await panel.getByRole("button", { name: "הרמיט" }).click();
-  await panel.getByRole("button", { name: "הצג כאן" }).click();
-  await expect(panel.getByText("מתי הפתרון הוא פולינום?")).toBeVisible();
-  await shot(page, "series-ode");
-  await panel.getByRole("button", { name: "איירי" }).click();
-  await panel.getByLabel("סביב הנקודה x₀").fill("1");
-  await panel.getByRole("button", { name: "הצג כאן" }).click();
-  await expect(panel.getByText("כלל הנסיגה")).toBeVisible();
-  // the conditions say what the point is
-  await panel.getByRole("button", { name: "סביב 1" }).click();
-  await expect(panel.getByLabel("סביב הנקודה x₀")).toHaveCount(0);
-  await panel.getByRole("button", { name: "הצג כאן" }).click();
-  await expect(panel.getByText("הפתרון שמקיים את התנאים")).toBeVisible();
-  await panel.getByRole("button", { name: "סדר שני" }).click();
-  await panel.getByRole("button", { name: "אוילר" }).click();
-  await expect(panel.getByRole("button", { name: "גרף: משפחת הפתרונות" })).toBeVisible();
-});
-
-test("an ordinary equation of the board opens as before, also after a power series", async ({ page }) => {
-  await newLesson(page);
-  await pick(page, "כלים", "מד״ר בצעדים");
-  const panel = page.locator(".tool-panel");
-  await panel.getByRole("button", { name: "טור חזקות" }).click();
-  await panel.getByRole("button", { name: "סגור" }).first().click();
-  await equation(page, "y'=xy");
-  await select(page, "y'=xy");
-  await itemAction(page, "פתור בצעדים");
-  await expect(panel.getByRole("button", { name: "סדר ראשון" })).toHaveAttribute("aria-pressed", "true");
-  await expect(panel.getByRole("heading", { name: "הפתרון" })).toBeVisible();
-});
-
-test("heat and waves by separation of variables, with a simulation of each", async ({ page }) => {
-  await newLesson(page);
-  await pick(page, "כלים", "הפרדת משתנים");
-  const panel = page.locator(".tool-panel");
-  await panel.getByRole("button", { name: "מוט מבודד" }).click();
-  await expect(panel.getByRole("heading", { name: "הפתרון" })).toBeVisible();
-  await panel.getByRole("button", { name: "הצג כאן" }).click();
-  await expect(panel.getByText("אחרי זמן רב")).toBeVisible();
-  await shot(page, "heat");
-  await panel.getByRole("button", { name: "הדמיה: המוט לאורך הזמן" }).click();
-  await panel.getByRole("button", { name: "גלים", exact: true }).click();
-  await panel.getByRole("button", { name: "מיתר פרוט" }).click();
-  await panel.getByRole("button", { name: "הצג כאן" }).click();
-  await expect(panel.getByText("גל עומד")).toBeVisible();
-  await panel.getByRole("button", { name: "הדמיה: המיתר רוטט" }).click();
-  await expect(page.locator(".sim-body")).toHaveCount(2);
-  const sim = page.locator(".sim-body").last();
+test("a sequence of functions: the answers are covered, and a series is typed", async ({ page }) => {
+  const sim = await simOf(page, "סדרת פונקציות מתקרבת");
+  await expect(sim.locator(".sim-facts")).not.toContainText("רק נקודתית");
   await sim.getByRole("button", { name: "חשוף הכול" }).click();
-  const before = await sim.locator(".sim-facts").textContent();
-  await sim.getByRole("button", { name: "הנקודה על המיתר" }).focus();
+  await expect(sim.locator(".sim-facts")).toContainText("לא, רק נקודתית");
+  await sim.getByLabel("הקטע").fill("[0,0.5]");
+  await expect(sim.locator(".sim-facts")).toContainText("0.125");
+  await sim.getByLabel("מה מתקרב").selectOption("series");
+  await sim.getByLabel("האיבר הכללי").fill("x^");
+  await expect(sim.getByText("אי אפשר לצייר")).toBeVisible();
+  await sim.getByLabel("האיבר הכללי").fill("x^n/n!");
+  await expect(sim.locator(".sim-facts")).toContainText("כן");
+  await shot(page, "converge");
+});
+
+test("a change of variables, a p-value and a beam", async ({ page }) => {
+  const warp = await simOf(page, "החלפת משתנים מעוותת רשת");
+  await warp.getByRole("button", { name: "חשוף הכול" }).click();
+  await expect(warp.locator(".sim-facts")).toContainText("1.875");
+  await warp.getByLabel("x =", { exact: true }).fill("2r cos θ");
+  await expect(warp.locator(".sim-facts")).toContainText("3.75");
+  await warp.getByRole("button", { name: "הפינה שמזיזה את התא" }).focus();
   for (let i = 0; i < 6; i++) await page.keyboard.press("ArrowRight");
-  await expect(sim.locator(".sim-facts")).not.toHaveText(before!);
-  await shot(page, "string");
+  await expect(warp.locator(".sim-facts")).not.toContainText("3.75");
+  await shot(page, "warp");
+  const p = await simOf(page, "מה זה p-value");
+  await p.getByRole("button", { name: "חשוף הכול" }).click();
+  await expect(p.locator(".sim-facts")).toContainText("לא דוחים");
+  await p.getByLabel("ממוצע", { exact: true }).fill("105.5");
+  await expect(p.locator(".sim-facts")).toContainText("0.0278");
+  await expect(p.locator(".sim-facts")).not.toContainText("לא דוחים");
+  await shot(page, "p-value");
+  const beam = await simOf(page, "קורה בשיווי משקל");
+  await beam.getByRole("button", { name: "חשוף הכול" }).click();
+  await expect(beam.locator(".sim-facts")).toContainText("200 N");
+  await beam.getByRole("button", { name: "הוסף משקולת" }).click();
+  await expect(beam.getByRole("slider", { name: "משקולת 2" })).toBeVisible();
+  await beam.getByLabel("מה מחזיק").selectOption("cable");
+  await expect(beam.locator(".sim-facts")).toContainText("המתיחות בכבל");
+  await shot(page, "beam");
 });

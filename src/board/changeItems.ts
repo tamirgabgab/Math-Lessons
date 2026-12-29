@@ -112,8 +112,8 @@ export function changeLetter(api: ExcalidrawImperativeAPI, ids: ReadonlySet<stri
   const go = (latex: string) => swapIn(latex, from, to);
   const next = changed(api, api.getSceneElements().filter((el) => ids.has(el.id)), {
     math: (d) => {
-      const out = { ...d, latex: go(d.latex), ...(d.mark ? { mark: go(d.mark) } : {}), ...(d.from ? { from: go(d.from) } : {}) };
-      return out.latex === d.latex && out.mark === d.mark && out.from === d.from ? null : out;
+      const out = { ...d, latex: go(d.latex), ...(d.mark ? { mark: go(d.mark) } : {}), ...(d.from ? { from: go(d.from) } : {}), ...(d.split ? { split: { ...d.split, of: go(d.split.of) } } : {}) };
+      return out.latex === d.latex && out.mark === d.mark && out.from === d.from && out.split?.of === d.split?.of ? null : out;
     },
     para: (d) => {
       let source = d.source;

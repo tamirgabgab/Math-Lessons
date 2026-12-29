@@ -38,7 +38,7 @@ export const rangeTex = (I: Range) => (I.a === -Infinity && I.b === Infinity ? r
 
 const abs = (e: Expr): Expr => (e.t === "call" && e.fn === "abs" ? e : call("abs", e));
 /** Points of the interval, thicker near the ends and near 0. */
-function points(I: Range): number[] {
+export function points(I: Range): number[] {
   const out = new Set<number>();
   const [a, b] = [Number.isFinite(I.a) ? I.a : -Infinity, Number.isFinite(I.b) ? I.b : Infinity];
   const put = (x: number) => { if (x > a && x < b) out.add(x); };
@@ -53,7 +53,7 @@ function points(I: Range): number[] {
   return [...out].sort((x, y) => x - y);
 }
 /** Where |u| is greatest on the interval, and how much. */
-function top(u: (x: number) => number, xs: readonly number[]): { x: number; y: number } {
+export function top(u: (x: number) => number, xs: readonly number[]): { x: number; y: number } {
   const g = (x: number) => { const y = Math.abs(u(x)); return Number.isFinite(y) ? y : -1; };
   let at = 0;
   let best = -1;

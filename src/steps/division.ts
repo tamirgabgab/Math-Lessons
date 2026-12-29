@@ -1,14 +1,14 @@
-import { constant, degree, factorise, fromPoly, polyAdd, polyAt, polyDivide, polyMul, powerOf, scaled, solveLinear, toRational, total, trim, type Poly } from "../analysis/poly";
+import { constant, degree, polyAdd, polyAt, polyMul, powerOf, scaled, toRational, trim, type Poly } from "../analysis/poly";
 import { bin, evaluate, num, variable, type Expr } from "../investigate/expr";
-import { fraction, Notes, NoWay, samePoly, tex, writePoly, type Solved } from "./common";
+import { fraction, gcd, Notes, NoWay, samePoly, tex, writePoly, type Solved } from "./common";
 
-/** Dividing polynomials the way it's written in a notebook, and partial fractions. */
+/** Dividing polynomials the way it's written in a notebook. */
 export type Layout = "top" | "side";
 export interface Division { f: Expr; v: string; layout: Layout }
 
-const E = (c: number) => tex(constant(c));
+export const E = (c: number) => tex(constant(c));
 const paren = (c: number) => (c < 0 || !Number.isInteger(c) ? `\\left(${E(c)}\\right)` : E(c));
-const clean = (p: Poly): Poly => trim(p.map((c) => (Math.abs(c) < 1e-9 ? 0 : c)));
+export const clean = (p: Poly): Poly => trim(p.map((c) => (Math.abs(c) < 1e-9 ? 0 : c)));
 
 /** The top and the bottom as polynomials, without cancelling. null when this isn't a quotient of polynomials. */
 export function quotientOf(f: Expr, v: string): [Poly, Poly] | null {
@@ -123,154 +123,3 @@ function rounds(P: Poly, D: Poly, v: string, notes: Notes): { Q: Poly; R: Poly }
   }
   return { Q: trim(Q), R: rest };
 }
-
-// ---------- partial fractions ----------
-
-const LETTERS = ["A", "B", "C", "D", "E", "F", "G", "H"];
-
-export function solveFractions(f: Expr, v: string): Solved {
-  const both = quotientOf(f, v);
-  if (!both) throw new NoWay("לפירוק לשברים חלקיים צריך שבר שבו גם המונה וגם המכנה הם פולינומים");
-  const notes = new Notes();
-  const [P0, D] = both;
-  notes.say("הביטוי", `\\frac{${writePoly(P0, v)}}{${writePoly(D, v)}}`);
-  let P = P0;
-  let Q: Poly = [0];
-  if (degree(P) >= degree(D)) {
-    const { quotient, rest } = polyDivide(P, D);
-    [Q, P] = [clean(quotient), clean(rest)];
-    notes.say("החזקה במונה לא קטנה מזו שבמכנה, ולכן קודם מחלקים", degree(P) < 0 ? writePoly(Q, v) : `${writePoly(Q, v)}+\\frac{${writePoly(P, v)}}{${writePoly(D, v)}}`);
-    if (degree(P) < 0) return { steps: notes.steps, answer: writePoly(Q, v), verified: check(fromPoly(Q, v)) };
-  }
-  const known = splitting(D);
-  if (!known || known.factors.some((x) => x.poly.some((c) => !fraction(c, 60)))) throw new NoWay("המכנה לא מתפרק לגורמים עם מספרים רציונליים, ולכן הכלי לא מפרק אותו לשברים חלקיים");
-  // 2x − 1 and not 2(x − 1/2)
-  let lead = known.lead;
-  const factors = known.factors.map(({ poly, power }) => {
-    const q = poly.map((c) => fraction(c, 60)![1]).reduce((a, b) => (a * b) / gcd(a, b), 1);
-    lead /= q ** power;
-    return { poly: poly.map((c) => Math.round(c * q * 1e9) / 1e9), power };
-  });
-  if (factors.length === 1 && factors[0].power > 1 && degree(P) < degree(factors[0].poly) && degree(Q) < 1 && !Q[0]) throw new NoWay("זה כבר שבר חלקי אחד, ואין מה לפרק");
-  if (factors.length === 1 && factors[0].power === 1) throw new NoWay("המכנה לא מתפרק לגורמים, ולכן אין פירוק לשברים חלקיים");
-  if (Math.abs(lead - 1) > 1e-9 && Math.abs(lead - Math.round(lead)) < 1e-9 && P.every((c) => Number.isInteger(c / lead))) { P = P.map((c) => c / lead); lead = 1; }
-  const write = (p: Poly) => { const s = writePoly(p, v); return p.filter((c) => c).length > 1 ? `\\left(${s}\\right)` : s; };
-  const power = (p: Poly, k: number) => { const s = write(p); return k === 1 ? s : `${s}^{${k}}`; };
-  const denominator = `${Math.abs(lead - 1) > 1e-9 ? E(lead) : ""}${factors.map((x) => power(x.poly, x.power)).join("")}`;
-  notes.say("מפרקים את המכנה לגורמים", `\\frac{${writePoly(P, v)}}{${denominator}}`);
-
-  // one unknown for every power of a linear factor, and two for a quadratic one
-  const parts: { poly: Poly; k: number; names: string[]; }[] = [];
-  let used = 0;
-  for (const { poly, power: n } of factors) for (let k = 1; k <= n; k++) {
-    const names = LETTERS.slice(used, used + degree(poly));
-    used += degree(poly);
-    if (names.length < degree(poly)) throw new NoWay("יש כאן יותר מדי גורמים");
-    parts.push({ poly, k, names });
-  }
-  const top = (names: readonly string[]) => (names.length === 1 ? names[0] : `${names[0]}${v}+${names[1]}`);
-  const under = ({ poly, k }: { poly: Poly; k: number }) => { const s = writePoly(poly, v); return k === 1 ? s : `${poly.filter((c) => c).length > 1 ? `\\left(${s}\\right)` : s}^{${k}}`; };
-  const quadratic = parts.some((x) => x.names.length > 1);
-  const repeated = parts.some((x) => x.k > 1);
-  notes.say(`הצורה של הפירוק: מעל כל גורם מהמעלה הראשונה יש מספר${quadratic ? ", ומעל גורם ריבועי שלא מתפרק יש ביטוי מהמעלה הראשונה" : ""}${repeated ? ". גורם שמופיע בחזקה מקבל שבר לכל חזקה" : ""}`, `\\frac{${writePoly(P, v)}}{${denominator}}=${parts.map((x) => `\\frac{${top(x.names)}}{${under(x)}}`).join("+")}`);
-
-  const product = (list: readonly Poly[]) => list.reduce((a, b) => polyMul(a, b), [1] as Poly);
-  const whole = product(factors.map((x) => product(Array.from({ length: x.power }, () => x.poly)))).map((c) => c * lead);
-  const others = parts.map((x) => clean(polyDivide(whole, product(Array.from({ length: x.k }, () => x.poly))).quotient));
-  const named = parts.map((x) => {
-    const left = factors.map((y) => ({ poly: y.poly, power: y.poly === x.poly ? y.power - x.k : y.power })).filter((y) => y.power > 0);
-    return `${Math.abs(lead - 1) > 1e-9 ? E(lead) : ""}${x.names.length > 1 ? `\\left(${top(x.names)}\\right)` : x.names[0]}${left.map((y) => power(y.poly, y.power)).join("")}`;
-  });
-  notes.say("כופלים במכנה המשותף", `${writePoly(P, v)}=${named.join("+")}`);
-
-  // the unknowns: by the roots first, and what is left by the coefficients
-  const columns: Poly[] = parts.flatMap((x, i) => (x.names.length > 1 ? [polyMul(others[i], [0, 1]), others[i]] : [others[i]]));
-  const letters = parts.flatMap((x) => x.names);
-  const size = letters.length;
-  const values = solveLinear(Array.from({ length: size }, (_, r) => columns.map((c) => c[r] ?? 0)), Array.from({ length: size }, (_, r) => P[r] ?? 0));
-  if (!values) throw new NoWay("לא הצלחתי למצוא את המקדמים");
-  const found = new Set<number>();
-  for (const { poly, power: n } of factors) {
-    if (degree(poly) > 1) continue;
-    const x = -poly[0] / poly[1];
-    const i = parts.findIndex((p) => p.poly === poly && p.k === n);
-    const j = letters.indexOf(parts[i].names[0]);
-    const c = polyAt(others[i], x);
-    notes.aside(`מציבים $${v}=${E(x)}$: כל המחוברים האחרים מתאפסים`, Math.abs(c - 1) < 1e-12 ? `${letters[j]}=${E(values[j])}` : `${E(polyAt(P, x))}=${E(c)}${letters[j]}\\ \\Rightarrow\\ ${letters[j]}=${E(values[j])}`);
-    found.add(j);
-  }
-  const left = letters.map((_, j) => j).filter((j) => !found.has(j));
-  if (left.length) {
-    // the highest powers first, until every letter that is left appears
-    const rows: number[] = [];
-    for (let k = size - 1; k >= 0 && rows.length < left.length; k--) {
-      const pick = [...rows, k];
-      const m = pick.map((r) => left.map((j) => columns[j][r] ?? 0));
-      if (rank(m) === pick.length) rows.push(k);
-    }
-    const line = (k: number) => `${E(P[k] ?? 0)}=${tidySum(letters.map((l, j) => ({ c: columns[j][k] ?? 0, l })))}`;
-    notes.aside(`משווים מקדמים של ${rows.map((k) => (k === 0 ? "האיבר החופשי" : `$${k === 1 ? v : `${v}^{${k}}`}$`)).join(" ושל ")}`, rows.length > 1 ? `\\begin{cases} ${rows.map(line).join(" \\\\ ")} \\end{cases}` : line(rows[0]));
-    notes.aside(found.size ? "מציבים את מה שכבר נמצא" : "פותרים את המערכת", left.map((j) => `${letters[j]}=${E(values[j])}`).join(",\\quad "));
-  }
-  const pieces = parts.flatMap((x): Expr[] => {
-    const cs = x.names.map((l) => values[letters.indexOf(l)]).map((c) => (Math.abs(c) < 1e-10 ? 0 : c));
-    const p: Poly = cs.length > 1 ? clean([cs[1], cs[0]]) : [cs[0]];
-    if (degree(p) < 0) return [];
-    const low = x.k === 1 ? fromPoly(x.poly, v) : bin("^", fromPoly(x.poly, v), num(x.k));
-    // 1/(3(x − 1)) and not (1/3)/(x − 1)
-    const fs = p.map((c) => fraction(c, 5000));
-    const q = fs.every(Boolean) ? fs.reduce((a, b) => (a * b![1]) / gcd(a, b![1]), 1) : 1;
-    const minus = p[p.length - 1] < 0;
-    const e = bin("/", fromPoly(p.map((c) => (minus ? -c : c) * q), v), q === 1 ? low : bin("*", num(q), low));
-    return [minus ? { t: "neg", a: e } : e];
-  });
-  const out = total([...(degree(Q) >= 0 ? [fromPoly(Q, v)] : []), ...pieces]);
-  const answer = tex(out);
-  notes.say("הפירוק", `\\frac{${writePoly(P0, v)}}{${writePoly(D, v)}}=${answer}`);
-  return { steps: notes.steps, answer, verified: check(out) };
-
-  function check(e: Expr): boolean {
-    let seen = 0;
-    for (const x of [0.37, 1.63, -2.41, 3.3, 5.7, -4.9]) {
-      const [a, b] = [evaluate(f, { [v]: x }), evaluate(e, { [v]: x })];
-      if (!Number.isFinite(a) || !Number.isFinite(b)) continue;
-      if (Math.abs(a - b) > 1e-7 * (1 + Math.abs(a))) return false;
-      seen++;
-    }
-    return seen > 3;
-  }
-}
-
-/** Rational roots first: a root of a high power is lost when it's looked for with numbers. */
-function splitting(D: Poly): ReturnType<typeof factorise> {
-  const q = D.map((c) => fraction(c, 60)?.[1] ?? 1).reduce((a, b) => (a * b) / gcd(a, b), 1);
-  let rest = D.map((c) => Math.round(c * q));
-  const roots: number[] = [];
-  const divisors = (n: number) => Array.from({ length: Math.min(200, Math.abs(n)) }, (_, i) => i + 1).filter((d) => n % d === 0);
-  while (degree(rest) > 0) {
-    const n = degree(rest);
-    const r = rest[0] === 0 ? 0 : divisors(rest[0]).flatMap((a) => divisors(rest[n]).flatMap((b) => [a / b, -a / b])).find((x) => Math.abs(polyAt(rest, x)) < 1e-9 * (1 + Math.abs(x)) ** n);
-    if (r === undefined) break;
-    roots.push(r);
-    rest = clean(polyDivide(rest, [-r, 1]).quotient);
-  }
-  const tail = degree(rest) > 0 ? factorise(rest) : { lead: rest[0], factors: [] };
-  if (!tail) return null;
-  const mine = [...new Set(roots)].sort((a, b) => Math.abs(a) - Math.abs(b) || b - a).map((r) => ({ poly: [-r, 1], power: roots.filter((x) => x === r).length }));
-  return { lead: D[degree(D)], factors: [...mine, ...tail.factors] };
-}
-
-const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : Math.abs(a));
-function rank(m0: number[][]): number {
-  const m = m0.map((r) => [...r]);
-  let r = 0;
-  for (let c = 0; c < m[0].length && r < m.length; c++) {
-    const p = m.findIndex((row, i) => i >= r && Math.abs(row[c]) > 1e-9);
-    if (p < 0) continue;
-    [m[r], m[p]] = [m[p], m[r]];
-    for (let i = r + 1; i < m.length; i++) { const k = m[i][c] / m[r][c]; m[i] = m[i].map((x, j) => x - k * m[r][j]); }
-    r++;
-  }
-  return r;
-}
-const tidySum = (list: readonly { c: number; l: string }[]) => list.filter((x) => Math.abs(x.c) > 1e-12).map(({ c, l }, i) => `${c < 0 ? "-" : i ? "+" : ""}${Math.abs(c) === 1 ? "" : E(Math.abs(c))}${l}`).join("") || "0";

@@ -131,6 +131,7 @@ import { clearInk, useInk, useInkEraser } from "./inkActions";
 import { LabelTool } from "./LabelTool";
 import { ApproachBar } from "./ApproachBar";
 import { ChangeBar, PartsBar } from "./ChangeBar";
+import { FractionsBar } from "./FractionsBar";
 import { insertLimitTable } from "./limitActions";
 import { firstXs } from "../values/limitTable";
 import { ForcesBar } from "./ForcesBar";
@@ -171,6 +172,7 @@ import { RefLinks } from "./RefLinks";
 import { withDecimals } from "../calc/decimals";
 import { changeIntegral } from "../substitute/integral";
 import { partsOf } from "../substitute/byParts";
+import { splitFrom, type Way } from "../substitute/fractions";
 import { hopitalOf } from "../steps/hopital";
 import { substitution } from "../substitute/substitute";
 import { SubstituteBar } from "./SubstituteBar";
@@ -719,7 +721,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   /** The equation that an operation is being done on both of its sides. */
   const [operating, setOperating] = useState<string | null>(null);
   /** The matrix that an operation is being done on its rows, the integral that gets a substitution or integration by parts, or the arrows that get their equations. */
-  const [bar, setBar] = useState<{ kind: "rows" | "change" | "parts" | "forces" | "approach"; ids: string[] } | null>(null);
+  const [bar, setBar] = useState<{ kind: "rows" | "change" | "parts" | "fractions" | "forces" | "approach"; ids: string[] } | null>(null);
   const closeBar = () => setBar((now) => (now === bar ? null : now)); // it may already be at the next matrix
   /** The equation that one part of it is being worked on. */
   const [parting, setParting] = useState<string | null>(null);
@@ -842,6 +844,17 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   const addSubstitution = (el: ExcalidrawImageElement, typed: string) => doOn(el, (a, x) => addLine(a, x, { mark: "", next: substitution(plainLatex(x)!, typed) }));
   const addChange = (el: ExcalidrawImageElement, typed: string) => doOn(el, (a, x) => addUnder(a, x, changeIntegral(plainLatex(x)!, typed).lines));
   const addParts = (el: ExcalidrawImageElement, typed: string) => doOn(el, (a, x) => addUnder(a, x, partsOf(plainLatex(x)!, typed).lines));
+  /** The next line of partial fractions, or all that is left of them. The bar goes on from the new line until the last one. */
+  const addFractions = (el: ExcalidrawImageElement, way: Way, all: boolean) =>
+    doOn(el, (a, x) => {
+      const at = splitFrom(plainLatex(x)!, getMathData(x)!.split, way);
+      if (!at) throw new Error("זו השורה האחרונה של הפירוק.");
+      const { mark, next } = at;
+      const lines = all ? next : next.slice(0, 1);
+      const more = lines.length < next.length;
+      const id = addUnder(a, x, lines.map(({ latex }) => ({ latex, ...(more ? { split: mark } : {}) })));
+      return more ? id : null;
+    }, (id) => setBar(id === null ? null : { kind: "fractions", ids: [id] }));
   const addConversion = (el: ExcalidrawImageElement, typed: string) => doOn(el, (a, x) => addLine(a, x, { next: convertTo(plainLatex(x)!, typed) }));
   const addApproach = (el: ExcalidrawImageElement, typed: string) => insertSafely((api) => { insertLimitTable(api, plainLatex(el)!, typed); setBar(null); });
   const addValues = (el: ExcalidrawImageElement, typed: string, empty: boolean) =>
@@ -1809,6 +1822,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
       rows: (item) => setBar({ kind: "rows", ids: [item.id] }),
       change: (item) => setBar({ kind: "change", ids: [item.id] }),
       parts: (item) => setBar({ kind: "parts", ids: [item.id] }),
+      fractions: (item) => setBar({ kind: "fractions", ids: [item.id] }),
       approach: (item) => insertSafely(() => { firstXs(plainLatex(item)!); setBar({ kind: "approach", ids: [item.id] }); }),
       hopital: (item) => doOn(item, (a, x) => addUnder(a, x, [hopitalOf(plainLatex(x)!)])),
       equation: (item) => insertSafely((a) => equationOf(a, item)),
@@ -1981,6 +1995,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
             bar.kind === "rows" ? <RowsBar key={bar.ids[0]} api={api} id={bar.ids[0]} onAdd={addRowOperation} onClose={closeBar} />
             : bar.kind === "change" ? <ChangeBar key={bar.ids[0]} api={api} id={bar.ids[0]} onAdd={addChange} onClose={closeBar} />
             : bar.kind === "approach" ? <ApproachBar key={bar.ids[0]} api={api} id={bar.ids[0]} onAdd={addApproach} onClose={closeBar} />
+            : bar.kind === "fractions" ? <FractionsBar key={bar.ids[0]} api={api} id={bar.ids[0]} onAdd={addFractions} onClose={closeBar} />
             : bar.kind === "parts" ? <PartsBar key={bar.ids[0]} api={api} id={bar.ids[0]} onAdd={addParts} onClose={closeBar} />
             : <ForcesBar key={bar.ids.join()} api={api} ids={bar.ids} onAdd={addForces} onClose={closeBar} />
           )}

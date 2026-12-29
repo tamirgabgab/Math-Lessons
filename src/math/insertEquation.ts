@@ -4,6 +4,7 @@ import type { ExcalidrawElement, ExcalidrawImageElement } from "@excalidraw/exca
 import { ensureVisible, placeNewItem } from "../board/sceneUtils";
 import { addFile, PIXEL_SCALE, redrawn, upsertSvg, type FileStore } from "../board/svgElement";
 import type { CaseMark } from "../cases/columns";
+import type { SplitMark } from "../substitute/fractions";
 import { framed, roomOf } from "./frame";
 import { latexToSvg } from "./latexToSvg";
 import { dressed } from "../board/numbers";
@@ -27,6 +28,8 @@ export interface EquationValue {
   broken?: boolean;
   /** Its part in an equation that was divided into cases. */
   case?: CaseMark;
+  /** A line in the middle of partial fractions, to go on from it. */
+  split?: SplitMark;
   /** An answer that is drawn as a box until it's clicked. */
   covered?: boolean;
   /** Written by the student: when their turn on the board began. */
@@ -79,7 +82,7 @@ function written({ latex, broken }: Pick<EquationValue, "latex" | "broken">, ids
 }
 
 /** The picture of an equation, and what its element remembers. */
-export function renderEquation({ latex, fontSize, color, number, mark, from, frame, broken, case: part, covered, student }: EquationValue, ids?: string) {
+export function renderEquation({ latex, fontSize, color, number, mark, from, frame, broken, case: part, split, covered, student }: EquationValue, ids?: string) {
   const draw = (tex: string) => latexToSvg(tex, { fontSize, color, pixelScale: PIXEL_SCALE });
   const drawn = written({ latex, broken }, ids);
   const { full, tail } = dressed(drawn, { number, mark, from });
@@ -87,7 +90,7 @@ export function renderEquation({ latex, fontSize, color, number, mark, from, fra
   const before = full === tail ? 0 : bare.width - draw(tail).width;
   const rendered = frame ? framed(bare, frame, { fontSize, color, from: before, to: mark ? before + draw(drawn).width : bare.width, scale: PIXEL_SCALE }) : bare;
   const lead = before + ((rendered as { shift?: number }).shift ?? 0);
-  const data: MathData = { kind: "math", latex, fontSize, color, baseWidth: rendered.width, ...(number ? { number } : {}), ...(mark ? { mark } : {}), ...(from ? { from } : {}), ...(frame ? { frame } : {}), ...(broken ? { broken } : {}), ...(part ? { case: part } : {}), ...(covered ? { covered } : {}), ...(student ? { student } : {}), ...(lead ? { lead } : {}) };
+  const data: MathData = { kind: "math", latex, fontSize, color, baseWidth: rendered.width, ...(number ? { number } : {}), ...(mark ? { mark } : {}), ...(from ? { from } : {}), ...(frame ? { frame } : {}), ...(broken ? { broken } : {}), ...(part ? { case: part } : {}), ...(split ? { split } : {}), ...(covered ? { covered } : {}), ...(student ? { student } : {}), ...(lead ? { lead } : {}) };
   return { rendered: covered ? { ...rendered, svg: cover(rendered.width, rendered.height) } : rendered, data };
 }
 /** A box in the size of the equation that is under it. */

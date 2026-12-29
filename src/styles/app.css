@@ -1044,8 +1044,9 @@ button.sheet-row:hover { background: var(--primary-soft); }
 /* ---------- simulations ---------- */
 /* laid out like a graph: the bar belongs to the board, the rest gets the mouse */
 .sim-embed .graph-expand { margin-inline-start: auto; }
-.sim-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 8px 12px 10px; pointer-events: auto; cursor: default; background: var(--surface); color: var(--text); font: 14px Rubik, Arial, sans-serif; }
-.sim-picture { flex: 1; min-height: 0; width: 100%; touch-action: none; user-select: none; background: #fff; border-radius: 8px; filter: var(--ink-filter); }
+.sim-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 8px 12px 10px; pointer-events: auto; cursor: default; background: var(--surface); color: var(--text); font: 14px Rubik, Arial, sans-serif; }
+/* many controls scroll, so that they don't leave a picture that can't be seen */
+.sim-picture { flex: 1; min-height: 45%; width: 100%; touch-action: none; user-select: none; background: #fff; border-radius: 8px; filter: var(--ink-filter); }
 .sim-handle { cursor: grab; outline: none; }
 .sim-handle:active { cursor: grabbing; }
 .sim-handle:hover .sim-dot, .sim-handle:focus-visible .sim-dot { stroke: #1f2430; }
