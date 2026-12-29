@@ -11,6 +11,7 @@ import type {
 import { useSyncExternalStore } from "react";
 import type { FigureSource, GraphLink } from "../board/boardActions";
 import { embedElement, insertEmbed } from "../board/embed";
+import { EmbedSizes } from "../board/EmbedSizes";
 import { wrapRaster, type PhotoData } from "../board/photo";
 import { answersHidden } from "../settings";
 import { currentTheme, type Theme } from "../theme/theme";
@@ -22,6 +23,7 @@ import { keepGoto } from "../board/links";
 import { selectionWith } from "../board/inkActions";
 import { ensureVisible, viewBox } from "../board/sceneUtils";
 import { findFreeSpot, overlaps, type Box } from "../board/placement";
+import { FIRST_WINDOW, windowOver, type Window } from "./window";
 
 export type GraphEngine = "geogebra" | "desmos";
 export type GgbApp = "graphing" | "3d";
@@ -116,10 +118,12 @@ export function dockGraph(id: string | null) {
 
 /** What desmos.html offers to the board. */
 interface GraphWindow {
-  calculator?: { getState: () => DesmosState; setState: (s: unknown) => void; setExpression: (e: object) => void; removeExpression: (e: { id: string }) => void };
+  calculator?: { getState: () => DesmosState; setState: (s: unknown) => void; setExpression: (e: object) => void; removeExpression: (e: { id: string }) => void; setMathBounds: (b: NonNullable<GraphSeed["bounds"]>) => void };
   applySeed?: (seed: GraphSeed) => void;
   takePicture?: (width: number, height: number) => Promise<string>;
   flushSave?: () => void;
+  /** What it said last. */
+  sent?: GraphData;
 }
 const frameOf = (key: string) => document.querySelector<HTMLIFrameElement>(`iframe.graph-frame[data-key="${CSS.escape(key)}"]`);
 const windowOf = (key: string) => (frameOf(key)?.contentWindow ?? null) as GraphWindow | null;
@@ -199,6 +203,7 @@ export function renderEmbeddable(el: NonDeleted<ExcalidrawEmbeddableElement>, ap
           {ENGINE_LABEL[engine]} · {data.app === "3d" ? "תלת-ממד" : "דו-ממד"}
         </span>
         <span className="graph-hint">גרירה מכאן מזיזה · לחיצה כאן ואז הצדדים והפינות משנים גודל</span>
+        <EmbedSizes id={el.id} />
         <span className="graph-zoom" title="גודל הכתב והסימנים בתוך הגרף">
           <button onClick={() => setGraphScale(el.id, stepScale(ui, -1))} disabled={ui <= GRAPH_SCALES[0]} aria-label="הקטן">
             A−
@@ -356,17 +361,19 @@ export function thawGraph(api: ExcalidrawImperativeAPI, el: ExcalidrawElement) {
 }
 
 interface DesmosState {
-  graph?: { viewport?: { xmin: number; xmax: number; ymin?: number; ymax?: number } };
+  graph?: { viewport?: Window };
   expressions?: { list?: DesmosItem[] };
 }
 
+/** A 2D graph of Desmos, the one that the panels work with. */
+export const isPlaneGraph = (el: ExcalidrawElement) => {
+  const data = getGraphData(el);
+  return data !== null && engineOf(data) === "desmos" && data.app === "graphing";
+};
 /** The 2D Desmos graph that is on the screen now (the top one, if there are several). */
 export function visibleGraph(api: ExcalidrawImperativeAPI): string | null {
   const view = viewBox(api);
-  const found = api.getSceneElements().filter((el) => {
-    const data = getGraphData(el);
-    return data && engineOf(data) === "desmos" && data.app === "graphing" && overlaps(el, view);
-  });
+  const found = api.getSceneElements().filter((el) => isPlaneGraph(el) && overlaps(el, view));
   return found[found.length - 1]?.id ?? null;
 }
 
@@ -407,8 +414,18 @@ export function readGraph(api: ExcalidrawImperativeAPI, key: string): DesmosItem
   return windowOf(key)?.calculator?.getState().expressions?.list ?? (data ? savedList(data) : []);
 }
 
-/** Which part of the x-axis is seen in a graph. */
-export const seenIn = (key: string) => windowOf(key)?.calculator?.getState().graph?.viewport ?? { xmin: -10, xmax: 10 };
+/** Which part of the plane is seen in a graph. */
+export const seenIn = (key: string) => windowOf(key)?.calculator?.getState().graph?.viewport ?? FIRST_WINDOW;
+
+const NOT_LOADED = "הגרף עוד לא נטען. אפשר לנסות שוב כשהוא מופיע על המסך";
+/** All of these graphs show the same part of the plane, which contains what each of them showed. Afterwards each one moves alone. */
+export function sameWindow(keys: readonly string[]): Window {
+  const live = keys.map((key) => windowOf(key)?.calculator);
+  if (!live.every((c) => c !== undefined)) throw new Error(NOT_LOADED);
+  const all = windowOver(keys.map(seenIn));
+  for (const c of live) c.setMathBounds({ left: all.xmin, right: all.xmax, bottom: all.ymin, top: all.ymax });
+  return all;
+}
 
 /** The next click on the graph gives its place, instead of doing what it does in Desmos. null: it's not waited for any more. */
 export const pickOn = (key: string, done: ((at: Point) => void) | null) => void (picking = done && { key, done });
@@ -418,7 +435,7 @@ let picking: { key: string; done: (at: Point) => void } | null = null;
 /** Changes, adds and removes rows by their id. Everything else in the graph stays as it is. */
 export function changeGraph(key: string, seed: GraphSeed) {
   const live = windowOf(key)?.calculator;
-  if (!live) throw new Error("הגרף עוד לא נטען. אפשר לנסות שוב כשהוא מופיע על המסך");
+  if (!live) throw new Error(NOT_LOADED);
   const known = new Set((live.getState().expressions?.list ?? []).map((e) => e.id));
   for (const id of seed.removed ?? []) if (known.has(id)) live.removeExpression({ id });
   for (const e of seed.expressions) {
@@ -432,6 +449,19 @@ export function changeGraph(key: string, seed: GraphSeed) {
       ...(e.thick ? { lineWidth: "7" } : {}),
       ...(e.slider ? { sliderBounds: { min: String(e.slider.min), max: String(e.slider.max), step: e.slider.step ? String(e.slider.step) : "" } } : {}),
     });
+  }
+}
+
+/**
+ * Excalidraw keeps all the data of an item in its steps of undo, so an undo of a move brings back also the old content of the graph,
+ * while the graph itself goes on showing the new one. What the graph said last is the right one.
+ */
+export function keepLive(api: ExcalidrawImperativeAPI) {
+  for (const el of api.getSceneElements()) {
+    const data = getGraphData(el);
+    const sent = data && windowOf(el.id)?.sent;
+    if (!data || !sent || sent.rev !== data.rev || (sent.state === data.state && sent.base64 === data.base64)) continue;
+    replaceData(api, el.id, { ...data, state: sent.state, base64: sent.base64, snapshot: sent.snapshot });
   }
 }
 
@@ -496,6 +526,8 @@ export function installGgbBridge(getApi: () => ExcalidrawImperativeAPI | null) {
       if (!api || !el || !data) return;
       const field = engineOf(data) === "desmos" ? "state" : "base64";
       const next: GraphData = { ...data, [field]: payload, snapshot: snapshot ?? data.snapshot, pending: undefined };
+      const win = windowOf(key);
+      if (win) win.sent = next;
       if (next[field] === data[field] && next.snapshot === data.snapshot && !data.pending) return;
       api.updateScene({
         elements: api

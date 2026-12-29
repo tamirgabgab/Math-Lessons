@@ -91,6 +91,9 @@ import {
   pickOn,
   readGraph,
   seenIn,
+  sameWindow,
+  isPlaneGraph,
+  keepLive,
   type GraphData,
 } from "../graph/graphs";
 import { ProbabilityDialog } from "../probability/ProbabilityDialog";
@@ -104,7 +107,8 @@ import { InsideTool } from "../draw/InsideTool";
 import { selectCircuit, showCircuit } from "../circuit/circuitActions";
 import { ForceTool } from "../forces/ForceTool";
 import { fieldsOf, toolOf } from "../sim/edit";
-import { getSimData, insertSim, installSims, SimFocus, updateSim } from "../sim/simElement";
+import { ltr } from "../sim/svg";
+import { getSimData, insertSim, installSims, keepSims, SimFocus, updateSim } from "../sim/simElement";
 import { flushSims } from "../sim/store";
 import type { Skeleton } from "../probability/shapes";
 import { makeThumbnail } from "../export/snapshots";
@@ -117,6 +121,9 @@ import { exportBoardPdf } from "../export/exportPdf";
 import { downloadLatex } from "../export/exportLatex";
 import { toggleTheme, useTheme } from "../theme/theme";
 import { askConfirm, askText, toast } from "../ui/dialogs";
+import { CanFloat } from "../ui/ToolPanel";
+import { resizeEmbed } from "./embedActions";
+import { onEmbedSize } from "./EmbedSizes";
 import { Icon, type IconName } from "../ui/icons";
 import type { MenuItem, MenuSection } from "../ui/Menu";
 import { useSettingsVersion } from "../useSettings";
@@ -356,6 +363,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   useEffect(() => onGraphFocus((id, app) => setFocusGraph({ id, app })), []);
   const freezeRef = useRef<(id: string) => void>(() => {});
   useEffect(() => onGraphFreeze((id) => freezeRef.current(id)), []);
+  useEffect(() => onEmbedSize((id, size) => { if (apiRef.current) resizeEmbed(apiRef.current, id, size); }), []);
   const toolRef = useRef<(graph: GraphData) => void>(() => {});
   useEffect(() => onGraphTool((graph) => toolRef.current(graph)), []);
   // a graph beside the board belongs to one page
@@ -467,6 +475,11 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
       } else if (key !== lastHashRef.current) {
         lastHashRef.current = key;
         scheduleSave();
+        queueMicrotask(() => {
+          if (!apiRef.current) return;
+          keepLive(apiRef.current);
+          keepSims(apiRef.current);
+        });
       }
 
       if (!appState.isLoading && gridRef.current === null) {
@@ -1096,6 +1109,17 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     const [answer, equation] = [pair, [pair[1], pair[0]]].find(([a, b]) => solutionLines(api, a, b)) ?? [];
     return answer ? [{ id: "check", label: "בדוק פתרונות", icon: "check", title: "מציב כל פתרון במשוואה השנייה שמסומנת", onSelect: () => checkSolutions(answer, equation) }] : [];
   };
+  /** Graphs that are selected together and can show the same part of the plane. */
+  const graphsIn = (items: ExcalidrawElement[]): ContextAction[] => {
+    const graphs = items.filter(isPlaneGraph);
+    if (graphs.length < 2) return [];
+    const onSelect = () => insertSafely(() => {
+      const { xmin, xmax, ymin, ymax } = sameWindow(graphs.map((el) => el.id));
+      const [a, b, c, d] = [xmin, xmax, ymin, ymax].map((v) => ltr(String(Number(v.toPrecision(3)))));
+      toast(`בגרפים רואים עכשיו x מ-${a} עד ${b}, ו-y מ-${c} עד ${d}.`);
+    });
+    return [{ id: "window", label: "אותו חלון", icon: "axes", title: "כל הגרפים המסומנים מציגים אותו טווח של x ושל y, שמכיל את מה שרואים בכולם. אחר כך כל גרף זז לבד", onSelect }];
+  };
   const addSum = (arrows: ExcalidrawElement[]) =>
     insertSafely((a) => {
       if (!addResultant(a, arrows)) toast("השקול צויר לפי אורך החצים. כדי לקבל מספרים, כותבים גודל לכל חץ בכפתור 'רכיבים'.");
@@ -1112,7 +1136,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     arrowsIn(items)
       ? arrowActions(arrowsIn(items)!, { resultant: addSum, forces: startForces })
       : !items.some(isEditable)
-      ? [...(api ? [...dynamicActions(api, items, boardActions.simulation), ...circleActions(api, items, boardActions.simulation)] : []), ...(items.some(customKind) ? aligning() : [])]
+      ? [...(api ? [...dynamicActions(api, items, boardActions.simulation), ...circleActions(api, items, boardActions.simulation)] : []), ...graphsIn(items), ...(items.some(customKind) ? aligning() : [])]
       : [
           items.some(isBrace)
             ? { id: "brace", label: "מתח את הסוגר על כולם", icon: "brace", title: "הסוגר המסומן נפתח על כל הפריטים המסומנים", onSelect: braceSelected }
@@ -1120,6 +1144,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           ...(items.filter((el) => !isNote(el)).length === 2 && items.every((el) => isNote(el) || (getMathData(el) && !el.angle)) ? [{ id: "changes", label: "מה השתנה", icon: "marker" as const, title: withKeys("מסמן בשתי המשוואות את האיברים שהשתנו", "changes"), onSelect: compare }] : []),
           ...(selectedEquations(items) ? [{ id: "join", label: "חבר למערכת", icon: "brace" as const, title: "המשוואות המסומנות נעשות מערכת אחת עם סוגר מסולסל", onSelect: () => insertSafely((a) => joinLines(a, selectedEquations(items)!)) }] : []),
           ...answerAnd(items),
+          ...graphsIn(items),
           { id: "tidy", label: "סדר", icon: "tidy", title: withKeys("רווחים שווים וסימני = זה מתחת לזה, רק בפריטים המסומנים", "tidy"), onSelect: tidyUp },
           ...aligning(),
           { id: "copyText", label: "העתק ל-WhatsApp", icon: "copy", title: "הטקסט והמשוואות המסומנים, כטקסט קריא", onSelect: () => copyAsText() },
@@ -1964,7 +1989,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
         /></div>
       )}
 
-      <div className={`board-body ${docked ? (shownTool ? "split with-tool" : "split") : ""}`}>
+      <div className={`board-body ${docked ? (shownTool && !loadSetting("toolFloats") ? "split with-tool" : "split") : ""}`}>
         {!presenting && (
           <div className="still" inert={turn !== null}><PagesPanel
             pages={pages}
@@ -2155,6 +2180,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           />
         )}
         {tool && (
+          <CanFloat.Provider value>
           <div className="still" inert={turn !== null} style={{ display: shownTool && editor?.kind !== "page" ? "contents" : "none" }}>
             {tool.on && onGraph ? (
               tool.on === "tangent" ? <TangentPanel key={tool.key} {...onGraph} onLine={(latex) => toBoard([latex])} />
@@ -2163,6 +2189,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
               : <PointsPanel key={tool.key} {...onGraph} inflections={profileId !== "u4"} />
             ) : <ToolHost profile={profileId} linked={tool.linked} key={tool.key} id={tool.id} selected={tool.selected} editing={Boolean(tool.replace)} board={toolActions} onClose={closeTool} />}
           </div>
+          </CanFloat.Provider>
         )}
         {(knowledgeShown || (presenting && panelOpen && !tool)) && (
           <div className="still" inert={turn !== null} style={{ display: knowledgeShown && editor?.kind !== "page" ? "contents" : "none" }}>

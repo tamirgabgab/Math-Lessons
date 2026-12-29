@@ -1,6 +1,7 @@
 import { MathfieldElement } from "mathlive";
 import { assetUrl } from "../assetUrl";
 import { caretBox, Ghost } from "../math/ghost";
+import { cellChanges, changeCells } from "../math/cells";
 import { fillClipboard } from "../word/clipboard";
 import { pastedLatex, pastedSource } from "../word/readText";
 import { flipIn, isFlipKey, type Flip } from "../para/layout";
@@ -636,10 +637,9 @@ export class PageField {
   private newLineAfter(field: Field) {
     const mf = field.firstChild;
     const line = this.lineAt(field)!;
-    if (/\\begin\{/.test(mf.value) && (mf.getElementInfo(mf.position)?.depth ?? 0) > 0) {
-      const was = mf.value;
-      mf.executeCommand("addRowAfter");
-      if (mf.value !== was) return this.fieldChanged();
+    if (cellChanges(mf)) {
+      changeCells(mf, "row");
+      return this.fieldChanged();
     }
     if (!line.classList.contains("only")) {
       this.leave(field, "after");

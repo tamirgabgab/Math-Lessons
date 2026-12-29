@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { MathfieldElement } from "mathlive";
 import { assetUrl } from "../assetUrl";
+import { cellChanges, changeCells, tabInCells, type CellChange } from "./cells";
 import { Ghost } from "./ghost";
 import { latexToSvg } from "./latexToSvg";
 import { pastedLatex } from "../word/readText";
@@ -26,6 +27,13 @@ export type SubmitMode =
   | "next";
 
 const SIZES = [1, 2, 3, 4, 5, 6];
+
+const CELL_BUTTONS: { change: CellChange; label: string; title: string }[] = [
+  { change: "row", label: "+ שורה", title: "שורה חדשה מתחת לשורה של הסמן. Tab בתא האחרון עושה אותו דבר" },
+  { change: "-row", label: "− שורה", title: "מוחק את השורה של הסמן" },
+  { change: "column", label: "+ עמודה", title: "עמודה חדשה אחרי העמודה של הסמן" },
+  { change: "-column", label: "− עמודה", title: "מוחק את העמודה של הסמן" },
+];
 
 // remembered while the app is open
 const memory = { keyboard: false, tab: PALETTE[0].id };
@@ -76,6 +84,8 @@ export function EquationEditor({
   // the LaTeX code box mirrors the visual editor; whichever was edited last wins
   const [latexText, setLatexText] = useState(initial?.latex ?? "");
   const sourceRef = useRef<"visual" | "latex">("latex");
+  /** What can be done to the matrix or the system that the caret is in. */
+  const [cells, setCells] = useState<ReturnType<typeof cellChanges>>(null);
 
   const syncFromVisual = () => {
     const mf = mfRef.current;
@@ -141,10 +151,16 @@ export function EquationEditor({
     mf.value = initial?.latex ?? "";
     if (!unsaved) known.current.add(cleanLatex(mf));
     const ghost = new Ghost(mf.parentElement!);
-    const suggest = () => ghost.update(mf, () => aboveRef.current());
+    const suggest = () => {
+      ghost.update(mf, () => aboveRef.current());
+      setCells((was) => {
+        const now = cellChanges(mf);
+        return JSON.stringify(now) === JSON.stringify(was) ? was : now;
+      });
+    };
     const forget = () => ghost.hide();
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Tab" && !e.shiftKey && ghost.accept()) {
+      if (e.key === "Tab" && !e.ctrlKey && !e.altKey && ((!e.shiftKey && ghost.accept()) || tabInCells(mf, e.shiftKey ? -1 : 1))) {
         e.preventDefault();
         e.stopPropagation();
         onInput();
@@ -203,6 +219,15 @@ export function EquationEditor({
     mf.focus();
   };
 
+  const onCells = (change: CellChange) => {
+    const mf = mfRef.current!;
+    changeCells(mf, change);
+    setCells(cellChanges(mf));
+    setError(null);
+    syncFromVisual();
+    mf.focus();
+  };
+
   const noBlur = (e: React.MouseEvent) => e.preventDefault();
 
   return (
@@ -229,6 +254,13 @@ export function EquationEditor({
           </div>
           {!student && <BringBack kind="math" onClick={onBringBack} />}
           <span className="spacer" />
+          {cells && (
+            <span className="cell-tools" role="group" aria-label="שורות ועמודות">
+              {CELL_BUTTONS.map(({ change, label, title }) => (
+                <button key={change} className="chip-btn" title={title} disabled={!cells[change]} onMouseDown={noBlur} onClick={() => onCells(change)}>{label}</button>
+              ))}
+            </span>
+          )}
           <SizeAndColor fontSize={fontSize} color={color} onSize={setFontSize} onColor={setColor} />
           <button className={`chip-btn ${codeOpen ? "on" : ""}`} aria-pressed={codeOpen} onClick={() => {
               setCodeOpen(!codeOpen);

@@ -22,7 +22,7 @@ export function useDropTarget(api: ExcalidrawImperativeAPI | null, board: RefObj
     setDropTarget({
       look: (at, line) => {
         const r = board.current?.getBoundingClientRect();
-        if (!r || at.x < r.left || at.x > r.right || at.y < r.top || at.y > r.bottom) return null;
+        if (!r || at.x < r.left || at.x > r.right || at.y < r.top || at.y > r.bottom || document.elementsFromPoint(at.x, at.y).some((el) => el.closest(".tool-panel"))) return null;
         const join = line ? joinOf(at) : null;
         const el = join && api.getSceneElements().find((x) => x.id === join.id);
         if (!join || !el) return { guide: null };

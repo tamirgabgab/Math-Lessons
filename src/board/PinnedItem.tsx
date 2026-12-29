@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { exportToCanvas } from "@excalidraw/excalidraw";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
@@ -27,8 +27,7 @@ export function PinnedItem({ api, id, theme, onClose }: { api: ExcalidrawImperat
   const [place, setPlace] = useState(kept.place);
   const [width, setWidth] = useState(kept.width);
   const [folded, setFolded] = useState(kept.folded);
-  const { box, header } = useFloating(setPlace);
-  const pull = useRef<{ x: number; width: number } | null>(null);
+  const { box, header, corner } = useFloating(setPlace);
   Object.assign(kept, { place, width, folded });
 
   useEffect(() => {
@@ -93,23 +92,7 @@ export function PinnedItem({ api, id, theme, onClose }: { api: ExcalidrawImperat
         <button className="icon-btn small" title="הסר נעיצה. הפריט עצמו נשאר בלוח" aria-label="הסר נעיצה" onClick={onClose}><Icon name="close" size={16} /></button>
       </header>
       {picture && !folded && <div className="pinned-picture"><img src={picture.url} alt="השאלה הנעוצה" draggable={false} /></div>}
-      {!folded && (
-        <div
-          className="pinned-corner"
-          title="גרור כדי לשנות את הגודל"
-          onPointerDown={(e) => {
-            pull.current = { x: e.clientX, width: box.current!.offsetWidth };
-            e.currentTarget.setPointerCapture(e.pointerId);
-          }}
-          onPointerMove={(e) => {
-            const from = pull.current;
-            const el = box.current!;
-            if (from) setWidth(Math.max(LEAST, Math.min(el.offsetParent!.clientWidth - el.offsetLeft - 4, from.width + e.clientX - from.x)));
-          }}
-          onPointerUp={() => (pull.current = null)}
-          onPointerCancel={() => (pull.current = null)}
-        />
-      )}
+      {!folded && <div {...corner((size) => setWidth(Math.max(LEAST, size.width)))} />}
     </section>
   );
 }

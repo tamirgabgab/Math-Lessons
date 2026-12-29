@@ -19,8 +19,8 @@ test("two graphs are compared by two clicks, and everything is uncovered togethe
   }
   const calc = page.frameLocator("iframe.graph-frame").locator("#calc");
   await page.keyboard.press("Escape");
-  const head = (await page.locator(".graph-hint").boundingBox())!;
-  await page.mouse.click(head.x + 20, head.y + head.height / 2);
+  const head = (await page.locator(".graph-grip").boundingBox())!;
+  await page.mouse.click(head.x + head.width / 2, head.y + head.height / 2);
   await page.getByRole("toolbar", { name: "פעולות על הפריט" }).getByRole("button", { name: "אי־שוויון" }).click();
   const panel = page.locator(".tool-panel");
   if (await panel.getByRole("button", { name: "הוסף אי־שוויון" }).isVisible()) await panel.getByRole("button", { name: "הוסף אי־שוויון" }).click();

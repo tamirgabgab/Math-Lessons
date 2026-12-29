@@ -17,7 +17,8 @@ import { tidy, type Move, type TidyItem } from "./tidy";
 
 const touch = (a: Box, b: Box) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height + 8;
 
-const units = (api: ExcalidrawImperativeAPI) => unitsOf(api.getSceneElements().filter((el) => !isBrace(el))); // a brace goes after its items by itself
+/** All that moves on the page. A brace goes after its items by itself. */
+export const units = (api: ExcalidrawImperativeAPI) => unitsOf(api.getSceneElements().filter((el) => !isBrace(el)));
 
 function itemOf(id: string, els: readonly ExcalidrawElement[]): TidyItem {
   const box = boxOf(els);

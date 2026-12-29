@@ -4,11 +4,12 @@ import { CaptureUpdateAction, newElementWith } from "@excalidraw/excalidraw";
 import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import { insertEmbed } from "../board/embed";
+import { EmbedSizes } from "../board/EmbedSizes";
 import { answersHidden } from "../settings";
 import { Icon } from "../ui/icons";
 import { ALL, drawSim, SIMS } from "./index";
 import { SimBody } from "./SimBody";
-import { closeSim, flushSims, onSimSave, openSim, patchSim } from "./store";
+import { closeSim, flushSims, keepSim, onSimSave, openSim, patchSim } from "./store";
 import { H, readState, W, type SimId, type SimState } from "./types";
 
 /** A simulation on the board: an embeddable element that holds the state. */
@@ -51,22 +52,37 @@ export function installSims(getApi: () => ExcalidrawImperativeAPI | null, onFocu
   };
 }
 
+/** After a change of the board: an undo doesn't take a simulation back. */
+export function keepSims(api: ExcalidrawImperativeAPI) {
+  for (const el of api.getSceneElements()) {
+    const data = getSimData(el);
+    if (data) keepSim(el.id, data.state, data.shown);
+  }
+}
+
 /** What the element of a new simulation holds. */
 export function simEmbed(sim: SimId, state?: SimState) {
   const data: SimData = { kind: "sim", sim, state: readState(SIMS[sim].initial, state), shown: answersHidden() ? [] : [ALL] };
   return { link: LINK, data: data as unknown as Record<string, unknown> };
 }
 
+export const SIM_LEAST = 420;
+/** Room for the bar, and for the values and the controls, about two in a row, in pixels. */
+function aroundSim(sim: SimId, state?: SimState) {
+  const { view, controls } = drawSim(sim, state, [ALL]);
+  return Math.max(150, 50 + 40 * (Math.ceil((view.facts.length + 1) / 2) + Math.ceil(controls.length / 2)));
+}
+/** How high a simulation of this width is. */
+export const simHeight = ({ sim, state }: Pick<SimData, "sim" | "state">, width: number) => (width * H) / W + aroundSim(sim, state);
+
 export function insertSim(api: ExcalidrawImperativeAPI, sim: SimId, state?: SimState) {
   const s = api.getAppState();
   const empty = api.getSceneElements().length === 0;
-  // room for the bar, and for the values and the controls, about two in a row
-  const { view, controls } = drawSim(sim, state, [ALL]);
-  const around = Math.max(150, 50 + 40 * (Math.ceil((view.facts.length + 1) / 2) + Math.ceil(controls.length / 2)));
+  const around = aroundSim(sim, state);
   // the bar of the selected item needs a free strip above or below, or it covers the last controls
   const most = Math.max(400, s.height - 140);
-  const width = Math.max(420, Math.min(s.width - 40, (s.width - 40) * (empty ? 0.8 : 0.6), ((most - around) * W) / H));
-  insertEmbed(api, { width: width / s.zoom.value, height: Math.min(most, (width * H) / W + around) / s.zoom.value, ...simEmbed(sim, state) });
+  const width = Math.max(SIM_LEAST, Math.min(s.width - 40, (s.width - 40) * (empty ? 0.8 : 0.6), ((most - around) * W) / H));
+  insertEmbed(api, { width: width / s.zoom.value, height: Math.min(most, simHeight({ sim, state }, width)) / s.zoom.value, ...simEmbed(sim, state) });
 }
 
 /** Gives a simulation on the board another function, without touching its size or place. */
@@ -95,7 +111,7 @@ function SimEmbed({ id, data, zoom }: { id: string; data: SimData; zoom: number 
         <span className="graph-grip">⠿</span>
         <span className="graph-name">{SIMS[data.sim].title}</span>
         <span className="graph-hint">גרירה מכאן מזיזה · לחיצה כאן ואז הצדדים והפינות משנים גודל</span>
-        <span className="spacer" />
+        <EmbedSizes id={id} />
         <button className="graph-expand" onClick={() => focusRequest?.(id)} title="פתיחת ההדמיה על כל המסך"><Icon name="expand" size={14} /> מסך מלא</button>
       </div>
       <SimBody id={id} />

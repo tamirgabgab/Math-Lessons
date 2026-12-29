@@ -43,6 +43,7 @@ export const GROUPS: SettingGroup[] = [
     { title: "פאנלים", rows: [
       { kind: "number", key: "knowledgeWidth", title: "פאנל הידע", hint: "אפשר גם לגרור את השוליים של הפאנל בשיעור" },
       { kind: "number", key: "toolWidth", title: "פאנל הכלים", hint: "רוחב אחד לכל הכלים" },
+      { kind: "switch", key: "toolFloats", title: "פתח כלים בחלון צף", hint: "מעל הלוח ולא לצידו. אפשר לעבור גם בכפתור שבראש הכלי" },
       { kind: "switch", key: "pagesFolded", title: "קפל את טור העמודים", hint: "נשארים רק המספרים, ומעבר עכבר פותח את הטור מעל הלוח" },
     ] }],
   },
@@ -146,4 +147,4 @@ export const GROUPS: SettingGroup[] = [
 export const keysOfGroup = (g: SettingGroup): (keyof Settings)[] => [...(g.also ?? []), ...g.sections.flatMap((s) => s.rows.map((r) => r.key))];
 
 /** Kept by the app itself, and not a choice in the settings. */
-export const HIDDEN: (keyof Settings)[] = ["recentTools", "favouriteTools", "symbolCodes", "pageDraft", "closedDraft", "lastShape", "graphValues", "homeTab", "partColor"];
+export const HIDDEN: (keyof Settings)[] = ["recentTools", "favouriteTools", "symbolCodes", "pageDraft", "closedDraft", "lastShape", "graphValues", "homeTab", "partColor", "toolWindow"];

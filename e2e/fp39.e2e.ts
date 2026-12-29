@@ -1,170 +1,251 @@
-import { elementsOf, equation, expect, itemAction, lines, newLesson, pick, screenBox, test } from "./app";
 import type { Page } from "@playwright/test";
+import { elementsOf, equation, expect, newLesson, pick, test } from "./app";
 
-const SHOTS = process.env.SHOTS; // a folder for pictures, only when someone wants to look
-const shot = async (page: Page, name: string) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png` }); };
-const LESSON = "שיעור בדיקה";
+const field = (page: Page) => page.locator(".eq-dock math-field");
+const valueOf = (page: Page) => field(page).evaluate((mf) => (mf as unknown as { value: string }).value.replace(/\\placeholder\{\}/g, "□").replace(/\s/g, ""));
+async function openEditor(page: Page) {
+  await page.locator(".topbar button", { hasText: "משוואה" }).first().click();
+  await expect(field(page)).toBeFocused();
+}
+const press = async (page: Page, ...keys: string[]) => {
+  for (const key of keys) await (key.length > 1 ? page.keyboard.press(key) : page.keyboard.type(key));
+};
 
-test.beforeEach(async ({ page }) => {
-  await page.setViewportSize({ width: 1366, height: 768 });
+test("a matrix is filled with Tab, and grows from its last cell", async ({ page }) => {
   await newLesson(page);
-});
-
-test("both sides: separation of variables, the integral, y alone in the line, and an integral with ends", async ({ page }) => {
-  const bar = page.getByRole("form", { name: "פעולה על שני האגפים" });
-  const lastOf = async () => (await lines(page)).at(-1);
-  await equation(page, "\\frac{dy}{dx}=2xy");
-  await page.keyboard.press("Escape");
-  await itemAction(page, "פעולה על האגפים");
-  await bar.getByRole("button", { name: "הפרדת משתנים" }).click();
-  await page.keyboard.press("Enter");
-  await expect.poll(async () => (await lines(page)).length).toBe(2);
-  await shot(page, "separate");
-  await bar.getByRole("textbox").fill("∫");
-  await page.keyboard.press("Enter");
-  await expect.poll(lastOf).toContain("\\ln");
-  await bar.getByRole("button", { name: "בידוד" }).click();
-  await page.keyboard.press("Enter");
-  await expect.poll(lastOf).toMatch(/^y=C/);
-  await shot(page, "alone");
-});
-
-test("a marker on words: in the editor, and on the board by a click and by dragging", async ({ page }) => {
-  await page.keyboard.press("Alt+t");
-  const field = page.locator(".canvas-column textarea").last();
-  await field.fill("מכונית נוסעת במהירות של $v=5$ מטרים לשנייה. מה המרחק שעברה?");
-  await field.evaluate((e: HTMLTextAreaElement) => e.setSelectionRange(3, 3));
-  await page.locator(".editor-dock .tints").getByRole("button", { name: "חשוב" }).click();
-  await expect(field).toHaveValue(/^!!מכונית!! נוסעת/);
-  await page.locator(".editor-dock .tints").getByRole("button", { name: "חשוב" }).click();
-  await expect(field).toHaveValue(/^מכונית נוסעת/);
-  await page.keyboard.press("Control+Enter");
-  await expect(field).toBeHidden();
-
-  await page.keyboard.press("Alt+8");
-  const hand = page.locator(".hand-bar");
-  await expect(hand).toBeVisible();
-  await expect.poll(async () => (await lines(page)).length).toBe(1);
-  const box = await screenBox(page, (await elementsOf(page, LESSON))[0]);
-  const y = box.y + box.height / 2;
-  // the text is from the right: a click near its start is on the first word
-  await page.mouse.click(box.x + box.width - 15, y);
-  await expect.poll(async () => (await lines(page))[0]).toMatch(/^==מכונית== נוסעת/);
-  await hand.getByRole("button", { name: "מבקשים" }).click();
-  await page.mouse.move(box.x + 15, y);
-  await page.mouse.down();
-  await page.mouse.move(box.x + 60, y, { steps: 5 });
-  await shot(page, "words-drag");
-  await page.mouse.up();
-  await expect.poll(async () => (await lines(page))[0]).toMatch(/\?\?.*שעברה\?\?/);
-  await shot(page, "words");
-  await hand.getByRole("button", { name: "בלי צבע" }).click();
-  await page.mouse.click(box.x + box.width - 15, y);
-  await expect.poll(async () => (await lines(page))[0]).toMatch(/^מכונית נוסעת/);
-  await page.keyboard.press("Escape");
-  await expect(hand).toBeHidden();
+  await openEditor(page);
+  await expect(page.locator(".cell-tools")).toHaveCount(0);
+  await page.getByRole("tab", { name: "וקטורים ומטריצות" }).click();
+  await page.getByLabel("מספר השורות").selectOption("2");
+  await page.getByLabel("מספר העמודות").selectOption("2");
+  await page.getByRole("button", { name: "הוסף מטריצה" }).click();
+  await press(page, "1", "Tab", "2", "Tab", "3", "Tab", "4", "Tab");
+  expect(await valueOf(page)).toBe("\\begin{pmatrix}1&2\\\\3&4\\\\□&□\\end{pmatrix}");
+  await press(page, "5", "Tab", "6", "Shift+Tab", "Shift+Tab", "0");
+  expect(await valueOf(page)).toBe("\\begin{pmatrix}1&2\\\\3&40\\\\5&6\\end{pmatrix}");
+  // the buttons work on the row and the column of the caret
+  const button = (name: string) => page.locator(".cell-tools").getByRole("button", { name, exact: true });
+  await button("− עמודה").click();
+  expect(await valueOf(page)).toBe("\\begin{pmatrix}1\\\\3\\\\5\\end{pmatrix}");
+  await expect(button("− עמודה")).toBeDisabled();
+  await button("+ עמודה").click();
+  await press(page, "7");
+  expect(await valueOf(page)).toBe("\\begin{pmatrix}1&\\\\3&7\\\\5&\\end{pmatrix}");
+  await button("− שורה").click();
+  expect(await valueOf(page)).toBe("\\begin{pmatrix}1&\\\\5&\\end{pmatrix}");
+  // one undo brings back the row, with what was typed last
   await page.keyboard.press("Control+z");
-  await expect.poll(async () => (await lines(page))[0]).toMatch(/^==מכונית== נוסעת/);
+  expect(await valueOf(page)).toBe("\\begin{pmatrix}1&\\\\3&7\\\\5&\\end{pmatrix}");
+  await page.keyboard.press("Control+y");
+  // Tab still completes a command
+  await press(page, "\\", "a", "l", "p", "Tab", "Space");
+  expect(await valueOf(page)).toContain("\\alpha");
+  await press(page, "Backspace");
+  expect(await valueOf(page)).toBe("\\begin{pmatrix}1&\\\\5&\\end{pmatrix}");
+  // a row that was left empty goes away, and the caret leaves the matrix
+  await press(page, "Tab", "Tab", "Tab");
+  expect(await valueOf(page)).toBe("\\begin{pmatrix}1&\\\\5&\\\\□&□\\end{pmatrix}");
+  await press(page, "Tab", "Tab", "=", "A");
+  expect(await valueOf(page)).toBe("\\begin{pmatrix}1&\\\\5&\\end{pmatrix}=A");
+  await expect(page.locator(".cell-tools")).toHaveCount(0);
+  await page.keyboard.press("Enter");
+  await expect(field(page)).toHaveCount(0);
 });
 
-test("a marker in the writing page covers text and an equation", async ({ page }) => {
-  const keys = page.keyboard;
-  await keys.press("Alt+w");
-  const paper = page.getByRole("textbox", { name: "הדף" });
-  await expect(paper).toBeFocused();
-  await keys.type("נתון ");
-  await keys.press("Alt+=");
-  await keys.type("v=5");
-  await keys.press("Alt+=");
-  await keys.type(" מטרים");
-  await keys.press("Control+a");
-  await page.locator(".tints").getByRole("button", { name: "נתון" }).click();
-  await expect.poll(() => paper.textContent()).toContain("==נתון");
-  await expect(paper.locator(".pf")).toHaveCSS("background-color", "rgb(165, 216, 255)");
-  await shot(page, "words-page");
-  await keys.press("Control+Enter");
-  await expect.poll(async () => (await lines(page))[0]).toBe("==נתון $v=5$ מטרים==");
+test("a column of an augmented matrix keeps its line, and Tab stops at an empty place", async ({ page }) => {
+  await newLesson(page);
+  await openEditor(page);
+  const code = page.getByLabel("קוד LaTeX");
+  if (!(await code.isVisible())) await page.getByRole("button", { name: "קוד LaTeX" }).click();
+  const caret = async (position: number) => {
+    await field(page).focus();
+    await expect(field(page)).toBeFocused();
+    await page.waitForTimeout(100); // MathLive puts the caret in its place when it gets the focus
+    await field(page).evaluate((mf, position) => void Object.assign(mf, { position }), position);
+  };
+  await code.fill("\\begin{array}{cc|c}1&2&3\\\\4&5&6\\end{array}");
+  await caret(4);
+  await page.locator(".cell-tools").getByRole("button", { name: "+ עמודה" }).click();
+  await expect.poll(() => valueOf(page)).toBe("\\begin{array}{ccc|c}1&2&&3\\\\4&5&&6\\end{array}");
+  await page.locator(".cell-tools").getByRole("button", { name: "− עמודה" }).click();
+  await expect.poll(() => valueOf(page)).toBe("\\begin{array}{cc|c}1&2&3\\\\4&5&6\\end{array}");
+  await code.fill("\\begin{cases}\\frac{\\placeholder{}}{\\placeholder{}}\\\\y\\end{cases}");
+  await caret(3);
+  await press(page, "1", "Tab", "2", "Tab", "3");
+  expect(await valueOf(page)).toBe("\\begin{cases}\\frac12\\\\y3\\end{cases}");
 });
 
-/** The state of a simulation, as it is kept. */
-const simOf = async (page: Page, sim: string) => (await elementsOf(page, LESSON)).map((e) => e.customData as { sim?: string; state?: Record<string, unknown> } | undefined).find((d) => d?.sim === sim)?.state;
-
-test("a drawing of the board becomes circles, and so does one that is drawn in the simulation", async ({ page }) => {
-  await page.keyboard.press("r");
-  await page.mouse.move(420, 260);
+test("a tool in a window: the board keeps its width, and the next tool opens there too", async ({ page }) => {
+  await newLesson(page);
+  await pick(page, "כלים", "משוואות, גבולות ונגזרות");
+  const panel = page.locator(".tool-panel");
+  const board = page.locator(".canvas-wrap");
+  const width = async () => (await board.boundingBox())!.width;
+  const beside = await width();
+  await panel.locator("math-field").first().click();
+  await page.keyboard.type("+7");
+  await panel.getByRole("button", { name: "פתח בחלון צף" }).click();
+  expect(await width()).toBeGreaterThan(beside + 300);
+  // what was typed is still there
+  expect(await panel.locator("math-field").first().evaluate((mf) => (mf as unknown as { value: string }).value)).toContain("+7");
+  const head = (await panel.locator(".tool-head").boundingBox())!;
+  await page.mouse.move(head.x + 200, head.y + 20);
   await page.mouse.down();
-  await page.mouse.move(560, 360, { steps: 4 });
+  await page.mouse.move(head.x + 600, head.y + 80, { steps: 4 });
   await page.mouse.up();
-  await page.locator(".context-bar").getByRole("button", { name: "פרק לעיגולים" }).click();
-  const body = page.locator(".sim-body");
-  await expect(body).toBeVisible();
-  await expect.poll(async () => (await simOf(page, "circles"))?.lines).toMatch(/^0,\d+ 999,\d+ 999,\d+ 0,\d+ 0,\d+$/);
-  await expect(body.locator(".sim-picture")).toContainText("N = 4");
-  await body.getByRole("slider", { name: /N/ }).fill("30");
-  await expect(body.locator(".sim-picture")).toContainText("N = 30");
-  await body.getByRole("button", { name: "חשוף הכול" }).click();
-  await expect(body.locator(".sim-facts")).toContainText("99.9%");
-  await shot(page, "circles-board");
-
-  await body.getByRole("button", { name: "ציור חדש" }).click();
-  await expect(body.locator(".sim-hint")).toContainText("מציירים");
-  const box = (await body.locator(".sim-picture").boundingBox())!;
-  const at = (x: number, y: number) => [box.x + (box.width * x) / 640, box.y + (box.height * y) / 380] as const;
-  await page.mouse.move(...at(80, 90));
+  const corner = (await panel.locator(".pinned-corner").boundingBox())!;
+  await page.mouse.move(corner.x + 5, corner.y + 5);
   await page.mouse.down();
-  for (const [x, y] of [[300, 90], [190, 300], [82, 94]]) await page.mouse.move(...at(x, y), { steps: 12 });
+  await page.mouse.move(corner.x + 65, corner.y - 95, { steps: 4 });
   await page.mouse.up();
-  await body.getByRole("button", { name: "סיימתי לצייר" }).click();
-  await expect.poll(async () => String((await simOf(page, "circles"))?.lines).split(" ").length).toBeGreaterThan(20);
-  await expect(body.locator(".sim-picture")).toContainText("N = 30");
-  await shot(page, "circles-drawn");
+  const dragged = (await panel.boundingBox())!;
+  expect(dragged.x).toBeCloseTo(head.x + 399, -1);
+  expect(dragged.width).toBeCloseTo(460, -1);
+  // on a low screen the corner follows the mouse from the size that is seen
+  await page.setViewportSize({ width: 1440, height: 480 });
+  const low = (await panel.boundingBox())!;
+  const pull = (await panel.locator(".pinned-corner").boundingBox())!;
+  await page.mouse.move(pull.x + 5, pull.y + 5);
+  await page.mouse.down();
+  await page.mouse.move(pull.x + 5, pull.y - 25, { steps: 3 });
+  expect((await panel.boundingBox())!.height).toBeCloseTo(low.height - 30, -1);
+  await page.mouse.up();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const place = (await panel.boundingBox())!;
+  await panel.getByRole("button", { name: "סגור את הכלי" }).click();
+  await pick(page, "כלים", "חקירת פונקציה");
+  expect(await panel.boundingBox()).toEqual(place);
+  await panel.getByRole("button", { name: "החזר לצד הלוח" }).click();
+  expect(await width()).toBe(beside);
 });
 
-test("a picture becomes circles: a file in the simulation, and a picture on the board", async ({ page }) => {
-  // a black star on white
-  const png = await page.evaluate(() => {
-    const c = document.createElement("canvas");
-    [c.width, c.height] = [300, 240];
-    const g = c.getContext("2d")!;
-    g.fillStyle = "#fff"; g.fillRect(0, 0, 300, 240);
-    g.fillStyle = "#111"; g.beginPath();
-    for (let i = 0; i < 10; i++) { const r = i % 2 ? 40 : 100; g.lineTo(150 + r * Math.sin((i * Math.PI) / 5), 120 - r * Math.cos((i * Math.PI) / 5)); }
-    g.fill();
-    g.fillStyle = "#fff"; g.beginPath(); g.arc(150, 120, 15, 0, 7); g.fill();
-    return c.toDataURL("image/png").split(",")[1];
+/** Where everything is: the graphs and the simulations by their width, and an equation by its LaTeX. */
+const layout = async (page: Page) =>
+  Object.fromEntries((await elementsOf(page, "שיעור בדיקה")).map((e) => [e.type === "embeddable" ? "embed" : String(e.customData?.latex), { x: Math.round(e.x), y: Math.round(e.y), width: Math.round(e.width), bottom: Math.round(e.y + e.height) }]));
+const resize = (page: Page, name: string) => page.locator(".embed-sizes").getByRole("button", { name }).click();
+
+test("the size of a graph in one click moves what is under it, and brings it back", async ({ page }) => {
+  await newLesson(page);
+  await page.keyboard.press("Alt+g");
+  await resize(page, "קטן");
+  await expect.poll(async () => (await layout(page)).embed?.width).toBeLessThan(480);
+  await equation(page, "x=1");
+  await equation(page, "y=2");
+  const before = await layout(page);
+  expect(before["y=2"].y).toBeGreaterThan(before["x=1"].bottom);
+  await resize(page, "רחב");
+  await expect.poll(async () => (await layout(page)).embed.width).toBeGreaterThan(800);
+  const wide = await layout(page);
+  expect(wide.embed.y).toBe(before.embed.y);
+  expect(wide["x=1"].y).toBeGreaterThan(wide.embed.bottom);
+  expect(wide["y=2"].y - wide["x=1"].y).toBeCloseTo(before["y=2"].y - before["x=1"].y, -1);
+  await resize(page, "קטן");
+  await expect.poll(() => layout(page)).toEqual(before);
+  await resize(page, "רחב");
+  await expect.poll(() => layout(page)).toEqual(wide);
+  await page.locator(".pen-bar").getByRole("button", { name: "בטל" }).click();
+  await expect.poll(() => layout(page)).toEqual(before);
+});
+
+test("an undo of the size keeps what was typed in the graph since", async ({ page }) => {
+  await newLesson(page);
+  await page.keyboard.press("Alt+g");
+  await resize(page, "קטן");
+  const calc = page.frameLocator("iframe.graph-frame").locator("#calc");
+  await expect(calc).toBeAttached();
+  await page.evaluate(() => {
+    const { calculator } = (document.querySelector("iframe.graph-frame") as HTMLIFrameElement).contentWindow as unknown as { calculator: { setExpression: (e: object) => void } };
+    calculator.setExpression({ id: "mine", latex: "y=x^5" });
   });
-  const file = { name: "star.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") };
-  await page.mouse.move(500, 300); // a picture is pasted where the mouse is
-  await page.evaluate(async (data) => {
-    const blob = await (await fetch(`data:image/png;base64,${data}`)).blob();
-    const items = new DataTransfer();
-    items.items.add(new File([blob], "star.png", { type: "image/png" }));
-    document.dispatchEvent(new ClipboardEvent("paste", { clipboardData: items, bubbles: true }));
-  }, png);
-  await expect.poll(async () => (await elementsOf(page, LESSON)).some((e) => e.customData?.kind === "photo")).toBe(true);
-  await page.locator(".context-bar").getByRole("button", { name: "פרק לעיגולים" }).click();
-  const body = page.locator(".sim-body");
-  await expect(body).toBeVisible();
-  await expect.poll(async () => String((await simOf(page, "circles"))?.photo)).toMatch(/^120x96:/);
-  await expect(body.locator(".tool-warning")).toHaveCount(0);
-  await body.getByRole("slider", { name: /N/ }).fill("60");
-  await body.getByRole("checkbox", { name: /כל הקווים/ }).check();
-  await shot(page, "circles-photo");
-
-  await body.getByRole("button", { name: "ציור חדש" }).click();
-  await expect.poll(async () => (await simOf(page, "circles"))?.photo).toBe("");
-  await body.locator("input[type=file]").setInputFiles(file);
-  await expect.poll(async () => String((await simOf(page, "circles"))?.photo)).toMatch(/^120x96:/);
-  await body.locator("input[type=file]").setInputFiles({ name: "x.png", mimeType: "image/png", buffer: Buffer.from("not a picture") });
-  await expect(body.locator(".tool-warning")).toContainText("לא הצליח לקרוא");
+  const state = async () => String((await elementsOf(page, "שיעור בדיקה"))[0]?.customData?.state);
+  await expect.poll(state).toContain("x^5");
+  const width = async () => (await layout(page)).embed.width;
+  const small = await width();
+  await page.locator(".pen-bar").getByRole("button", { name: "בטל" }).click();
+  await expect.poll(width).toBeGreaterThan(small + 50);
+  await expect.poll(state).toContain("x^5");
+  await expect(page.locator(".save-indicator")).toHaveText("נשמר");
+  expect(await state()).toContain("x^5");
+  // big letters don't push the buttons out of a small graph
+  await resize(page, "קטן");
+  const graph = page.locator(".graph-embed");
+  for (let i = 0; i < 4; i++) await graph.locator("button", { hasText: "A+" }).click();
+  const [all, last] = [(await graph.boundingBox())!, (await graph.locator(".graph-expand").last().boundingBox())!];
+  expect(last.x).toBeGreaterThanOrEqual(all.x);
+  expect(last.x + last.width).toBeLessThanOrEqual(all.x + all.width);
+  await graph.screenshot({ path: test.info().outputPath("big.png") });
 });
 
-test("Gram–Schmidt: the tool opens the vectors of the exercise in space", async ({ page }) => {
-  await pick(page, "כלים", "תהליך גרם-שמידט");
-  await page.locator(".tool-panel textarea").fill("2, 0, 0\n1, 2, 0");
-  await page.getByRole("button", { name: /הוסף הדמיה/ }).click();
-  await expect.poll(async () => (await simOf(page, "gram"))?.vs).toBe("2, 0, 0; 1, 2, 0");
-  await shot(page, "gram");
-  await page.locator(".tool-panel textarea").fill("1, 0, 0, 0\n1, 2, 0, 0");
-  await expect(page.getByRole("button", { name: /הוסף הדמיה/ })).toHaveCount(0);
+test("a simulation gets the same sizes, with room for its controls", async ({ page }) => {
+  await newLesson(page);
+  await pick(page, "כלים", "הדמיות");
+  await page.locator(".tool-panel").getByRole("button", { name: "צפיפות והתפלגות מצטברת" }).click();
+  await page.getByRole("button", { name: "הוסף את ההדמיה" }).click();
+  await page.locator(".tool-panel").getByRole("button", { name: "סגור את הכלי" }).click();
+  const all = (await page.locator(".canvas-wrap").boundingBox())!.width - 40;
+  for (const [name, width] of [["רחב", all], ["חצי", all / 2], ["קטן", 420]] as const) {
+    await resize(page, name);
+    await expect.poll(async () => Math.abs(((await layout(page)).embed?.width ?? 0) - width)).toBeLessThan(3);
+    expect((await page.locator(".sim-picture").boundingBox())!.height).toBeGreaterThan(120);
+  }
+});
+
+test("an undo of a move keeps what was done in a simulation since", async ({ page }) => {
+  await newLesson(page);
+  await pick(page, "כלים", "הדמיות");
+  await page.locator(".tool-panel").getByRole("button", { name: "צפיפות והתפלגות מצטברת" }).click();
+  await page.getByRole("button", { name: "הוסף את ההדמיה" }).click();
+  await page.locator(".tool-panel").getByRole("button", { name: "סגור את הכלי" }).click();
+  await resize(page, "חצי");
+  await page.locator(".sim-body").last().getByLabel("מה גוררים").selectOption("interval");
+  const state = async () => JSON.stringify((await elementsOf(page, "שיעור בדיקה"))[0]?.customData?.state);
+  await expect.poll(state).toContain("interval");
+  const wide = (await layout(page)).embed.width;
+  await page.locator(".pen-bar").getByRole("button", { name: "בטל" }).click();
+  await expect.poll(async () => (await layout(page)).embed.width).not.toBe(wide);
+  await expect.poll(state).toContain("interval");
+});
+
+test("letting go over the floating window adds nothing", async ({ page }) => {
+  await newLesson(page);
+  await pick(page, "כלים", "הדמיות");
+  const panel = page.locator(".tool-panel");
+  await panel.getByRole("button", { name: "צפיפות והתפלגות מצטברת" }).click();
+  await panel.getByRole("button", { name: "פתח בחלון צף" }).click();
+  await panel.locator(".sim-preview").scrollIntoViewIfNeeded();
+  const preview = (await panel.locator(".sim-preview").boundingBox())!;
+  const drag = async (x: number, y: number) => {
+    await page.mouse.move(preview.x + 60, preview.y + 40);
+    await page.mouse.down();
+    await page.mouse.move(preview.x + 80, preview.y + 60, { steps: 3 });
+    await page.mouse.move(x, y, { steps: 3 });
+    await page.mouse.up();
+  };
+  await drag(preview.x + 100, preview.y + 70);
+  await expect(page.locator(".sim-embed")).toHaveCount(0);
+  await drag(preview.x + 700, preview.y + 70);
+  await expect(page.locator(".sim-embed")).toHaveCount(1);
+});
+
+test("two graphs get one window that contains both", async ({ page }) => {
+  await newLesson(page);
+  await page.keyboard.press("Alt+g");
+  await resize(page, "קטן");
+  await page.keyboard.press("Alt+g");
+  await expect(page.locator(".graph-embed")).toHaveCount(2);
+  const frames = page.locator("iframe.graph-frame");
+  await expect(frames).toHaveCount(2);
+  await expect(page.frameLocator("iframe.graph-frame").nth(1).locator("#calc")).toBeAttached();
+  type Desmos = { getState: () => { graph: { viewport: unknown } }; setMathBounds: (b: object) => void };
+  const calc = <T,>(run: (all: Desmos[]) => T) =>
+    page.evaluate(`(${run.toString()})([...document.querySelectorAll("iframe.graph-frame")].map((f) => f.contentWindow.calculator))`) as Promise<T>;
+  await expect.poll(() => calc((all) => all.every(Boolean))).toBe(true);
+  await calc((all) => all[1].setMathBounds({ left: 0, right: 40, bottom: 0, top: 20 }));
+  await page.locator(".excalidraw canvas.interactive").focus();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Control+a");
+  await page.locator(".context-bar").getByRole("button", { name: "אותו חלון" }).click();
+  const all = { xmin: -10, xmax: 40, ymin: -5, ymax: 20 };
+  expect(await calc((all) => all.map((c) => c.getState().graph.viewport))).toEqual([all, all]);
+  await expect(page.locator(".toasts")).toContainText("בגרפים רואים עכשיו");
 });
