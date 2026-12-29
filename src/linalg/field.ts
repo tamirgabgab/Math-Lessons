@@ -194,6 +194,8 @@ export function polyGcd<T>(F: Field<T>, a: Poly<T>, b: Poly<T>): Poly<T> {
   while (b.length) [a, b] = [b, polyDivide(F, a, b)[1]];
   return monic(F, a);
 }
+/** p(x₀ + t) as a polynomial in t. */
+export const polyShift = <T>(F: Field<T>, p: Poly<T>, x0: T): Poly<T> => p.reduceRight<Poly<T>>((out, c) => polyAdd(F, polyMul(F, out, [x0, F.one]), F.isZero(c) ? [] : [c]), []);
 export const evaluate = <T>(F: Field<T>, p: Poly<T>, x: T) => p.reduceRight((s, c) => F.add(F.mul(s, x), c), F.zero);
 const derivative = <T>(F: Field<T>, p: Poly<T>) => trim(F, p.slice(1).map((c, i) => F.mul(c, F.int(BigInt(i + 1)))));
 

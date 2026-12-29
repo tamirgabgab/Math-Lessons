@@ -49,7 +49,7 @@ export function seen(s: State): { counts: number[]; gaps: number[]; times: numbe
 }
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 
-function chart(x: number, w: number, top: number, floor: number, bars: number[], theory: number[], label: (i: number) => string, curve?: P[]): string {
+export function chart(x: number, w: number, top: number, floor: number, bars: number[], theory: number[], label: (i: number) => string, curve?: P[]): string {
   const high = Math.max(...bars, ...theory, 1e-9) * 1.08;
   const step = w / bars.length;
   const Y = (v: number) => floor - (Math.min(v, high) / high) * (floor - top);

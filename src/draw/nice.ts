@@ -1,5 +1,5 @@
 import { evaluate, parseExpr } from "../investigate/expr";
-import { recognize } from "../investigate/numeric";
+import { recognize, recognizeSquare } from "../investigate/numeric";
 
 /** Reads what a teacher types in a small field: 1/2, √3, 2π, 30.5, 3sqrt(2). null = not a number. */
 export function readNumber(raw: string): number | null {
@@ -56,7 +56,7 @@ export function nice(v: number, digits = 3): Nice {
       ? { latex: `${m[1]}\\frac{${latexTop}}{${m[4]}}`, text: `${m[1]}${top}/${m[4]}`, exact: true }
       : { latex: `${m[1]}${latexTop}`, text: `${m[1]}${top}`, exact: true };
   }
-  const square = recognize(v * v);
+  const square = recognizeSquare(v);
   const q = square && !square.includes("π") ? /^(\d+)(?: \/ (\d+))?$/.exec(square) : null;
   if (q && Number(q[1]) < 1e5 && Number(q[2] ?? 1) < 5000) {
     const den = Number(q[2] ?? 1);

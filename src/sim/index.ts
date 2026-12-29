@@ -26,6 +26,7 @@ import { compareSim } from "./compare";
 import { numberline } from "./numberline";
 import { normalSim } from "./normalSim";
 import { optimumSim } from "./optimum";
+import { arrivals } from "./arrivals";
 import { poissonLimit } from "./poissonLimit";
 import { powerSim } from "./powerSim";
 import { riemannSim } from "./riemann";
@@ -57,6 +58,7 @@ import { areaRulesSim } from "./areaRules";
 import { river } from "./river";
 import { rootsSim } from "./roots";
 import { fourierSim } from "./fourier";
+import { heatSim, stringSim } from "./separation";
 import { tracerSim } from "./tracer";
 import { ratesSim } from "./rates";
 import { tripleSim } from "./triple";
@@ -79,7 +81,7 @@ export const SIMS = {
   ivt, uniform, inverse, compose: composeSim, objective, paths: pathsSim, ftc,
   sequence, cobweb, "integral-test": integralTest,
   trials, bayes: bayesSim, normal: normalSim, clt: cltSim,
-  bounds, poisson: poissonLimit, sum: sumSim,
+  bounds, poisson: poissonLimit, arrivals, sum: sumSim,
   markov: markovSim, walk: walkSim,
   coverage, power: powerSim, regression: regressionSim,
   "two-triangles": twoTriangles, "two-bases": twoBases,
@@ -89,7 +91,7 @@ export const SIMS = {
   motion, "motion-graphs": motionGraphs, projectile: projectileSim, pendulum, collision: collisionSim, river,
   charges: chargesSim, circuit: circuitSim, rc: rcSim, cyclotron: beamSim, resonance: resonanceSim,
   stairs, "series-area": seriesArea, "complex-product": complexProduct, "complex-power": complexPower, "slope-graph": slopeGraph, parameters: parametersSim,
-  body: bodySim, section: sectionSim, "cone-cut": coneSim, lines: linesSim, uvw: uvwSim, locus: locusSim, transform: transformSim, fourier: fourierSim,
+  body: bodySim, section: sectionSim, "cone-cut": coneSim, lines: linesSim, uvw: uvwSim, locus: locusSim, transform: transformSim, fourier: fourierSim, heat: heatSim, string: stringSim,
   roots: rootsSim, "area-rules": areaRulesSim,
   tracer: tracerSim, rates: ratesSim, triple: tripleSim,
   improper, directional, density,
@@ -107,10 +109,10 @@ export const SIM_GROUPS: { title: string; sims: SimId[] }[] = [
   { title: "מספרים מרוכבים", sims: ["complex-product", "complex-power"] },
   { title: "שני משתנים", sims: ["level", "directional", "paths", "lagrange", "sweep", "triple"] },
   { title: "שדות וקטוריים", sims: ["work", "flow"] },
-  { title: "משוואות דיפרנציאליות", sims: ["slope", "spring", "phase"] },
+  { title: "משוואות דיפרנציאליות", sims: ["slope", "spring", "phase", "heat", "string"] },
   { title: "מכניקה", sims: ["motion-graphs", "motion", "projectile", "river", "pendulum", "collision"] },
   { title: "חשמל ומגנטיות", sims: ["charges", "circuit", "rc", "cyclotron", "resonance"] },
-  { title: "הסתברות", sims: ["trials", "bayes", "poisson", "density", "normal", "sum", "bounds", "clt", "markov", "walk"] },
+  { title: "הסתברות", sims: ["trials", "bayes", "poisson", "arrivals", "density", "normal", "sum", "bounds", "clt", "markov", "walk"] },
   { title: "סטטיסטיקה", sims: ["regression", "coverage", "power"] },
   { title: "וקטורים ולינארית", sims: ["projection", "det", "two-bases", "linear-map", "eigen", "power-steps", "ellipse"] },
   { title: "גאומטריה במרחב", sims: ["body", "section", "cone-cut", "lines", "uvw"] },
@@ -292,7 +294,7 @@ export const CARD_SIMS: Record<string, { sim: SimId; state?: SimState }> = {
   "prob.moments/which-bound": { sim: "bounds" },
   "prob.discrete-dist/poisson-limit": { sim: "poisson" },
   "prob.discrete-dist/poisson": { sim: "poisson" },
-  "prob.continuous-dist/poisson-process": { sim: "poisson", state: { mode: "times" } },
+  "prob.continuous-dist/poisson-process": { sim: "arrivals" },
   "prob.continuous-dist/exponential": { sim: "poisson", state: { mode: "times" } },
   "prob.sums/convolution": { sim: "sum" },
   "prob.sums/convolution-steps": { sim: "sum" },

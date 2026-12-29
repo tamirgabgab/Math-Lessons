@@ -339,7 +339,7 @@ export function solveSecond(e: Second, chosen: Path = "guess"): OdeSolution & { 
     });
     if (k === undefined) {
       const same = [b, c, g].map((q) => neat(bin("/", q, a)));
-      if (!same.slice(0, 2).every(isConst)) throw new NoWay("המקדמים תלויים ב-x. הכלי פותר מקדמים קבועים, או משוואת אוילר: ax²y''+bxy'+cy=g(x)");
+      if (!same.slice(0, 2).every(isConst)) throw new NoWay("המקדמים תלויים ב-x. הכלי פותר מקדמים קבועים, או משוואת אוילר: ax²y''+bxy'+cy=g(x). כשהמקדמים פולינומים אפשר לבחור למעלה ב\"טור חזקות\"");
       [a, b, c, g] = [num(1), ...same] as [Expr, Expr, Expr, Expr];
       notes.say("מחלקים במקדם של $y''$", equation(a, b, c, g));
     } else {

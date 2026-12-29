@@ -7,7 +7,7 @@ export type ToolId =
   | "prob" | "related" | "geometry" | "proof" | "solids" | "unit-circle" | "triangle"
   | "gauss" | "complex" | "sequence" | "growth" | "graph"
   | "steps" | "series" | "limits" | "epsilon" | "taylor" | "riemann" | "integral"
-  | "distribution" | "counting" | "transform" | "joint" | "clt" | "markov"
+  | "distribution" | "counting" | "transform" | "joint" | "clt" | "markov" | "poisson"
   | "interval" | "hypothesis" | "data" | "stats4"
   | "sims" | "dynamic" | "graphs" | "family"
   | "induction" | "words" | "optimum" | "analytic"
@@ -15,7 +15,7 @@ export type ToolId =
   | "rowreduce" | "matrix" | "space" | "linmap" | "eigen" | "eigenq" | "gramschmidt" | "complement" | "quadform" | "svd"
   | "surface" | "double" | "triple" | "fields"
   | "curves" | "implicit"
-  | "ode" | "laplace" | "systems" | "fourier" | "powers" | "numeric"
+  | "ode" | "laplace" | "systems" | "fourier" | "separation" | "powers" | "numeric"
   | "study" | "parameter" | "tangent" | "chance" | "plane"
   | "proofs" | "fprime" | "revolve" | "piecewise" | "properties" | "region" | "approach"
   | "mechanics" | "electric" | "circuits" | "forces" | "wires" | "units"
@@ -165,7 +165,7 @@ export const PROFILES: Record<ProfileId, Profile> = {
       { id: "particular", title: "פתרון פרטי", topics: ["de.guess", "de.variation"], tools: ["ode", "integral"] },
       { id: "euler", title: "אוילר ותנודות", topics: ["de.euler", "de.oscillations"], tools: ["ode", "sims", "compare"] },
       { id: "laplace", title: "התמרת לפלס", topics: ["de.laplace", "de.laplace-inverse", "de.laplace-ode", "de.convolution"], tools: ["laplace", "ode"] },
-      { id: "fourier", title: "טורי פורייה", topics: ["fs.fourier"], tools: ["fourier", "sims"] },
+      { id: "fourier", title: "טורי פורייה, חום וגלים", topics: ["fs.fourier"], tools: ["fourier", "separation", "sims"] },
       { id: "systems", title: "מערכות", topics: ["de.systems", "de.systems-forced", "de.phase", "de.nonlinear"], tools: ["systems", "sims", "eigen"] },
       { id: "base", title: "בסיס", topics: ["inf.integration", "exp.logs", "mv.partial", "cx.polar"], tools: ["steps", "integral"] },
     ],
@@ -183,7 +183,7 @@ export const PROFILES: Record<ProfileId, Profile> = {
       { id: "basics", title: "מרחב וקומבינטוריקה", filters: ["prob"], topics: ["prob.space", "prob.counting", "prob.basics"], tools: ["counting", "prob"] },
       { id: "conditional", title: "מותנית ובייס", filters: ["prob"], topics: ["prob.conditional", "prob.independence"], tools: ["sims", "chance", "prob"] },
       { id: "discrete", title: "משתנים בדידים", filters: ["prob"], topics: ["prob.discrete", "prob.discrete-dist", "prob.binomial"], tools: ["sims", "compare", "distribution", "chance"] },
-      { id: "continuous", title: "משתנים רציפים", filters: ["prob"], topics: ["prob.continuous", "prob.continuous-dist", "prob.normal", "prob.transform"], tools: ["sims", "distribution", "transform"] },
+      { id: "continuous", title: "משתנים רציפים", filters: ["prob"], topics: ["prob.continuous", "prob.continuous-dist", "prob.normal", "prob.transform"], tools: ["sims", "distribution", "transform", "poisson"] },
       { id: "variables", title: "תוחלת ומומנטים", filters: ["prob"], topics: ["prob.moments", "prob.mgf", "prob.variables"], tools: ["sims", "distribution"] },
       { id: "joint", title: "דו-ממדיים", filters: ["prob"], topics: ["prob.joint", "prob.condexp", "prob.sums"], tools: ["sims", "joint"] },
       { id: "limits", title: "משפטי גבול", filters: ["prob"], topics: ["prob.limits"], tools: ["sims", "compare", "clt", "distribution"] },

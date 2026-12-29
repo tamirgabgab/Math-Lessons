@@ -15,12 +15,14 @@ export interface Answer {
   steps: Step[];
   verified: boolean;
   drawing?: Skeleton[];
+  /** The solutions of an equation. */
+  roots?: Complex[];
   /** The curve of a locus. */
   curve?: Curve;
 }
 const r = String.raw;
 /** A number, and the polar form when it is written or known. */
-interface Known { z: Complex; polar?: { r: number; d: number } }
+export interface Known { z: Complex; polar?: { r: number; d: number } }
 const known = (e: Expr): boolean => literal(e) || polarOf(e) !== null;
 /** 2cis60, cis 60, 3(cos 60° + i sin 60°) */
 function polarOf(e: Expr): { r: number; d: number } | null {
@@ -69,7 +71,7 @@ export function fromPolar(p: { r: number; d: number }, notes: Notes, why = "חו
   notes.say(why, r`${cis(p.r, p.d)}=${zero(p.r - 1) ? r`\cos ${degreesTex(p.d)}+i\sin ${degreesTex(p.d)}` : r`${W(p.r)}\left(\cos ${degreesTex(p.d)}+i\sin ${degreesTex(p.d)}\right)`}${eq(z)}`);
 }
 
-function product(a: Known, b: Known, notes: Notes): Known {
+export function product(a: Known, b: Known, notes: Notes): Known {
   if (a.polar && b.polar) {
     const p = { r: a.polar.r * b.polar.r, d: a.polar.d + b.polar.d };
     notes.say("כפל בהצגה קוטבית: כופלים את הערכים המוחלטים ומחברים את הזוויות", r`${cis(a.polar.r, a.polar.d)}\cdot ${cis(b.polar.r, b.polar.d)}=${zero(p.r - 1) ? "" : W(p.r)}\operatorname{cis}\left(${degreesTex(a.polar.d)}+${degreesTex(b.polar.d)}\right)=${cis(p.r, turn(p.d))}`);
@@ -86,7 +88,7 @@ function product(a: Known, b: Known, notes: Notes): Known {
 }
 const chain = (...parts: string[]) => parts.filter((p, i) => p !== parts[i - 1]).join("=");
 
-function quotient(a: Known, b: Known, notes: Notes): Known {
+export function quotient(a: Known, b: Known, notes: Notes): Known {
   if (isNone(b.z)) throw new NoWay("יש כאן חלוקה באפס");
   if (a.polar && b.polar) {
     const p = { r: a.polar.r / b.polar.r, d: a.polar.d - b.polar.d };
@@ -106,7 +108,7 @@ function quotient(a: Known, b: Known, notes: Notes): Known {
   return { z };
 }
 
-function raised(a: Known, n: number, notes: Notes, name: string): Known {
+export function raised(a: Known, n: number, notes: Notes, name: string): Known {
   const z = power(a.z, n);
   if (isReal(a.z) && !a.polar) return { z };
   // i¹⁷ = i
@@ -137,7 +139,7 @@ function raised(a: Known, n: number, notes: Notes, name: string): Known {
 }
 
 /** The algebraic form of a number that is known in polar form. */
-function flat(a: Known, notes: Notes): Complex {
+export function flat(a: Known, notes: Notes): Complex {
   if (a.polar) fromPolar(a.polar, notes, "עוברים להצגה אלגברית");
   return a.z;
 }

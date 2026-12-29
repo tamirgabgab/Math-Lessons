@@ -18,7 +18,7 @@ const HALF = N.r0(1, 2);
 const num1 = N.int(1);
 
 /** ∫ over the pieces with numbers, one piece at a time. */
-const numeric = (pieces: readonly Piece[], g: (x: number, y: number) => number) => pieces.reduce((s, q) => s + quad((x) => g(x, evaluate(q.f, { x })), N.value(q.from), N.value(q.to)), 0);
+export const numeric = (pieces: readonly Piece[], g: (x: number, y: number) => number) => pieces.reduce((s, q) => s + quad((x) => g(x, evaluate(q.f, { x })), N.value(q.from), N.value(q.to)), 0);
 const omega = (p: Problem) => Math.PI / N.value(p.L);
 const measured = (p: Problem, fn: Fn, n: number) => numeric(p.pieces, (x, y) => y * (fn === "cos" ? Math.cos : Math.sin)(n * omega(p) * x)) / N.value(p.L);
 
@@ -28,16 +28,18 @@ function setting(p: Problem, fn: Fn) {
   const half = p.parity !== "";
   return { zero, half, pieces: half ? rightHalf(p) : p.pieces, front: N.mul(half ? N.int(2) : num1, N.inverse(p.L)!) };
 }
+/** A coefficient that was calculated by numbers, for an n where the formula doesn't hold. */
+export function recognised(v: number, n: number): Num {
+  const out = N.recognise(Math.abs(v) < 1e-9 ? 0 : v);
+  if (!out) throw new NoWay(`את המקדם של n = ${n} הכלי לא הצליח לכתוב במדויק`);
+  return out;
+}
 export function seriesOf(p: Problem): Series {
   const one = (fn: Fn): Coef => { const s = setting(p, fn); return s.zero ? [] : C.scale(C.integral(s.pieces, p.L, fn), s.front); };
   const s0 = setting(p, "cos");
   const a0 = s0.zero ? N.ZERO : N.mul(s0.front, C.area(s0.pieces));
   const special = C.specials(p.pieces, p.L).map((n) => {
-    const get = (fn: Fn) => {
-      const v = N.recognise(Math.abs(measured(p, fn, n)) < 1e-9 ? 0 : measured(p, fn, n));
-      if (!v) throw new NoWay(`את המקדם של n = ${n} הכלי לא הצליח לכתוב במדויק`);
-      return v;
-    };
+    const get = (fn: Fn) => recognised(measured(p, fn, n), n);
     return { n, a: get("cos"), b: get("sin") };
   });
   return { p, a0, a: one("cos"), b: one("sin"), special };
@@ -58,7 +60,9 @@ function checked(s: Series): boolean {
 
 // ---------- the integrals, as they are written ----------
 
-const sumTex = (list: readonly string[]) => list.filter(Boolean).reduce((s, x) => (s ? `${s}${x.startsWith("-") ? "" : "+"}${x}` : x), "") || "0";
+export const sumTex = (list: readonly string[]) => list.filter(Boolean).reduce((s, x) => (s ? `${s}${x.startsWith("-") ? "" : "+"}${x}` : x), "") || "0";
+/** A number before a letter: πx and not the unknown command \\pix. */
+const before = (number: string, letter: string) => `${number}${/\\[a-z]+$/.test(number) && /^[a-z]/.test(letter) ? " " : ""}${letter}`;
 /** A polynomial by its coefficients, beginning with a positive term. */
 function polyTex(p: readonly Num[]): { tex: string; sum: boolean } {
   const list = p.map((c, k) => {
@@ -66,7 +70,7 @@ function polyTex(p: readonly Num[]): { tex: string; sum: boolean } {
     const x = k === 0 ? "" : k === 1 ? "x" : `x^{${k}}`;
     const s = N.latex(c);
     if (!x) return s;
-    return s === "1" ? x : s === "-1" ? `-${x}` : `${c.length > 1 ? `\\left(${s}\\right)` : s}${x}`;
+    return s === "1" ? x : s === "-1" ? `-${x}` : before(c.length > 1 ? `\\left(${s}\\right)` : s, x);
   }).reverse().filter(Boolean);
   const i = list.findIndex((t) => !t.startsWith("-"));
   if (i > 0) list.unshift(...list.splice(i, 1));
@@ -132,14 +136,14 @@ function plain(piece: Piece): string {
     const s = N.latex(c);
     const front = s === "1" ? "" : s === "-1" ? "-" : c.length > 1 ? `\\left(${s}\\right)` : s;
     const inside = t.w ? N.latex(t.b) : N.latex(N.mono(t.a));
-    const arg = `${inside === "1" ? "" : inside === "-1" ? "-" : inside}x`;
+    const arg = before(inside === "1" ? "" : inside === "-1" ? "-" : inside, "x");
     out.push(`${front}${t.w ? `\\${t.w === "sin" ? "cos" : "sin"} ${arg}` : `e^{${arg}}`}`);
   }
   return sumTex([poly.length ? polyTex(poly).tex : "", ...out]);
 }
 const limits = (q: Piece) => `_{${N.latex(q.from)}}^{${N.latex(q.to)}}`;
 const isZeroPiece = (q: Piece) => q.terms.length === 0;
-const frontTex = (c: Num) => { const s = N.latex(c); return s === "1" ? "" : s; };
+export const frontTex = (c: Num) => { const s = N.latex(c); return s === "1" ? "" : s; };
 const inParens = (q: Piece) => { const { tex, sum } = polyLike(q); return sum ? `\\left(${tex}\\right)` : tex; };
 function polyLike(q: Piece) {
   if (q.terms.every((t) => !t.w && !t.a.n)) { const p: Num[] = []; for (const t of q.terms) { while (p.length <= t.k) p.push(N.ZERO); p[t.k] = N.add(p[t.k], t.c); } return polyTex(p); }
@@ -148,27 +152,26 @@ function polyLike(q: Piece) {
 }
 const several = (list: readonly string[]) => (list.length > 1 ? `\\left(${sumTex(list)}\\right)` : list[0]);
 
-/** Writes a coefficient: the integral, the antiderivative, the limits. */
 function writeCoef(n: Notes, s: Series, fn: Fn) {
-  const { p } = s;
-  const set = setting(p, fn);
-  const name = fn === "cos" ? "a_n" : "b_n";
-  const coef = fn === "cos" ? s.a : s.b;
-  const pieces = set.pieces.filter((q) => !isZeroPiece(q));
-  const f = frontTex(set.front);
+  const { pieces, front } = setting(s.p, fn);
+  writeIntegral(n, { name: fn === "cos" ? "a_n" : "b_n", why: fn === "cos" ? "המקדמים של הקוסינוסים" : "המקדמים של הסינוסים", fn, L: s.p.L, pieces, front, coef: fn === "cos" ? s.a : s.b, lone: specialsIn(s) });
+}
+/** Writes a coefficient: the integral over the pieces, the antiderivative, the limits. `odd`: only odd values of n are used. */
+export function writeIntegral(n: Notes, { name, why, fn, L, pieces: all, front, coef, lone, odd = false }: { name: string; why: string; fn: Fn; L: Num; pieces: readonly Piece[]; front: Num; coef: Coef; lone: readonly number[]; odd?: boolean }) {
+  const pieces = all.filter((q) => !isZeroPiece(q));
+  const f = frontTex(front);
   const integrals = pieces.map((q) => {
     const t = inParens(q);
     const [body, sign] = t.startsWith("-") ? [t.slice(1), "-"] : [t, ""];
-    return `${sign}\\int${limits(q)}${body === "1" ? "" : `${body}\\cdot `}${C.waveTex(fn, p.L)}\\,dx`;
+    return `${sign}\\int${limits(q)}${body === "1" ? "" : `${body}\\cdot `}${C.waveTex(fn, L)}\\,dx`;
   });
   const start = `${name}=${f}${f && integrals.length === 1 && integrals[0].startsWith("-") ? `\\left(${integrals[0]}\\right)` : several(integrals)}`;
-  n.say(fn === "cos" ? "המקדמים של הקוסינוסים" : "המקדמים של הסינוסים", start);
-  const anti = pieces.map((q) => antiderivative(q, p.L, fn));
-  const lone = specialsIn(s);
+  n.say(why, start);
+  const anti = pieces.map((q) => antiderivative(q, L, fn));
   n.say([...new Set(anti.flatMap((a) => a.ways))].join(". ") || "אינטגרל של כל קטע", `${name}=${f}${several(pieces.map((q, i) => `\\left[${anti[i].tex}\\right]${limits(q)}`))}${lone.length ? `,\\quad n\\ne ${lone.join(",")}` : ""}`);
   const waves = coef.some((t) => t.rho.d !== 1n);
-  n.say(`מציבים את הגבולות: $\\sin n\\pi=0$ ו-$\\cos n\\pi=(-1)^{n}$${waves ? ". ערכים בשבר של $\\pi$ נשארים כמו שהם" : ""}`, `${name}=${C.coefTex(coef)}`);
-  const cases = C.casesTex(coef);
+  n.say(odd ? "מציבים את הגבולות. כאן n אי-זוגי, ולכן $\\cos\\frac{n\\pi}{2}=0$ ו-$\\cos n\\pi=-1$" : `מציבים את הגבולות: $\\sin n\\pi=0$ ו-$\\cos n\\pi=(-1)^{n}$${waves ? ". ערכים בשבר של $\\pi$ נשארים כמו שהם" : ""}`, `${name}=${C.coefTex(coef)}`);
+  const cases = odd ? null : C.casesTex(coef);
   if (cases) n.say(waves ? "לפי השארית של n בחלוקה ל-4" : "לפי הזוגיות של n", `${name}=${cases}`);
 }
 const specialsIn = (s: Series) => s.special.map((x) => x.n);
@@ -184,12 +187,12 @@ function under(s: Series): string {
   return rest.length ? `\\substack{n=${first}\\\\ n\\ne ${rest.join(",")}}` : `n=${first}`;
 }
 /** Σ of products. A minus of a single product goes in front. */
-function summed(low: string, parts: readonly string[], high = "\\infty"): string {
+export function summed(low: string, parts: readonly string[], high = "\\infty"): string {
   const up = high ? `^{${high}}` : "";
   if (parts.length === 1 && parts[0].startsWith("-")) return `-\\sum_{${low}}${up}${parts[0].slice(1)}`;
   return `\\sum_{${low}}${up}${parts.length > 1 ? `\\left(${sumTex(parts)}\\right)` : parts[0]}`;
 }
-const factorTex = (t: string) => (isSumTex(t) ? `\\left(${t}\\right)` : t);
+export const factorTex = (t: string) => (isSumTex(t) ? `\\left(${t}\\right)` : t);
 /** The same series with n = 2k or n = 2k − 1, when only these are left. */
 function halved(s: Series): string | null {
   const used = ([["cos", s.a], ["sin", s.b]] as const).filter(([, c]) => c.length);
@@ -214,7 +217,7 @@ function generalTex(s: Series): string {
   return sumTex([N.isZero(half) ? "" : N.latex(half), ...own, parts.length ? summed(under(s), parts) : ""]);
 }
 const angle = C.anglesTex;
-const signed = (c: Num, what: string) => { const t = N.latex(c); return t === "1" ? what : t === "-1" ? `-${what}` : `${c.length > 1 ? `\\left(${t}\\right)` : t}${what}`; };
+export const signed = (c: Num, what: string) => { const t = N.latex(c); return t === "1" ? what : t === "-1" ? `-${what}` : before(c.length > 1 ? `\\left(${t}\\right)` : t, what); };
 /** The first terms, one by one. */
 function firstTerms(s: Series, count = 4): string | null {
   const half = N.times(HALF, s.a0);

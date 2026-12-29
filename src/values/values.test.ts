@@ -17,7 +17,7 @@ describe("a table of values", () => {
   });
   it("never writes a wrong value as an exact one", () => {
     expect(plain("f(x)=\\frac{1}{x^{2}}", "100, 1000").ys).toBe("f(x) 0.0001 0.000001");
-    expect(plain("f(x)=e^{x}", "-10, -20").ys).toBe("f(x) ≈0.000045 ≈0");
+    expect(plain("f(x)=e^{x}", "-10, -20").ys).toBe("f(x) 1/e¹⁰ ≈0");
     expect(plain("f(x)=x", "0.0001, 1.23456, 3.14159")).toEqual({ xs: "x 0.0001 1.23456 3.14159", ys: "f(x) 0.0001 1.23456 3.14159" });
     expect(again("f(x)=x", "1.23456, 0.0001")).toEqual([{ x: 1.23456, y: 1.23456 }, { x: 0.0001, y: 0.0001 }]);
   });

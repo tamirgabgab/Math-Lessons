@@ -74,26 +74,31 @@ const put = (e: Expr, values: Record<string, number>) => Object.entries(values).
 /** The coefficient of a letter that appears only in the first degree. */
 const slope = (e: Expr, name: string, others: Record<string, number>) => shortest(neat(put(derive(e, name), { ...others, [name]: 1 })), neat(bin("-", put(e, { ...others, [name]: 1 }), put(e, { ...others, [name]: 0 }))));
 
-export function readOde(latex: string): Ode {
+/** The equation, and the conditions as they were typed. In its two sides y'' is Q and y' is P. */
+export function splitOde(latex: string) {
   if (!latex.trim()) throw new Error("חסרה משוואה");
-  const conditions: Condition[] = [];
+  const conditions: { order: 0 | 1; at: string; value: string }[] = [];
   const equations: string[] = [];
   for (const p of pieces(latex)) {
     const m = CONDITION.exec(p);
-    if (m) conditions.push({ order: m[1] ? 1 : 0, at: number(m[2]), value: number(m[3]) });
+    if (m) conditions.push({ order: m[1] ? 1 : 0, at: m[2], value: m[3] });
     else equations.push(p);
   }
   if (equations.length !== 1) throw new Error(equations.length ? "צריך משוואה אחת. תנאי התחלה נכתבים אחרי פסיק: y(0)=1" : "חסרה משוואה");
   // y(x) is y
   const source = equations[0];
-  let s = source.replace(/y\s*(?:\\left)?\(\s*x\s*(?:\\right)?\)/g, "y").replace(/('+|\\prime\}?)\s*(?:\\left)?\(\s*x\s*(?:\\right)?\)/g, "$1");
+  const s = source.replace(/y\s*(?:\\left)?\(\s*x\s*(?:\\right)?\)/g, "y").replace(/('+|\\prime\}?)\s*(?:\\left)?\(\s*x\s*(?:\\right)?\)/g, "$1");
   if (/'''|\^\{\(\d\)\}/.test(s)) throw new Error("הכלי פותר מסדר ראשון ושני בלבד");
   if (!looksLikeOde(s)) throw new Error("זו לא משוואה דיפרנציאלית. כותבים למשל y'=xy, או y''-3y'+2y=e^x");
-  s = s.replace(SECOND, " Q ").replace(FIRST, " P ");
-  const differential = !/ [PQ] /.test(s);
-  if (differential) s = s.replace(DX, " A ").replace(DY, " B ");
-  const sides = s.split("=");
+  const sides = s.replace(SECOND, " Q ").replace(FIRST, " P ").split("=");
   if (sides.length !== 2) throw new Error("צריך משוואה אחת עם סימן =");
+  return { source, sides, conditions };
+}
+
+export function readOde(latex: string): Ode {
+  const { source, sides, conditions: typed } = splitOde(latex);
+  const conditions = typed.map((c): Condition => ({ order: c.order, at: number(c.at), value: number(c.value) }));
+  const differential = !/ [PQ] /.test(sides.join("="));
   const side = (t: string) => {
     try {
       return readIn(t, ["x", "y", "P", "Q", "A", "B"], "none").e;
@@ -102,7 +107,7 @@ export function readOde(latex: string): Ode {
       throw why ? new Error(`המשתנה הוא x והפונקציה היא y. במקום האות ${why[1]} צריך לכתוב מספר`) : e;
     }
   };
-  const [L, R] = sides.map(side);
+  const [L, R] = sides.map((t) => side(differential ? t.replace(DX, " A ").replace(DY, " B ") : t));
   const E = bin("-", L, R);
   if (!isConstant(E, "Q")) return { ...second(E, conditions), source };
   if (conditions.some((c) => c.order === 1)) throw new Error("במשוואה מסדר ראשון יש תנאי אחד, על y");

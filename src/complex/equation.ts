@@ -11,15 +11,15 @@ import { abs, add, arg, C, cis, conj, cx, degreesTex, div, eq, exact, hasZ, isNo
 /** Equations with a complex unknown z. */
 
 const r = String.raw;
-type Poly = Complex[];
+export type Poly = Complex[];
 const trim = (p: Poly): Poly => { const out = p.map((c) => cx(zero(c.re) ? 0 : c.re, zero(c.im) ? 0 : c.im)); while (out.length > 1 && isNone(out[out.length - 1])) out.pop(); return out; };
-const degree = (p: Poly) => trim(p).length - 1;
-const plus = (a: Poly, b: Poly, k = 1): Poly => trim(Array.from({ length: Math.max(a.length, b.length) }, (_, i) => add(a[i] ?? cx(0), mul(cx(k), b[i] ?? cx(0)))));
+export const degree = (p: Poly) => trim(p).length - 1;
+export const plus = (a: Poly, b: Poly, k = 1): Poly => trim(Array.from({ length: Math.max(a.length, b.length) }, (_, i) => add(a[i] ?? cx(0), mul(cx(k), b[i] ?? cx(0)))));
 const product = (a: Poly, b: Poly): Poly => { const out: Poly = Array.from({ length: a.length + b.length - 1 }, () => cx(0)); a.forEach((x, i) => b.forEach((y, j) => { out[i + j] = add(out[i + j], mul(x, y)); })); return trim(out); };
-const evaluatePoly = (p: Poly, z: Complex) => p.reduceRight((s, c) => add(mul(s, z), c), cx(0));
+export const evaluatePoly = (p: Poly, z: Complex) => p.reduceRight((s, c) => add(mul(s, z), c), cx(0));
 
 /** top / bottom, when only +, −, ·, / and whole powers of z appear. */
-function rational(e: Expr): { top: Poly; bottom: Poly } | null {
+export function rational(e: Expr): { top: Poly; bottom: Poly } | null {
   if (!hasZ(e)) return { top: [value(e)], bottom: [cx(1)] };
   if (e.t === "var") return { top: [cx(0), cx(1)], bottom: [cx(1)] };
   if (e.t === "neg") { const a = rational(e.a); return a && { top: product(a.top, [cx(-1)]), bottom: a.bottom }; }
@@ -48,7 +48,7 @@ function numeric(p: Poly): Complex[] {
   return z;
 }
 
-const clean = (z: Complex): Complex => { const f = (v: number) => { const q = Math.round(v * 60) / 60; return Math.abs(v - q) < 1e-7 ? q + 0 : v; }; return cx(f(z.re), f(z.im)); };
+export const clean = (z: Complex): Complex => { const f = (v: number) => { const q = Math.round(v * 60) / 60; return Math.abs(v - q) < 1e-7 ? q + 0 : v; }; return cx(f(z.re), f(z.im)); };
 
 /** The two square roots of w. */
 export function squareRoots(w: Complex, notes: Notes, name = "w"): [Complex, Complex] {
@@ -67,7 +67,7 @@ export function squareRoots(w: Complex, notes: Notes, name = "w"): [Complex, Com
 }
 
 /** zⁿ = w */
-function powers(n: number, w: Complex, notes: Notes, v = "z"): Complex[] {
+export function powers(n: number, w: Complex, notes: Notes, v = "z"): Complex[] {
   if (n === 1) return [w];
   if (isNone(w)) { notes.say("רק לאפס יש חזקה שהיא אפס", `${v}=0`); return [cx(0)]; }
   const d = arg(w);
@@ -91,8 +91,16 @@ function powers(n: number, w: Complex, notes: Notes, v = "z"): Complex[] {
   return out;
 }
 
+/** p divided by z − x, when x is a root of it. */
+export function without(p: Poly, x: Complex): Poly {
+  const out: Poly = [];
+  let carry = cx(0);
+  for (let i = p.length - 1; i > 0; i--) { carry = add(p[i], mul(carry, x)); out.unshift(clean(carry)); }
+  return out;
+}
+
 /** The names of the solutions begin with z_first. */
-function solvePolynomial(given: Poly, notes: Notes, v = "z", first = 1): Complex[] {
+export function solvePolynomial(given: Poly, notes: Notes, v = "z", first = 1): Complex[] {
   const p = trim(given);
   const n = degree(p);
   if (n === 0) return [];
@@ -158,9 +166,7 @@ function solvePolynomial(given: Poly, notes: Notes, v = "z", first = 1): Complex
   if (!found.length) throw new NoWay("לא מצאתי פתרון שאפשר לנחש, ולכן המשוואה לא נפתרת כאן בצעדים");
   const z = found[0];
   notes.say("מנחשים פתרון ובודקים בהצבה", `${v}_{${first}}=${C(z)}`);
-  const q: Poly = [];
-  let carry = cx(0);
-  for (let i = n; i > 0; i--) { carry = add(p[i], mul(carry, z)); q.unshift(clean(carry)); }
+  const q = without(p, z);
   notes.say(`מחלקים ב-$${polyTex([mul(cx(-1), z), cx(1)], v)}$`, r`\left(${polyTex([mul(cx(-1), z), cx(1)], v)}\right)\left(${polyTex(q, v)}\right)=0`);
   notes.say("הגורם השני", `${polyTex(q, v)}=0`);
   return [z, ...solvePolynomial(q, notes, v, first + 1)];
@@ -303,7 +309,7 @@ function byParts(L: Expr, R: Expr, notes: Notes): Complex[] {
 const exactNumber = (v: number): Expr => (v < 0 ? { t: "neg", a: sum([[-v, null]]) } : sum([[v, null]]));
 const replaceM = (e: Expr, m: number): Expr => (e.t === "var" ? (e.name === "m" ? num(m) : e) : e.t === "neg" ? { ...e, a: replaceM(e.a, m) } : e.t === "bin" ? { ...e, a: replaceM(e.a, m), b: replaceM(e.b, m) } : e.t === "call" ? { ...e, args: e.args.map((x) => replaceM(x, m)) } : e);
 
-const unique = (list: readonly Complex[]) => list.filter((z, i) => !list.slice(0, i).some((w) => near(z, w)));
+export const unique = (list: readonly Complex[]) => list.filter((z, i) => !list.slice(0, i).some((w) => near(z, w)));
 
 export function solveComplex(L: Expr, R: Expr): Answer {
   if (!hasZ(L) && !hasZ(R)) throw new NoWay("אין במשוואה את הנעלם z");
@@ -345,6 +351,7 @@ export function solveComplex(L: Expr, R: Expr): Answer {
   return {
     question: `פתור את המשוואה $${line}$.`,
     steps: notes.steps,
+    roots: good,
     // every root of the polynomial was found, unless one was thrown away by the domain
     verified: found.every((z) => a && b ? near(evaluatePoly(plus(product(a.top, b.bottom), product(b.top, a.bottom), -1), z), cx(0)) || holds(z) : true) && good.length <= Math.max(all, good.length),
     drawing: good.length ? buildGauss({ points: good.map((z, i) => ({ label: label(i), z })), vectors: true, conjugates: false, polygon: ring, circles: [] }) : undefined,

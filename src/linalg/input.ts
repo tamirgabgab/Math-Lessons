@@ -82,16 +82,19 @@ export interface VectorSet {
   sets: El[][][];
   write: (v: readonly El[]) => string;
   dim: number;
+  /** How many columns a matrix has. */
+  columns: number;
 }
-/** Several lists of vectors of the same space, a vector in each line. Everything is turned into coordinates. */
-export function readVectors(numbers: Numbers, space: Space, texts: readonly string[], names: readonly string[]): VectorSet {
+const cellsOf = (space: Space, t: string): string[][] => (space === "tuple" ? [components(t)] : (gridsIn(t)[0]?.cells ?? t.split(";").map(components)));
+/** Several lists of vectors of the same space, a vector in each line. Everything is turned into coordinates. `ready`: numbers that are shared with another space. */
+export function readVectors(numbers: Numbers, space: Space, texts: readonly string[], names: readonly string[], ready?: Setting): VectorSet {
   const all = texts.map(lines);
   all.forEach((l, i) => {
     if (!l.length) throw new Error(`חסרים וקטורים: ${names[i]}`);
     if (l.length > 6) throw new Error("אפשר להכניס עד 6 וקטורים");
   });
   if (space === "poly") {
-    const s = setting(numbers, all.flat(), ["x"]);
+    const s = ready ?? setting(numbers, all.flat(), ["x"]);
     const X = fractions(s.F, "x");
     const letters = { ...Object.fromEntries(Object.entries(s.letters).map(([k, v]) => [k, { n: [v], d: [s.F.one] }])), x: { n: [s.F.zero, s.F.one], d: [s.F.one] }, ...(s.F.i !== undefined ? { i: { n: [s.F.i], d: [s.F.one] } } : {}) } as Record<string, Frac<El>>;
     const polys = all.map((l) => l.map((t) => {
@@ -102,23 +105,39 @@ export function readVectors(numbers: Numbers, space: Space, texts: readonly stri
     const dim = Math.max(1, ...polys.flat().map((p) => p.length));
     if (dim > 6) throw new Error("הכלי מתאים לפולינומים עד מעלה 5");
     const powers = Array.from({ length: dim }, (_, k) => (k === 0 ? "" : k === 1 ? "x" : `x^{${k}}`));
-    return { s, dim, sets: polys.map((l) => l.map((p) => [...p, ...Array(dim - p.length).fill(s.F.zero)])), write: (v) => combination(s.F, v, powers) };
+    return { s, dim, columns: dim, sets: polys.map((l) => l.map((p) => [...p, ...Array(dim - p.length).fill(s.F.zero)])), write: (v) => combination(s.F, v, powers) };
   }
-  const cells = all.map((l) => l.map((t) => (space === "tuple" ? [components(t)] : (gridsIn(t)[0]?.cells ?? t.split(";").map(components)))));
+  const cells = all.map((l) => l.map((t) => cellsOf(space, t)));
   const flat = cells.flat();
   const [rows, columns] = [flat[0].length, flat[0][0].length];
   if (flat.some((m) => m.length !== rows || m.some((r) => r.length !== columns))) throw new Error(space === "tuple" ? "לכל הווקטורים צריך להיות אותו מספר רכיבים" : "כל המטריצות צריכות להיות באותו גודל. כותבים ‎1 2; 3 4");
   if (rows * columns > 6) throw new Error("הכלי מתאים לעד 6 רכיבים");
-  const s = setting(numbers, flat.flat(2));
+  const s = ready ?? setting(numbers, flat.flat(2));
   const sets = cells.map((l) => l.map((m) => m.flat().map(s.read)));
-  return { s, sets, dim: rows * columns, write: (v) => (space === "tuple" ? vectorTex(s.F, v) : matrixTex(s.F, Array.from({ length: rows }, (_, i) => v.slice(i * columns, (i + 1) * columns)))) };
+  return { s, sets, dim: rows * columns, columns, write: (v) => (space === "tuple" ? vectorTex(s.F, v) : matrixTex(s.F, Array.from({ length: rows }, (_, i) => v.slice(i * columns, (i + 1) * columns)))) };
+}
+/** The two spaces of a map. The degree of the polynomials is chosen, because 1 and x are also polynomials of degree 2. */
+export function readSides(numbers: Numbers, sides: readonly { space: Space; text: string; name: string; degree: number }[]) {
+  const typed = sides.flatMap((x) => lines(x.text).flatMap((l) => (x.space === "poly" ? [l] : cellsOf(x.space, l).flat())));
+  const s = setting(numbers, typed, sides.some((x) => x.space === "poly") ? ["x"] : []);
+  const read = sides.map((x) => {
+    const set = readVectors(numbers, x.space, [x.text], [x.name], s);
+    if (x.space !== "poly") return set;
+    const dim = x.degree + 1;
+    if (set.dim > dim) throw new Error(`${x.name}: יש כאן פולינום ממעלה גבוהה מ-${x.degree}`);
+    return { ...set, dim, columns: dim, sets: set.sets.map((l) => l.map((v) => [...v, ...Array(dim - v.length).fill(s.F.zero)] as El[])) };
+  });
+  return {
+    s,
+    sets: read.map((x) => x.sets[0]),
+    /** The spaces, written with the numbers of one case. */
+    sides: (F: Setting["F"]) => read.map((set, i) => ({ space: sides[i].space, dim: set.dim, columns: set.columns, write: writeIn(sides[i].space, F, set) })),
+  };
 }
 /** The same set, written with the numbers of one case. */
-export const writeIn = (space: Space, F: Setting["F"], set: VectorSet, texts: readonly string[]): VectorSet["write"] => {
+export const writeIn = (space: Space, F: Setting["F"], { dim, columns }: VectorSet): VectorSet["write"] => {
   if (space === "tuple") return (v) => vectorTex(F, v);
-  if (space === "poly") return (v) => combination(F, v, Array.from({ length: set.dim }, (_, k) => (k === 0 ? "" : k === 1 ? "x" : `x^{${k}}`)));
-  const first = lines(texts[0])[0];
-  const columns = (gridsIn(first)[0]?.cells ?? first.split(";").map(components))[0].length;
+  if (space === "poly") return (v) => combination(F, v, Array.from({ length: dim }, (_, k) => (k === 0 ? "" : k === 1 ? "x" : `x^{${k}}`)));
   return (v) => matrixTex(F, Array.from({ length: v.length / columns }, (_, i) => v.slice(i * columns, (i + 1) * columns)));
 };
 

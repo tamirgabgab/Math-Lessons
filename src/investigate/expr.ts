@@ -321,7 +321,7 @@ const LATEX_FN: Record<string, string> = {
   sin: "\\sin", cos: "\\cos", tan: "\\tan", cot: "\\cot", asin: "\\arcsin", acos: "\\arccos", atan: "\\arctan",
   sinh: "\\sinh", cosh: "\\cosh", tanh: "\\tanh", ln: "\\ln", lg: "\\log", sgn: "\\operatorname{sign}",
 };
-const number = (v: number) => (Math.abs(v) < 1e-6 && v !== 0 ? v.toFixed(12) : String(Number(v.toPrecision(12))));
+const number = (v: number) => (Number.isSafeInteger(v) ? String(v) : Math.abs(v) < 1e-6 ? v.toFixed(12) : String(Number(v.toPrecision(12))));
 
 let notebook = false;
 /** LaTeX as it is written by hand: sin²x and ln x, without the parentheses Desmos needs. */

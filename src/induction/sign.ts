@@ -1,16 +1,12 @@
 import { num, type Expr } from "../investigate/expr";
-import { evaluate, polyAdd, Q, rat, rootsOf, toNumber, type Rat } from "../linalg/field";
+import { evaluate, polyShift, Q, rat, rootsOf, toNumber, type Rat } from "../linalg/field";
 import type { Step } from "../linalg/answers";
 import { tex } from "../steps/common";
-import { exprOf, multiply, polyExpr, split, type Terms } from "./terms";
+import { exprOf, polyExpr, split, type Terms } from "./terms";
 
 type P = readonly Rat[];
 /** p(from + t) as a polynomial in t. */
-export function moved(p: P, from: number): Rat[] {
-  let out: P = [];
-  for (const c of [...p].reverse()) out = polyAdd(Q, multiply(out, [rat(BigInt(from)), Q.one]), [c]);
-  return [...out];
-}
+export const moved = (p: P, from: number): Rat[] => [...polyShift(Q, p, rat(BigInt(from)))];
 
 type Why = { kind: "number" } | { kind: "factors" } | { kind: "shift"; from: number; q: Rat[] };
 /** Why p ≥ 0 (or p > 0) for every whole k ≥ from. null when none of the simple reasons works. */

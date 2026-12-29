@@ -2,7 +2,7 @@ import { quad } from "../analysis/quadrature";
 import { decimal, nice } from "../draw/nice";
 import type { Step, Worked } from "../linalg/answers";
 import { div, joinTerms, Q, sub, type Rat } from "../linalg/field";
-import type { Distribution } from "./distributions";
+import { show4, type Distribution } from "./distributions";
 
 /** Questions that are solved by conditioning: a random number of terms, an experiment in two stages, and the first step of a process. */
 
@@ -10,7 +10,11 @@ export type Told = Worked & { told: string };
 
 /** How numbers are written: fractions, unless a decimal was typed. */
 export function writer(fractions: boolean) {
-  const nicely = fractions ? nice : decimal;
+  const nicely = (v: number) => {
+    const n = (fractions ? nice : decimal)(v);
+    // 1/λ² can be small, and must not become 0
+    return n.exact || Math.abs(v) >= 0.01 ? n : { exact: false, latex: show4(v) };
+  };
   return {
     show: (v: number) => nicely(v).latex,
     eq: (v: number) => (nicely(v).exact ? "=" : "\\approx ") + nicely(v).latex,

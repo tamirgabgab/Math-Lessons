@@ -46,7 +46,7 @@ export function SpacePanel({ board, onClose }: ToolProps) {
     return attempt((): { given: string; steps: readonly Step[]; answers: Answer[] } => {
       const { F } = current;
       const [a, b] = value.sets.map((vs) => vs.map((v) => v.map(current.value) as El[]));
-      const write = writeIn(space, F, value.set, value.used);
+      const write = writeIn(space, F, value.set);
       const list = (vs: readonly El[][], name: string) => vs.map((v, i) => `$${name}_{${i + 1}} = ${write(v)}$`).join(", ");
       const at = (vs: readonly El[][], c: typeof current) => transpose(vs).map((r) => r.map(c.value));
       if (mode === "dependence")

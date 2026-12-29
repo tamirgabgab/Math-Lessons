@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import type { ToolProps } from "../../board/boardActions";
 import type { Answer } from "../../draw/answers";
-import { attempt, Choice, Field, Problem, useKept } from "../../draw/ui";
+import { attempt, Choice, Field, Pick, Problem, useKept } from "../../draw/ui";
 import { AnswerList } from "../../ui/AnswerList";
 import { ToolPanel } from "../../ui/ToolPanel";
 import { caseAnswers, inBases, mapAnswers, conditioned, type Step } from "../answers";
@@ -9,10 +9,11 @@ import { setting, type Case, type El } from "../cases";
 import { components, mapMatrix, readMap, readVectors, type GridValue } from "../input";
 import { combination } from "../field";
 import { beside, identity, matrixTex, multiply, rankOf, transpose, vectorTex } from "../matrix";
+import { ConditionsSection } from "./ConditionsSection";
 import { filled, MatrixGrid, StepList, useCases, useGrid, useNumbers } from "./parts";
 import { Lines } from "./SpacePanel";
 
-type Mode = "kernel" | "bases" | "change";
+type Mode = "kernel" | "bases" | "change" | "conditions" | "build";
 const lines = (t: string) => t.split("\n").filter((l) => l.trim());
 
 export function MapPanel({ board, onClose, selected }: ToolProps) {
@@ -29,7 +30,10 @@ export function MapPanel({ board, onClose, selected }: ToolProps) {
   const [fromBoard, setFromBoard] = useKept<string | null>("map.seen", null);
   const formula = typed && fromBoard !== typed ? `T(${readMap(typed).names.join(",").replace(/_/g, "")}) = (${readMap(typed).parts.join(", ")})` : kept;
 
+  // these two are a section of their own
+  const own = mode === "conditions" || mode === "build";
   const { value, error } = useMemo(() => attempt(() => {
+    if (own) return null;
     const [b, c] = mode === "change" ? [B2, C2] : [B, C];
     const bases = mode === "kernel" ? [] : [b, c];
     const texts = bases.flatMap((t) => lines(t).flatMap(components));
@@ -40,10 +44,10 @@ export function MapPanel({ board, onClose, selected }: ToolProps) {
     const { s } = read;
     const A = read.A ?? identity(s.F, n);
     // each basis is read alone, because T can go between spaces of different sizes
-    const [vb, vc] = bases.map((t, i) => { readVectors(numbers, "tuple", [t], [`הבסיס ${"BC"[i]}`]); return lines(t).map((l) => components(l).map(s.read) as El[]); });
+    const [vb, vc] = bases.map((t, i) => readVectors(numbers, "tuple", [t], [`הבסיס ${"BC"[i]}`], s).sets[0]);
     if (vb) inBases(s.F, A, vb, vc);
     return { s, A, vb, vc, cores: vb ? [transpose(vb), beside(transpose(vc), multiply(s.F, A, transpose(vb)))] : [A] };
-  }), [mode, by, formula, grid, B, C, B2, C2, numbers]);
+  }), [own, mode, by, formula, grid, B, C, B2, C2, numbers]);
   const { cases, current, chooser } = useCases(value);
   const result = useMemo(() => {
     if (!value || !current) return null;
@@ -65,9 +69,10 @@ export function MapPanel({ board, onClose, selected }: ToolProps) {
   }, [value, current, cases, mode, by, formula]);
   return (
     <ToolPanel title="העתקות לינאריות" onClose={onClose}>
-      <Choice<Mode> label="מה למצוא" value={mode} onChange={setMode} options={[["kernel", "גרעין ותמונה"], ["bases", "מטריצה לפי בסיסים"], ["change", "מטריצת מעבר"]]} />
+      <Pick<Mode> label="מה למצוא" value={mode} onChange={setMode} options={[["kernel", "גרעין ותמונה"], ["bases", "מטריצה לפי בסיסים"], ["change", "מטריצת מעבר"], ["conditions", "העתקה לפי תנאים"], ["build", "העתקה לפי גרעין ותמונה"]]} />
       {numbersField}
-      {mode !== "change" && (
+      {own && <ConditionsSection key={mode} board={board} numbers={numbers} kernel={mode === "build"} />}
+      {!own && mode !== "change" && (
         <>
           <Choice label="ההעתקה נתונה לפי" value={by} onChange={setBy} options={[["formula", "נוסחה"], ["matrix", "מטריצה"]]} />
           {by === "formula"

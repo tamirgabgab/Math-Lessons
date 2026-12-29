@@ -139,15 +139,17 @@ export function recognize(v: number): string | null {
   return null;
 }
 
+/** v², to find a root. The square of a small number isn't 0. */
+export const recognizeSquare = (v: number) => { const s = recognize(v * v); return s === "0" ? null : s; };
+
 /** Like recognize, and also √, e^ and ln of simple numbers. Only simple forms, so a coincidence is unlikely. */
 export function closedForm(v: number): string | null {
   const simple = recognize(v);
   if (simple) return simple;
-  const small = (x: number) => {
-    const s = recognize(x);
+  const small = (x: number, s = recognize(x)) => {
     return s && !s.includes("π") && Math.abs(x) < 200 && !/\/ (\d{3}|[3-9]\d|2[1-9])$/.test(s) ? s : null;
   };
-  const root = small(v * v);
+  const root = small(v * v, recognizeSquare(v));
   if (root) return `${v < 0 ? "-" : ""}sqrt(${root})`;
   const log = v > 0 ? small(Math.log(v)) : null;
   if (log) return log === "1" ? "ℯ" : `ℯ^(${log})`;

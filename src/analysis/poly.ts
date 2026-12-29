@@ -1,5 +1,5 @@
 import { bin, call, derive, evaluate, isConstant, neg, num, parseExpr, variable, type Expr } from "../investigate/expr";
-import { closedForm, findRoots, recognize } from "../investigate/numeric";
+import { closedForm, findRoots, recognize, recognizeSquare } from "../investigate/numeric";
 
 /** Polynomials as coefficient lists (index = power), and rational functions as pairs of them. */
 export type Poly = number[];
@@ -75,7 +75,7 @@ export function constant(c: number): Expr {
   if (Number.isInteger(c)) return num(c);
   if (c < 0) return neg(constant(-c));
   // 2/√3 is written 2√3/3
-  const square = recognize(c) ? null : recognize(c * c);
+  const square = recognize(c) ? null : recognizeSquare(c);
   const m = square && /^(\d+)(?: \/ (\d+))?$/.exec(square);
   if (m) {
     const q = Number(m[2] ?? 1);
@@ -100,7 +100,8 @@ export function constant(c: number): Expr {
       }
     }
   }
-  const inverse = closedForm(1 / c);
+  // 0.0001 stays a decimal
+  const inverse = c > 1.001e-4 ? closedForm(1 / c) : null;
   // 1/ln²3, from ∫ x·3^x
   const log = inverse ? null : closedForm(1 / Math.sqrt(c));
   if (log?.startsWith("ln(")) return bin("/", num(1), bin("^", parseExpr(log), num(2)));

@@ -35,7 +35,9 @@ import { TaylorPanel } from "../analysis/ui/TaylorPanel";
 import { DoublePanel } from "../multi/ui/DoublePanel";
 import { FieldsPanel } from "../fields/ui/FieldsPanel";
 import { PowersPanel } from "../powers/ui/PowersPanel";
+import { PoissonPanel } from "../poisson/ui/PoissonPanel";
 import { FourierPanel } from "../fourier/ui/FourierPanel";
+import { SeparationPanel } from "../separation/ui/SeparationPanel";
 import { NumericPanel } from "../numeric/ui/NumericPanel";
 import { LaplacePanel } from "../laplace/ui/LaplacePanel";
 import { OdePanel } from "../ode/ui/OdePanel";
@@ -125,7 +127,7 @@ const PANELS: Partial<Record<ToolId, ComponentType<ToolProps>>> = {
   counting: CountingPanel,
   transform: TransformPanel,
   joint: JointPanel,
-  clt: CltPanel, markov: MarkovPanel,
+  clt: CltPanel, markov: MarkovPanel, poisson: PoissonPanel,
   interval: IntervalPanel,
   hypothesis: HypothesisPanel,
   data: DataPanel,
@@ -151,6 +153,7 @@ const PANELS: Partial<Record<ToolId, ComponentType<ToolProps>>> = {
   ode: OdePanel,
   powers: PowersPanel,
   fourier: FourierPanel,
+  separation: SeparationPanel,
   numeric: NumericPanel,
   laplace: LaplacePanel,
   systems: SystemsPanel,

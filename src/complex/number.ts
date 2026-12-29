@@ -89,7 +89,8 @@ function overlines(s: string): string {
   const inside = s[from] === "{" ? s.slice(from + 1, end - 1) : s.slice(from, end);
   return `${s.slice(0, m.index)}\\sinh\\left(${overlines(inside)}\\right)${overlines(s.slice(end))}`;
 }
-export function readComplex(latex: string): Expr {
+/** `letters`: real coefficients that may appear beside z. */
+export function readComplex(latex: string, letters: readonly string[] = []): Expr {
   const s = overlines(latex)
     .replace(/\\(?:operatorname|mathrm|text|mathit)\s*\{\s*(cis|Re|Im)\s*\}/g, "$1")
     .replace(/\\(?:Re|real|mathfrak\{R\})(?![a-z])/g, "Re").replace(/\\(?:Im|imaginary|mathfrak\{I\})(?![a-z])/g, "Im")
@@ -104,7 +105,7 @@ export function readComplex(latex: string): Expr {
     if (x instanceof LatexConvertError) throw x;
     throw new NoWay("לא הצלחתי לקרוא את הביטוי. אפשר לכתוב למשל (3+2i)/(1-i)");
   }
-  const strange = lettersOf(e).filter((n) => n !== "i" && n !== "z");
+  const strange = lettersOf(e).filter((n) => n !== "i" && n !== "z" && !letters.includes(n));
   if (strange.length) throw new NoWay(`הנעלם כאן הוא z, ואין מה לעשות עם האות ${strange[0]}`);
   return e;
 }

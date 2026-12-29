@@ -11,7 +11,8 @@ export function radical(v: number): Expr | null {
       const c = -(a * v * v + b * v);
       if (Math.abs(c - Math.round(c)) > 2e-11 * (1 + a * v * v + Math.abs(b * v))) continue;
       const d = b * b - 4 * a * Math.round(c);
-      if (d <= 0) continue;
+      // a large number is near the root of some quadratic only by chance
+      if (d <= 0 || d > 1e7) continue;
       const [k, m] = splitSquare(d);
       const sign = v > -b / (2 * a) ? 1 : -1;
       if (Math.abs((-b + sign * Math.sqrt(d)) / (2 * a) - v) < 1e-10 * (1 + Math.abs(v))) return surd(-b, sign * k, m, 2 * a);

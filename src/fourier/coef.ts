@@ -158,14 +158,16 @@ export function omegaTex(L: Num, n: string): string {
   const low = `${q.d === 1n ? "" : q.d}${p < 0 ? (p === -1 ? "\\pi" : `\\pi^{${-p}}`) : ""}`;
   return low ? `\\frac{${top.replace(/\\cdot $/, "")}}{${low}}` : top.replace(/\\cdot $/, "");
 }
-/** nπx/L with a number instead of n, already reduced: 2x, 3πx/2. */
-export function anglesTex(L: Num, n: number): string {
-  const [{ q: w, p }] = N.inverse(inOmega(L, 1))!;
-  const q = Q.mul(w, N.r0(n));
-  const top = `${q.n === 1n ? "" : q.n}${p === 1 ? "\\pi " : p > 1 ? `\\pi^{${p}}` : ""}x`;
-  const low = `${q.d === 1n ? "" : q.d}${p < 0 ? (p === -1 ? "\\pi" : `\\pi^{${-p}}`) : ""}`;
+/** m·name·tail as one fraction: n²π²kt/4. */
+export function product([{ q, p }]: Num, name: string, tail: string): string {
+  const pi = (k: number) => (k <= 0 ? "" : k === 1 ? "\\pi " : `\\pi^{${k}}`);
+  const rest = `${name}${pi(p)}${tail}`;
+  const top = `${q.n === 1n && rest ? "" : q.n}${rest}`.trim();
+  const low = `${q.d === 1n ? "" : q.d}${pi(-p)}`.trim();
   return low ? `\\frac{${top}}{${low}}` : top;
 }
+/** nπx/L with a number instead of n, already reduced: 2x, 3πx/2. */
+export const anglesTex = (L: Num, n: number) => product(N.times(N.r0(n), N.inverse(inOmega(L, 1))!), "", "x");
 export const waveTex = (fn: Fn, L: Num, n = "n") => { const w = omegaTex(L, n); return w.startsWith("\\frac{") ? `\\${fn}${w.replace(/\}\{/, "x}{")}` : `\\${fn}${w.length > 1 ? `\\left(${w}x\\right)` : ` ${w}x`}`; };
 const trig = (t: Term): string => {
   const { n, d } = t.rho;

@@ -61,7 +61,8 @@ export function readValue<T>(F: Field<T>, source: string, letters: Record<string
     let v = atom();
     while (s[i] === "^") {
       i++;
-      const m = /^\(?(-?\d+)\)?/.exec(s.slice(i));
+      // a bracket that closes something else isn't part of the power: (1-x^2)
+      const m = /^\((-?\d+)\)/.exec(s.slice(i)) ?? /^(-?\d+)/.exec(s.slice(i));
       if (!m || Math.abs(Number(m[1])) > 30) throw new Error("החזקה צריכה להיות מספר שלם קטן");
       i += m[0].length;
       const base = m[1].startsWith("-") ? F.inv(v) : v;
