@@ -1,8 +1,11 @@
 import { goesOn, readMark, type Mark } from "./sections";
 
-/** Paragraph source → blocks. A tiny Markdown: "# title", "- item", "1. item", "א. item", **bold**, $math$, $$math$$. */
+/** Paragraph source → blocks. A tiny Markdown: "# title", "- item", "1. item", "א. item", **bold**, $math$, $$math$$, and the marker: ==given==, ??asked??, !!important!!. */
 
-export type Inline = { t: "text"; v: string; bold?: boolean } | { t: "math"; latex: string };
+/** `tint`: which of the three markers it has. */
+export type Inline = { t: "text"; v: string; bold?: boolean; tint?: number } | { t: "math"; latex: string; tint?: number };
+/** What is written around marked words, by the place of the marker in the settings (`tintNames`, `tintColors`). */
+export const TINTS = ["==", "??", "!!"];
 export type Block =
   | { t: "heading"; level: 1 | 2; inlines: Inline[] }
   | { t: "para"; inlines: Inline[] }
@@ -10,38 +13,54 @@ export type Block =
   | { t: "list"; ordered: boolean; items: Inline[][]; marks?: Mark[] }
   | { t: "display"; latex: string };
 
-/** Text with $…$ and **…**. An unclosed "$" or "**" stays an ordinary character; "\$" is a dollar sign. */
+/** A sign ("bold", "tint") isn't drawn, and only changes what comes after it. */
+export interface Piece { t: "text" | "math" | "bold" | "tint"; from: number; to: number; v: string; bold: boolean; tint?: number }
+
+/** Text with $…$, **…** and markers, piece by piece. An unclosed sign stays ordinary text; "\$" is a dollar sign. */
+export function piecesOf(source: string): Piece[] {
+  const out: Piece[] = [];
+  let bold = false;
+  let tint: number | undefined;
+  const push = (t: Piece["t"], from: number, to: number, v: string) => void out.push({ t, from, to, v, bold, ...(tint === undefined ? {} : { tint }) });
+  for (let i = 0; i < source.length; ) {
+    const end = source[i] === "$" ? closingDollar(source, i + 1) : -1;
+    const latex = source.slice(i + 1, end).trim();
+    const sign = TINTS.findIndex((x) => source.startsWith(x, i));
+    if (source.startsWith("\\$", i)) push("text", i, (i += 2), "$");
+    else if (end > 0 && latex) push("math", i, (i = end + 1), latex);
+    else if (source.startsWith("**", i) && (bold || source.indexOf("**", i + 2) > 0)) {
+      push("bold", i, (i += 2), "");
+      bold = !bold;
+    } else if (sign >= 0 && (tint === undefined ? /\S/.test(source[i + 2] ?? " ") && closes(source, i + 2, sign) : tint === sign && isEnd(source, i, sign))) {
+      tint = tint === undefined ? sign : undefined;
+      push("tint", i, (i += 2), "");
+    } else push("text", i, ++i, source[i - 1]);
+  }
+  return out;
+}
+
+/** "a == b" and "מה??" are what they are: a marker holds on to its words, and the question mark of the words is inside it. */
+const isEnd = (s: string, i: number, tint: number) => /\S/.test(s[i - 1]) && s[i + 2] !== TINTS[tint][0];
+function closes(s: string, from: number, tint: number): boolean {
+  for (let i = from; i < s.length; i++) {
+    if (s.startsWith("\\$", i)) i++;
+    else if (s[i] === "$") i = Math.max(i, closingDollar(s, i + 1));
+    else if (i > from && s.startsWith(TINTS[tint], i) && isEnd(s, i, tint)) return true;
+  }
+  return false;
+}
+
 export function parseInlines(source: string): Inline[] {
   const out: Inline[] = [];
-  let bold = false;
-  let text = "";
-  const flush = () => {
-    if (text) out.push(bold ? { t: "text", v: text, bold } : { t: "text", v: text });
-    text = "";
-  };
-  for (let i = 0; i < source.length; i++) {
-    if (source.startsWith("\\$", i)) {
-      text += "$";
-      i++;
-    } else if (source[i] === "$") {
-      const end = closingDollar(source, i + 1);
-      const latex = end > 0 ? source.slice(i + 1, end).trim() : "";
-      if (!latex) {
-        text += "$";
-        continue;
-      }
-      flush();
-      out.push({ t: "math", latex });
-      i = end;
-    } else if (source.startsWith("**", i) && (bold || source.indexOf("**", i + 2) > 0)) {
-      flush();
-      bold = !bold;
-      i++;
-    } else {
-      text += source[i];
-    }
+  let open = false;
+  for (const { t, v, bold, tint } of piecesOf(source)) {
+    const look = tint === undefined ? {} : { tint };
+    const last = out[out.length - 1];
+    if (t === "math") out.push({ t, latex: v, ...look });
+    else if (t === "text" && open && last.t === "text") last.v += v;
+    else if (t === "text") out.push({ t, v, ...(bold ? { bold } : {}), ...look });
+    open = t === "text";
   }
-  flush();
   return out;
 }
 
@@ -52,6 +71,9 @@ function closingDollar(s: string, from: number): number {
   }
   return -1;
 }
+
+/** Where the text of a line begins, after a title sign or the mark of a section. */
+export const startOfText = (line: string) => /^\s*(?:#{1,2}|[-*•])\s+(?=\S)/.exec(line)?.[0].length ?? readMark(line)?.length ?? 0;
 
 type List = Extract<Block, { t: "list" }>;
 /** Puts the items in the list before them, when they go on from it. */

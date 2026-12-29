@@ -12,7 +12,7 @@ export type BoardAction =
   | "equation" | "equationWord" | "paragraph" | "writer" | "graph" | "graph3" | "graphBeside" | "import" | "openFile"
   | "addPage" | "duplicatePage" | "deletePage" | "nextPage" | "prevPage" | "overview" | "squares" | "lines" | "dots" | "plain"
   | "nextLine" | "prevLine" | "lineDown" | "lineUp" | "part" | "changes"
-  | "tidy" | "space" | "letter" | "frame" | "brace" | "stamps" | "link" | "pin" | "toPage" | "style" | "repeat" | "zoom"
+  | "tidy" | "space" | "letter" | "frame" | "brace" | "stamps" | "words" | "link" | "pin" | "toPage" | "style" | "repeat" | "zoom"
   | "select" | "pen" | "marker" | "eraser" | "clearInk" | "student" | "laser" | Shape
   | "present" | "fullscreen" | "knowledge" | "theme"
   | "search" | "tools" | "help" | "settings" | "pdf" | "word" | "latex" | "copyText" | "copyPicture" | "template";
@@ -69,6 +69,7 @@ export const ACTIONS: Record<BoardAction, ActionInfo> = {
   frame: { title: "מסגרת לתשובה", about: "מסגרת סביב המשוואה המסומנת, ושוב כדי להוריד", icon: "frame", group: EDIT, keys: "Alt+B" },
   brace: { title: "סוגר מסולסל עם הסבר", about: "סוגר אחד ליד כל הפריטים המסומנים, עם טקסט, למשל מערכת משוואות", icon: "brace", group: EDIT, keys: "Alt+N" },
   stamps: { title: "חותמות", about: "נכון, לא נכון, שימו לב, טעות סימן: ליד השורה המסומנת, או בלחיצה בכל מקום", icon: "stamp", group: EDIT, keys: "Alt+V" },
+  words: { title: "מרקר על מילים", about: "נתון, מבקשים או חשוב: לוחצים על מילים של פסקה בלוח, או גוררים עליהן", icon: "marker", group: EDIT, keys: "Alt+8" },
   link: { title: "קישור לעמוד או לפריט", about: "לחיצה על הפריט המסומן קופצת לעמוד אחר, וכפתור מחזיר", icon: "link", group: EDIT, keys: "Alt+Y" },
   pin: { title: "נעץ את השאלה", about: "הפריט המסומן נשאר על המסך בחלון קטן כשגוללים את העמוד, ושוב כדי להסיר", icon: "pin", group: EDIT, keys: "Alt+4" },
   toPage: { title: "העבר לעמוד", about: "הפריטים המסומנים עוברים לעמוד חדש או לעמוד קיים, מתחת למה שכבר יש בו", icon: "pages", group: EDIT, keys: "Alt+5" },

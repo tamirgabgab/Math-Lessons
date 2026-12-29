@@ -1111,7 +1111,8 @@ button.sheet-row:hover { background: var(--primary-soft); }
 .writer-panel { position: relative; flex: none; width: min(820px, 58vw); display: flex; flex-direction: column; min-height: 0; background: var(--surface); border-inline-start: 1px solid var(--border); }
 .writer-head, .writer-foot { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 12px; }
 .writer-head h2 { margin: 0; font-size: 16px; font-weight: 500; }
-.writer-foot { border-top: 1px solid var(--border); }
+.writer-foot { flex-wrap: wrap; border-top: 1px solid var(--border); }
+.writer-foot .chip-btn, .writer-foot .btn { white-space: nowrap; }
 .writer-head select { width: auto; padding: 4px 6px; font-size: 14px; }
 .writer-bar { flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 0 12px 10px; border-bottom: 1px solid var(--border); }
 .writer-bar .seg { flex-wrap: wrap; }
@@ -1259,6 +1260,13 @@ button.sheet-row:hover { background: var(--primary-soft); }
 .hand-layer.brush { cursor: crosshair; }
 .stamp-ghost { position: absolute; transform: translate(-50%, -50%); pointer-events: none; opacity: .75; }
 .stamp-ghost .math-img { display: block; max-width: none; }
+.hand-layer.words { cursor: text; }
+.word-mark { position: absolute; pointer-events: none; border-radius: 3px; opacity: .5; outline: 1.5px solid var(--primary); }
+.tints { display: inline-flex; gap: 2px; }
+.tints button { min-width: 0; height: 32px; padding: 0 4px; border: 1px solid transparent; border-radius: 8px; background: transparent; font: inherit; font-size: 14px; cursor: pointer; }
+.tints button:hover { background: var(--raised); }
+.tints button.on { border-color: var(--primary); }
+.tints button span { padding: 2px 6px; border-radius: 4px; color: #1e1e1e; white-space: nowrap; }
 .brush-mark, .brush-area { position: absolute; pointer-events: none; border-radius: 6px; }
 .brush-mark { outline: 2px solid var(--primary); outline-offset: 4px; }
 .brush-area { border: 1px solid var(--primary); background: color-mix(in srgb, var(--primary) 12%, transparent); }

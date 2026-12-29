@@ -40,7 +40,7 @@ const plainParagraph = (source: string) =>
   source
     .replace(/\$\$?([^$]*)\$?\$/g, (_, latex: string) => readable(latex))
     .split("\n")
-    .map((line) => line.replace(/^\s*(#+|[-*])\s+/, "").replace(/\*\*/g, "").trim())
+    .map((line) => line.replace(/^\s*(#+|[-*])\s+/, "").replace(/\*\*|==|\?\?|!!/g, "").trim())
     .filter(Boolean)
     .join("\n");
 

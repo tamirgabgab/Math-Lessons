@@ -8,15 +8,18 @@ import { loadSetting } from "../settings";
 import { svgToDataURL } from "../math/latexToSvg";
 import type { SubmitMode } from "../math/EquationEditor";
 import { BringBack, useUnsaved, type Closed } from "../board/closed";
+import { toast } from "../ui/dialogs";
 import { EditorDock, SizeAndColor } from "../ui/EditorDock";
 import { paraDefaults, type ParagraphValue } from "./insertParagraph";
 import type { FindFormulas } from "../library/search";
 import { FLIP_TITLE, flipIn, isFlipKey, type Flip } from "./layout";
 import { LiveParagraph, type ParaPicture } from "./LiveParagraph";
+import { tintedAt } from "./marker";
 import { formulaSpans, parseParagraph } from "./parse";
 import { renderParagraph } from "./renderParagraph";
 import { sectionKey, withoutEmptyEnd } from "./sections";
 import { useSlashMenu } from "./SlashMenu";
+import { TintButtons } from "./TintButtons";
 
 const WIDTHS = [
   { label: "צר", value: 420 },
@@ -129,6 +132,15 @@ export function ParagraphEditor({
     flipped.current = f;
   };
 
+  /** A marker on what is selected, or on the word of the caret. */
+  const tint = (kind: number) => {
+    const box = ref.current!;
+    box.focus();
+    const next = tintedAt(box.value, false, box.selectionStart, box.selectionEnd, kind);
+    if (next) rewrite(next.value, next.at);
+    else toast("מסמנים מילים, או עומדים על מילה, ואז בוחרים צבע.");
+  };
+
   const submit = (mode: SubmitMode) => {
     if (!source.trim()) return setError("אין עדיין טקסט להוסיף");
     try {
@@ -157,6 +169,7 @@ export function ParagraphEditor({
           <span className="muted small">
             נוסחה בין <code dir="ltr">$ $</code> · סימנים ותבניות עם <code dir="ltr">/</code> · הדגשה עם <code dir="ltr">** **</code>
           </span>
+          <TintButtons onPick={tint} title="צובע את המילים המסומנות. לחיצה נוספת מורידה" />
           <BringBack kind="para" onClick={onBringBack} />
           <button className="chip-btn" title={FLIP_TITLE} onMouseDown={(e) => e.preventDefault()} onClick={flip}>תקן שפה</button>
           <span className="spacer" />

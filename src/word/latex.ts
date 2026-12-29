@@ -2,6 +2,7 @@ import { numbered } from "../board/numbers";
 import { atRelation, withoutColors } from "../math/parts";
 import { isPlainList, type Inline } from "../para/parse";
 import { labelOf } from "../para/sections";
+import { loadSetting } from "../settings";
 import { partsOf, rightToLeft, type WordText } from "./document";
 import { DOWN, UP } from "./plain";
 import { chars } from "./readOmml";
@@ -59,7 +60,11 @@ const textTex = (text: string) =>
     .replace(/\s*\n\s*/g, "\\\\\n");
 
 const inlineTex = (inlines: readonly Inline[]) =>
-  inlines.map((x) => (x.t === "math" ? `$${mathTex(x.latex)}$` : x.bold ? `\\textbf{${textTex(x.v)}}` : textTex(x.v))).join("").replace(/^(?:\s|\\\\)+|(?:\s|\\\\)+$/g, "");
+  inlines.map((x) => {
+    const own = x.t === "math" ? `$${mathTex(x.latex)}$` : x.bold ? `\\textbf{${textTex(x.v)}}` : textTex(x.v);
+    // a marker can't go over the end of a line
+    return x.tint === undefined ? own : own.split("\\\\\n").map((s) => (s ? `\\highLight[marker${"ABC"[x.tint!]}]{${s}}` : "")).join("\\\\\n");
+  }).join("").replace(/^(?:\s|\\\\)+|(?:\s|\\\\)+$/g, "");
 
 // ---------- equations ----------
 
@@ -186,7 +191,9 @@ export function latexFile(title: string, date: string, pages: readonly LatexPage
     ...(name ? [`\\section*{${textTex(name)}}`] : []),
     ...pieces.flatMap((p) => ("file" in p ? [`\\begin{center}\n\\includegraphics[width=${p.width}cm,height=20cm,keepaspectratio]{${p.file}}\n\\end{center}`] : textBlocks(p, shift))),
   ]);
-  return `${PREAMBLE}\n\\title{${textTex(title)}}\n\\author{}\n\\date{${date}}\n\n\\begin{document}\n\\maketitle\n\n${body.join("\n\n")}\n\n\\end{document}\n`;
+  const text = body.join("\n\n");
+  const markers = text.includes("\\highLight") ? `\\usepackage{xcolor,luacolor,lua-ul}\n${loadSetting("tintColors").map((c, i) => `\\definecolor{marker${"ABC"[i]}}{HTML}{${c.slice(1).toUpperCase()}}\n`).join("")}` : "";
+  return `${PREAMBLE}${markers}\n\\title{${textTex(title)}}\n\\author{}\n\\date{${date}}\n\n\\begin{document}\n\\maketitle\n\n${text}\n\n\\end{document}\n`;
 }
 
 /** Overleaf starts with pdfLaTeX, and this makes it run the engine that the file needs. */

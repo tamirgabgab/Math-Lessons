@@ -1,11 +1,12 @@
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawElement, ExcalidrawImageElement } from "@excalidraw/excalidraw/element/types";
-import type { Point } from "../board/placement";
+import type { Box, Point } from "../board/placement";
 import { PIXEL_SCALE, upsertSvg } from "../board/svgElement";
 import { loadSetting } from "../settings";
 import { parsePage, type PageLook } from "../writer/source";
+import { wordsOf, type Span } from "./marker";
 import { parseParagraph } from "./parse";
-import { renderParagraph, type Mention, type ParaRenderOptions } from "./renderParagraph";
+import { END, renderParagraph, WORD, wordBoxes, type Mention, type ParaRenderOptions } from "./renderParagraph";
 
 export interface ParagraphValue {
   source: string;
@@ -36,9 +37,24 @@ export function isParaElement(el: ExcalidrawElement | null | undefined): el is E
   return getParaData(el) !== null;
 }
 
+const readPara = (source: string, page?: PageLook) => (page ? parsePage(source) : parseParagraph(source));
+const looksOf = ({ fontSize, color, width, page }: ParagraphValue): ParaRenderOptions => ({ fontSize, color, width, pixelScale: PIXEL_SCALE, align: page?.align, even: page !== undefined && page.even !== false });
+/** Every word of a paragraph: where it is in the source, and in the picture at scale 1. */
+export function wordPlaces(value: ParagraphValue): { word: Span; box: Box }[] {
+  const words = wordsOf(value.source, Boolean(value.page));
+  let [source, done] = ["", 0];
+  for (const { from, to } of words) {
+    source += value.source.slice(done, from) + WORD + value.source.slice(from, to) + END;
+    done = to;
+  }
+  const boxes = wordBoxes(readPara(source + value.source.slice(done), value.page), looksOf(value));
+  return words.map((word, i) => ({ word, box: boxes[i] }));
+}
+
 /** The picture of a paragraph, and what its element remembers. */
-export function renderPara({ source, fontSize, color, width, page }: ParagraphValue, mark?: ParaRenderOptions["mark"]) {
-  const rendered = renderParagraph(page ? parsePage(source) : parseParagraph(source), { mark, fontSize, color, width, pixelScale: PIXEL_SCALE, align: page?.align, even: page !== undefined && page.even !== false });
+export function renderPara(value: ParagraphValue, mark?: ParaRenderOptions["mark"]) {
+  const { source, fontSize, color, width, page } = value;
+  const rendered = renderParagraph(readPara(source, page), { ...looksOf(value), mark });
   const data: ParaData = { kind: "para", source, fontSize, color, width, ...(page ? { page } : {}), baseWidth: rendered.width, ...(rendered.refs.length ? { refs: rendered.refs } : {}) };
   return { rendered, data };
 }

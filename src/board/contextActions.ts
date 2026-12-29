@@ -85,6 +85,8 @@ interface Handlers {
   signs: (el: ExcalidrawImageElement, full: boolean) => void;
   editSim: (el: ExcalidrawElement) => void;
   colour: (el: ExcalidrawElement) => void;
+  /** A marker on words of the paragraphs. */
+  words: () => void;
   /** Puts a number in a letter of the equation. */
   substitute: (el: ExcalidrawElement) => void;
   /** Puts every solution of an answer in the equation it came from. */
@@ -252,6 +254,7 @@ function actionsOf(api: ExcalidrawImperativeAPI, el: ExcalidrawElement, on: Hand
     if (math) actions.push({ id: "frame", label: math.frame ? "הסר מסגרת" : "מסגרת", icon: "frame", title: math.frame ? "מוריד את המסגרת" : withKeys("מסגרת לתשובה הסופית. הסגנון נבחר בהגדרות", "frame"), onSelect: () => on.frame(el) });
     if (!el.angle && colorable(el))
       actions.push({ id: "colour", label: "צבע חלקים", icon: "marker", title: "לחיצה על איבר צובעת אותו, ואפשר להוסיף חץ עם הסבר", onSelect: () => on.colour(el) });
+    if (!math && !el.angle) actions.push({ id: "words", label: "מרקר", icon: "marker", title: withKeys("נתון, מבקשים או חשוב: לוחצים על מילים, או גוררים עליהן", "words"), onSelect: on.words });
     actions.push({ id: "word", label: "Word", icon: "download", small: math !== null, title: "מוריד קובץ Word עם משוואות שאפשר לערוך. להעתקה רגילה: Ctrl+C כאן ו-Ctrl+V ב-Word", onSelect: () => downloadDocx(textsOf([el]), "משוואות") });
     actions.push({ id: "copyText", label: "העתק ל-WhatsApp", icon: "copy", small: math !== null, title: "מעתיק כטקסט שקוראים בכל מקום: x² - 5x + 6 = 0", onSelect: on.copyText });
     actions.push({ id: "copyPicture", label: "העתק כתמונה", icon: "image", small: math !== null, title: "מעתיק כמו שזה נראה על הלוח", onSelect: on.copyPicture });

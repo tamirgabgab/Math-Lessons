@@ -5,6 +5,7 @@ import { FLIP_TITLE } from "../para/layout";
 import { withoutEmptyEnd } from "../para/sections";
 import { loadSetting, saveSetting } from "../settings";
 import { askConfirm, toast } from "../ui/dialogs";
+import { TintButtons } from "../para/TintButtons";
 import { SizeAndColor } from "../ui/EditorDock";
 import { Icon } from "../ui/icons";
 import { copyForWord, downloadDocx } from "../word/clipboard";
@@ -252,6 +253,7 @@ export function WriterPanel({ initial, editingId, formulas, onSubmit, onClose }:
         }}>מקרא קיצורים</button>
         <button className="chip-btn" onMouseDown={noBlur} onClick={() => field.current?.toggle()} title="מעבר בין טקסט למשוואה">טקסט / משוואה <kbd dir="ltr">Alt+=</kbd></button>
         <button className="chip-btn" title={FLIP_TITLE} onMouseDown={noBlur} onClick={() => field.current?.flip()}>תקן שפה</button>
+        <TintButtons title="צובע את המילים המסומנות. לחיצה נוספת מורידה" onPick={(i) => { if (!field.current?.tint(i)) toast("מסמנים מילים, או עומדים על מילה, ואז בוחרים צבע."); }} />
         <span className="seg" role="group" aria-label="Word">
           <button onMouseDown={noBlur} title="כל הדף נכנס ללוח ההעתקה. ב-Word מדביקים עם Ctrl+V, והמשוואות נשארות משוואות" onClick={() => toWord((t) => {
             if (copyForWord(t)) toast("הועתק. ב-Word: Ctrl+V");

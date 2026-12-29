@@ -145,22 +145,23 @@ export function toPlain(latex: string): string {
 /** An equation keeps its direction inside a Hebrew message, and in a line of its own. */
 const equation = (latex: string) => toPlain(latex).split("\n").map((line) => `\u200e${ltr(line)}`).join("\n");
 
-const bold = (text: string) => text.replace(/^(\s*)(.*?)(\s*)$/s, (_, a, b, c) => (b ? `${a}*${b}*${c}` : a + c));
+/** WhatsApp wants the stars in every line. */
+const bold = (text: string) => text.replace(/^([^\S\n]*)(.*?)([^\S\n]*)$/gm, (_, a, b, c) => (/[\p{L}\d]/u.test(b) ? `${a}*${b}*${c}` : a + b + c));
 const words = (inlines: readonly Inline[]) =>
   inlines.map((x) => {
-    if (x.t === "text") return x.bold ? bold(x.v) : x.v;
+    if (x.t === "text") return x.bold || x.tint !== undefined ? bold(x.v) : x.v;
     const text = toPlain(x.latex);
     return text.includes("\n") ? `\n${equation(x.latex)}\n` : ltr(text);
   }).join("");
 
-/** The whole message. Bold text and titles are written between stars, which WhatsApp shows as bold. */
+/** The whole message. Bold text, titles and marked words are written between stars, which WhatsApp shows as bold. */
 export function plainText(texts: readonly WordText[]): string {
   return texts
     .map((t) =>
       (t.page ? parsePage(t.source) : parseParagraph(t.source))
         .map((b) => {
           if (b.t === "display") return equation(b.latex);
-          if (b.t === "heading") return bold(words(b.inlines.map((x) => (x.t === "text" ? { ...x, bold: false } : x))));
+          if (b.t === "heading") return bold(words(b.inlines.map((x) => (x.t === "text" ? { ...x, bold: false, tint: undefined } : x))));
           if (b.t === "list") return b.items.map((x, i) => `${!b.ordered ? "•" : isPlainList(b) ? `${i + 1}.` : labelOf(b.marks![i])} ${words(x)}`).join("\n");
           return words(b.inlines);
         })

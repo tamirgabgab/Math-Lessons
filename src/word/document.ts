@@ -1,10 +1,11 @@
 import { latexToMathML } from "../math/latexToSvg";
 import { isPlainList, parseParagraph, type Inline } from "../para/parse";
 import { labelOf, type Mark } from "../para/sections";
+import { loadSetting } from "../settings";
 import { evenLines } from "../writer/even";
 import { directionOf, parsePage, type Align, type PageBlock } from "../writer/source";
 import { encode } from "./markup";
-import { oMath, oMathPara } from "./omml";
+import { oMath, oMathPara, shade } from "./omml";
 
 /** What goes to Word: the text of a paragraph or of a page, or one equation as $$…$$. */
 export interface WordText {
@@ -42,13 +43,15 @@ export const rightToLeft = (b: PageBlock, inlines: readonly Inline[]) => (b as {
 
 const FONT = '<w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="David"/>';
 
+const fillOf = (x: Inline) => (x.tint === undefined ? undefined : loadSetting("tintColors")[x.tint]);
+
 function runXml(x: Inline, color?: string): string {
-  if (x.t === "math") return oMath(x.latex, "docx", color);
+  if (x.t === "math") return oMath(x.latex, "docx", color, fillOf(x));
   // Hebrew and English in one line are separate runs, each with its own direction
   return (x.v.match(/[^A-Za-z]*[א-ת][^A-Za-z]*|[^א-ת]+/g) ?? [])
     .map((part) => {
       const rtl = /[א-ת]/.test(part) || !/[A-Za-z]/.test(part);
-      const pr = `${FONT}${x.bold ? "<w:b/><w:bCs/>" : ""}${color ? `<w:color w:val="${color.slice(1).toUpperCase()}"/>` : ""}${rtl ? "<w:rtl/>" : ""}`;
+      const pr = `${FONT}${x.bold ? "<w:b/><w:bCs/>" : ""}${color ? `<w:color w:val="${color.slice(1).toUpperCase()}"/>` : ""}${shade(fillOf(x))}${rtl ? "<w:rtl/>" : ""}`;
       return `<w:r><w:rPr>${pr}</w:rPr>${part.split("\n").map((s) => `<w:t xml:space="preserve">${encode(s)}</w:t>`).join("<w:br/>")}</w:r>`;
     })
     .join("");
@@ -105,7 +108,10 @@ function blockHtml(b: Part, t: WordText): string {
     return `<p class=MsoNormal align=${align} dir=ltr style='${css};text-align:${align}'>${both(oMathPara(rows, "html", align, color), rows, true)}</p>`;
   }
   const inside = (inlines: readonly Inline[]) =>
-    inlines.map((x) => (x.t === "math" ? both(oMath(x.latex, "html", color), [x.latex], false) : `${x.bold ? "<b>" : ""}${encode(x.v).replace(/\n/g, "<br>")}${x.bold ? "</b>" : ""}`)).join("");
+    inlines.map((x) => {
+      const own = x.t === "math" ? both(oMath(x.latex, "html", color, fillOf(x)), [x.latex], false) : `${x.bold ? "<b>" : ""}${encode(x.v).replace(/\n/g, "<br>")}${x.bold ? "</b>" : ""}`;
+      return x.tint === undefined ? own : `<span style='background:${fillOf(x)}'>${own}</span>`;
+    }).join("");
   const el = (tag: string, inlines: readonly Inline[], mark?: Mark) => {
     const rtl = rightToLeft(b, inlines);
     const indent = mark ? `;margin-${rtl ? "right" : "left"}:${mark.deep ? 54 : 24}pt;text-indent:-${mark.deep ? 30 : 24}pt` : "";

@@ -146,6 +146,7 @@ import { reverseTree } from "./treeActions";
 import { addUnder, breakLine, joinLines, putUnder, selectedEquations, splitSystem } from "./systemActions";
 import { BraceBar } from "./BraceBar";
 import { BrushTool } from "./BrushTool";
+import { WordsTool } from "./WordsTool";
 import { ContextBar, type ContextAction } from "./ContextBar";
 import { arrowActions, dynamicActions, contextActions } from "./contextActions";
 import { insertAxes } from "./axesActions";
@@ -734,13 +735,15 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   const [stamping, setStamping] = useState<Stamp | null>(null);
   /** The style that every click on an item gives it. */
   const [brush, setBrush] = useState<Look | null>(null);
+  /** A marker for words of paragraphs is in the hand. */
+  const [marking, setMarking] = useState(false);
   const typing = substituting ?? converting ?? resolving ?? tabling ?? operating ?? bar?.ids.join() ?? parting ?? compared?.selected ?? bracing?.ids.join() ?? null;
   const [labelling, setLabelling] = useState<string[] | null>(null);
   /** The forces, the circuit with this group or the lines inside a body are being drawn on the board. */
   const [physics, setPhysics] = useState<"forces" | { circuit: string; fresh: boolean } | { body: string } | null>(null);
   /** The tree that a probability is being read from. */
   const [branching, setBranching] = useState<string | null>(null);
-  const inHand = stamping !== null || brush !== null || labelling !== null || branching !== null || physics !== null;
+  const inHand = stamping !== null || brush !== null || marking || labelling !== null || branching !== null || physics !== null;
   const { remember, watch, repeat } = useRepeat(api);
   useBraces(api);
   useInk(api, turn);
@@ -942,6 +945,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   const emptyHands = () => {
     setStamping(null);
     setBrush(null);
+    setMarking(false);
     setLabelling(null);
     setPhysics(null);
     setSpacing(false);
@@ -1059,6 +1063,12 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     emptyHands();
     closeEditor();
     setBrush(look);
+  };
+  const markWords = () => {
+    const on = marking;
+    emptyHands();
+    closeEditor();
+    setMarking(!on);
   };
   const aligning = (): ContextAction[] => {
     const items = api ? selectedItems(api) : [];
@@ -1623,6 +1633,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     frame: () => toggleFrame(selectedNow()),
     brace: braceSelected,
     stamps: () => document.querySelector<HTMLElement>('button[data-menu="stamps"]')?.click(),
+    words: markWords,
     link: linkSelected,
     pin: toggleItemPin,
     toPage: sendSelected,
@@ -1796,6 +1807,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
       reverse: (groupId, first) => insertSafely((a) => reverseTree(a, groupId, first)),
       editSim,
       colour: (item) => setColouring(item.id),
+      words: markWords,
       substitute: (item) => setSubstituting(item.id),
       check: checkSolutions,
       decimals: toggleDecimals,
@@ -2036,6 +2048,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           {api && spacing !== false && <SpaceTool key={`space-${page.id}`} api={api} at={spacing === true ? undefined : spacing} onClose={() => setSpacing(false)} />}
           {api && stamping && !editor && <StampTool onUse={() => rememberStamp(stamping, true)} key={`stamp-${page.id}`} api={api} stamp={stamping} onStamp={setStamping} onClose={() => setStamping(null)} />}
           {api && brush && !editor && <BrushTool key={`brush-${page.id}`} api={api} look={brush} onUse={() => remember((a, items) => applyLook(a, items, brush))} onClose={() => setBrush(null)} />}
+          {api && marking && !editor && <WordsTool key={`words-${page.id}`} api={api} onClose={() => setMarking(false)} />}
           {api && labelling && !editor && <LabelTool key={`labels-${page.id}`} api={api} ids={labelling} onClose={() => setLabelling(null)} />}
           {api && branching && !editor && <PickTool key={`${page.id} ${branching}`} api={api} groupId={branching} onClose={() => setBranching(null)} />}
           {api && physics === "forces" && !editor && <ForceTool key={`forces-${page.id}`} api={api} onEquations={(list) => { setPhysics(null); insertSafely((a) => insertEquations(a, list)); }} onClose={() => setPhysics(null)} />}

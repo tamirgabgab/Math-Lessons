@@ -15,8 +15,9 @@ export type SettingRow = Base & (
   | { kind: "switch"; key: KeysOf<boolean> }
   | { kind: "color"; key: "equationColor" | "paragraphColor" | "markerColor" | "studentColor" }
   | { kind: "texts"; key: "stamps"; each: string; most: number; length: number }
-  | { kind: "colors"; key: "penColors" | "graphColors"; each: string }
+  | { kind: "colors"; key: "penColors" | "graphColors" | "tintColors"; each: string }
   | { kind: "widths"; key: "penWidths" }
+  | { kind: "names"; key: "tintNames" }
 );
 export interface SettingSection { title: string; rows: SettingRow[] }
 export type GroupId = "view" | "bar" | "writing" | "board" | "keys" | "output" | "data";
@@ -64,6 +65,8 @@ export const GROUPS: SettingGroup[] = [
         { kind: "color", key: "paragraphColor", title: "צבע הטקסט" },
         { kind: "number", key: "paragraphWidth", title: "רוחב פסקה", hint: "איפה שורה נשברת" },
         { kind: "switch", key: "liveParagraph", title: "הצג את הפסקה על הלוח בזמן הכתיבה", hint: "התלמיד רואה כל אות. כשכבוי, יש ליד הטקסט תצוגה מקדימה, והפסקה עולה ללוח רק בסוף" },
+        { kind: "names", key: "tintNames", title: "מרקר על מילים: השמות", hint: "מה אומר כל צבע. השמות מופיעים בכפתורים של העורך ושל הלוח" },
+        { kind: "colors", key: "tintColors", title: "מרקר על מילים: הצבעים", hint: "מה שכבר סומן מקבל את הצבע החדש כשעורכים את הפסקה", each: "צבע" },
         { kind: "number", key: "paragraphHeight", title: "גובה שדה הפסקה", hint: "אפשר גם לגרור את הקצה העליון של העורך" },
         { kind: "switch", key: "pageLegend", title: "הצג מקרא בדף המשוואות", hint: "רשימת הקיצורים שליד דף המשוואות" },
       ] },

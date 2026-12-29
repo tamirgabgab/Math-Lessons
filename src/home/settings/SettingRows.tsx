@@ -53,6 +53,17 @@ function Control({ row }: { row: SettingRow }) {
         </span>
       );
     }
+    case "names": {
+      const list = loadSetting(row.key);
+      // an empty name isn't kept, and the one before it comes back when the field is left
+      return (
+        <span className="setting-texts">
+          {list.map((name, i) => (
+            <input key={`${i}-${name}`} type="text" maxLength={14} aria-label={`שם ${i + 1}`} defaultValue={name} onBlur={(e) => (e.target.value.trim() ? saveSetting(row.key, list.map((t, j) => (j === i ? e.target.value.trim() : t))) : void (e.target.value = name))} />
+          ))}
+        </span>
+      );
+    }
     case "widths":
       return (
         <span className="setting-widths">

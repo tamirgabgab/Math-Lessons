@@ -3,11 +3,13 @@ import { latexToSvg, type RenderedMath } from "../math/latexToSvg";
 import { evenLines, startOf } from "../writer/even";
 import { pageMentions } from "../board/links";
 import { mentions } from "../board/numbers";
+import type { Box } from "../board/placement";
 import { isPlainList, type Block, type Inline } from "./parse";
+import { loadSetting } from "../settings";
 import { labelOf } from "./sections";
 
 /** The number of an equation or of a page that the text mentions, and where it is in the picture. */
-export interface Mention { n: number; page?: true; x: number; y: number; width: number; height: number }
+export interface Mention extends Box { n: number; page?: true }
 
 export interface ParaRenderOptions {
   /** The paragraph wraps at this width; shorter text gives a narrower picture. */
@@ -33,7 +35,7 @@ const CSS = `
 .p b{font-weight:600}.p .d{direction:ltr;text-align:center;margin:.35em 0 .6em}
 .p .e{display:inline-block;text-align:left}.p .e>div{margin:0 0 .4em}.p .e>:last-child{margin:0}
 .p [dir=ltr]{direction:ltr;text-align:left}.p ul[dir=ltr],.p ol[dir=ltr]{padding:0 0 0 1.5em}
-.p svg{display:inline-block}`;
+.p svg{display:inline-block}.p .m svg{background:inherit}`;
 
 const escape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
@@ -49,24 +51,26 @@ export function paragraphHtml(blocks: readonly (Block & { dir?: "ltr" })[], { fo
     }
     return inline ? r.svg.replace("<svg ", `<svg style="vertical-align:${r.verticalAlign.toFixed(2)}px" `) : r.svg;
   };
+  const tints = loadSetting("tintColors");
+  /** With the marker behind it. */
+  const tinted = ({ tint }: Inline, html: string) => (html && tint !== undefined ? `<span class="m" style="background:${tints[tint]}">${html}</span>` : html);
   const inline = (x: Inline) => {
-    if (x.t === "math") return math(x.latex, true);
+    if (x.t === "math") return tinted(x, math(x.latex, true));
     const text = escape(x.v).replace(/\n/g, "<br/>");
-    return x.bold ? `<b>${text}</b>` : text;
+    return tinted(x, x.bold ? `<b>${text}</b>` : text);
   };
   /** A bracket or a prefix such as ו- stays on the line of the formula after it, and a comma or a full stop on the line of the one before. */
   const line = (inlines: Inline[]) => {
     const parts = inlines.map((x) => ({ ...x }));
-    return parts
-      .map((x, i) => {
-        if (x.t !== "math") return inline(x);
-        const [before, after] = [parts[i - 1], parts[i + 1]];
-        const tail = after?.t === "text" && !after.bold ? (/^[.,:;)?!%]+/.exec(after.v)?.[0] ?? "") : "";
-        if (after?.t === "text" && tail) after.v = after.v.slice(tail.length);
-        const head = before?.t === "text" && !before.bold ? (/[^\s]*[(\-־]$/.exec(before.v)?.[0] ?? "") : "";
-        return head || tail ? { head, html: `<span style="white-space:nowrap">${escape(head)}${math(x.latex, true)}${escape(tail)}</span>` } : math(x.latex, true);
-      })
-      .reduce<string>((out, x) => (typeof x === "string" ? out + x : out.slice(0, out.length - escape(x.head).length) + x.html), "");
+    /** What goes with a formula is taken from the text beside it. */
+    const take = (y: Inline | undefined, re: RegExp, side: 1 | -1) => {
+      const found = y?.t === "text" && !y.bold ? re.exec(y.v)?.[0] : "";
+      if (y?.t !== "text" || !found) return "";
+      y.v = side > 0 ? y.v.slice(found.length) : y.v.slice(0, -found.length);
+      return tinted(y, escape(found));
+    };
+    const beside = parts.map((x, i) => (x.t === "math" ? [take(parts[i - 1], /[^\s]*[(\-־]$/, -1), take(parts[i + 1], /^[.,:;)?!%]+/, 1)] : ["", ""]));
+    return parts.map((x, i) => (beside[i].join("") ? `<span style="white-space:nowrap">${beside[i].join(inline(x))}</span>` : inline(x))).join("");
   };
   const level = even ? evenLines(blocks.map((b) => (b.t === "display" ? b.latex : null))) : [];
   // how far the relation sign of each line is from its start, and in every group the farthest one
@@ -91,10 +95,9 @@ export function paragraphHtml(blocks: readonly (Block & { dir?: "ltr" })[], { fo
     .join("");
 }
 
-/** Hebrew text with formulas → a standalone SVG picture (the browser lays the text out). */
-export function renderParagraph(blocks: readonly (Block & { dir?: "ltr" })[], opts: ParaRenderOptions): { svg: string; width: number; height: number; refs: Mention[] } {
+/** Lays the text out in the page for a moment, and reads what the browser did. */
+function laidOut<T>(html: string, opts: ParaRenderOptions, read: (box: HTMLElement) => T): T {
   installFonts();
-  const html = paragraphHtml(blocks, opts);
   const box = document.createElement("div");
   box.className = "p";
   box.setAttribute("style", `width:max-content;max-width:${opts.width}px;font-family:${textFont()};font-size:${opts.fontSize}px;color:${opts.color}`);
@@ -108,28 +111,56 @@ export function renderParagraph(blocks: readonly (Block & { dir?: "ltr" })[], op
   style.textContent = CSS;
   root.append(style, box);
   document.body.append(host);
-  const rect = box.getBoundingClientRect();
-  const refs: Mention[] = [];
-  const texts = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
-  for (let node = texts.nextNode(); node; node = texts.nextNode()) {
-    if (node.parentElement?.closest("svg, .k")) continue; // (1) before a section isn't an equation
-    const text = node.nodeValue ?? "";
-    for (const { from, to, ...found } of [...mentions(text), ...pageMentions(text).map((m) => ({ ...m, page: true as const }))]) {
-      const range = document.createRange();
-      range.setStart(node, from);
-      range.setEnd(node, to);
-      const r = range.getBoundingClientRect();
-      refs.push({ ...found, x: r.left - rect.left, y: r.top - rect.top, width: r.width, height: r.height });
-    }
+  try {
+    return read(box);
+  } finally {
+    host.remove();
   }
-  host.remove();
+}
+/** Where a part of the text is in the picture. */
+function placeOf(box: HTMLElement, range: Range): Box {
+  const [r, all] = [range.getBoundingClientRect(), box.getBoundingClientRect()];
+  return { x: r.left - all.left, y: r.top - all.top, width: r.width, height: r.height };
+}
 
-  const width = Math.ceil(rect.width) + 1;
-  const height = Math.ceil(rect.height);
-  const scale = opts.pixelScale ?? 1;
-  const body = new XMLSerializer().serializeToString(box);
-  const svg =
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${width * scale}" height="${height * scale}" viewBox="0 0 ${width} ${height}">` +
-    `<foreignObject width="${width}" height="${height}"><style xmlns="http://www.w3.org/1999/xhtml">${CSS.replace(/>/g, "&gt;")}</style>${body}</foreignObject></svg>`;
-  return { svg, width, height, refs };
+/** Two characters that no one types: they stand around a word in the source, and tell where it is in the picture. */
+export const [WORD, END] = ["\ue000", "\ue001"];
+/** The place of every word, in the order of the source. */
+export const wordBoxes = (blocks: readonly (Block & { dir?: "ltr" })[], opts: ParaRenderOptions): Box[] =>
+  laidOut(paragraphHtml(blocks, opts).replaceAll(WORD, "<i></i>").replaceAll(END, "<u></u>"), opts, (box) => {
+    const ends = box.querySelectorAll("u");
+    return [...box.querySelectorAll("i")].map((start, i) => {
+      const range = document.createRange();
+      range.setStartAfter(start);
+      range.setEndBefore(ends[i]);
+      return placeOf(box, range);
+    });
+  });
+
+/** Hebrew text with formulas → a standalone SVG picture (the browser lays the text out). */
+export function renderParagraph(blocks: readonly (Block & { dir?: "ltr" })[], opts: ParaRenderOptions): { svg: string; width: number; height: number; refs: Mention[] } {
+  return laidOut(paragraphHtml(blocks, opts), opts, (box) => {
+    const rect = box.getBoundingClientRect();
+    const refs: Mention[] = [];
+    const texts = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+    for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+      if (node.parentElement?.closest("svg, .k")) continue; // (1) before a section isn't an equation
+      const text = node.nodeValue ?? "";
+      for (const { from, to, ...found } of [...mentions(text), ...pageMentions(text).map((m) => ({ ...m, page: true as const }))]) {
+        const range = document.createRange();
+        range.setStart(node, from);
+        range.setEnd(node, to);
+        refs.push({ ...found, ...placeOf(box, range) });
+      }
+    }
+
+    const width = Math.ceil(rect.width) + 1;
+    const height = Math.ceil(rect.height);
+    const scale = opts.pixelScale ?? 1;
+    const body = new XMLSerializer().serializeToString(box);
+    const svg =
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${width * scale}" height="${height * scale}" viewBox="0 0 ${width} ${height}">` +
+      `<foreignObject width="${width}" height="${height}"><style xmlns="http://www.w3.org/1999/xhtml">${CSS.replace(/>/g, "&gt;")}</style>${body}</foreignObject></svg>`;
+    return { svg, width, height, refs };
+  });
 }

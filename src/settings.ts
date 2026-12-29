@@ -50,6 +50,9 @@ export interface Settings {
   markerColor: string;
   markerWidth: number;
   markerOpacity: number;
+  /** The marker on words of a paragraph: what each colour means. */
+  tintNames: string[];
+  tintColors: string[];
   /** The pen of the student, who gets the mouse through Zoom. */
   studentColor: string;
   studentWidth: number;
@@ -173,6 +176,8 @@ export const DEFAULTS: Settings = {
   markerColor: "#fab005",
   markerWidth: 4,
   markerOpacity: 40,
+  tintNames: ["נתון", "מבקשים", "חשוב"],
+  tintColors: ["#a5d8ff", "#ffc9c9", "#ffec99"],
   studentColor: "#7048e8",
   studentWidth: 2,
   frameStyle: "box",
@@ -271,11 +276,12 @@ function fits<K extends keyof Settings>(key: K, value: unknown): value is Settin
     return Number.isFinite(value) && value >= min && value <= max;
   }
   if (typeof wanted === "string" && COLOR.test(wanted)) return COLOR.test(value as string);
-  if (key === "penColors" || key === "graphColors") return (value as unknown[]).length === (wanted as unknown[]).length && (value as unknown[]).every((x) => typeof x === "string" && COLOR.test(x));
+  if (key === "penColors" || key === "graphColors" || key === "tintColors") return (value as unknown[]).length === (wanted as unknown[]).length && (value as unknown[]).every((x) => typeof x === "string" && COLOR.test(x));
   if (key === "penWidths") return (value as unknown[]).length === (wanted as unknown[]).length && (value as unknown[]).every((x) => x === 0 || (typeof x === "number" && x >= LIMITS.penWidth.min && x <= LIMITS.penWidth.max));
   if (key === "pageBackground") return ["squares", "lines", "dots", "plain"].includes(value as string);
   if (key === "frameStyle") return ["box", "color", "double"].includes(value as string);
   if (key === "homeTab") return ["students", "lessons", "templates"].includes(value as string);
+  if (key === "tintNames") return (value as unknown[]).length === 3 && (value as unknown[]).every((x) => typeof x === "string" && x.trim());
   if (key === "stamps" || key === "itemBar") return (value as unknown[]).every((x) => typeof x === "string");
   if (key === "topBar") return ["main", "side"].every((zone) => { const list = (value as Record<string, unknown>)[zone]; return Array.isArray(list) && list.every((x) => typeof x === "string"); });
   return true;

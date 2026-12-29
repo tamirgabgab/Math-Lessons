@@ -4,8 +4,10 @@ import { caretBox, Ghost } from "../math/ghost";
 import { fillClipboard } from "../word/clipboard";
 import { pastedLatex, pastedSource } from "../word/readText";
 import { flipIn, isFlipKey, type Flip } from "../para/layout";
-import { formulaSpans } from "../para/parse";
+import { textsOf, tintedAt } from "../para/marker";
+import { formulaSpans, piecesOf } from "../para/parse";
 import { sectionKey } from "../para/sections";
+import { loadSetting } from "../settings";
 import { evenLines, startOf } from "./even";
 import { directionOf, lineOf, runsOf, type Run } from "./source";
 import { latinOf, slashIsFraction, TYPED } from "./symbols";
@@ -54,10 +56,11 @@ export class PageField {
   private frame = 0;
   private flipped: Flip | null = null;
   private ghost: Ghost;
+  private style = document.head.appendChild(document.createElement("style"));
 
   constructor(private root: HTMLElement, source: string, private on: PageEvents) {
     this.ghost = new Ghost(root.parentElement!);
-    this.off.push(() => this.ghost.destroy());
+    this.off.push(() => this.ghost.destroy(), () => this.style.remove(), () => [0, 1, 2].forEach((i) => CSS.highlights?.delete(`tint${i}`)));
     this.write(source);
     this.history = [this.source()];
     const listen = <K extends keyof HTMLElementEventMap>(type: K, f: (e: HTMLElementEventMap[K]) => void, capture = false) => {
@@ -191,6 +194,20 @@ export class PageField {
     this.flipped = f;
   }
 
+  /** A marker on what is selected, or on the word of the caret. false: there is no word there. */
+  tint(kind: number): boolean {
+    this.resume();
+    const r = this.caret();
+    const field = this.active;
+    const line = field && this.lineAt(field)!;
+    const place = (n: Node, offset: number) => this.offsetOf(n, offset);
+    // in an equation, the equation itself
+    const [from, to] = line ? [0, 1].map((k) => place(line, [...line.childNodes].indexOf(field) + k)) : r ? [place(r.startContainer, r.startOffset), place(r.endContainer, r.endOffset)] : [0, 0];
+    const next = tintedAt(this.source(), true, from, to, kind);
+    if (next) this.rewrite(next.value, next.at);
+    return next !== null;
+  }
+
   undo() {
     this.travel(-1);
   }
@@ -293,10 +310,45 @@ export class PageField {
     this.root.toggleAttribute("data-empty", this.lines().length === 1 && this.runs(first).every((x) => x.t === "text" && !x.v));
   }
 
+  /** The colours of the markers. They are painted over the text, so nothing in the page changes. */
+  private paint() {
+    if (!("highlights" in CSS)) return;
+    const colors = loadSetting("tintColors");
+    this.style.textContent = colors.map((c, i) => `::highlight(tint${i}){background-color:${c}}`).join("") + "::highlight(tint-sign){color:#9aa3b5}";
+    const found = colors.map((): Range[] => []);
+    const signs: Range[] = [];
+    for (const line of this.lines()) {
+      const source = lineOf(this.runs(line));
+      const at: (Range[] | undefined)[] = []; // what every place in the source is painted with
+      for (const text of textsOf(source, true))
+        for (const x of piecesOf(source.slice(text.from, text.to))) for (let i = x.from; i < x.to; i++) at[text.from + i] = x.t === "tint" ? signs : x.tint === undefined ? undefined : found[x.tint];
+      let place = 0;
+      for (const n of line.childNodes) {
+        if (isField(n)) {
+          const mine = found.indexOf(at[place]!);
+          n.style.background = mine < 0 ? "" : colors[mine];
+          place += latexIn(n) ? latexIn(n).length + 2 : 0;
+        }
+        if (!(n instanceof Text)) continue;
+        let last: Range[] | undefined;
+        for (let i = 0; i < n.data.length; i++) {
+          const own = n.data[i] === EDGE ? undefined : at[place];
+          place += lengthOf(n.data[i]);
+          if (own && own !== last) own.push(document.createRange());
+          if (own && own !== last) own[own.length - 1].setStart(n, i);
+          own?.[own.length - 1].setEnd(n, i + 1);
+          last = own;
+        }
+      }
+    }
+    [...found, signs].forEach((ranges, i) => CSS.highlights.set(i < found.length ? `tint${i}` : "tint-sign", new Highlight(...ranges)));
+  }
+
   /** Moves the equations that stand under each other, after they were drawn. */
   private level() {
     cancelAnimationFrame(this.frame);
     this.frame = requestAnimationFrame(() => {
+      this.paint();
       const lines = this.lines();
       const fields = lines.map((l) => (l.classList.contains("only") ? ([...l.childNodes].find(isField) ?? null) : null));
       const level = this.even ? evenLines(fields.map((f) => f && latexIn(f))) : [];

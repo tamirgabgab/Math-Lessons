@@ -5,7 +5,7 @@ import { encode, isTag, readMarkup, textOf, type Tag } from "./markup";
 /** Word's equations are written a little differently in a file and in the HTML of the clipboard. */
 export type Target = "docx" | "html";
 
-interface Look { color?: string; variant?: string }
+interface Look { color?: string; variant?: string; /** The marker behind it. */ fill?: string }
 /** One thing in a row of an equation, after the wrappers that Word doesn't need were opened. */
 type Item = { t: "tag"; node: Tag; look: Look } | { t: "fence"; open: string; close: string; items: Item[]; look: Look };
 
@@ -19,6 +19,8 @@ const BARS = /^[¯―‾_\u2013\u2014\u0305\u2015]$/;
 
 const NAMED: Record<string, string> = { red: "FF0000", blue: "0000FF", green: "008000", orange: "FFA500", purple: "800080", brown: "A52A2A", gray: "808080", magenta: "FF00FF", cyan: "00FFFF" };
 /** Word knows only colours of six digits. */
+/** The colour behind a text of Word. */
+export const shade = (fill?: string) => (fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${fill.slice(1).toUpperCase()}"/>` : "");
 const hexOf = (color = "") => (/^#[0-9a-f]{6}$/i.test(color) ? color.slice(1).toUpperCase() : NAMED[color.toLowerCase()]);
 
 const own = (t: Tag) => textOf(t).trim();
@@ -43,11 +45,11 @@ class Writer {
     const color = hexOf(look.color);
     const pr = props ? `<m:rPr>${props}</m:rPr>` : "";
     if (this.target === "html") {
-      const inner = `<span style='font-family:"Cambria Math",serif${color ? `;color:#${color}` : ""}'><m:r>${pr}${encode(text)}</m:r></span>`;
+      const inner = `<span style='font-family:"Cambria Math",serif${color ? `;color:#${color}` : ""}${look.fill ? `;background:${look.fill}` : ""}'><m:r>${pr}${encode(text)}</m:r></span>`;
       return upright ? inner : `<i>${inner}</i>`;
     }
     const hebrew = /[\u0590-\u05ff]/.test(text);
-    const w = `<w:rPr><w:rFonts w:ascii="Cambria Math" w:hAnsi="Cambria Math"${hebrew ? ' w:cs="David"' : ""}/>${color ? `<w:color w:val="${color}"/>` : ""}${hebrew ? "<w:rtl/>" : ""}</w:rPr>`;
+    const w = `<w:rPr><w:rFonts w:ascii="Cambria Math" w:hAnsi="Cambria Math"${hebrew ? ' w:cs="David"' : ""}/>${color ? `<w:color w:val="${color}"/>` : ""}${shade(look.fill)}${hebrew ? "<w:rtl/>" : ""}</w:rPr>`;
     return `<m:r>${pr}${w}<m:t xml:space="preserve">${encode(text)}</m:t></m:r>`;
   }
 
@@ -64,7 +66,7 @@ class Writer {
       for (const k of list) {
         if (!isTag(k)) continue;
         const inside = kidsOf(k);
-        const here: Look = { color: k.attrs.mathcolor ?? look.color, variant: k.attrs.mathvariant ?? look.variant };
+        const here: Look = { color: k.attrs.mathcolor ?? look.color, variant: k.attrs.mathvariant ?? look.variant, fill: look.fill };
         const [first, last] = [inside[0], inside[inside.length - 1]];
         if (k.tag === "mrow" && inside.length > 1 && first.tag === "mo" && last.tag === "mo" && texClass(first) === "OPEN" && texClass(last) === "CLOSE") {
           out.push({ t: "fence", open: own(first), close: own(last), items: this.items(inside.slice(1, -1), here), look: here });
@@ -274,7 +276,7 @@ class Writer {
 const mathml = (latex: string) => (latex.trim() ? readMarkup(latexToMathML(latex)).kids : []);
 
 /** One equation, as Word keeps it: `<m:oMath>`. */
-export const oMath = (latex: string, target: Target, color?: string) => `<m:oMath>${new Writer(target).row(mathml(latex), { color })}</m:oMath>`;
+export const oMath = (latex: string, target: Target, color?: string, fill?: string) => `<m:oMath>${new Writer(target).row(mathml(latex), { color, fill })}</m:oMath>`;
 
 /** An equation in a line of its own. Several of them stand under each other, with their relation signs in one column. */
 export function oMathPara(rows: readonly string[], target: Target, align: "center" | "left" | "right" = "center", color?: string): string {
