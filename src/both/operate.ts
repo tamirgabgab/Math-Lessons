@@ -1,110 +1,15 @@
 import { factorsOf } from "../analysis/factors";
-import { integrate } from "../analysis/integrate";
 import { constant, scaled, termsOf, total } from "../analysis/poly";
 import { bin, call, evaluate, num, variable, type Expr } from "../investigate/expr";
 import { isLong, isSum, NoWay, parts, replacePart, rounded } from "../steps/common";
-import { derivativeOf } from "../steps/derivative";
-import { rootsOf } from "../steps/equation";
 import { namesOf } from "../steps/formula";
 import { byLikelyUnknown } from "../solve/latexToGgb";
+import { derive, integral, isolate, separate } from "./calculus";
+import { above, FLIP, isNil, notZero, numberIn, r, signOf, withConditions, wrap, writeRelation, ZERO, zerosOf, type Outcome } from "./common";
 import { readOperation, readRelation, type Operation, type Rel, type Relation, type Side, type Typed } from "./read";
 import { Engine, envs, sameValue, tex } from "./tidy";
 
-/** The same operation on all the sides of an equation, as it is written on a board. */
-export interface Outcome {
-  /** What is written after a bar beside the original equation. Empty when a new equation came out of several. */
-  mark: string;
-  /** The line under it. */
-  next: string;
-  /** How it came out of numbered equations: (1)-2·(2). */
-  from?: string;
-  /** For the teacher only, beside the typing. */
-  notes: string[];
-}
-
-const r = String.raw;
-const FLIP: Record<Rel, Rel> = { "=": "=", "<": ">", ">": "<", "\\le ": "\\ge ", "\\ge ": "\\le ", "\\ne ": "\\ne " };
-const wrap = (e: Expr) => (isSum(e) || e.t === "neg" || (e.t === "num" && e.v < 0) ? r`\left(${tex(e)}\right)` : tex(e));
-const ZERO = num(0);
-const only = (name: string) => /^[a-zA-Zα-ω]$/.test(name);
-const isNil = (e: Expr) => !namesOf(e).length && Math.abs(evaluate(e, {})) < 1e-12;
-const numberIn = (e: Expr) => (namesOf(e).length ? null : evaluate(e, {}));
-
-export function writeSide({ e, pm }: Side): string {
-  if (!pm) return tex(e);
-  const p = pm.t === "neg" ? pm.a : pm.t === "num" && pm.v < 0 ? num(-pm.v) : pm;
-  if (e.t === "bin" && p.t === "bin" && e.op === "/" && p.op === "/" && tex(e.b) === tex(p.b)) return r`\frac{${writeSide({ e: e.a, pm: p.a })}}{${tex(e.b)}}`;
-  return `${isNil(e) ? "" : tex(e)}\\pm ${wrap(p)}`;
-}
-export const writeRelation = ({ sides, rels }: Relation) => sides.map((s, i) => writeSide(s) + (rels[i] ?? "")).join("");
-
-// ---------- signs ----------
-
-/** The sign of an expression for every value of its letters, and whether it may also be zero. null: it changes. */
-export function signOf(e: Expr): { s: 1 | -1; zero: boolean } | null {
-  const c = numberIn(e);
-  if (c !== null) return Number.isFinite(c) && Math.abs(c) > 1e-12 ? { s: c > 0 ? 1 : -1, zero: false } : null;
-  if (e.t === "neg") {
-    const a = signOf(e.a);
-    return a && { s: -a.s as 1 | -1, zero: a.zero };
-  }
-  if (e.t === "call") return e.fn === "exp" || e.fn === "cosh" ? { s: 1, zero: false } : e.fn === "abs" || e.fn === "sqrt" ? { s: 1, zero: true } : null;
-  if (e.t !== "bin") return null;
-  if (e.op === "^") {
-    const n = numberIn(e.b);
-    const a = signOf(e.a);
-    if (a && !a.zero && a.s === 1) return a;
-    if (n !== null && Number.isInteger(n)) return n % 2 === 0 ? { s: 1, zero: !a || a.zero } : a;
-    return a?.s === 1 ? a : null;
-  }
-  const [a, b] = [signOf(e.a), signOf(e.b)];
-  if (e.op === "*" || e.op === "/") return a && b && { s: (a.s * b.s) as 1 | -1, zero: a.zero || b.zero };
-  const right = b && e.op === "-" ? { s: -b.s as 1 | -1, zero: b.zero } : b;
-  return a && right && a.s === right.s ? { s: a.s, zero: a.zero && right.zero } : null;
-}
-
-// ---------- where something is zero ----------
-
-/** x = 0 or x = 1: the values where an expression is zero. null when they depend on other letters. */
-function zerosOf(by: Expr): { v: string; at: { latex: string; value: number }[] } | null {
-  const names = namesOf(by);
-  if (names.length !== 1 || !only(names[0])) return null;
-  const v = names[0];
-  try {
-    const found = rootsOf(by, v);
-    return found && { v, at: found.map((x) => ({ latex: tex(x.expr), value: x.value })) };
-  } catch {
-    return null;
-  }
-}
-/** x ≠ 0, or nothing when it's never zero. */
-export function notZero(by: Expr): string[] {
-  if (!namesOf(by).length) return [];
-  const sign = signOf(by);
-  if (sign && !sign.zero) return [];
-  const zeros = zerosOf(by);
-  if (zeros) return zeros.at.map((z) => r`${tex(variable(zeros.v))}\ne ${z.latex}`);
-  const { items } = factorsOf(by);
-  return items
-    .filter((i) => i.power > 0 && !(signOf(i.base) && !signOf(i.base)!.zero))
-    .map(({ base }) => {
-      // a − b ≠ 0 is a ≠ b
-      const [a, b, ...more] = termsOf(base);
-      if (b && !more.length && a.t === "var") return r`${tex(a)}\ne ${tex(scaled(-1, b))}`;
-      return r`${tex(base)}\ne 0`;
-    });
-}
-/** x + 1 > 0 is x > −1. */
-function above(e: Expr): string {
-  const names = namesOf(e);
-  if (names.length === 1) {
-    const f = (x: number) => evaluate(e, { [names[0]]: x });
-    const [b, a] = [f(0), f(1) - f(0)];
-    if (a && Math.abs(f(2.7) - b - 2.7 * a) < 1e-9) return `${tex(variable(names[0]))}${a > 0 ? ">" : "<"}${tex(constant(-b / a))}`;
-  }
-  return `${tex(e)}>0`;
-}
-const withConditions = (line: string, conditions: readonly string[]) => [line, ...new Set(conditions)].join(r`,\ \ `);
+export { notZero, type Outcome } from "./common";
 
 // ---------- each operation ----------
 
@@ -339,115 +244,6 @@ function exponential(rel: Relation, base: number | "e"): Outcome {
   };
 }
 
-// ---------- calculus ----------
-
-const LEIBNIZ = /^\\frac\{d([a-zA-Z])\}\{d([a-zA-Z])\}$/;
-const PRIMED = /^([a-zA-Z])('*)(\([a-zA-Z]\))?$/;
-/** The derivative of something that is written as one name. null: a letter that isn't a function. */
-function primed(name: string): string | null {
-  const l = LEIBNIZ.exec(name);
-  if (l) return `${l[1]}''`;
-  const m = PRIMED.exec(name);
-  return m && (m[2] || m[3]) ? `${m[1]}${m[2]}'${m[3] ?? ""}` : null;
-}
-function unprimed(name: string): string | null {
-  const l = LEIBNIZ.exec(name);
-  if (l) return l[1];
-  const m = PRIMED.exec(name);
-  return m && m[2] ? `${m[1]}${m[2].slice(1)}${m[3] ?? ""}` : null;
-}
-function by(rel: Relation, typed: string | null): string {
-  if (typed) return typed;
-  const names = [...new Set(rel.sides.flatMap((s) => namesOf(s.e)))];
-  for (const n of names) {
-    const v = LEIBNIZ.exec(n)?.[2] ?? /\(([a-zA-Z])\)$/.exec(n)?.[1];
-    if (v) return v;
-  }
-  const letters = byLikelyUnknown(names.filter(only)).filter((n) => n !== "y" || names.length === 1);
-  if (letters.includes("x")) return "x";
-  if (letters.includes("t")) return "t";
-  return letters[0] ?? "x";
-}
-
-function derive(rel: Relation, typed: string | null): Outcome {
-  if (rel.rels.some((x) => x !== "=")) throw new NoWay("לא גוזרים אי־שוויון: הנגזרות לא שומרות על הסימן");
-  if (rel.sides.some((s) => s.pm)) throw new NoWay("קודם מפרידים לשתי האפשרויות של ±");
-  const v = by(rel, typed);
-  const all = [...new Set(rel.sides.flatMap((s) => namesOf(s.e)))];
-  if (all.some((n) => /^d[a-z]$/.test(n))) throw new NoWay("כאן יש dx או dy: עושים אינטגרל ולא נגזרת");
-  const has = all.includes(v) || all.some((n) => n.endsWith(`(${v})`));
-  // when the variable itself isn't there, such as x² + y² = 25 by t, all the letters move with it
-  const moving = (n: string) => n !== v && only(n) && (n === "y" || (!has && /[xyzrhsuvAVSPL]/.test(n)));
-  const E = new Engine([...rel.sides.map((s) => s.e), ...all.flatMap((n) => (moving(n) ? [variable(`${n}'`)] : []))]);
-  const one = (e: Expr): Expr => {
-    const terms = namesOf(e).flatMap((n): Expr[] => {
-      const d = n === v ? null : primed(n) ?? (moving(n) ? `${n}'` : undefined);
-      if (d === undefined) return [];
-      if (d === null && n !== v) return [];
-      const own = stand(e, n);
-      const back = termsOf(own).filter((t) => namesOf(t).includes(HERE)).map((t) => {
-        const f = replacePart(replacePart(derivativeOf(t, HERE), variable(HERE), variable(n)), variable("ξ"), variable(HERE));
-        return isSum(f) ? total(termsOf(f).map((x) => E.tidy(x))) : E.tidy(f);
-      });
-      if (!back.length) return [];
-      const f = back.length > 1 ? E.sum(back) : back[0];
-      return [d === null ? f : isSum(f) ? bin("*", f, variable(d)) : E.tidy(bin("*", f, variable(d)))];
-    });
-    return terms.length ? (terms.length === 1 ? terms[0] : E.sum(terms)) : ZERO;
-  };
-  const sides = rel.sides.map((s): Side => ({ e: one(s.e), pm: null }));
-  const isFunction = all.some((n) => primed(n) !== null || moving(n));
-  return {
-    mark: r`\frac{d}{d${v}}`,
-    next: writeRelation({ sides, rels: rel.rels }),
-    notes: isFunction ? (all.some((n) => moving(n)) ? [`$${all.filter(moving).join(", ")}$ ${all.filter(moving).length > 1 ? "הן פונקציות" : "היא פונקציה"} של $${v}$, ולכן מופיעה הנגזרת הפנימית`] : []) : ["גוזרים שני אגפים רק כשהשוויון נכון לכל ערך של המשתנה. משוואה שמחפשים לה פתרון לא גוזרים"],
-  };
-}
-/** The letter that is being derived gets a name of its own, so that the others are constants. */
-const HERE = "x";
-const stand = (e: Expr, n: string): Expr => (n === HERE ? e : replacePart(replacePart(e, variable(HERE), variable("ξ")), variable(n), variable(HERE)));
-function integral(rel: Relation, typed: string | null): Outcome {
-  if (rel.rels.some((x) => x !== "=") || rel.sides.length !== 2) throw new NoWay("אינטגרל עושים כאן על שני אגפים של שוויון");
-  if (rel.sides.some((s) => s.pm)) throw new NoWay("קודם מפרידים לשתי האפשרויות של ±");
-  const v = by(rel, typed);
-  const E = new Engine([...rel.sides.map((s) => s.e), variable(v)]);
-  const names = [...new Set(rel.sides.flatMap((s) => namesOf(s.e)))];
-  let mark = r`\int d${v}`;
-  let logs = false;
-  const term = (t: Expr, x: string): Expr => {
-    const { c, items } = factorsOf(t);
-    const out = items.filter((i) => !namesOf(i.base).includes(x));
-    const inner = items.filter((i) => namesOf(i.base).includes(x));
-    const build = (list: typeof items, k: number) => list.reduce<Expr>((s, i) => (i.power < 0 ? bin("/", s, i.power === -1 ? i.base : bin("^", i.base, constant(-i.power))) : bin("*", s, i.power === 1 ? i.base : bin("^", i.base, constant(i.power)))), constant(k));
-    // what is a function of x can't stay inside, except for a derivative that stands alone
-    const own = out.find((i) => unprimed(i.base.t === "var" ? i.base.name : "") !== null);
-    if (own && own.power === 1 && !inner.length && !out.some((i) => i !== own && i.base.t === "var" && !only(i.base.name))) {
-      return E.tidy(bin("*", build(out.filter((i) => i !== own), c), variable(unprimed((own.base as { name: string }).name)!)));
-    }
-    if (out.some((i) => namesOf(i.base).some((n) => !only(n) || (n === "y" && x !== "y")))) throw new NoWay("כאן יש פונקציה שלא יודעים מה האינטגרל שלה. אפשר להפריד משתנים קודם");
-    const F = integrate(build(inner, 1), x);
-    if (!F) throw new NoWay("לא מצאתי אינטגרל לאחד האגפים");
-    if (tex(F.F).includes(r`\ln`)) logs = true;
-    return out.length || c !== 1 ? E.scale(F.F, build(out, c), false) : F.F;
-  };
-  const one = (e: Expr): Expr => {
-    if (isNil(e)) return ZERO;
-    const d = namesOf(e).find((n) => /^d[a-z]$/.test(n));
-    if (d) {
-      const f = E.tidy(bin("/", e, variable(d)));
-      if (namesOf(f).includes(d)) throw new NoWay(`כל איבר באגף צריך להיות כפול $${d}$`);
-      if (namesOf(f).some((n) => n !== d[1] && (n === "x" || n === "y"))) throw new NoWay("קודם מפרידים משתנים: באגף אחד רק y ובאגף השני רק x");
-      mark = r`\int`;
-      return total(termsOf(f).map((t) => term(t, d[1])));
-    }
-    if (names.some((n) => /^d[a-z]$/.test(n))) throw new NoWay("באגף אחד חסר dx או dy");
-    return total(termsOf(e).map((t) => term(t, v)));
-  };
-  const [a, b] = rel.sides.map((s) => one(s.e));
-  const C = names.includes("C") ? (names.includes("C_1") ? "C_2" : "C_1") : "C";
-  return { mark, next: `${tex(a)}=${isNil(b) ? C : `${tex(b)}+${C}`}`, notes: [`הקבוע $${C}$ נכתב פעם אחת, באגף ימין`, ...(logs ? ["אם האינטגרל נותן לוגריתם, בפנים יש ערך מוחלט"] : [])] };
-}
-
 // ---------- several equations ----------
 
 function combine(rel: Relation, op: Extract<Operation, { kind: "combine" }>, others: ReadonlyMap<number, string>, typed: string, own?: number): Outcome {
@@ -520,7 +316,9 @@ function apply(rel: Relation, op: Exclude<Operation, { kind: "combine" }>, sign:
     case "ln": return logarithm(rel, op.base);
     case "exp": return exponential(rel, op.base);
     case "derive": return derive(rel, op.v);
-    default: return integral(rel, op.v);
+    case "separate": return separate(rel);
+    case "isolate": return isolate(rel, op.v);
+    default: return integral(rel, op);
   }
 }
 /** Is it something that this can work on? */

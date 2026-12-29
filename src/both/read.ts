@@ -1,5 +1,5 @@
 import { lettersIn, readTyped } from "../calc/read";
-import { bin, num, parseExpr, substitute, variable, type Expr } from "../investigate/expr";
+import { bin, evaluate, num, parseExpr, substitute, variable, type Expr } from "../investigate/expr";
 import { latexToGgb } from "../solve/latexToGgb";
 import { NoWay } from "../steps/common";
 
@@ -17,8 +17,10 @@ const RELS: Record<string, Rel> = { "=": "=", "<": "<", ">": ">", "\\lt": "<", "
 const SPARE = [..."ΞΨΥΗΚΝΤΖΧΟ"];
 const NOT_HERE = "כאן אפשר לעבוד על משוואה או על אי־שוויון";
 
+/** dT where a differential stands: at the end of a term. */
+const DIFFERENTIAL = /(?<=^|[{=+\-]|\\,)\s*d\s*([a-zA-Z])(?=\s*(?:$|[}=+\-,]))/g;
 /** y′, dy/dx, dx and f(x) are one letter each, and their name is how they're written. */
-export function atomize(latex: string): { text: string; names: Map<string, string> } {
+export function atomize(latex: string, wide = false): { text: string; names: Map<string, string> } {
   const names = new Map<string, string>();
   const put = (name: string) => {
     const known = [...names].find(([, n]) => n === name)?.[0];
@@ -32,7 +34,11 @@ export function atomize(latex: string): { text: string; names: Map<string, strin
     .replace(/\\[dt]?frac\{\s*(?:\\,)?d\s*([a-zA-Z])\s*\}\{\s*(?:\\,)?d\s*([a-zA-Z])\s*\}/g, (_, y, x) => put(r`\frac{d${y}}{d${x}}`))
     .replace(/([a-zA-Z])\s*(?:\^\{?((?:\s*\\prime)+)\s*\}?|('+))\s*((?:\\left)?\(\s*[a-zA-Z]\s*(?:\\right)?\))?/g, (_, f, p, q, arg) => put(`${f}${"'".repeat(q ? q.length : p.match(/prime/g)!.length)}${arg ? `(${/[a-zA-Z](?=\s*(?:\\right)?\))/.exec(arg)![0]})` : ""}`))
     .replace(/(?<![\\a-zA-Z])([fgh])\s*(?:\\left)?\(\s*([a-zA-Z])\s*(?:\\right)?\)/g, (_, f, x) => put(`${f}(${x})`))
-    .replace(/(?<![\\a-zA-Z])d\s*([xytuvrsz])(?![a-zA-Z])/g, (_, x) => put(`d${x}`));
+    // v(t) and v(0), but not 2x(3) and not x(x)
+    .replace(/(?<![\\a-zA-Z\d)}])(?![ei]\b)([a-zA-Z])\s*(?:\\left)?\(\s*([xt]|-?\d+(?:\.\d+)?|\\pi|\\frac\{[^{}]*\}\{[^{}]*\}|[a-z]_\{?0\}?)\s*(?:\\right)?\)/g, (all, f, x) => (f === x ? all : put(`${f}${x.includes("frac") ? `\\left(${x}\\right)` : `(${x})`}`)))
+    .replace(/(?<![\\a-zA-Z])d\s*([xytuvrsz])(?![a-zA-Z])/g, (_, x) => put(`d${x}`))
+    // dT and dN only beside another one: m = dV isn't a differential
+    .replace(wide ? DIFFERENTIAL : /$^/g, (_, x) => put(`d${x}`));
   return { text, names };
 }
 const named = (e: Expr, names: ReadonlyMap<string, string>): Expr => [...names].reduce((x, [letter, name]) => substitute(x, letter, variable(name)), e);
@@ -56,8 +62,8 @@ function split(latex: string): { parts: string[]; rels: string[] } {
   return { parts: [...parts, latex.slice(from)].map((s) => s.trim()), rels };
 }
 
-export function readSide(tex: string): Side {
-  const { text, names } = atomize(tex);
+export function readSide(tex: string, wide = false): Side {
+  const { text, names } = atomize(tex, wide);
   const letter = "Λ";
   const both = /\\pm/.test(text);
   let e: Expr;
@@ -98,12 +104,15 @@ export function readRelation(latex: string): Relation {
     .trim()
     .replace(/^\s*(?:\\(?:Rightarrow|Leftrightarrow|Longrightarrow|iff|implies)(?![a-zA-Z])|\\[,;: ])\s*/, "")
     .replace(/,[^,=]*(?:\\neq?(?![a-zA-Z])|[<>])[^=]*$/, "")
+    // C₁ = 2C, after y was isolated
+    .replace(/,(?:\\[ ,;:]|\s)*C_\{?\d\}?\s*=[^=,]*$/, "")
     .replace(/[.,;]\s*$/, "")
     .replace(/\\(?:displaystyle|limits)(?![a-zA-Z])/g, "");
   if (BEYOND.test(source.replace(/\\,/g, " "))) throw new NoWay(NOT_HERE);
   const { parts, rels } = split(source);
   if (!rels.length || parts.some((p) => !p)) throw new NoWay(NOT_HERE);
-  return { sides: parts.map(readSide), rels: rels.map((x) => RELS[x]) };
+  const wide = new Set([...source.matchAll(DIFFERENTIAL)].map((m) => m[1])).size > 1;
+  return { sides: parts.map((p) => readSide(p, wide)), rels: rels.map((x) => RELS[x]) };
 }
 
 // ---------- what was typed ----------
@@ -113,7 +122,10 @@ export type Operation =
   | { kind: "power" | "root"; n: number }
   | { kind: "ln" | "exp"; base: number | "e" }
   | { kind: "derive"; v: string | null }
-  | { kind: "integrate"; v: string | null }
+  /** `from` and `to`: the ends of the variable. `value`: of the function at `from`. */
+  | { kind: "integrate"; v: string | null; from?: Expr; to?: Expr; value?: Expr }
+  | { kind: "separate" }
+  | { kind: "isolate"; v: string }
   /** An expression where the letter `#2` is equation number 2, and `#` the selected one. */
   | { kind: "combine"; e: Expr; ids: number[] };
 export interface Typed { op: Operation; /** a > 0, typed after a comma. */ sign: { of: Expr; positive: boolean } | null }
@@ -129,6 +141,7 @@ export function readValue(raw: string, how = HOW): Expr {
   const names = new Map<string, string>();
   const text = s
     .replace(/(?<![a-zA-Z])d([xytuvrsz])(?![a-zA-Z])/g, (_, x) => { names.set("Ξ", `d${x}`); return "Ξ"; })
+    .replace(/(?<![a-zA-Z\d)])([a-zA-Z])\((-?\d+|[xt])\)/g, (all, f, x) => { if (f === x) return all; names.set("Υ", `${f}(${x})`); return "Υ"; })
     .replace(/([a-zA-Z])('+)/g, (_, y, p) => { names.set("Ψ", `${y}${p}`); return "Ψ"; })
     .replace(/[a-zA-Z]{2,}/g, (w) => {
       const word = [...WORDS].filter((x) => w.endsWith(x) || w.startsWith(x)).sort((a, b) => b.length - a.length)[0];
@@ -136,9 +149,9 @@ export function readValue(raw: string, how = HOW): Expr {
       const [before, after] = w.startsWith(word) ? ["", w.slice(word.length)] : [w.slice(0, -word.length), ""];
       return `${[...before].map((c) => `${c}*`).join("")}${word}${after ? (word === "pi" ? `*${[...after].join("*")}` : `(${[...after].join("*")})`) : ""}`;
     })
-    .replace(/([a-zA-Z\d)Ξ-Ψ])\s+(?=[a-zA-Z\d(])/g, "$1*")
+    .replace(/([a-zA-Z\d)ΞΨΥ])\s+(?=[a-zA-Z\d(])/g, "$1*")
     .replace(/(?<![a-zA-Z])([a-zA-Z])\(/g, "$1*(")
-    .replace(/([a-zA-Z])(?=[ΞΨ])/g, "$1*");
+    .replace(/([a-zA-Z])(?=[ΞΨΥ])/g, "$1*");
   try {
     return named(readTyped(text, "any"), names);
   } catch {
@@ -148,12 +161,36 @@ export function readValue(raw: string, how = HOW): Expr {
 
 const SQUARES: Record<string, number> = { "²": 2, "³": 3, "⁴": 4 };
 
+/** ∫, ∫dt, ∫_0^t dt, and after a comma v(0) = 5. null: it's another operation. */
+function readIntegral(s: string, tail: string): Extract<Operation, { kind: "integrate" }> | null {
+  const sign = /^(?:∫|int|אינטגרל)\s*/.exec(s)?.[0];
+  if (sign === undefined) return null;
+  const END = r`(\{[^{}]*\}|\([^()]*\)|[^\s^{}()]+?)`;
+  const m = new RegExp(r`^(?:(?:_\s*${END}\s*\^\s*|מ-?\s*${END}\s+עד\s+)${END})?\s*(?:d\s*([a-zA-Z]))?$`).exec(s.slice(sign.length));
+  if (!m) throw new NoWay("כותבים ∫, ‏∫dt או עם גבולות: ∫_0^t dt");
+  const end = (x: string) => {
+    if (/∞|inf/.test(x)) throw new NoWay("כאן הגבולות הם מספרים או אותיות, לא אינסוף");
+    return readValue(x.replace(/^\{(.*)\}$/, "$1"), "הגבולות הם מספרים או אותיות, למשל ∫_0^t dt");
+  };
+  const out: Extract<Operation, { kind: "integrate" }> = { kind: "integrate", v: m[4] ?? null };
+  if (m[3]) [out.from, out.to] = [end(m[1] ?? m[2]), end(m[3])];
+  if (!tail) return out;
+  const start = /^[a-zA-Z]\s*\(([^()]+)\)\s*=\s*(.+)$/.exec(tail);
+  if (!start) throw new NoWay("אחרי פסיק אפשר לכתוב תנאי התחלה, למשל ∫_0^t, v(0)=5");
+  const at = end(start[1]);
+  const gap = out.from && bin("-", at, out.from);
+  if (gap && Math.abs(evaluate(gap, Object.fromEntries(lettersIn(gap).map((n, i) => [n, 1.37 + i])))) > 1e-9) throw new NoWay("תנאי ההתחלה צריך להיות בגבול התחתון של האינטגרל");
+  return { ...out, from: at, value: end(start[2]) };
+}
+
 /** Reads the line. `numbers`: the numbers of the equations in the lesson, so that (2) in it is an equation. */
 export function readOperation(raw: string, numbers: readonly number[] = []): Typed {
   const [first, ...tail] = raw.replace(/[−–]/g, "-").split(/[,;](?![^()]*\))/);
   const s = first.trim().replace(/^\(\s*\)\s*(?=[\^²³⁴'])/, "").replace(/\\cdot/g, "·");
   if (!s) throw new NoWay(HOW);
   let sign: Typed["sign"] = null;
+  const integral = readIntegral(s, tail.join(",").trim());
+  if (integral) return { op: integral, sign };
   if (tail.length) {
     const m = /^(.+?)\s*([<>])\s*0$/.exec(tail.join(",").trim());
     if (!m) throw new NoWay("אחרי פסיק אפשר לכתוב תנאי, למשל :a, a>0");
@@ -175,7 +212,8 @@ export function readOperation(raw: string, numbers: readonly number[] = []): Typ
   if ((m = /^(?:lg|log)\s*_?\s*\{?(\d*)\}?\s*(?:\(\s*\))?$/i.exec(s))) return done({ kind: "ln", base: m[1] ? Number(m[1]) : 10 });
   if ((m = /^(e|\d+(?:\.\d+)?)\s*\^\s*(?:\(\s*\))?$/.exec(s))) return done({ kind: "exp", base: m[1] === "e" ? "e" : Number(m[1]) });
   if ((m = /^(?:d\s*\/\s*d\s*([a-zA-Z])|'|′|גזירה|נגזרת)$/.exec(s))) return done({ kind: "derive", v: m[1] ?? null });
-  if ((m = /^(?:∫|int|אינטגרל)\s*(?:d\s*([a-zA-Z]))?$/.exec(s))) return done({ kind: "integrate", v: m[1] ?? null });
+  if (/^(?:dy\s*\|\s*dx|הפרדה|הפרדת משתנים)$/.test(s)) return done({ kind: "separate" });
+  if ((m = /^(?:([a-zA-Z])\s*=|בידוד)$/.exec(s))) return done({ kind: "isolate", v: m[1] ?? "y" });
 
   if (/^\+\s*./.test(s)) return done({ kind: "add", by: readValue(s.slice(1)) });
   if (/^-\s*./.test(s)) return done({ kind: "add", by: readValue(s) });

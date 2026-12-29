@@ -8,7 +8,8 @@ import type { Numbered } from "./numbers";
 /** What the small buttons write. The first four wait for an expression after them. */
 const SIGNS: [string, string, string][] = [
   ["+", "+", "חיבור"], ["−", "-", "חיסור"], ["·", "·", "כפל"], [":", ":", "חילוק"],
-  ["( )²", "^2", "העלאה בריבוע"], ["√", "√", "שורש"], ["ln", "ln", "לוגריתם טבעי"], ["eˣ", "e^", "e בחזקת כל אגף"], ["d/dx", "d/dx", "נגזרת של שני האגפים"], ["∫", "∫", "אינטגרל של שני האגפים"],
+  ["( )²", "^2", "העלאה בריבוע"], ["√", "√", "שורש"], ["ln", "ln", "לוגריתם טבעי"], ["eˣ", "e^", "e בחזקת כל אגף"], ["d/dx", "d/dx", "נגזרת של שני האגפים"], ["∫", "∫", "אינטגרל של שני האגפים"], ["∫ₐᵇ", "∫_0^", "אינטגרל עם גבולות. אחרי פסיק אפשר לכתוב תנאי התחלה"],
+  ["dy | dx", "הפרדה", "הפרדת משתנים"], ["y =", "בידוד", "בידוד הפונקציה אחרי האינטגרל"],
 ];
 
 /** `(1)-2(2)` needs the other numbered equations too. */
@@ -34,7 +35,7 @@ export function OperateBar({ api, id, numbers, onAdd, onClear, onClose }: {
       label="הפעולה על שני האגפים"
       initial=""
       placeholder="+3"
-      work={(latex, typed, el) => (/^\s*[+\-−·*:/÷]\s*$/.test(typed) ? null : operateOn(latex, typed, el, numbers))}
+      work={(latex, typed, el) => (/^\s*(?:[+\-−·*:/÷]|∫_0\^)\s*$/.test(typed) ? null : operateOn(latex, typed, el, numbers))}
       show={(out) => ({ latex: out.from ? `${out.from.replace(/:/g, "{:}")}{:}\\quad ${out.next}` : out.next, notes: out.notes })}
       hint={list.length > 1 ? <>למשל <bdi dir="ltr">+3x</bdi>, <bdi dir="ltr">:2</bdi> או ln. אפשר גם לחבר משוואות ממוספרות: <bdi dir="ltr">({list[0]})-2({list[1]})</bdi></> : <>למשל <bdi dir="ltr">+3</bdi>, <bdi dir="ltr">-2x</bdi>, <bdi dir="ltr">:2</bdi>, <bdi dir="ltr">^2</bdi> או ln. באי־שוויון עם אות: <bdi dir="ltr">:a, a&gt;0</bdi></>}
       onAdd={onAdd}
