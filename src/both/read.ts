@@ -27,23 +27,26 @@ const spareLetters = (names: Map<string, string>) => (name: string) => {
 
 /** dT where a differential stands: at the end of a term. */
 const DIFFERENTIAL = /(?<=^|[{=+\-]|\\,)\s*d\s*([a-zA-Z])(?=\s*(?:$|[}=+\-,]))/g;
+/** What only the whole equation says: which letters are functions, so that kN(t) isn't a product, and whether there are two differentials. */
+interface Context { functions: Set<string>; wide: boolean }
+const contextOf = (equation: string): Context => ({
+  functions: new Set([...equation.matchAll(/([a-zA-Z])\s*(?:'|\^\{?\s*\\prime)|frac\{\s*d\s*([a-zA-Z])\s*\}|(?<![\\a-zA-Z\d)}])([a-zA-Z])\s*(?:\\left)?\(\s*[xt]\s*(?:\\right)?\)/g)].map((m) => m[1] ?? m[2] ?? m[3])),
+  wide: new Set([...equation.matchAll(DIFFERENTIAL)].map((m) => m[1])).size > 1,
+});
 /** y′, dy/dx, dx and f(x) are one letter each, and their name is how they're written. */
-export function atomize(latex: string, wide = false, equation = latex): { text: string; names: Map<string, string> } {
+function atomize(latex: string, context: Context): { text: string; names: Map<string, string> } {
   const names = new Map<string, string>();
   const letter = spareLetters(names);
   const put = (name: string) => `{${letter(name)}}`;
-  // kN(t) is a product, unless N is a function somewhere else in the equation
-  const functions = new Set([...equation.matchAll(/([a-zA-Z])\s*(?:'|\^\{?\s*\\prime)|frac\{\s*d\s*([a-zA-Z])\s*\}|(?<![\\a-zA-Z\d)}])([a-zA-Z])\s*(?:\\left)?\(\s*[xt]\s*(?:\\right)?\)/g)].map((m) => m[1] ?? m[2] ?? m[3]));
   const text = latex
     .replace(/\\[dt]?frac\{\s*(?:\\,)?d\s*([a-zA-Z])\s*\}\{\s*(?:\\,)?d\s*([a-zA-Z])\s*\}/g, (_, y, x) => put(r`\frac{d${y}}{d${x}}`))
     .replace(/([a-zA-Z])\s*(?:\^\{?((?:\s*\\prime)+)\s*\}?|('+))\s*((?:\\left)?\(\s*[a-zA-Z]\s*(?:\\right)?\))?/g, (_, f, p, q, arg) => put(`${f}${"'".repeat(q ? q.length : p.match(/prime/g)!.length)}${arg ? `(${/[a-zA-Z](?=\s*(?:\\right)?\))/.exec(arg)![0]})` : ""}`))
     .replace(/(?<![\\a-zA-Z])([fgh])\s*(?:\\left)?\(\s*([a-zA-Z])\s*(?:\\right)?\)/g, (_, f, x) => put(`${f}(${x})`))
     // v(t), v(0) and 2v(0), but not 2x(3) and not x(x)
-    .replace(/(?<!\\[a-zA-Z]*)(?![ei]\b)([a-zA-Z])\s*(?:\\left)?\(\s*([xt]|-?\d+(?:\.\d+)?|\\pi|\\frac\{[^{}]*\}\{[^{}]*\}|[a-z]_\{?0\}?)\s*(?:\\right)?\)/g, (all, f, x, at: number, whole: string) => (f === x || (/[a-zA-Z\d)}]/.test(whole[at - 1] ?? "") && !functions.has(f) && x !== "0") ? all : put(`${f}${x.includes("frac") ? `\\left(${x}\\right)` : `(${x})`}`)))
-    .replace(/(?<![\\a-zA-Z])d\s*([xytuvrsz])(?![a-zA-Z])/g, (_, x) => put(`d${x}`))
-    // dT and dN only beside another one: m = dV isn't a differential
-    .replace(wide ? DIFFERENTIAL : /$^/g, (_, x) => put(`d${x}`));
-  return { text, names };
+    .replace(/(?<!\\[a-zA-Z]*)(?![ei]\b)([a-zA-Z])\s*(?:\\left)?\(\s*([xt]|-?\d+(?:\.\d+)?|\\pi|\\frac\{[^{}]*\}\{[^{}]*\}|[a-z]_\{?0\}?)\s*(?:\\right)?\)/g, (all, f, x, at: number, whole: string) => (f === x || (/[a-zA-Z\d)}]/.test(whole[at - 1] ?? "") && !context.functions.has(f) && x !== "0") ? all : put(`${f}${x.includes("frac") ? `\\left(${x}\\right)` : `(${x})`}`)))
+    .replace(/(?<![\\a-zA-Z])d\s*([xytuvrsz])(?![a-zA-Z])/g, (_, x) => put(`d${x}`));
+  // dT and dN only beside another one: m = dV isn't a differential
+  return { text: context.wide ? text.replace(DIFFERENTIAL, (_, x) => put(`d${x}`)) : text, names };
 }
 const named = (e: Expr, names: ReadonlyMap<string, string>): Expr => [...names].reduce((x, [letter, name]) => substitute(x, letter, variable(name)), e);
 
@@ -66,8 +69,8 @@ function split(latex: string): { parts: string[]; rels: string[] } {
   return { parts: [...parts, latex.slice(from)].map((s) => s.trim()), rels };
 }
 
-export function readSide(tex: string, wide = false, equation = tex): Side {
-  const { text, names } = atomize(tex, wide, equation);
+export function readSide(tex: string, context = contextOf(tex)): Side {
+  const { text, names } = atomize(tex, context);
   const letter = "Λ";
   const both = /\\pm/.test(text);
   let e: Expr;
@@ -115,8 +118,8 @@ export function readRelation(latex: string): Relation {
   if (BEYOND.test(source.replace(/\\,/g, " "))) throw new NoWay(NOT_HERE);
   const { parts, rels } = split(source);
   if (!rels.length || parts.some((p) => !p)) throw new NoWay(NOT_HERE);
-  const wide = new Set([...source.matchAll(DIFFERENTIAL)].map((m) => m[1])).size > 1;
-  return { sides: parts.map((p) => readSide(p, wide, source)), rels: rels.map((x) => RELS[x]) };
+  const context = contextOf(source);
+  return { sides: parts.map((p) => readSide(p, context)), rels: rels.map((x) => RELS[x]) };
 }
 
 // ---------- what was typed ----------

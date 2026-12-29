@@ -1,4 +1,4 @@
-import { TINTS } from "../para/parse";
+import { TINTS, TINT_TEX } from "../para/parse";
 import { readMark, written } from "../para/sections";
 import { DOWN, UP } from "../word/plain";
 import { clean } from "../word/readText";
@@ -334,7 +334,7 @@ class Reader {
       // the marker of our own export (word/latex.ts), where text and formulas are one after the other
       const which = optionAt(s, at);
       const again = s.slice(i, which.to);
-      const mark = TINTS["ABC".indexOf(/^marker([ABC])$/.exec(which.v ?? "")?.[1] ?? "A")];
+      const mark = TINTS[Math.max(0, TINT_TEX.indexOf(which.v ?? ""))];
       let to = i;
       this.out.line.written(mark);
       while (s.startsWith(again, to)) {

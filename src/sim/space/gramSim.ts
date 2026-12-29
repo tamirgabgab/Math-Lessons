@@ -1,5 +1,5 @@
 import { tidy } from "../../linalg/answers";
-import { div, Q, sub, type Rat } from "../../linalg/field";
+import { div, Q, sub, toNumber, type Rat } from "../../linalg/field";
 import { readVectors } from "../../linalg/input";
 import { dot } from "../../linalg/matrix";
 import { minus, norm, plus, times, type V3 } from "../../spatial/common";
@@ -35,7 +35,7 @@ export interface Stage {
   n: number | null;
 }
 interface Work { stages: Stage[]; ws: Rat[][]; plane: boolean }
-const real = (v: readonly Rat[]) => [0, 1, 2].map((i) => (v[i] ? Number(v[i].n) / Number(v[i].d) : 0)) as unknown as V3;
+const real = (v: readonly Rat[]) => [0, 1, 2].map((i) => (v[i] ? toNumber(v[i]) : 0)) as unknown as V3;
 
 const works = cached<Work>();
 /** The process itself, with exact fractions. Vectors of the plane lie on the floor. */
@@ -89,16 +89,16 @@ export const gram: Sim<State> = {
     const axis = ([[size, 0, 0], [0, size, 0], [0, 0, size]] as V3[]).slice(0, plane ? 2 : 3).map((p, i) => line(v.to(O), v.to(p), { color: "#ced4da", width: 1.5 }) + nameAt(v, p, "xyz"[i], O, INK.soft, 12)).join("");
     const on = !last && now ? stages[now - 1] : null;
     /** The vectors that already came out. */
-    const before = ws.slice(0, last ? 3 : now ? stages.slice(0, now - 1).filter((x) => x.n !== null).length : 0).map(real);
+    const before = ws.slice(0, last ? ws.length : on?.parts.length ?? 0).map(real);
     const out: string[] = [];
 
     // the line or the plane of the vectors before this one, with room for the projection
-    const ends = before.map((w, i) => { const k = on?.parts[i] ? Number(on.parts[i].k.n) / Number(on.parts[i].k.d) : 0; return [times(Math.min(0, k) - 0.3, w), times(Math.max(1, k) + 0.3, w)]; });
+    const ends = before.map((w, i) => { const k = on?.parts[i] ? toNumber(on.parts[i].k) : 0; return [times(Math.min(0, k) - 0.3, w), times(Math.max(1, k) + 0.3, w)]; });
     if (on && before.length === 2) out.push(fill(v, [plus(ends[0][0], ends[1][0]), plus(ends[0][1], ends[1][0]), plus(ends[0][1], ends[1][1]), plus(ends[0][0], ends[1][1])], INK.soft, 0.15));
     if (on && before.length === 1) out.push(line(v.to(ends[0][0]), v.to(ends[0][1]), { color: INK.soft, width: 1.2, dashed: true }));
     // the vectors that wait, and the ones that were changed
     stages.forEach((x, i) => {
-      if (last || norm(x.v) < 1e-9 || (x.n !== null && i < now - 1 && norm(x.foot) < 1e-9) || (i === now - 1 && (!x.parts.length || norm(x.foot) < 1e-9) && x.n !== null)) return;
+      if (last || norm(x.v) < 1e-9 || (i < now && x.n !== null && norm(x.foot) < 1e-9)) return;
       const waits = i >= now;
       out.push(arrow(x.v, waits ? COLORS[i] : i === now - 1 ? INK.line : "#adb5bd", waits ? 4 : 2.5, !waits && i < now - 1), nameAt(v, x.v, `v${LOW[i]}`, O, waits ? COLORS[i] : INK.soft));
     });
@@ -112,21 +112,20 @@ export const gram: Sim<State> = {
       if (norm(foot) > 1e-9) {
         // the projection is the sum of its parts, one along each vector before it
         const live = parts.filter((p) => p.k.n);
-        if (live.length > 1) live.forEach((p) => { const q = times(Number(p.k.n) / Number(p.k.d), before[p.w]); out.push(line(v.to(q), v.to(foot), { color: INK.orange, width: 1.4, dashed: true }), arrow(q, INK.orange, 2.4)); });
+        if (live.length > 1) live.forEach((p) => { const q = times(toNumber(p.k), before[p.w]); out.push(line(v.to(q), v.to(foot), { color: INK.orange, width: 1.4, dashed: true }), arrow(q, INK.orange, 2.4)); });
         out.push(arrow(foot, INK.orange, 3.6), text(v.to(foot)[0], v.to(foot)[1] + 20, "ההיטל", { color: INK.orange, size: 16 }));
         if (n !== null) out.push(line(v.to(on.v), v.to(foot), { color: INK.line, width: 1.6, dashed: true }), rightMark(v, foot, O, on.v, INK.line));
       }
       const tip = minus(on.v, times(part, foot));
-      if (n !== null) out.push(arrow(tip, INK.red, 4.5), part < 1 && norm(foot) > 1e-9 ? "" : nameAt(v, left, norm(foot) < 1e-9 ? `w${LOW[n]} = v${LOW[now - 1]}` : `w${LOW[n]}`, O, INK.red, norm(foot) < 1e-9 ? 26 : 16));
-      else if (norm(tip) > 1e-9) out.push(arrow(tip, INK.red, 4.5));
+      out.push(arrow(tip, INK.red, 4.5));
+      if (n !== null) out.push(part < 1 && norm(foot) > 1e-9 ? "" : nameAt(v, left, norm(foot) < 1e-9 ? `w${LOW[n]} = v${LOW[now - 1]}` : `w${LOW[n]}`, O, INK.red, norm(foot) < 1e-9 ? 26 : 16));
       if (n !== null && part === 1) out.push(...before.map((w) => rightMark(v, O, left, w, INK.red)));
     }
-    if (last && part === 1) out.push(...ws.flatMap((_, i) => ws.slice(i + 1).map((b) => { const [p, q] = [real(ws[i]), real(b)]; return rightMark(v, O, times(1 / norm(p), p), times(1 / norm(q), q), INK.red); })));
+    if (last && part === 1) out.push(...before.flatMap((a, i) => before.slice(i + 1).map((b) => rightMark(v, O, times(1 / norm(a), a), times(1 / norm(b), b), INK.red))));
     out.push(point(v.to(O), INK.line, 4));
 
-    const name = (n: number | null) => (n === null ? "" : `w_${n + 1}`);
     const latex = last ? "e_k=\\frac{w_k}{\\left\\|w_k\\right\\|}" : !on ? stages.map((_, i) => `v_${i + 1}`).join(",\\ ")
-      : `${on.n === null ? "" : `${name(on.n)}=`}v_${now}${on.parts.map((p) => `-\\frac{\\langle v_${now},w_${p.w + 1}\\rangle}{\\langle w_${p.w + 1},w_${p.w + 1}\\rangle}w_${p.w + 1}`).join("")}${on.n === null ? "=0" : ""}`;
+      : `${on.n === null ? "" : `w_${on.n + 1}=`}v_${now}${on.parts.map((p) => `-\\frac{\\langle v_${now},w_${p.w + 1}\\rangle}{\\langle w_${p.w + 1},w_${p.w + 1}\\rangle}w_${p.w + 1}`).join("")}${on.n === null ? "=0" : ""}`;
     const sum = (x: Stage, i: number) => `v${LOW[i]}${x.parts.filter((p) => p.k.n).map((p) => ` ${p.k.n < 0n ? "+" : "−"} ${`${plain({ n: p.k.n < 0n ? -p.k.n : p.k.n, d: p.k.d })}·`.replace(/^1·/, "")}w${LOW[p.w]}`).join("")}`;
     const facts: Fact[] = [
       ...stages.slice(0, now).map((x, i) => {
@@ -136,7 +135,7 @@ export const gram: Sim<State> = {
       ...(last ? [{ id: "e", label: "הבסיס האורתונורמלי", value: ltr(ws.map((w, i) => `e${LOW[i]} = ${unit(w)}`).join(",  ")) }] : []),
     ];
     const stuck = stages.findIndex((x, i) => x.n === null && i < now);
-    const where = (x: Stage) => (norm(x.v) < 1e-9 ? "הוא וקטור האפס" : x.parts.length === 1 ? "הוא על הישר של הקודם, ולכן הוא שווה להיטל שלו" : x.parts.length === 2 ? "הוא במישור של הקודמים, ולכן הוא שווה להיטל שלו" : "הוא צירוף של הקודמים, ולכן הוא שווה להיטל שלו");
+    const where = (x: Stage) => (norm(x.v) < 1e-9 ? "הוא וקטור האפס" : `הוא ${x.parts.length === 1 ? "על הישר של הקודם" : "במישור של הקודמים"}, ולכן הוא שווה להיטל שלו`);
     return {
       svg: [axis, ...out, formula(12, 10, latex, INK.line, 17)].join(""),
       handles: [],
@@ -148,7 +147,7 @@ export const gram: Sim<State> = {
   controls(s) {
     const many = (() => { try { return process(s.vs).stages.length; } catch { return 3; } })();
     return [
-      pickExample({ ...s }, EXAMPLES, ["vs"], "וקטורים שלי"),
+      pickExample(s, EXAMPLES, ["vs"], "וקטורים שלי"),
       { kind: "text", label: "הווקטורים, עם ; ביניהם", value: s.vs, wide: true, set: (vs) => ({ ...s, vs }) },
       { kind: "tools", label: "שלב", value: String(Math.min(progress(s.t)[0], many + 1)), options: [["0", "הנתונים"], ...Array.from({ length: many }, (_, i) => [String(i + 1), `v${LOW[i]}`] as const), [String(many + 1), "נרמול"]], set: (t) => ({ ...s, t: Number(t) }) },
       looks(s, { az: -15, el: 22 }),

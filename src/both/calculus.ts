@@ -14,6 +14,9 @@ import { Engine, envs, sameValue, tex } from "./tidy";
 
 /** The derivative and the integral of both sides, and what a separable equation needs before and after its integral. */
 
+const namesIn = (rel: Relation) => [...new Set(rel.sides.flatMap((s) => namesOf(s.e)))];
+/** dx, dT */
+const isDifferential = (n: string) => /^d[a-zA-Z]$/.test(n);
 const LEIBNIZ = /^\\frac\{d([a-zA-Z])\}\{d([a-zA-Z])\}$/;
 const PRIMED = /^([a-zA-Z])('*)(\([a-zA-Z]\))?$/;
 /** The derivative of something that is written as one name. null: a letter that isn't a function. */
@@ -34,7 +37,7 @@ const under = (y: string, names: readonly string[]) => (y[0] !== "x" && (names.i
 /** `end`: the upper end of an integral, which is usually the variable itself. */
 function by(rel: Relation, typed: string | null, end?: string): string {
   if (typed) return typed;
-  const names = [...new Set(rel.sides.flatMap((s) => namesOf(s.e)))];
+  const names = namesIn(rel);
   for (const n of names) {
     const v = LEIBNIZ.exec(n)?.[2] ?? /\(([a-zA-Z])\)$/.exec(n)?.[1];
     if (v) return v;
@@ -52,17 +55,17 @@ export function derive(rel: Relation, typed: string | null): Outcome {
   if (rel.rels.some((x) => x !== "=")) throw new NoWay("לא גוזרים אי־שוויון: הנגזרות לא שומרות על הסימן");
   if (rel.sides.some((s) => s.pm)) throw new NoWay("קודם מפרידים לשתי האפשרויות של ±");
   const v = by(rel, typed);
-  const all = [...new Set(rel.sides.flatMap((s) => namesOf(s.e)))];
-  if (all.some((n) => /^d[a-zA-Z]$/.test(n))) throw new NoWay("כאן יש dx או dy: עושים אינטגרל ולא נגזרת");
+  const all = namesIn(rel);
+  if (all.some(isDifferential)) throw new NoWay("כאן יש dx או dy: עושים אינטגרל ולא נגזרת");
   const has = all.includes(v) || all.some((n) => n.endsWith(`(${v})`));
   // when the variable itself isn't there, such as x² + y² = 25 by t, all the letters move with it
   const moving = (n: string) => n !== v && only(n) && (n === "y" || (!has && /[xyzrhsuvAVSPL]/.test(n)));
-  const E = new Engine([...rel.sides.map((s) => s.e), ...all.flatMap((n) => (moving(n) ? [variable(`${n}'`)] : []))]);
+  const moved = all.filter(moving);
+  const E = new Engine([...rel.sides.map((s) => s.e), ...moved.map((n) => variable(`${n}'`))]);
   const one = (e: Expr): Expr => {
     const terms = namesOf(e).flatMap((n): Expr[] => {
       const d = n === v ? null : primed(n) ?? (moving(n) ? `${n}'` : undefined);
       if (d === undefined) return [];
-      if (d === null && n !== v) return [];
       const own = stand(e, n);
       const back = termsOf(own).filter((t) => namesOf(t).includes(HERE)).map((t) => {
         const f = replacePart(replacePart(derivativeOf(t, HERE), variable(HERE), variable(n)), variable("ξ"), variable(HERE));
@@ -75,11 +78,10 @@ export function derive(rel: Relation, typed: string | null): Outcome {
     return terms.length ? (terms.length === 1 ? terms[0] : E.sum(terms)) : ZERO;
   };
   const sides = rel.sides.map((s): Side => ({ e: one(s.e), pm: null }));
-  const isFunction = all.some((n) => primed(n) !== null || moving(n));
   return {
     mark: r`\frac{d}{d${v}}`,
     next: writeRelation({ sides, rels: rel.rels }),
-    notes: isFunction ? (all.some((n) => moving(n)) ? [`$${all.filter(moving).join(", ")}$ ${all.filter(moving).length > 1 ? "הן פונקציות" : "היא פונקציה"} של $${v}$, ולכן מופיעה הנגזרת הפנימית`] : []) : ["גוזרים שני אגפים רק כשהשוויון נכון לכל ערך של המשתנה. משוואה שמחפשים לה פתרון לא גוזרים"],
+    notes: moved.length ? [`$${moved.join(", ")}$ ${moved.length > 1 ? "הן פונקציות" : "היא פונקציה"} של $${v}$, ולכן מופיעה הנגזרת הפנימית`] : all.some((n) => primed(n) !== null) ? [] : ["גוזרים שני אגפים רק כשהשוויון נכון לכל ערך של המשתנה. משוואה שמחפשים לה פתרון לא גוזרים"],
   };
 }
 /** The letter that is being derived gets a name of its own, so that the others are constants. */
@@ -123,8 +125,8 @@ function counted(e: Expr, E: Engine): Expr {
 export function integral(rel: Relation, { v: typed, from, to, value, of }: Extract<Operation, { kind: "integrate" }>): Outcome {
   if (rel.rels.some((x) => x !== "=") || rel.sides.length !== 2) throw new NoWay("אינטגרל עושים כאן על שני אגפים של שוויון");
   if (rel.sides.some((s) => s.pm)) throw new NoWay("קודם מפרידים לשתי האפשרויות של ±");
-  const names = [...new Set(rel.sides.flatMap((s) => namesOf(s.e)))];
-  const separated = names.filter((n) => /^d[a-zA-Z]$/.test(n)).map((n) => n[1]);
+  const names = namesIn(rel);
+  const separated = names.filter(isDifferential).map((n) => n[1]);
   const right = separated.find((n) => namesOf(rel.sides[1].e).includes(`d${n}`));
   const end = to?.t === "var" && (separated.length ? separated.includes(to.name) : /^[xt]$/.test(to.name)) ? to.name : undefined;
   const v = typed ?? (separated.length ? end ?? ["t", "x"].find((n) => separated.includes(n)) ?? right! : by(rel, null, end));
@@ -153,7 +155,7 @@ export function integral(rel: Relation, { v: typed, from, to, value, of }: Extra
   /** The antiderivative of a side, or how it's written when it has none. */
   const one = (e: Expr, other: Expr): Expr | string => {
     if (isNil(e)) return ZERO;
-    const d = namesOf(e).find((n) => /^d[a-zA-Z]$/.test(n));
+    const d = namesOf(e).find(isDifferential);
     if (d) {
       const f = E.tidy(bin("/", e, variable(d)));
       if (namesOf(f).includes(d)) throw new NoWay(`כל איבר באגף צריך להיות כפול $${d}$`);
@@ -249,6 +251,9 @@ function split(f: Expr, x: string, y: string): { g: Expr; h: Expr } | null {
     } catch {
       // a function that the exact calculation doesn't know stays as it is
     }
+    // sin 1·cos y + sin 1 is cos y + 1
+    const own = termsOf(h).map(factorsOf);
+    if (!Number.isInteger(1000 * own[0].c)) h = total(own.map((t) => build(Math.round((1e9 * t.c) / own[0].c) / 1e9, t.items)));
     const under = swap(h, y, num(b));
     if (isNil(under)) continue;
     const g = E.tidy(bin("/", put(y, b), under));
@@ -261,9 +266,9 @@ function split(f: Expr, x: string, y: string): { g: Expr; h: Expr } | null {
 /** dy/dx = xy becomes dy/y = x dx. */
 export function separate(rel: Relation): Outcome {
   if (rel.rels.join() !== "=" || rel.sides.some((s) => s.pm)) throw new NoWay("מפרידים משתנים במשוואה עם שני אגפים");
-  const all = [...new Set(rel.sides.flatMap((s) => namesOf(s.e)))];
+  const all = namesIn(rel);
   const slopes = all.filter((n) => LEIBNIZ.test(n) || (unprimed(n) !== null && !/''/.test(n)));
-  const letters = all.filter((n) => /^d[a-zA-Z]$/.test(n)).map((n) => n[1]);
+  const letters = all.filter(isDifferential).map((n) => n[1]);
   if (all.some((n) => /''/.test(n))) throw new NoWay("הפרדת משתנים היא למשוואה מסדר ראשון, וכאן יש נגזרת שנייה");
   if (slopes.length + (letters.length === 2 ? 1 : 0) !== 1) throw new NoWay("כדי להפריד משתנים צריך משוואה עם נגזרת אחת, למשל dy/dx=xy");
   const x = slopes.length ? LEIBNIZ.exec(slopes[0])?.[2] ?? /\(([a-zA-Z])\)$/.exec(slopes[0])?.[1] ?? under(slopes[0], all) : ["t", "x"].find((n) => letters.includes(n)) ?? letters[1];
@@ -302,8 +307,8 @@ export function separate(rel: Relation): Outcome {
 export function isolate(rel: Relation, typed: string | null): Outcome {
   if (rel.rels.join() !== "=" || rel.sides.some((s) => s.pm)) throw new NoWay("מבודדים במשוואה עם שני אגפים, בלי ±");
   const [L, R] = rel.sides.map((s) => s.e);
-  const all = [...new Set([...namesOf(L), ...namesOf(R)])];
-  if (all.some((n) => unprimed(n) !== null || /^d[a-zA-Z]$/.test(n))) throw new NoWay("קודם עושים אינטגרל, ואחר כך מבודדים את הפונקציה");
+  const all = namesIn(rel);
+  if (all.some((n) => unprimed(n) !== null || isDifferential(n))) throw new NoWay("קודם עושים אינטגרל, ואחר כך מבודדים את הפונקציה");
   const C = ["C_2", "C_1", "C"].find((n) => all.includes(n));
   // the unknown function: alone on the side without the constant
   const [mine, other] = (typed ? namesOf(R).includes(typed) : C && namesOf(L).includes(C) && !namesOf(R).includes(C)) ? [R, L] : [L, R];
@@ -311,11 +316,13 @@ export function isolate(rel: Relation, typed: string | null): Outcome {
   if (!y) throw new NoWay(typed ? `אי אפשר לבודד את $${typed}$: היא צריכה להופיע באגף אחד בלבד` : "לא מצאתי מה לבודד: באגף אחד צריך להיות הפונקציה, ובאגף השני המשתנה");
   if (mine.t === "var") throw new NoWay(`$${y}$ כבר מבודד`);
   let [left, right, given]: [Expr, Expr, string] = [mine, other, ""];
-  const free = C && termsOf(other).some((t) => t.t === "var" && t.name === C) && termsOf(other).filter((t) => namesOf(t).includes(C)).length === 1;
+  const terms = termsOf(other);
+  const withC = terms.filter((t) => C && namesOf(t).includes(C));
+  const free = C && withC.length === 1 && withC[0].t === "var";
   const fresh = C === "C" ? "C_1" : "C_2";
   const E = new Engine([L, R, ...(free ? [variable(fresh)] : [])]);
   const [own, still] = [true, false].map((x) => termsOf(mine).filter((t) => namesOf(t).includes(y) === x));
-  const rest = [...termsOf(other).filter((t) => !(free && t.t === "var" && t.name === C)), ...still.map((t) => scaled(-1, t))].filter((t) => !isNil(t));
+  const rest = [...terms.filter((t) => !free || t !== withC[0]), ...still.map((t) => scaled(-1, t))].filter((t) => !isNil(t));
   /** k·ln|u| */
   const logOf = (t: Expr) => {
     const [ln] = parts(t, (x) => x.t === "call" && x.fn === "ln");

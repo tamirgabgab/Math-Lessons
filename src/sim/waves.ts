@@ -1,11 +1,12 @@
 import { pickExample, type Example } from "./examples";
-import { axes, clipped, curve, exactly, planeOf, rounded, type Box, type Fn } from "./plane";
+import { axes, clipped, curve, exactly, planeOf, rounded, type Box, type Fn, type Plane } from "./plane";
 import { dot, INK, line, ltr, text } from "./svg";
 import type { Fact, Sim } from "./types";
 
 /** Two waves on one string: the sum at every place is y₁ + y₂. The speed of both is 1 m/s, so a wave of f Hz is 1/f metres long. */
 type State = { f1: number; A1: number; p1: number; f2: number; A2: number; p2: number; back: boolean; axis: string; x: number; t: number; hull: boolean };
 
+const COLORS = [INK.blue, INK.green, INK.red];
 export const LONG = 4; // metres in the picture, and seconds
 const SLOW = 4;
 const box = (y: number, h: number): Box => ({ x: 44, y, w: 584, h });
@@ -70,6 +71,8 @@ function factsOf(s: State): Fact[] {
   ];
 }
 
+/** A sine has no jumps, and looking for them takes most of the time of a frame. */
+const wave = (f: Fn, p: Plane, color: string) => curve(f, p, color, p.left, p.right, true);
 const number = (label: string, value: number, unit: string, min: number, max: number, step: number, set: (v: number) => State) => ({ kind: "slider" as const, label, value, text: `${value}${unit}`, min, max, step, set });
 
 export const waves: Sim<State> = {
@@ -87,17 +90,17 @@ export const waves: Sim<State> = {
     const now = inTime ? s.t : s.x;
     const X = p.X(now);
     const top = hull(s, 0, 0) === null || !s.hull ? null : at((a, x, t) => hull(a, x, t)!);
-    const dots = [one, two, sum].map((f, i) => dot([X, ROWS[i].Y(f(now))], [INK.blue, INK.green, INK.red][i]));
+    const dots = [one, two, sum].map((f, i) => dot([X, ROWS[i].Y(f(now))], COLORS[i]));
     return {
       svg: [
         ...ROWS.map((row, i) => axes(row, i < 2 ? 2 : 4)),
         line([X, p.box.y], [X, r.box.y + r.box.h], { color: INK.soft, width: 1.5, dashed: true }),
-        clipped(curve(one, p, INK.blue), p.box), clipped(curve(two, q, INK.green), q.box),
-        top ? clipped([1, -1].map((k) => curve((u) => k * top(u), r, INK.orange).replace("<path", '<path stroke-dasharray="6 6"').replace('stroke-width="3"', 'stroke-width="2"')).join(""), r.box) : "",
-        clipped(curve(sum, r, INK.red), r.box),
+        clipped(wave(one, p, INK.blue), p.box), clipped(wave(two, q, INK.green), q.box),
+        top ? clipped([1, -1].map((k) => wave((u) => k * top(u), r, INK.orange).replace('stroke-width="3"', 'stroke-width="2" stroke-dasharray="6 6"')).join(""), r.box) : "",
+        clipped(wave(sum, r, INK.red), r.box),
         ...(inTime ? [] : nodes(s).map((x) => dot([r.X(x), r.Y(0)], INK.line, 4))),
         ...dots,
-        ...["y₁", "y₂", "y₁+y₂"].map((name, i) => text(20, ROWS[i].box.y + 14, name, { size: i < 2 ? 18 : 14, bold: true, color: [INK.blue, INK.green, INK.red][i] })),
+        ...["y₁", "y₂", "y₁+y₂"].map((name, i) => text(20, ROWS[i].box.y + 14, name, { size: i < 2 ? 18 : 14, bold: true, color: COLORS[i] })),
         text(622, 372, inTime ? "t (s)" : "x (m)", { size: 14, color: INK.soft, anchor: "end" }),
         text(622, 190, inTime ? ltr(`x = ${rounded(s.x, 2)} m`) : ltr(`t = ${s.t.toFixed(2)} s`), { size: 14, color: INK.soft, anchor: "end" }),
       ].join(""),

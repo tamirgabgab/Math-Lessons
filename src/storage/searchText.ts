@@ -1,3 +1,5 @@
+import { piecesOf } from "../para/parse";
+
 /** The words of a lesson, for the search on the home screen. Pure, and free of Excalidraw and MathJax. */
 
 interface ElementLike {
@@ -37,10 +39,12 @@ export function readable(latex: string): string {
 }
 
 const plainParagraph = (source: string) =>
-  source
-    .replace(/\$\$?([^$]*)\$?\$/g, (_, latex: string) => readable(latex))
+  // the signs of bold text and of the markers have no text of their own
+  piecesOf(source.replace(/\$\$?([^$]*)\$?\$/g, (_, latex: string) => readable(latex)))
+    .map((x) => x.v)
+    .join("")
     .split("\n")
-    .map((line) => line.replace(/^\s*(#+|[-*])\s+/, "").replace(/\*\*|==|\?\?|!!/g, "").trim())
+    .map((line) => line.replace(/^\s*(#+|[-*])\s+/, "").trim())
     .filter(Boolean)
     .join("\n");
 

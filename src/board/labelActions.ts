@@ -42,9 +42,11 @@ export const shapesOf = (scene: readonly ExcalidrawElement[], items: readonly Ex
     return el.type === "ellipse" && isDrawn(scene, el) && Math.abs(w - h) < 0.15 * Math.max(w, h) ? [{ kind: "circle", center: { x: x + w / 2, y: y + h / 2 }, r: (w + h) / 4 }] : [];
   });
 
-/** The lines of what was drawn, in the scene. An arrow isn't one, because it's usually a force or a pointer. */
+/** A drawing by hand or a shape. An arrow isn't one, because it's usually a force or a pointer. */
+export const isDrawing = (scene: readonly ExcalidrawElement[], el: ExcalidrawElement) => INK_TYPES.has(el.type) && el.type !== "arrow" && isDrawn(scene, el);
+/** The lines of what was drawn, in the scene. */
 export const drawingOf = (scene: readonly ExcalidrawElement[], items: readonly ExcalidrawElement[]): Line[] =>
-  items.filter((el) => INK_TYPES.has(el.type) && el.type !== "arrow" && isDrawn(scene, el)).map((el) => { const line = lineOf(el).map((p): [number, number] => [p.x, p.y]); return el.type === "line" && el.roundness ? curved(line) : line; });
+  items.filter((el) => isDrawing(scene, el)).map((el) => { const line = lineOf(el).map((p): [number, number] => [p.x, p.y]); return el.type === "line" && el.roundness ? curved(line) : line; });
 
 /** The place of the components of an arrow, which `vectorActions` draws. They are a group with it like its labels, but nobody writes there. */
 export const COMPONENTS = "vector";

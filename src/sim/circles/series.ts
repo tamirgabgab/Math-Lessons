@@ -11,14 +11,14 @@ export const order = (N: number) => Array.from({ length: 2 * N + 1 }, (_, i) => 
 
 const COS = Array.from({ length: SAMPLES }, (_, k) => Math.cos((2 * Math.PI * k) / SAMPLES));
 const SIN = Array.from({ length: SAMPLES }, (_, k) => Math.sin((2 * Math.PI * k) / SAMPLES));
-const mod = (k: number) => ((k % SAMPLES) + SAMPLES) % SAMPLES;
+const mod = (k: number) => k & (SAMPLES - 1); // SAMPLES is a power of 2
 
 export function seriesOf(path: Line): Series {
   const z = even(path, SAMPLES);
   const c = Array.from({ length: 2 * MOST + 1 }, (_, i): P => {
     const n = i - MOST;
     let [re, im] = [0, 0];
-    z.forEach(([x, y], j) => { const k = mod(n * j); re += x * COS[k] + y * SIN[k]; im += y * COS[k] - x * SIN[k]; });
+    for (let j = 0; j < z.length; j++) { const p = z[j]; const k = mod(n * j); re += p[0] * COS[k] + p[1] * SIN[k]; im += p[1] * COS[k] - p[0] * SIN[k]; }
     return [re / z.length, im / z.length];
   });
   return { z, c };
@@ -33,13 +33,18 @@ export function chain({ c }: Series, N: number, t: number): P[] {
   let [x, y] = [0, 0];
   return order(N).map((n): P => { const [a, b] = turned(c[MOST + n], n, t); return [(x += a), (y += b)]; });
 }
-/** S_N at every point of the line, term after term, so that a bigger N goes on from a smaller one. */
-export function sums({ c, z }: Series, N: number): P[] {
-  return z.map((_, j) => {
-    let [x, y] = [0, 0];
-    for (let n = -N; n <= N; n++) { const [re, im] = c[MOST + n]; const k = mod(n * j); x += re * COS[k] - im * SIN[k]; y += re * SIN[k] + im * COS[k]; }
+let last: { s: Series; N: number; path: P[] } | null = null;
+/** S_N at every point of the line. A bigger N goes on from the last one. */
+export function sums(s: Series, N: number): P[] {
+  const known = last?.s === s && last.N <= N ? last : null;
+  const path = s.z.map((_, j): P => {
+    let [x, y] = known?.path[j] ?? [0, 0];
+    const add = (n: number) => { const c = s.c[MOST + n]; const k = mod(n * j); x += c[0] * COS[k] - c[1] * SIN[k]; y += c[0] * SIN[k] + c[1] * COS[k]; };
+    for (let n = known ? known.N + 1 : 0; n <= N; n++) { add(n); if (n) add(-n); }
     return [x, y];
   });
+  last = { s, N, path };
+  return path;
 }
 export const radius = ([x, y]: P) => Math.hypot(x, y);
 /** How good S_N is: the greatest distance from the drawing, and how much of the drawing is in the sum (by Parseval). */

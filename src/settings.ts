@@ -286,7 +286,7 @@ function fits<K extends keyof Settings>(key: K, value: unknown): value is Settin
   if (key === "pageBackground") return ["squares", "lines", "dots", "plain"].includes(value as string);
   if (key === "frameStyle") return ["box", "color", "double"].includes(value as string);
   if (key === "homeTab") return ["students", "lessons", "templates"].includes(value as string);
-  if (key === "tintNames") return (value as unknown[]).length === 3 && (value as unknown[]).every((x) => typeof x === "string" && x.trim());
+  if (key === "tintNames") return (value as unknown[]).length === (wanted as unknown[]).length && (value as unknown[]).every((x) => typeof x === "string" && x.trim());
   if (key === "stamps" || key === "itemBar") return (value as unknown[]).every((x) => typeof x === "string");
   if (key === "toolWindow") return Object.keys(wanted).every((side) => Number.isFinite((value as Record<string, unknown>)[side]));
   if (key === "topBar") return ["main", "side"].every((zone) => { const list = (value as Record<string, unknown>)[zone]; return Array.isArray(list) && list.every((x) => typeof x === "string"); });

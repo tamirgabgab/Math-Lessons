@@ -74,6 +74,7 @@ const LINES: [string, string, string, ((side: number, x: Record<string, number>)
   ["v(t)-v(0)=gt", "+v(0)", "v(t)=gt+v(0)"],
   [r`\frac{dy}{dx}=xy`, "הפרדה", r`\frac{dy}{y}=x\,dx,y\ne 0`],
   ["y'=xy+2x+y+2", "dy|dx", r`\frac{dy}{y+2}=(x+1)\,dx,y\ne -2`],
+  [r`\frac{dy}{dx}=\sin x\cos y+\sin x`, "הפרדה", r`\frac{dy}{\cos y+1}=\sin x\,dx,\cos y+1\ne 0`],
   ["y'=y(1-y)", "הפרדה", r`\frac{dy}{y(1-y)}=dx,y\ne 0,y\ne 1`],
   ["y'=e^{x+y}", "הפרדה", r`\frac{dy}{e^{y}}=e^{x}\,dx`],
   [r`y'=\frac{x^2}{1-y^2}`, "הפרדה", r`(1-y^{2})\,dy=x^{2}\,dx`],

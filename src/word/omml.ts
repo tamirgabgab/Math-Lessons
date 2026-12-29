@@ -18,9 +18,9 @@ const ACCENTS: Record<string, string> = { "^": "\u0302", ˆ: "\u0302", "~": "\u0
 const BARS = /^[¯―‾_\u2013\u2014\u0305\u2015]$/;
 
 const NAMED: Record<string, string> = { red: "FF0000", blue: "0000FF", green: "008000", orange: "FFA500", purple: "800080", brown: "A52A2A", gray: "808080", magenta: "FF00FF", cyan: "00FFFF" };
-/** Word knows only colours of six digits. */
 /** The colour behind a text of Word. */
 export const shade = (fill?: string) => (fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${fill.slice(1).toUpperCase()}"/>` : "");
+/** Word knows only colours of six digits. */
 const hexOf = (color = "") => (/^#[0-9a-f]{6}$/i.test(color) ? color.slice(1).toUpperCase() : NAMED[color.toLowerCase()]);
 
 const own = (t: Tag) => textOf(t).trim();

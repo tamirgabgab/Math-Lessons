@@ -44,7 +44,7 @@ import { givenAbove, solutionLines } from "./lineActions";
 import { currentSource } from "./oldTools";
 import { getPhotoData, setPhotoColors } from "./photoActions";
 import { withKeys } from "./keys";
-import { drawingOf, hasCorners, shapesOf } from "./labelActions";
+import { drawingOf, hasCorners, isDrawing, shapesOf } from "./labelActions";
 import { gotoOf } from "./links";
 import { isLong } from "./systemActions";
 import { holdsIntegral } from "../substitute/integral";
@@ -183,12 +183,12 @@ export function dynamicActions(api: ExcalidrawImperativeAPI, items: readonly Exc
 
 /** For drawings of any kind, except a straight line. */
 export function circleActions(api: ExcalidrawImperativeAPI, items: readonly ExcalidrawElement[], simulation: Handlers["simulation"]): ContextAction[] {
-  const lines = drawingOf(api.getSceneElements(), items);
-  return lines.some((l) => l.length > 2) ? [{ id: "circles", label: "פרק לעיגולים", icon: "circle", title: "מוסיף הדמיה שבה הציור הוא טור פורייה: סכום של עיגולים שמסתובבים", onSelect: () => simulation("circles", ofLines(lines)) }] : [];
+  const scene = api.getSceneElements();
+  return items.some((el) => isDrawing(scene, el) && (!("points" in el) || el.points.length > 2)) ? [{ id: "circles", label: "פרק לעיגולים", icon: "circle", title: "מוסיף הדמיה שבה הציור הוא טור פורייה: סכום של עיגולים שמסתובבים", onSelect: () => simulation("circles", ofLines(drawingOf(scene, items))) }] : [];
 }
 
 /** Whether one item has buttons: an item of ours, a shape that gets names, or a drawing on empty axes. */
-export const hasActions = (api: ExcalidrawImperativeAPI, el: ExcalidrawElement) => Boolean(el.customData || hasCorners(api.getSceneElements(), el) || axesUnder(api, el) || drawingOf(api.getSceneElements(), [el]).length);
+export const hasActions = (api: ExcalidrawImperativeAPI, el: ExcalidrawElement) => Boolean(el.customData || hasCorners(api.getSceneElements(), el) || axesUnder(api, el) || isDrawing(api.getSceneElements(), el));
 
 /** Floating actions for the selected item. Every one of them can also be seen from close. */
 export function contextActions(api: ExcalidrawImperativeAPI, el: ExcalidrawElement, on: Handlers): ContextAction[] {

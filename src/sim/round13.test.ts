@@ -1,3 +1,4 @@
+import { toNumber } from "../linalg/field";
 import { describe, expect, it } from "vitest";
 import { chain, MOST, order, quality, seriesOf, sums, turned } from "./circles/series";
 import { circles, ofLines, ofPhoto } from "./circles/circlesSim";
@@ -8,7 +9,6 @@ import { drawSim, SIMS } from "./index";
 import type { Sim, SimState } from "./types";
 import { first, hull, LONG, nodes, second, waves } from "./waves";
 
-const number = (r: { n: bigint; d: bigint }) => Number(r.n) / Number(r.d);
 const dot = (a: readonly number[], b: readonly number[]) => a.reduce((s, x, i) => s + x * b[i], 0);
 /** Plays to the end, with a picture at every step. */
 function play<S extends SimState>(sim: Sim<S>, from: S): S {
@@ -25,7 +25,7 @@ function play<S extends SimState>(sim: Sim<S>, from: S): S {
 describe("Gram–Schmidt", () => {
   it.each(["1,1,0; 1,0,1; 0,1,1", "2,0,0; 1,2,0; 1,1,2", "1,2; 3,1", "1,1,1; 1/2,-1,0; 0,3,1"])("makes %s orthogonal", (vs) => {
     const { ws } = gramSteps(vs);
-    const all = ws.map((w) => w.map(number));
+    const all = ws.map((w) => w.map(toNumber));
     all.forEach((a, i) => all.slice(i + 1).forEach((b) => expect(dot(a, b)).toBeCloseTo(0, 9)));
     expect(all.every((w) => dot(w, w) > 0)).toBe(true);
   });
@@ -111,6 +111,9 @@ describe("a drawing from circles", () => {
     const end = chain(s, 12, 0.25).pop()!;
     expect(end[0]).toBeCloseTo(S[512][0], 6);
     expect(end[1]).toBeCloseTo(S[512][1], 6);
+    // a bigger N goes on from the last one, and that isn't seen in the result
+    sums(s, 3);
+    sums(s, 12).forEach((q, j) => q.forEach((v, k) => expect(v).toBeCloseTo(S[j][k], 9)));
     expect(order(2)).toEqual([0, 1, -1, 2, -2]);
     expect(turned([1, 0], 1, 0.25)[1]).toBeCloseTo(1, 12);
   });

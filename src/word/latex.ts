@@ -1,6 +1,6 @@
 import { numbered } from "../board/numbers";
 import { atRelation, withoutColors } from "../math/parts";
-import { isPlainList, type Inline } from "../para/parse";
+import { isPlainList, TINT_TEX, type Inline } from "../para/parse";
 import { labelOf } from "../para/sections";
 import { loadSetting } from "../settings";
 import { partsOf, rightToLeft, type WordText } from "./document";
@@ -62,12 +62,11 @@ const textTex = (text: string) =>
 const inlineTex = (inlines: readonly Inline[]) =>
   inlines.map((x) => {
     const own = x.t === "math" ? `$${mathTex(x.latex)}$` : textTex(x.v);
-    const dressed = (s: string) => {
-      const bold = x.t === "text" && x.bold ? `\\textbf{${s}}` : s;
-      return x.tint === undefined ? bold : `\\highLight[marker${"ABC"[x.tint]}]{${bold}}`;
-    };
+    const bold = (s: string) => (x.t === "text" && x.bold ? `\\textbf{${s}}` : s);
+    if (x.tint === undefined) return bold(own);
+    const open = `\\highLight[${TINT_TEX[x.tint]}]{`;
     // a marker can't go over the end of a line
-    return x.tint === undefined ? dressed(own) : own.split("\\\\\n").map((s) => s && dressed(s)).join("\\\\\n");
+    return own.split("\\\\\n").map((s) => s && `${open}${bold(s)}}`).join("\\\\\n");
   }).join("").replace(/^(?:\s|\\\\)+|(?:\s|\\\\)+$/g, "");
 
 // ---------- equations ----------
@@ -196,7 +195,7 @@ export function latexFile(title: string, date: string, pages: readonly LatexPage
     ...pieces.flatMap((p) => ("file" in p ? [`\\begin{center}\n\\includegraphics[width=${p.width}cm,height=20cm,keepaspectratio]{${p.file}}\n\\end{center}`] : textBlocks(p, shift))),
   ]);
   const text = body.join("\n\n");
-  const markers = text.includes("\\highLight") ? `\\usepackage{xcolor,luacolor,lua-ul}\n${loadSetting("tintColors").map((c, i) => `\\definecolor{marker${"ABC"[i]}}{HTML}{${c.slice(1).toUpperCase()}}\n`).join("")}` : "";
+  const markers = text.includes("\\highLight") ? `\\usepackage{xcolor,luacolor,lua-ul}\n${loadSetting("tintColors").map((c, i) => `\\definecolor{${TINT_TEX[i]}}{HTML}{${c.slice(1).toUpperCase()}}\n`).join("")}` : "";
   return `${PREAMBLE}${markers}\n\\title{${textTex(title)}}\n\\author{}\n\\date{${date}}\n\n\\begin{document}\n\\maketitle\n\n${text}\n\n\\end{document}\n`;
 }
 

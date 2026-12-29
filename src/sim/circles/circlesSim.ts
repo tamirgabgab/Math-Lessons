@@ -29,7 +29,9 @@ interface Work { lines: Line[]; bridges: [P, P][]; series: Series }
 const works = cached<Work>();
 /** From 0…999 with y down to −10…10 with y up. */
 const math = ([x, y]: P): P => [(20 * x) / SIDE - 10, 10 - (20 * y) / SIDE];
-const workOf = (s: State): Work => works(s.photo ? `${s.dark}|${s.all}|${s.photo}` : s.lines, () => {
+/** What the drawing depends on. */
+const keyOf = (s: State) => (s.photo ? `${s.dark}|${s.all}|${s.photo}` : s.lines);
+const workOf = (s: State): Work => works(keyOf(s), () => {
   const found = s.photo ? outlines(s.photo, s.dark) : [];
   const lines = readLines(s.photo ? writeLines(s.all ? found : found.slice(0, 1), 1400) : s.lines);
   if (!lines.length) throw new Error(s.photo ? "לא נמצא קו בתמונה. משנים את המחוון \"מה נחשב כהה\", או בוחרים תמונה עם ניגוד חזק יותר" : "אין עדיין ציור. לוחצים על \"ציור חדש\" ומציירים בעכבר");
@@ -37,7 +39,7 @@ const workOf = (s: State): Work => works(s.photo ? `${s.dark}|${s.all}|${s.photo
   return { lines: lines.map((l) => l.map(math)), bridges: bridges.map(([a, b]) => [math(a), math(b)]), series: seriesOf(path.map(math)) };
 });
 const results = cached<{ path: P[]; far: number; share: number }>();
-const resultOf = (s: State, N: number) => results(`${N}|${s.photo ? `${s.dark}|${s.all}|${s.photo}` : s.lines}`, () => { const { series } = workOf(s); const path = sums(series, N); return { path, ...quality(series, N, path) }; });
+const resultOf = (s: State, N: number) => results(`${N}|${keyOf(s)}`, () => { const { series } = workOf(s); const path = sums(series, N); return { path, ...quality(series, N, path) }; });
 
 const K = (PAD.w - 2 * MARGIN) / 20;
 const at = ([x, y]: P): P => [PAD.x + PAD.w / 2 + K * x, PAD.y + PAD.w / 2 - K * y];
@@ -78,6 +80,10 @@ function bars(s: State, c: readonly P[]): string {
   ].join("");
 }
 
+const finished = (s: State): State => ({ ...s, pen: false, lines: s.lines || heart });
+/** A place in the square of the drawing as 0…999. */
+const inPad = (v: number, from: number) => Math.round(Math.min(SIDE, Math.max(0, ((v - from - MARGIN) * SIDE) / (PAD.w - 2 * MARGIN))));
+
 export const circles: Sim<State> = {
   id: "circles",
   title: "ציור מעיגולים (טור פורייה)",
@@ -88,10 +94,10 @@ export const circles: Sim<State> = {
     const frame = rect(PAD.x, PAD.y, PAD.w, PAD.w, { color: INK.grid, width: 1.5 });
     if (s.pen && !s.lines) return { svg: frame, handles: [], facts: [], hint: "מציירים בעכבר בתוך הריבוע. אפשר כמה קווים, והם מחוברים לקו אחד." };
     const { lines, bridges, series } = workOf(s);
-    const N = whole(s);
-    const { path, far, share } = resultOf(s, N);
     const drawn = [...lines.map((l) => poly(l.map(at), { color: "#ced4da", width: 5 })), ...bridges.map(([a, b]) => line(at(a), at(b), { color: "#ced4da", width: 1.5, dashed: true }))];
     if (s.pen) return { svg: frame + drawn.join(""), handles: [], facts: [], hint: "אפשר להוסיף עוד קווים. כשמסיימים לוחצים על \"סיימתי לצייר\"." };
+    const N = whole(s);
+    const { path, far, share } = resultOf(s, N);
     const all = [...path, path[0]].map(at);
     const upTo = s.go === "trace" ? Math.round(s.t * path.length) : path.length;
     const tips = chain(series, N, s.t);
@@ -122,7 +128,7 @@ export const circles: Sim<State> = {
     };
   },
   controls: (s) => [
-    ...(s.pen ? [{ kind: "button" as const, label: "סיימתי לצייר", apply: () => ({ ...s, pen: false, ...(s.lines ? {} : { lines: heart }) }) }] : [{ kind: "button" as const, label: "ציור חדש", apply: () => ({ ...s, lines: "", photo: "", pen: true }) }]),
+    ...(s.pen ? [{ kind: "button" as const, label: "סיימתי לצייר", apply: () => finished(s) }] : [{ kind: "button" as const, label: "ציור חדש", apply: () => ({ ...s, lines: "", photo: "", pen: true }) }]),
     { kind: "picture", label: "בחר תמונה", set: (photo) => ({ ...s, ...ofPhoto(photo) }) },
     ...(s.photo ? [
       { kind: "slider" as const, label: "מה נחשב כהה", value: s.dark, text: `${Math.round(100 * s.dark)}%`, min: 0.02, max: 0.98, step: 0.01, set: (dark: number) => ({ ...s, dark }) },
@@ -137,10 +143,11 @@ export const circles: Sim<State> = {
   pen: {
     on: (s) => s.pen,
     add(s, points) {
-      const inside = points.map(([x, y]): P => [x, y].map((v, i) => Math.round(Math.min(SIDE, Math.max(0, ((v - [PAD.x, PAD.y][i] - MARGIN) * SIDE) / (PAD.w - 2 * MARGIN))))) as unknown as P);
+      const inside = points.map(([x, y]): P => [inPad(x, PAD.x), inPad(y, PAD.y)]);
       const l = inside.filter((p, i) => !i || String(p) !== String(inside[i - 1]));
       if (l.length < 2) return s;
-      return { ...s, lines: [...(s.lines ? [s.lines] : []), (l.length > 250 ? [...even(l, 250), l[l.length - 1]].map(([x, y]): P => [Math.round(x), Math.round(y)]) : l).map((p) => p.join(",")).join(" ")].join("|") };
+      const drawn = (l.length > 250 ? [...even(l, 250), l[l.length - 1]] : l).map(([x, y]) => `${Math.round(x)},${Math.round(y)}`).join(" ");
+      return { ...s, lines: s.lines ? `${s.lines}|${drawn}` : drawn };
     },
   },
   press(s, x, y) {
@@ -151,7 +158,7 @@ export const circles: Sim<State> = {
     const bar = Math.floor(((x - BARS.x) * (2 * M + 1)) / BARS.w) - M;
     return y >= BARS.y - 4 && y <= BARS.y + BARS.h + 16 && Math.abs(bar) <= M ? { ...s, pick: bar } : null;
   },
-  start: (s) => (s.pen ? { ...s, pen: false, ...(s.lines ? {} : { lines: heart }) } : s.go === "grow" ? (s.n >= MOST ? { ...s, n: 0 } : s) : s.t >= 1 ? { ...s, t: 0 } : s),
+  start: (s) => (s.pen ? finished(s) : s.go === "grow" ? (s.n >= MOST ? { ...s, n: 0 } : s) : s.t >= 1 ? { ...s, t: 0 } : s),
   step(s, dt) {
     if (s.go === "grow") {
       // slower at the beginning, where every circle changes the picture

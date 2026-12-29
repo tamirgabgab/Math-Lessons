@@ -6,6 +6,8 @@ import { goesOn, readMark, type Mark } from "./sections";
 export type Inline = { t: "text"; v: string; bold?: boolean; tint?: number } | { t: "math"; latex: string; tint?: number };
 /** What is written around marked words, by the place of the marker in the settings (`tintNames`, `tintColors`). */
 export const TINTS = ["==", "??", "!!"];
+/** Their names in the LaTeX file. */
+export const TINT_TEX = ["markerA", "markerB", "markerC"];
 export type Block =
   | { t: "heading"; level: 1 | 2; inlines: Inline[] }
   | { t: "para"; inlines: Inline[] }

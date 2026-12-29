@@ -6,7 +6,7 @@ import { fillClipboard } from "../word/clipboard";
 import { pastedLatex, pastedSource } from "../word/readText";
 import { flipIn, isFlipKey, type Flip } from "../para/layout";
 import { textsOf, tintedAt } from "../para/marker";
-import { formulaSpans, piecesOf } from "../para/parse";
+import { formulaSpans, piecesOf, TINTS } from "../para/parse";
 import { sectionKey } from "../para/sections";
 import { loadSetting } from "../settings";
 import { evenLines, startOf } from "./even";
@@ -61,7 +61,7 @@ export class PageField {
 
   constructor(private root: HTMLElement, source: string, private on: PageEvents) {
     this.ghost = new Ghost(root.parentElement!);
-    this.off.push(() => this.ghost.destroy(), () => this.style.remove(), () => [0, 1, 2].forEach((i) => CSS.highlights?.delete(`tint${i}`)));
+    this.off.push(() => this.ghost.destroy(), () => this.style.remove(), () => TINTS.forEach((_, i) => CSS.highlights?.delete(`tint${i}`)));
     this.write(source);
     this.history = [this.source()];
     const listen = <K extends keyof HTMLElementEventMap>(type: K, f: (e: HTMLElementEventMap[K]) => void, capture = false) => {
@@ -315,28 +315,35 @@ export class PageField {
   private paint() {
     if (!("highlights" in CSS)) return;
     const colors = loadSetting("tintColors");
-    this.style.textContent = colors.map((c, i) => `::highlight(tint${i}){background-color:${c}}`).join("") + "::highlight(tint-sign){color:#9aa3b5}";
+    const css = colors.map((c, i) => `::highlight(tint${i}){background-color:${c}}`).join("") + "::highlight(tint-sign){color:#9aa3b5}";
+    // this runs on every key, and a new text makes the browser count all its styles again
+    if (this.style.textContent !== css) this.style.textContent = css;
     const found = colors.map((): Range[] => []);
     const signs: Range[] = [];
     for (const line of this.lines()) {
-      const source = lineOf(this.runs(line));
+      const runs = this.runs(line);
+      const source = lineOf(runs);
       const at: (Range[] | undefined)[] = []; // what every place in the source is painted with
       for (const text of textsOf(source, true))
         for (const x of piecesOf(source.slice(text.from, text.to))) for (let i = x.from; i < x.to; i++) at[text.from + i] = x.t === "tint" ? signs : x.tint === undefined ? undefined : found[x.tint];
       let place = 0;
-      for (const n of line.childNodes) {
-        if (isField(n)) {
+      for (const [i, n] of [...line.childNodes].entries()) {
+        const run = runs[i];
+        if (isField(n) && run.t === "math") {
           const mine = found.indexOf(at[place]!);
           n.style.background = mine < 0 ? "" : colors[mine];
-          place += latexIn(n) ? latexIn(n).length + 2 : 0;
+          place += run.latex ? run.latex.length + 2 : 0;
         }
         if (!(n instanceof Text)) continue;
         let last: Range[] | undefined;
         for (let i = 0; i < n.data.length; i++) {
           const own = n.data[i] === EDGE ? undefined : at[place];
           place += lengthOf(n.data[i]);
-          if (own && own !== last) own.push(document.createRange());
-          if (own && own !== last) own[own.length - 1].setStart(n, i);
+          if (own && own !== last) {
+            const range = document.createRange();
+            range.setStart(n, i);
+            own.push(range);
+          }
           own?.[own.length - 1].setEnd(n, i + 1);
           last = own;
         }

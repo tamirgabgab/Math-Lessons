@@ -1,3 +1,4 @@
+import { along } from "../../board/ink";
 import { field, level } from "../contour";
 import type { P } from "../svg";
 
@@ -17,19 +18,7 @@ export const readLines = (text: string): Line[] =>
 /** Points at even distances along a line. */
 export function even(l: Line, count: number): Line {
   const step = long(l) / count;
-  if (!step) return [l[0]];
-  const out: P[] = [];
-  let at = 0; // how far the start of this side is
-  let next = 0;
-  for (let i = 1; i < l.length; i++) {
-    const side = size(l[i], l[i - 1]);
-    for (; out.length < count && next <= at + side; next += step) {
-      const k = side ? (next - at) / side : 0;
-      out.push([l[i - 1][0] + k * (l[i][0] - l[i - 1][0]), l[i - 1][1] + k * (l[i][1] - l[i - 1][1])]);
-    }
-    at += side;
-  }
-  return out;
+  return step ? along(l.map(([x, y]) => ({ x, y })), step).slice(0, count).map(({ x, y }): P => [x, y]) : [l[0]];
 }
 
 /** Lines in any units (y down) as text, in a square that they fill. Long drawings keep about `most` points. */
@@ -44,7 +33,7 @@ export function writeLines(lines: readonly Line[], most = 700): string {
   const whole = lines.reduce((sum, l) => sum + long(l), 0) || 1;
   return lines.map((l) => {
     const count = Math.max(4, Math.round((most * long(l)) / whole));
-    return [...(l.length > count ? [...even(l, count), l[l.length - 1]] : l)].map(([x, y]) => `${Math.round(dx + k * (x - left))},${Math.round(dy + k * (y - top))}`).filter((p, i, list) => p !== list[i - 1]).join(" ");
+    return (l.length > count ? [...even(l, count), l[l.length - 1]] : l).map(([x, y]) => `${Math.round(dx + k * (x - left))},${Math.round(dy + k * (y - top))}`).filter((p, i, list) => p !== list[i - 1]).join(" ");
   }).filter((l) => l.includes(" ")).join("|");
 }
 
@@ -76,7 +65,12 @@ export function joined(lines: readonly Line[]): { path: Line; bridges: [P, P][] 
   const wait = new Set(loops.keys());
   wait.delete(0);
   for (let added = 0; wait.size; ) {
-    for (const j of wait) loops[added].forEach((p) => loops[j].forEach((q, to) => { const d = size(p, q); if (d < near[j].d) near[j] = { d, from: p, to }; }));
+    // plain loops, because the slider of the picture runs this at every step
+    for (const j of wait) for (const from of loops[added]) for (let to = 0; to < loops[j].length; to++) {
+      const [q, best] = [loops[j][to], near[j]];
+      const d = (from[0] - q[0]) ** 2 + (from[1] - q[1]) ** 2;
+      if (d < best.d) near[j] = { d, from, to };
+    }
     added = [...wait].reduce((a, b) => (near[b].d < near[a].d ? b : a));
     wait.delete(added);
     const { from, to } = near[added];
