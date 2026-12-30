@@ -1,6 +1,6 @@
 import { CaptureUpdateAction, convertToExcalidrawElements, newElementWith } from "@excalidraw/excalidraw";
 import type { BinaryFileData, BinaryFiles, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
-import type { ExcalidrawImageElement, FileId } from "@excalidraw/excalidraw/element/types";
+import type { ExcalidrawElement, ExcalidrawImageElement, FileId } from "@excalidraw/excalidraw/element/types";
 import { svgToDataURL } from "../math/latexToSvg";
 import { withInk } from "./inkActions";
 import { keepGoto } from "./links";
@@ -81,3 +81,8 @@ export function upsertSvg(
   ensureVisible(api, [el]);
   return el.id;
 }
+
+/** A box in the size of what is under it. */
+export const coverPicture = (w: number, h: number) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w * PIXEL_SCALE}" height="${h * PIXEL_SCALE}" viewBox="0 0 ${w} ${h}"><rect x="1" y="1" width="${w - 2}" height="${h - 2}" rx="6" fill="#f1f3f5" stroke="#868e96" stroke-width="1.5" stroke-dasharray="5 4"/><text x="${w / 2}" y="${h / 2}" dy="0.35em" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="${Math.min(22, h * 0.7)}" fill="#495057">?</text></svg>`;
+/** An equation or a paragraph that is still under its box. */
+export const isCovered = (el: ExcalidrawElement) => Boolean(el.customData?.covered);

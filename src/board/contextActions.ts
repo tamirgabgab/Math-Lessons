@@ -49,6 +49,7 @@ import { gotoOf } from "./links";
 import { isLong } from "./systemActions";
 import { holdsIntegral } from "../substitute/integral";
 import { holdsLimit } from "../steps/hopital";
+import { hasQuantifier } from "../negate/claim";
 import { canSplit } from "../substitute/fractions";
 import { nextStage } from "./coverActions";
 import { branchOf, cellOf } from "./PickTool";
@@ -110,6 +111,8 @@ interface Handlers {
   fractions: (el: ExcalidrawElement) => void;
   /** L'Hôpital's rule in the next line, or the reason why it doesn't fit. */
   hopital: (el: ExcalidrawImageElement) => void;
+  /** The negation of a claim with quantifiers. */
+  negate: (el: ExcalidrawImageElement) => void;
   /** A table of values that come closer to the point of a limit. */
   approach: (el: ExcalidrawImageElement) => void;
   equation: (el: ExcalidrawElement) => void;
@@ -239,6 +242,7 @@ function actionsOf(api: ExcalidrawImperativeAPI, el: ExcalidrawElement, on: Hand
       if (holdsIntegral(latex)) actions.push({ id: "change", label: "הצבה באינטגרל", icon: "swap", title: "כותבים u=x^2+1, ומתחת נכתבים du, האינטגרל החדש והגבולות החדשים", onSelect: () => on.change(el) }, { id: "parts", label: "בחלקים", icon: "columns", title: "בוחרים את u, ומתחת נכתבים u, v' והאינטגרל החדש", onSelect: () => on.parts(el) });
       if (canSplit(latex, math.split)) actions.push({ id: "fractions", label: "שברים חלקיים", icon: "list", title: "פירוק המכנה, הצורה עם A ו-B והקבועים, שורה בכל לחיצה או הכול יחד", onSelect: () => on.fractions(el) });
       if (holdsLimit(latex)) actions.push({ id: "hopital", label: "לופיטל", icon: "function", title: "בודק שזה 0/0 או ∞/∞, וכותב מתחת את מנת הנגזרות", onSelect: () => on.hopital(el) }, { id: "approach", label: "טבלה לגבול", icon: "table", title: "ערכי x שמתקרבים לנקודה משני הצדדים. כל ערך של הפונקציה מכוסה עד שלוחצים עליו", onSelect: () => on.approach(el) }, { id: "epsilon", label: "לפי ההגדרה", icon: "check", title: "הוכחה עם ε ו-δ או N, או הפרכה, ושרטוט שמראה איך הם קשורים", onSelect: () => on.tool("epsilon") });
+      if (hasQuantifier(latex)) actions.push({ id: "negate", label: "שלול", icon: "swap", title: "כותב מתחת את השלילה: שורה לכל כמת שמתהפך, ואז הטענה שבסוף. המשפט במילים מכוסה עד שלוחצים", onSelect: () => on.negate(el) });
       if (holdsMatrix(latex)) actions.push({ id: "reduce", label: "פתח בדירוג", icon: "matrix", title: "דירוג, פתרון המערכת וחקירת פרמטר, צעד אחר צעד", onSelect: () => on.tool("rowreduce") });
       if (math.broken || (isLong(el) && breaksOf(latex).length)) actions.push({ id: "break", label: math.broken ? "חבר לשורה אחת" : "שבור שורה", icon: "nextLine", title: math.broken ? "המשוואה חוזרת לשורה אחת" : "המשוואה נכתבת בשתי שורות, וההמשך מיושר מתחת. היא נשארת משוואה אחת", onSelect: () => on.breakLine(el) });
       if (rowsOf(latex)) actions.push({ id: "split", label: "פרק לשורות", icon: "list", title: "כל שורה במערכת נעשית משוואה נפרדת", onSelect: () => on.split(el) });

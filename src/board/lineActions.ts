@@ -13,15 +13,16 @@ import { isEditable } from "./boardItems";
 import { isBrace } from "./braceActions";
 import { closeGaps, nextLine, swapLines, type PageItem } from "./lines";
 import { ensureVisible, isNote, selectItem, viewBox } from "./sceneUtils";
+import { isCovered } from "./svgElement";
 import { isDrawing, units as unitsOnPage } from "./tidyPage";
 import { boxOf } from "./units";
 
 type Units = Map<string, ExcalidrawElement[]>;
 
-/** The equation or the paragraph of a unit, without its notes and what was drawn on it. */
+/** The equation or the paragraph of a unit, without its notes and what was drawn on it. One that is covered is no line to go to: its editor would show the answer. */
 const lineOf = (els: readonly ExcalidrawElement[]): ExcalidrawImageElement | null => {
   const own = els.filter((el) => !isNote(el));
-  return own.length === 1 && isEditable(own[0]) ? own[0] : null;
+  return own.length === 1 && isEditable(own[0]) && !isCovered(own[0]) ? own[0] : null;
 };
 const pageOf = (api: ExcalidrawImperativeAPI) => {
   const units: Units = unitsOnPage(api);

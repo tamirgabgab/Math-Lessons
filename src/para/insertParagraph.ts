@@ -1,7 +1,7 @@
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawElement, ExcalidrawImageElement } from "@excalidraw/excalidraw/element/types";
 import type { Box, Point } from "../board/placement";
-import { PIXEL_SCALE, upsertSvg } from "../board/svgElement";
+import { coverPicture, PIXEL_SCALE, upsertSvg } from "../board/svgElement";
 import { loadSetting } from "../settings";
 import { parsePage, type PageLook } from "../writer/source";
 import { wordsOf, type Span } from "./marker";
@@ -16,6 +16,8 @@ export interface ParagraphValue {
   width: number;
   /** It was written on the writing page, and opens there again. */
   page?: PageLook;
+  /** An answer that is drawn as a box until it's clicked. */
+  covered?: boolean;
 }
 
 export interface ParaData extends ParagraphValue {
@@ -53,10 +55,10 @@ export function wordPlaces(value: ParagraphValue): { word: Span; box: Box }[] {
 
 /** The picture of a paragraph, and what its element remembers. */
 export function renderPara(value: ParagraphValue, mark?: ParaRenderOptions["mark"]) {
-  const { source, fontSize, color, width, page } = value;
+  const { source, fontSize, color, width, page, covered } = value;
   const rendered = renderParagraph(readPara(source, page), { ...looksOf(value), mark });
-  const data: ParaData = { kind: "para", source, fontSize, color, width, ...(page ? { page } : {}), baseWidth: rendered.width, ...(rendered.refs.length ? { refs: rendered.refs } : {}) };
-  return { rendered, data };
+  const data: ParaData = { kind: "para", source, fontSize, color, width, ...(page ? { page } : {}), ...(covered ? { covered } : {}), baseWidth: rendered.width, ...(rendered.refs.length ? { refs: rendered.refs } : {}) };
+  return { rendered: covered ? { ...rendered, svg: coverPicture(rendered.width, rendered.height) } : rendered, data };
 }
 
 export function upsertParagraph(api: ExcalidrawImperativeAPI, input: ParagraphValue, existing?: ExcalidrawImageElement, corner?: Point) {

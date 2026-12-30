@@ -30,6 +30,7 @@ import { compareSim } from "./compare";
 import { numberline } from "./numberline";
 import { normalSim } from "./normalSim";
 import { optimumSim } from "./optimum";
+import { arcLength } from "./arcLength";
 import { arrivals } from "./arrivals";
 import { poissonLimit } from "./poissonLimit";
 import { powerSim } from "./powerSim";
@@ -38,6 +39,7 @@ import { secant } from "./secant";
 import { sequence } from "./sequence";
 import { parametersSim } from "./parameters";
 import { phase } from "./phase";
+import { sandwich } from "./sandwich";
 import { seriesArea } from "./seriesArea";
 import { slope } from "./slope";
 import { slopeGraph } from "./slopeGraph";
@@ -49,6 +51,7 @@ import { coneSim } from "./space/coneSim";
 import { directional } from "./space/directional";
 import { gram } from "./space/gramSim";
 import { sectionSim } from "./space/sectionSim";
+import { slice } from "./space/slice";
 import { uvwSim } from "./space/uvwSim";
 import { spring } from "./spring";
 import { stairs } from "./stairs";
@@ -101,7 +104,7 @@ export const SIMS = {
   body: bodySim, section: sectionSim, "cone-cut": coneSim, lines: linesSim, uvw: uvwSim, locus: locusSim, transform: transformSim, fourier: fourierSim, heat: heatSim, string: stringSim,
   roots: rootsSim, "area-rules": areaRulesSim,
   tracer: tracerSim, rates: ratesSim, triple: tripleSim,
-  improper, directional, density, converge, warp, "p-value": pValueSim, beam, gram, waves, circles,
+  improper, directional, density, converge, warp, "p-value": pValueSim, beam, gram, waves, circles, sandwich, "arc-length": arcLength, slice,
   numberline,
   compare: compareSim,
 } as unknown as Record<SimId, Sim<SimState>>;
@@ -110,8 +113,8 @@ export const SIM_LIST = Object.values(SIMS);
 /** How the panel is divided. Dynamic geometry has a tool of its own. */
 export const SIM_GROUPS: { title: string; sims: SimId[] }[] = [
   { title: "פונקציות וגרפים", sims: ["transform", "compose", "tracer", "objective"] },
-  { title: "גבולות, רציפות ונגזרות", sims: ["limit", "ivt", "uniform", "inverse", "secant", "slope-graph", "mean-value", "taylor", "roots", "optimum", "rates", "parameters"] },
-  { title: "אינטגרלים", sims: ["riemann", "area-rules", "ftc", "improper", "solid"] },
+  { title: "גבולות, רציפות ונגזרות", sims: ["limit", "sandwich", "ivt", "uniform", "inverse", "secant", "slope-graph", "mean-value", "taylor", "roots", "optimum", "rates", "parameters"] },
+  { title: "אינטגרלים", sims: ["riemann", "area-rules", "ftc", "improper", "arc-length", "solid"] },
   { title: "סדרות וטורים", sims: ["stairs", "series-area", "sequence", "cobweb", "integral-test", "converge", "fourier", "circles"] },
   { title: "מספרים מרוכבים", sims: ["complex-product", "complex-power"] },
   { title: "שני משתנים", sims: ["level", "directional", "paths", "lagrange", "sweep", "warp", "triple"] },
@@ -119,7 +122,7 @@ export const SIM_GROUPS: { title: string; sims: SimId[] }[] = [
   { title: "משוואות דיפרנציאליות", sims: ["slope", "spring", "phase", "heat", "string"] },
   { title: "מכניקה", sims: ["motion-graphs", "motion", "projectile", "river", "pendulum", "waves", "collision", "beam"] },
   { title: "חשמל ומגנטיות", sims: ["charges", "circuit", "rc", "cyclotron", "resonance"] },
-  { title: "הסתברות", sims: ["trials", "bayes", "poisson", "arrivals", "density", "normal", "sum", "bounds", "clt", "markov", "walk"] },
+  { title: "הסתברות", sims: ["trials", "bayes", "poisson", "arrivals", "density", "slice", "normal", "sum", "bounds", "clt", "markov", "walk"] },
   { title: "סטטיסטיקה", sims: ["regression", "coverage", "p-value", "power"] },
   { title: "וקטורים ולינארית", sims: ["projection", "gram", "det", "two-bases", "linear-map", "eigen", "power-steps", "ellipse"] },
   { title: "גאומטריה במרחב", sims: ["body", "section", "cone-cut", "lines", "uvw"] },
@@ -195,6 +198,8 @@ export const CARD_SIMS: Record<string, { sim: SimId; state?: SimState }> = {
   "inf.riemann/darboux": { sim: "riemann", state: { kind: "lower" } },
   "inf.riemann/criterion": { sim: "riemann", state: { kind: "upper" } },
   "inf.riemann/sum": { sim: "riemann", state: { kind: "right" } },
+  "inf.sequences/sandwich": { sim: "sandwich", state: { kind: "seq", low: "-\\frac{1}{n}", mid: "\\frac{\\sin n}{n}", high: "\\frac{1}{n}", t: 0.15 } }, "inf.limits/arithmetic": { sim: "sandwich" },
+  "inf.applications/arc-length": { sim: "arc-length" }, "vf.line/length": { sim: "arc-length", state: { kind: "path", f: "(\\cos t,\\sin t)", from: "0", to: "2π" } }, "prob.joint/conditional": { sim: "slice" }, "prob.condexp/conditional-expectation": { sim: "slice", state: { f: "2", low: "x", high: "1" } },
   "inf.riemann/ftc": { sim: "ftc" },
   "inf.riemann/ftc-proof": { sim: "ftc" },
   "inf.riemann/mean": { sim: "ftc", state: { mean: true, x: 1.5 } },

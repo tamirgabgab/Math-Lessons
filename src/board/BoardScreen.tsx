@@ -139,6 +139,7 @@ import { LabelTool } from "./LabelTool";
 import { ApproachBar } from "./ApproachBar";
 import { ChangeBar, PartsBar } from "./ChangeBar";
 import { FractionsBar } from "./FractionsBar";
+import { negateUnder } from "./negateActions";
 import { insertLimitTable } from "./limitActions";
 import { firstXs } from "../values/limitTable";
 import { ForcesBar } from "./ForcesBar";
@@ -224,7 +225,7 @@ import { studentLook, useStudent } from "./useStudent";
 import { useTeacherWindow } from "./useTeacherWindow";
 import type { BoardActions, FigureSource } from "./boardActions";
 import { hasPanel, ToolHost } from "./ToolHost";
-import { upsertSvg } from "./svgElement";
+import { isCovered, upsertSvg } from "./svgElement";
 import { DockedGraph } from "../graph/DockedGraph";
 import { GraphFocus } from "../graph/GraphFocus";
 import { SmallGraph } from "../graph/SmallGraph";
@@ -771,6 +772,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     setEditor({ key: Date.now(), kind: "para", initial });
   }, []);
   const openEditorFor = useCallback((el: ExcalidrawImageElement) => {
+    if (isCovered(el)) return; // it would show the answer
     if (isBrace(el)) return setBracing({ ids: [el.id], id: el.id });
     const math = getMathData(el);
     if (math) setEditor({ key: Date.now(), kind: "math", existing: el, initial: math });
@@ -1869,6 +1871,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
       fractions: (item) => setBar({ kind: "fractions", ids: [item.id] }),
       approach: (item) => insertSafely(() => { firstXs(plainLatex(item)!); setBar({ kind: "approach", ids: [item.id] }); }),
       hopital: (item) => doOn(item, (a, x) => addUnder(a, x, [hopitalOf(plainLatex(x)!)])),
+      negate: (item) => doOn(item, negateUnder),
       equation: (item) => insertSafely((a) => equationOf(a, item)),
       number: toggleNumber,
       frame: toggleFrame,

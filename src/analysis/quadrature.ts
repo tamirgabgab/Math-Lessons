@@ -35,3 +35,35 @@ export function quad(f: Fn, a: number, b: number): number {
   }
   return NaN;
 }
+
+/** ∫ f over (a, b), where f may also have corners and jumps, which `quad` can't settle. NaN when it diverges. */
+export function quadBent(f: Fn, a: number, b: number): number {
+  const settled = (all: number) => (Number.isNaN(all) ? quad(f, a, b) : all);
+  if (Number.isFinite(b - a)) return settled(halved(f, a, b, 8));
+  if (a === -Infinity) return quadBent((x) => f(-x), b === Infinity ? 0 : -b, Infinity) + (b === Infinity ? quadBent(f, 0, b) : 0);
+  const near = (t: number) => f(a + t / (1 - t)) / (1 - t) ** 2;
+  const [all, tail] = [halved(near, 0, 1 - 1e-6, 32), halved(near, 1 - 1e-6, 1 - 1e-9, 1)];
+  if (Math.abs(tail) < 1e-12) return settled(all);
+  const exact = quad(f, a, b);
+  // what is left out after a tail that is this small doesn't count
+  return Number.isNaN(exact) && Math.abs(tail) < 1e-5 ? all + tail : exact;
+}
+/** Simpson's rule on N parts, each halved where it isn't exact enough yet. NaN when that never ends. */
+function halved(f: Fn, a: number, b: number, N: number): number {
+  let left = 5000;
+  const part = (p: number, fp: number, m: number, fm: number, q: number, fq: number, depth: number): number => {
+    const [l, r] = [(p + m) / 2, (m + q) / 2];
+    const [fl, fr] = [f(l), f(r)];
+    left -= 2;
+    const whole = ((q - p) * (fp + 4 * fm + fq)) / 6;
+    const two = ((q - p) * (fp + 4 * fl + 2 * fm + 4 * fr + fq)) / 12;
+    if (Math.abs(two - whole) < 1e-11 * (1 + Math.abs(two))) return two + (two - whole) / 15;
+    return left < 0 || !depth || Number.isNaN(two) ? NaN : part(p, fp, l, fl, m, fm, depth - 1) + part(m, fm, r, fr, q, fq, depth - 1);
+  };
+  let sum = 0;
+  for (let i = 0; i < N && !Number.isNaN(sum); i++) {
+    const [p, m, q] = [0, 0.5, 1].map((t) => a + ((b - a) * (i + t)) / N);
+    sum += part(p, f(p), m, f(m), q, f(q), 45);
+  }
+  return sum;
+}

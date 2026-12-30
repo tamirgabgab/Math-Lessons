@@ -35,6 +35,7 @@ import { TaylorPanel } from "../analysis/ui/TaylorPanel";
 import { DoublePanel } from "../multi/ui/DoublePanel";
 import { FieldsPanel } from "../fields/ui/FieldsPanel";
 import { PowersPanel } from "../powers/ui/PowersPanel";
+import { NegatePanel } from "../negate/ui/NegatePanel";
 import { PoissonPanel } from "../poisson/ui/PoissonPanel";
 import { FourierPanel } from "../fourier/ui/FourierPanel";
 import { SeparationPanel } from "../separation/ui/SeparationPanel";
@@ -118,7 +119,7 @@ const PANELS: Partial<Record<ToolId, ComponentType<ToolProps>>> = {
   sequence: SequencePanel,
   growth: GrowthPanel,
   series: SeriesPanel,
-  epsilon: EpsilonPanel,
+  epsilon: EpsilonPanel, negate: NegatePanel,
   limits: LimitsPanel,
   taylor: TaylorPanel,
   integral: IntegralPanel,

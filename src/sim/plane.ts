@@ -178,6 +178,8 @@ export const rounded = (v: number, digits = 3) => {
   const r = Number(v.toFixed(digits));
   return `${Math.abs(r - v) < 1e-9 ? "" : "≈ "}${Object.is(r, -0) ? 0 : r}`;
 };
+/** Like `rounded`, without the ≈. */
+export const plain = (v: number, digits = 3) => rounded(v, digits).replace("≈ ", "");
 
 /** Like rounded(), but values such as 8/3, √2 or 2π are written exactly. */
 export const exactly = (v: number, digits = 3) => {

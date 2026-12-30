@@ -2,7 +2,7 @@ import { CaptureUpdateAction, convertToExcalidrawElements } from "@excalidraw/ex
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawElement, ExcalidrawImageElement } from "@excalidraw/excalidraw/element/types";
 import { ensureVisible, placeNewItem } from "../board/sceneUtils";
-import { addFile, PIXEL_SCALE, redrawn, upsertSvg, type FileStore } from "../board/svgElement";
+import { addFile, coverPicture, PIXEL_SCALE, redrawn, upsertSvg, type FileStore } from "../board/svgElement";
 import type { CaseMark } from "../cases/columns";
 import type { SplitMark } from "../substitute/fractions";
 import { framed, roomOf } from "./frame";
@@ -91,10 +91,8 @@ export function renderEquation({ latex, fontSize, color, number, mark, from, fra
   const rendered = frame ? framed(bare, frame, { fontSize, color, from: before, to: mark ? before + draw(drawn).width : bare.width, scale: PIXEL_SCALE }) : bare;
   const lead = before + ((rendered as { shift?: number }).shift ?? 0);
   const data: MathData = { kind: "math", latex, fontSize, color, baseWidth: rendered.width, ...(number ? { number } : {}), ...(mark ? { mark } : {}), ...(from ? { from } : {}), ...(frame ? { frame } : {}), ...(broken ? { broken } : {}), ...(part ? { case: part } : {}), ...(split ? { split } : {}), ...(covered ? { covered } : {}), ...(student ? { student } : {}), ...(lead ? { lead } : {}) };
-  return { rendered: covered ? { ...rendered, svg: cover(rendered.width, rendered.height) } : rendered, data };
+  return { rendered: covered ? { ...rendered, svg: coverPicture(rendered.width, rendered.height) } : rendered, data };
 }
-/** A box in the size of the equation that is under it. */
-const cover = (w: number, h: number) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w * PIXEL_SCALE}" height="${h * PIXEL_SCALE}" viewBox="0 0 ${w} ${h}"><rect x="1" y="1" width="${w - 2}" height="${h - 2}" rx="6" fill="#f1f3f5" stroke="#868e96" stroke-width="1.5" stroke-dasharray="5 4"/><text x="${w / 2}" y="${h / 2}" dy="0.35em" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="${Math.min(22, h * 0.7)}" fill="#495057">?</text></svg>`;
 
 /** How far the relation sign of an equation is from its left side, at scale 1. null: it has none. */
 export function signAt({ latex, fontSize, lead = 0, broken }: Pick<MathData, "latex" | "fontSize" | "lead" | "broken">): number | null {

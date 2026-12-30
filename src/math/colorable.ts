@@ -1,5 +1,6 @@
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawElement, ExcalidrawImageElement } from "@excalidraw/excalidraw/element/types";
+import { isCovered } from "../board/svgElement";
 import { getParaData, renderPara, upsertParagraph } from "../para/insertParagraph";
 import { formulaSpans, mathFragments, parseParagraph } from "../para/parse";
 import { parsePage } from "../writer/source";
@@ -20,8 +21,8 @@ const mark = (latex: string, index: number) => withIds(latex, `p${index}_`);
 
 export function colorable(el: ExcalidrawElement | null | undefined): Colorable | null {
   const image = el as ExcalidrawImageElement;
+  if (!el || isCovered(el)) return null;
   const math = getMathData(el);
-  if (math?.covered) return null;
   if (math)
     return {
       formulas: [math.latex],

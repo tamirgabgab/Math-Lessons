@@ -23,6 +23,7 @@ export const ITEM_BUTTONS: { id: string; title: string; icon: IconName }[] = [
   { id: "hopital", title: "לופיטל", icon: "function" },
   { id: "approach", title: "טבלה לגבול", icon: "table" },
   { id: "epsilon", title: "לפי ההגדרה", icon: "check" },
+  { id: "negate", title: "שלול", icon: "swap" },
   { id: "reduce", title: "פתח בדירוג", icon: "matrix" },
   { id: "next", title: "שורה הבאה", icon: "nextLine" },
   { id: "break", title: "שבור שורה", icon: "nextLine" },

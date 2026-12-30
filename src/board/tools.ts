@@ -44,6 +44,7 @@ export const TOOLS: Partial<Record<ToolId, ToolInfo>> = {
   joint: { title: "מעבדה דו-ממדית", description: "שוליות, מותנות, מתאם וציור התחום", icon: "table" },
   clt: { title: "משפט הגבול המרכזי", description: "סכום וממוצע מול הנורמלית", icon: "bars" },
   markov: { title: "שרשראות מרקוב", description: "התפלגות סטציונרית, מיון מצבים, n צעדים והילוך מקרי", icon: "tree" },
+  negate: { title: "שלילה של טענה", description: "∀ ו-∃ מתהפכים שורה אחרי שורה, והשלילה גם במילים. הגדרות מוכנות: גבול, רציפות, קושי ועוד", icon: "swap" },
   poisson: { title: "תהליך פואסון", description: "ספירה בקטע, זמן המתנה, שני קטעים, פיצול ומיזוג, והתניה במספר ההגעות, בצעדים", icon: "bars" },
   interval: { title: "אמידה ורווח סמך", description: "תוחלת, הפרש, פרופורציה, שונות, גודל מדגם ונראות מרבית", icon: "bars" },
   hypothesis: { title: "בדיקת השערות", description: "Z, ‏t וחי-בריבוע: אזור דחייה, p-value ומסקנה", icon: "bars" },
@@ -117,7 +118,7 @@ export const toolInfo = (id: ToolId, profile: ProfileId): ToolInfo => {
 export const TOOL_GROUPS: { title: string; tools: ToolId[] }[] = [
   { title: "המחשה", tools: ["sims", "compare", "dynamic", "graphs", "family", "axes", "instruments", "calculator"] },
   { title: "פונקציות וסדרות", tools: ["steps", "numberline", "parameter", "region", "study", "piecewise", "properties", "fprime", "tangent", "revolve", "related", "optimum", "words", "progression", "sequence", "induction", "growth"] },
-  { title: "חדו״א 1", tools: ["implicit", "curves", "series", "limits", "epsilon", "taylor", "integral", "riemann", "numeric"] },
+  { title: "חדו״א 1", tools: ["implicit", "curves", "series", "limits", "epsilon", "negate", "taylor", "integral", "riemann", "numeric"] },
   { title: "חדו״א 2", tools: ["approach", "surface", "double", "triple", "fields", "powers", "fourier"] },
   { title: "משוואות דיפרנציאליות", tools: ["ode", "laplace", "systems", "separation"] },
   { title: "הסתברות", tools: ["chance", "prob", "distribution", "counting", "transform", "joint", "clt", "markov", "poisson"] },

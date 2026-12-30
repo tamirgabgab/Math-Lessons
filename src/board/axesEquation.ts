@@ -4,6 +4,7 @@ import type { ExcalidrawElement, ExcalidrawImageElement } from "@excalidraw/exca
 import { readAxes } from "../axes/axes";
 import { recognise } from "../axes/recognise";
 import { equationDefaults, getMathData, redrawEquation } from "../math/insertEquation";
+import { getParaData, renderPara } from "../para/insertParagraph";
 import { answersHidden, loadSetting } from "../settings";
 import { getAxesData } from "./axesActions";
 import { INK_TYPES, inside, middle } from "./ink";
@@ -11,6 +12,7 @@ import { lineOf } from "./inkActions";
 import { overlaps, type Point } from "./placement";
 import { keepInView } from "./sceneUtils";
 import { shapeOf } from "./Straighten";
+import { redrawn } from "./svgElement";
 import { column } from "./systemActions";
 import { boxOf } from "./units";
 import type { Straight } from "./straighten";
@@ -48,9 +50,15 @@ export function equationOf(api: ExcalidrawImperativeAPI, el: ExcalidrawElement) 
   keepInView(api, at);
 }
 
-/** It isn't a step of Ctrl+Z, like the graph that is uncovered on the axes. */
+const open = (api: ExcalidrawImperativeAPI, el: ExcalidrawImageElement) => {
+  const math = getMathData(el);
+  if (math) return redrawEquation(api, el, { ...math, covered: undefined });
+  const { rendered, data } = renderPara({ ...getParaData(el)!, covered: undefined });
+  return redrawn(api, el, rendered, data, "right");
+};
+/** An equation or a paragraph. It isn't a step of Ctrl+Z, like the graph that is uncovered on the axes. */
 export function uncover(api: ExcalidrawImperativeAPI, id: string) {
-  const elements = api.getSceneElementsIncludingDeleted().map((el) => (el.id === id ? newElementWith(redrawEquation(api, el as ExcalidrawImageElement, { ...getMathData(el)!, covered: undefined }), { locked: false }) : el));
+  const elements = api.getSceneElementsIncludingDeleted().map((el) => (el.id === id ? newElementWith(open(api, el as ExcalidrawImageElement), { locked: false }) : el));
   api.updateScene({ elements, captureUpdate: CaptureUpdateAction.NEVER });
   api.addFiles([]); // draws the new picture now, and not half a second later
 }
