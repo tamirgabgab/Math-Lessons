@@ -5,8 +5,14 @@ import type { ExcalidrawElement, ExcalidrawImageElement } from "@excalidraw/exca
 import { dialogOpen, isEditable, isTypingTarget, latinKey } from "./boardItems";
 import { isBrace } from "./braceActions";
 import { actionOf, comboOf, isCanvasKey, isRetired, keysOf, type ActionId } from "./keys";
-import { PASSED } from "./overlay";
+import { PASSED, pressKey } from "./overlay";
 import { singleSelected } from "./sceneUtils";
+
+/** Tools that can be on only while their key is held, by the name that Excalidraw has for them. */
+export const HELD_TOOLS = { eraser: "eraser", laser: "laser", select: "selection", marker: "freedraw" } as const;
+export type HeldTool = keyof typeof HELD_TOOLS;
+/** A key that is down for longer than this was held. */
+const HOLD = 300;
 
 interface Handlers {
   run: (id: ActionId) => void;
@@ -17,6 +23,8 @@ interface Handlers {
   remove: () => boolean;
   /** What Esc closes on the board itself. */
   escape: (() => void) | null;
+  /** Before a tool that may be held: how to go back to the one that is in the hand. "on": it's this one already. */
+  borrow: (id: HeldTool) => (() => void) | "on" | null;
   /** The student has the board, and gets all the keys. */
   student: ((e: KeyboardEvent) => void) | null;
 }
@@ -36,6 +44,8 @@ export function useShortcuts(api: ExcalidrawImperativeAPI | null, handlers: Hand
         e.preventDefault();
         e.stopPropagation(); // Excalidraw has its own meaning for some of these keys
       };
+      // also in a field that was opened meanwhile, and K again and again turns the laser on and off
+      if (e.repeat && e.code === held?.code) return handled();
       if (dialogOpen()) return;
       const action = PASSED.has(e) ? null : actionOf(e);
       const run = (id: ActionId) => {
@@ -52,7 +62,13 @@ export function useShortcuts(api: ExcalidrawImperativeAPI | null, handlers: Hand
       // moving a point of a simulation with the arrows
       if (action !== "help" && action !== "nextPage" && action !== "prevPage" && e.target instanceof Element && e.target.closest(".sim-body")) return;
       if (action) {
-        if (!isCanvasKey(action)) run(action); // the canvas knows its own keys
+        const { key, code, timeStamp: since } = e;
+        const back = action in HELD_TOOLS ? on.borrow(action as HeldTool) : null;
+        // a second press of E or K puts the tool away, and that has to wait: it may be held
+        const again = back === "on" && isCanvasKey(action);
+        held = again ? { code, since, tap: () => pressKey(key, code) } : back && back !== "on" ? { code, since, back } : null;
+        if (again) handled();
+        else if (!isCanvasKey(action)) run(action); // the canvas knows its own keys
       } else if (retired) handled();
       else if (e.key === "Escape" && on.escape) {
         handled();
@@ -71,6 +87,25 @@ export function useShortcuts(api: ExcalidrawImperativeAPI | null, handlers: Hand
         on.edit(el);
       }
     };
+    // the tool of a key that was held goes back when the key is up, after what is being done with the mouse
+    let held: { code: string; since: number; back?: () => void; tap?: () => void } | null = null;
+    let pressed = false;
+    let waiting: (() => void) | null = null;
+    const letGo = (e: Event) => {
+      if (!held || (e instanceof KeyboardEvent && e.code !== held.code)) return;
+      const { since, back, tap } = held;
+      held = null;
+      if (e.timeStamp - since < HOLD) tap?.();
+      else if (pressed && e.type === "keyup") waiting = back ?? null;
+      else back?.();
+    };
+    const onPointer = (e: PointerEvent) => {
+      pressed = e.type === "pointerdown";
+      if (pressed || !waiting) return;
+      window.setTimeout(waiting); // Excalidraw ends its gesture first
+      waiting = null;
+    };
+    const pointer = ["pointerdown", "pointerup", "pointercancel"] as const;
     // Excalidraw moves with the arrow keys without a step of undo, and then Ctrl+Z took away the item itself.
     // When the key is up, the old places come back for a moment and the move is written as one step
     let before: Map<string, ExcalidrawElement> | null = null;
@@ -94,10 +129,16 @@ export function useShortcuts(api: ExcalidrawImperativeAPI | null, handlers: Hand
     window.addEventListener("keydown", onArrowDown, true);
     window.addEventListener("keyup", onArrowUp);
     window.addEventListener("keydown", onKey, true);
+    window.addEventListener("keyup", letGo, true);
+    window.addEventListener("blur", letGo); // a click in a graph: the key goes up there
+    pointer.forEach((type) => window.addEventListener(type, onPointer, true));
     return () => {
       window.removeEventListener("keydown", onArrowDown, true);
       window.removeEventListener("keyup", onArrowUp);
       window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("keyup", letGo, true);
+      window.removeEventListener("blur", letGo);
+      pointer.forEach((type) => window.removeEventListener(type, onPointer, true));
     };
   }, []);
 }

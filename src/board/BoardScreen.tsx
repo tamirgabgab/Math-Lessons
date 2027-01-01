@@ -207,6 +207,7 @@ import { StudentBar } from "./StudentBar";
 import { useCloseUp } from "./useCloseUp";
 import type { Align } from "./align";
 import { alignSelected, selectedItems, tidyPage } from "./tidyPage";
+import { onlyWriting, selectWriting } from "./writingActions";
 import { TopBar, type SaveState } from "./TopBar";
 import { usePresenting } from "./usePresenting";
 import { useBoardLock, type BoardLock } from "./useBoardLock";
@@ -220,7 +221,7 @@ import { TangentPanel } from "../graph/TangentPanel";
 import { BUILTIN } from "../library/content";
 import { formulasOf } from "../library/search";
 import { useRightEdge } from "./useRightEdge";
-import { useShortcuts } from "./useShortcuts";
+import { HELD_TOOLS, useShortcuts, type HeldTool } from "./useShortcuts";
 import { studentLook, useStudent } from "./useStudent";
 import { useTeacherWindow } from "./useTeacherWindow";
 import type { BoardActions, FigureSource } from "./boardActions";
@@ -1090,7 +1091,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   };
   const aligning = (): ContextAction[] => {
     const items = api ? selectedItems(api) : [];
-    if (!api || items.length < 2) return [];
+    if (!api || items.length < 2 || onlyWriting(api)) return [];
     const button = (how: Align, label: string, icon: IconName, title = label): ContextAction => ({
       id: how, label, icon, title, small: true,
       onSelect: () => { if (!alignSelected(api, how)) toast("הפריטים כבר מסודרים כך."); },
@@ -1575,10 +1576,16 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   const onDoubleClickCapture = (e: React.MouseEvent) => {
     if (!api || isTypingTarget(e.target)) return;
     const el = elementAtClientPoint(api, e.clientX, e.clientY, (x): x is ExcalidrawImageElement => isEditable(x) || isBrace(x) || isStamp(x));
-    if (!el) return;
+    if (!el && !selectWriting(api, e, false)) return;
     e.preventDefault();
     e.stopPropagation();
-    if (!isStamp(el)) openEditorFor(el);
+    if (el && !isStamp(el)) openEditorFor(el);
+  };
+  // one more click on a word that is written by hand takes the whole row, unless the word was dragged
+  const pressRef = useRef({ x: 0, y: 0 });
+  const onPointerDownCapture = (e: React.PointerEvent) => void (pressRef.current = { x: e.clientX, y: e.clientY });
+  const onClickCapture = (e: React.MouseEvent) => {
+    if (api && e.detail === 3 && Math.hypot(e.clientX - pressRef.current.x, e.clientY - pressRef.current.y) < 4) selectWriting(api, e, true);
   };
 
   // the right button on an empty place opens our menu, and what is chosen there goes to that place
@@ -1631,6 +1638,23 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     if (next >= 0 && next < (contentRef.current?.pages.length ?? 0)) void switchToPage(next);
   };
   const hold = (type: "selection" | "freedraw" | "eraser" | "laser" | Shape) => () => apiRef.current?.setActiveTool({ type });
+  /** For a tool that is on only while its key is held. What it returns takes back the tool that is in the hand now. "on": it's the same tool. */
+  const borrow = (id: HeldTool) => {
+    const s = apiRef.current?.getAppState();
+    const pen = highlighterPrevRef.current;
+    if (!s || s.activeTool.type === "image" || s.activeTool.type === "custom") return null;
+    const { type, locked } = s.activeTool;
+    if (type === HELD_TOOLS[id] && (type !== "freedraw" || pen)) return "on";
+    return () => {
+      const live = apiRef.current;
+      if (live?.getAppState().activeTool.type !== HELD_TOOLS[id]) return; // another tool was chosen meanwhile
+      if (pen) return activateHighlighter();
+      const mine = highlighterPrevRef.current;
+      highlighterPrevRef.current = null;
+      if (mine) live.updateScene({ appState: mine as AppState });
+      live.setActiveTool({ type, locked });
+    };
+  };
   const actions: Record<BoardAction, () => void> = {
     equation: () => openEquationEditor(),
     equationWord: () => openEquationEditor(),
@@ -1699,6 +1723,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     presenting,
     edit: openEditorFor,
     remove: () => api !== null && deleteLines(api),
+    borrow,
     student: guest.onKey,
     escape: close && !editor && !colouring && !typing && !spacing && !inHand ? back : null,
   });
@@ -2009,7 +2034,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           /></div>
         )}
         <div className="canvas-column">
-        <div className="canvas-wrap" ref={canvasRef} data-selected={selectedKind ?? (labelling || branching ? "labels" : shownTool ? "tool" : undefined)} data-shapes={loadSetting("shapesBar") ? "" : undefined} onDoubleClickCapture={onDoubleClickCapture} onContextMenuCapture={onContextMenuCapture}>
+        <div className="canvas-wrap" ref={canvasRef} data-selected={selectedKind ?? (labelling || branching ? "labels" : shownTool ? "tool" : undefined)} data-shapes={loadSetting("shapesBar") ? "" : undefined} onPointerDownCapture={onPointerDownCapture} onClickCapture={onClickCapture} onDoubleClickCapture={onDoubleClickCapture} onContextMenuCapture={onContextMenuCapture}>
           {api && page.background !== "plain" && !isCanvasGrid(page.background) && <PageBackdrop key={`behind-${page.id}`} api={api} background={page.background} sizes={{ grid: loadSetting("gridSize"), ruled: loadSetting("ruledSize") }} />}
           <Excalidraw
             key={page.id}

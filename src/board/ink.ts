@@ -47,7 +47,7 @@ export function outline(type: "rectangle" | "ellipse" | "diamond", { x, y, width
 }
 
 /** A circle that was drawn by hand ends close to where it started. */
-function closed({ type, points }: Drawn, box: Box): boolean {
+export function closed({ type, points }: Drawn, box: Box): boolean {
   if (type === "rectangle" || type === "ellipse" || type === "diamond") return true;
   if (type === "arrow" || points.length < 4) return false;
   const [a, b] = [points[0], points[points.length - 1]];
