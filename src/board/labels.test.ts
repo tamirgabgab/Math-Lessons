@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { angleMark, belongs, circleOf, drawingsOf, isRight, lineKey, measured, nextLetter, nextMark, placesFor, spotsOf, targetsOf, textPlace, toggled, written, type LabelMode, type LineKind } from "./labels";
+import { angleMark, belongs, circleOf, divided, drawingsOf, isRight, lineKey, measured, nextLetter, nextMark, placesFor, spotsOf, targetsOf, textPlace, toggled, written, type LabelMode, type LineKind } from "./labels";
 
 const triangle = [{ x: 0, y: 100 }, { x: 100, y: 100 }, { x: 0, y: 0 }, { x: 0, y: 100 }];
 const spot = (line: { x: number; y: number }[], key: string) => spotsOf(line).find((s) => s.key === key)!;
@@ -236,5 +236,56 @@ describe("circles of a shape", () => {
     expect(drawingsOf(right, all).get("Or")!.lines).toHaveLength(3);
     expect(drawingsOf(right, new Map([["I", "1"], ["Ir", "1"]])).get("Ir")!.lines).toHaveLength(6);
     expect([...toggled(right, all, "O")]).toEqual([["O", ""], ["Ov", ""], ["Or", ""]]);
+  });
+});
+
+describe("a point that divides a side by a ratio", () => {
+  const line = [{ x: 0, y: 0 }, { x: 90, y: 0 }];
+  const named = (a: string, b: string, more: [string, string][] = []) => new Map<string, string>([["v0", a], ["v1", b], ...more]);
+  const at = (labels: ReadonlyMap<string, string>, side = 0, ratio = "2:1", of = line) => { const out = divided(of, labels, side, ratio); return { out, c: drawingsOf(of, new Map([...labels, ...out])).get([...out.keys()][0])!.circles![0].c }; };
+  it("goes by the order of the letters, and without them from the left", () => {
+    expect(at(named("A", "B")).c.x).toBeCloseTo(60);
+    expect(at(named("B", "A")).c.x).toBeCloseTo(30);
+    expect(at(new Map()).c.x).toBeCloseTo(60);
+    expect(at(new Map(), 0, "2:1", [...line].reverse()).c.x).toBeCloseTo(60);
+    expect(at(new Map(), 0, "2:1", [{ x: 5, y: 90 }, { x: 5, y: 0 }]).c.y).toBeCloseTo(60);
+  });
+  it("writes 2x and x, or the numbers when the side has one, each on its own part", () => {
+    const sizes = (labels: ReadonlyMap<string, string>, ratio = "2:1") => { const { out } = at(labels, 0, ratio); return spotsOf(line, [...labels.keys(), ...out.keys()]).filter((s) => s.key.includes("~")).map((s) => [out.get(s.key), Math.round(s.from.x)]); };
+    expect(sizes(named("A", "B"))).toEqual([["2x", 30], ["x", 75]]);
+    expect(sizes(named("B", "A"))).toEqual([["x", 15], ["2x", 60]]);
+    expect(sizes(named("A", "B", [["s0", "6"]]))).toEqual([["4", 30], ["2", 75]]);
+    expect(sizes(named("A", "B", [["s0", "7"]]))).toEqual([["14/3", 30], ["7/3", 75]]);
+    expect(sizes(named("A", "B", [["s0", "9"]]), "1:3").map(([t]) => t)).toEqual(["2.25", "6.75"]);
+    expect(sizes(named("A", "x")).map(([t]) => t)).toEqual(["2y", "y"]);
+    expect(sizes(named("A", "B", [["s0", "9 ס\"מ"]])).map(([t]) => t)).toEqual(["6 ס\"מ", "3 ס\"מ"]);
+    expect(sizes(named("A", "B", [["s0", "3√3"]])).map(([t]) => t)).toEqual(["2√3", "√3"]);
+  });
+  it("is measured and erased with everything on it, and only once in a place", () => {
+    const { out } = at(new Map(), 1, "1:1", triangle);
+    const [key] = out.keys();
+    expect(out.get(`${key}v`)).toBe("D");
+    expect(measured(triangle, `1~${key}`)).toEqual({ a: triangle[1], b: { x: 50, y: 50 } });
+    expect([...toggled(triangle, out, key).keys()]).toEqual([...out.keys()]);
+    expect(() => divided(triangle, out, 1, "2:2")).toThrow("יש כבר נקודה");
+    expect(() => divided(triangle, toggled(triangle, new Map(), "m0.1"), 1, "1:1")).toThrow("יש כבר נקודה");
+    // on a side that is divided already there is only the point and its letter
+    expect([...divided(triangle, out, 1, "1:3").values()]).toEqual(["1", "E"]);
+    for (const bad of ["2", "0:1", "a:b", "2:1:1"]) expect(() => divided(triangle, out, 0, bad)).toThrow("למשל 2:1");
+  });
+  it("keeps its letter when a median comes to it, in any order of the labels", () => {
+    const { out } = at(new Map(), 1, "1:1", triangle);
+    const [key] = out.keys();
+    const all = new Map([...toggled(triangle, out, "m0.1"), ...out]);
+    expect(all.has("m0.1v")).toBe(false);
+    expect(placesFor(triangle, all, "ratio", "h").map((p) => p.key)).toContain(`${key}v`);
+    expect(drawingsOf(triangle, all).has(`${key}v`)).toBe(true);
+    // also the letter of a median, when the height to the same point is added later
+    const equal = [{ x: 50, y: 0 }, { x: 0, y: 80 }, { x: 100, y: 80 }, { x: 50, y: 0 }];
+    expect(drawingsOf(equal, new Map([["h0.1", "1"], ["m0.1", "1"], ["m0.1v", "D"]])).has("m0.1v")).toBe(true);
+  });
+  it("has the whole sides to click on, and the points to take away", () => {
+    const { out } = at(new Map(), 1, "2:1", triangle);
+    expect(placesFor(triangle, out, "ratio", "h").map((p) => p.key)).toEqual(["s0", "s1", "s2", `${[...out.keys()][0]}v`]);
   });
 });

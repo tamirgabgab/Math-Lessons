@@ -17,7 +17,7 @@ export type BoardAction =
   | "present" | "fullscreen" | "knowledge" | "theme"
   | "search" | "tools" | "help" | "settings" | "pdf" | "word" | "latex" | "copyText" | "copyPicture" | "exportPicture" | "template";
 /** The layers over the board that draw, in the order of their menu. */
-export const DRAW_TOOLS = ["fill", "trim", "dimension", "angle", "circle3", "temp"] as const;
+export const DRAW_TOOLS = ["fill", "trim", "dimension", "angle", "circle3", "sector", "temp"] as const;
 export type DrawTool = (typeof DRAW_TOOLS)[number];
 /** The shapes of the pen bar. The ids are the names that Excalidraw has for its tools. */
 export const SHAPES = ["rectangle", "ellipse", "diamond", "arrow", "line", "text", "image", "hand"] as const;
@@ -95,6 +95,7 @@ export const ACTIONS: Record<BoardAction, ActionInfo> = {
   dimension: { title: "קו מידה", about: "חץ עם שני ראשים ליד צלע או בין שתי נקודות, עם מספר או אות", icon: "dimension", group: DRAW, keys: "N" },
   angle: { title: "זווית בין שני קווים", about: "לחיצה בתוך הזווית מציירת קשת עם האות הבאה, α או β. 90 נעשה ריבוע. עובד גם כשרק ההמשכים נפגשים", icon: "angle", group: DRAW, keys: "Z" },
   circle3: { title: "מעגל דרך שלוש נקודות", about: "שלוש לחיצות, למשל על קודקודים, והמעגל עובר בהן בדיוק", icon: "circle", group: DRAW },
+  sector: { title: "גזרה במעגל", about: "שתי לחיצות על מעגל: השטח שביניהן נצבע, עם הזווית והרדיוס. גם מקטע, ואורך הקשת והשטח נכתבים בלחיצה", icon: "sector", group: DRAW },
 
   rectangle: { title: "מלבן", about: "עם Shift: ריבוע", icon: "rect", group: DRAW, keys: "R" },
   ellipse: { title: "אליפסה", about: "עם Shift: עיגול", icon: "ellipse", group: DRAW, keys: "O" },

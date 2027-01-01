@@ -41,11 +41,13 @@ export function fillAt(api: ExcalidrawImperativeAPI, at: Point, style: FillStyle
   if (old) {
     const now = look(style);
     const same = old.backgroundColor === now.backgroundColor;
+    // what a sector is, is kept in its colour
+    const none = old.customData?.sector ? { backgroundColor: "transparent" } : { isDeleted: true };
     // without it the group of the lines isn't needed
     const [group] = old.groupIds;
     const empty = same && !alive.some((el) => el !== old && el.groupIds.includes(group) && (isFill(el) || isInk(el)));
     write(scene.map((el) => {
-      if (el.id === old.id) return newElementWith(el, same ? { isDeleted: true } : now);
+      if (el.id === old.id) return newElementWith(el, same ? none : now);
       return empty && el.groupIds.includes(group) ? newElementWith(el, { groupIds: el.groupIds.filter((g) => g !== group) }) : el;
     }));
     return true;

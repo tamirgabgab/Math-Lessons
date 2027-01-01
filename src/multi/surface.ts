@@ -49,7 +49,7 @@ export function partialSteps(f: Expr, vars: readonly string[], second: boolean):
 export function checks(f: Expr, v: string, d: Expr): boolean {
   let good = 0;
   for (const [x, y, z] of [[0.7, 1.3, 0.9], [1.9, 0.4, 2.2], [-0.8, 1.7, 1.1], [1.2, -0.65, 0.45], [0.3, 0.2, 0.4]]) {
-    const env: Env = { x, y, z };
+    const env: Env = { x, y, z, w: z, t: x, u: x, v: y };
     const h = 1e-5;
     const q = (evaluate(f, { ...env, [v]: env[v] + h }) - evaluate(f, { ...env, [v]: env[v] - h })) / (2 * h);
     if (!Number.isFinite(q)) continue;

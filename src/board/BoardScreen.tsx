@@ -226,6 +226,7 @@ import { DimensionTool } from "./DimensionTool";
 import { FixTool, type At } from "./FixTool";
 import { colorable } from "../math/colorable";
 import { ParallelTool } from "./ParallelTool";
+import { SectorTool } from "./SectorTool";
 import { TrimTool } from "./TrimTool";
 import { QuickWrite } from "./QuickWrite";
 import { TurnTool } from "./TurnTool";
@@ -794,7 +795,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   const [marking, setMarking] = useState(false);
   const typing = substituting ?? converting ?? resolving ?? tabling ?? operating ?? bar?.ids.join() ?? parting ?? fixing?.id ?? compared?.selected ?? bracing?.ids.join() ?? null;
   const [labelling, setLabelling] = useState<string[] | null>(null);
-  /** Filling, cutting, dimension lines, angles, a circle through three points, a parallel line, marks that aren't kept, drawings that are reflected or turned, or an equation that is connected to a drawing. */
+  /** Filling, cutting, dimension lines, angles, a circle through three points, a sector, a parallel line, marks that aren't kept, drawings that are reflected or turned, or an equation that is connected to a drawing. */
   const [layer, setLayer] = useState<{ tool: DrawTool } | { tool: "parallel"; id: string } | { tool: "turn"; ids: string[] } | { tool: "bond"; id: string } | null>(null);
   /** The forces, the circuit with this group or the lines inside a body are being drawn on the board. */
   const [physics, setPhysics] = useState<"forces" | { circuit: string; fresh: boolean } | { body: string } | null>(null);
@@ -2263,6 +2264,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           {api && layer?.tool === "dimension" && !editor && <DimensionTool key={`dimension-${page.id}`} api={api} onClose={() => setLayer(null)} />}
           {api && layer?.tool === "angle" && !editor && <AngleTool key={`angle-${page.id}`} api={api} onClose={() => setLayer(null)} />}
           {api && layer?.tool === "circle3" && !editor && <CircleTool key={`circle3-${page.id}`} api={api} onClose={() => setLayer(null)} />}
+          {api && layer?.tool === "sector" && !editor && <SectorTool key={`sector-${page.id}`} api={api} onClose={() => setLayer(null)} />}
           {api && layer?.tool === "parallel" && !editor && <ParallelTool key={`parallel-${page.id}-${layer.id}`} api={api} id={layer.id} onClose={() => setLayer(null)} />}
           {api && layer?.tool === "turn" && !editor && <TurnTool key={`turn-${page.id}`} api={api} ids={layer.ids} onClose={() => setLayer(null)} />}
           {api && layer?.tool === "bond" && !editor && <BondTool key={`bond-${page.id}-${layer.id}`} api={api} id={layer.id} onClose={() => setLayer(null)} />}

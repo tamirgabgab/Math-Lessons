@@ -1,4 +1,4 @@
-import { nextLetter, type Labels } from "../board/labels";
+import { addedIn, cornersOf, nextLetter, type Labels } from "../board/labels";
 import type { Point } from "../board/placement";
 import { H, W } from "../sim/types";
 import { along, degrees, dist, place, type Obj, type V } from "./model";
@@ -44,6 +44,11 @@ export function fromDrawing(shapes: readonly Drawn[]): Obj[] {
     const t = Math.min(1, Math.max(0, along(l, p)));
     return dist(p, [a[0] + t * l.d[0], a[1] + t * l.d[1]]);
   };
+  const onSide = ({ id: on, a, b }: (typeof sides)[number], at: V, written?: string): string => {
+    const id = add({ k: "on", on, t: Number(along({ p: a, d: [b[0] - a[0], b[1] - a[1]] }, at).toFixed(3)), n: letter(written) });
+    points.push({ id, at });
+    return id;
+  };
   /** The point that is there, on a line or on a circle that is there, or a new free one. */
   const pointAt = (at: V, written?: string): string => {
     // a corner comes before a side, also when it is a little further
@@ -55,10 +60,10 @@ export function fromDrawing(shapes: readonly Drawn[]): Obj[] {
     }
     const round = closest(rounds, (c) => Math.abs(dist(c.o, at) - c.r));
     const side = closest(sides, (s) => offSide(at, s));
+    if (!round && side) return onSide(side, at, written);
     const n = letter(written);
     const id = round ? add({ k: "on", on: round.id, t: Math.round(degrees(round.o, at)), n })
-      : side ? add({ k: "on", on: side.id, t: Number(along({ p: side.a, d: [side.b[0] - side.a[0], side.b[1] - side.a[1]] }, at).toFixed(3)), n })
-        : add({ k: "free", x: at[0], y: at[1], n });
+      : add({ k: "free", x: at[0], y: at[1], n });
     points.push({ id, at });
     return id;
   };
@@ -96,12 +101,19 @@ export function fromDrawing(shapes: readonly Drawn[]): Obj[] {
     };
     for (let i = 0; i < own.length - (closed ? 0 : 1); i++) sideOf(i);
     for (const key of l.labels.keys()) {
-      const m = /^([hmbd])(\d)\.(\d)$/.exec(key);
-      if (!m) continue;
-      const [kind, from, i] = [m[1], at(Number(m[2])), Number(m[3])];
+      const added = addedIn(cornersOf(l.points), key);
+      if (!added) continue;
+      const { kind, from: n, to: i } = added;
+      if (kind === "p") {
+        const id = sideOf(i);
+        const side = sides.find((s) => s.id === id);
+        // near a corner it's still a point of its own
+        if (side) onSide(side, to(added.end), l.labels.get(`${key}v`));
+        continue;
+      }
+      const from = at(n);
       if (kind === "d") { add({ k: "seg", a: from, b: at(i) }); continue; }
       const [side, a, b] = [sideOf(i), at(i), at(i + 1)];
-      const n = Number(m[2]);
       const name = l.labels.get(`${key}v`);
       const made = name ? { n: name } : {};
       const end = kind === "h" ? add({ k: "foot", p: from, l: side, ...made }) : kind === "m" ? add({ k: "mid", a, b, ...made })

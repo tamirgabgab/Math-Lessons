@@ -54,7 +54,7 @@ import { holdsLimit } from "../steps/hopital";
 import { hasQuantifier } from "../negate/claim";
 import { canSplit } from "../substitute/fractions";
 import { nextStage } from "./coverActions";
-import { branchOf, cellOf, outcomeOf } from "./PickTool";
+import { branchOf, cellOf, chainOf, outcomeOf } from "./PickTool";
 import { stagesOf } from "../probability/reverse";
 import { arrowsIn, isArrow } from "./vectorActions";
 import { hasPanel } from "./ToolHost";
@@ -317,6 +317,7 @@ function actionsOf(api: ExcalidrawImperativeAPI, el: ExcalidrawElement, on: Hand
     const called = (labels: string[], s: number) => (stages.filter((x) => x.includes(labels[0])).length > 1 ? `שלב ${s + 1}` : labels[0]);
     if (open) actions.push(...stages.slice(1).map((labels, i): ContextAction => ({ id: `reverse${i}`, label: stages.length > 2 ? `הפוך: ${called(labels, i + 1)} קודם` : "הפוך את העץ", icon: "swap", title: `מצייר ליד העץ אותו עץ, אבל עם שלב ${i + 2} (${labels.join(" / ")}) בהתחלה. ההסתברויות מכוסות, ולחיצה חושפת שלב שלם`, onSelect: () => on.reverse(figure.groupId, i + 1) })));
     if (open) actions.push({ id: "branches", label: "חישוב מהענפים", icon: "plus", title: "לוחצים על ענפים בעץ, והמכפלה והסכום נכתבים מתחת. גם הסתברות מותנית", onSelect: () => on.branches(figure.groupId) });
+    if (figure.elements.some(chainOf)) actions.push({ id: "branches", label: "מסלולים בעץ", icon: "plus", title: "לוחצים על סוף של מסלול בעץ, והמכפלה נכתבת מתחת. כל המסלולים לאותו משתנה הם הנגזרת", onSelect: () => on.branches(figure.groupId) });
     if (figure.elements.some(cellOf)) actions.push({ id: "branches", label: "חישוב מהתאים", icon: "plus", title: "לוחצים על תאים בטבלה, וההסתברות נכתבת מתחת. גם הסתברות מותנית", onSelect: () => on.branches(figure.groupId) });
     if (figure.elements.some(outcomeOf)) actions.push({ id: "branches", label: "חישוב מהלוח", icon: "plus", title: "לוחצים על משבצות או כותבים תנאי כמו הסכום 7, וההסתברות נכתבת מתחת. גם הסתברות מותנית", onSelect: () => on.branches(figure.groupId) });
     if (source.tool === "prob" && source.config["prob.tab"] === "venn") actions.push({ id: "branches", label: "חישוב מהאזורים", icon: "plus", title: "לוחצים על אזורים או כותבים ביטוי, והאזור נצבע וההסתברות נכתבת מתחת", onSelect: () => on.branches(figure.groupId) });

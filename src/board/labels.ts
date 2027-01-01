@@ -1,4 +1,5 @@
-import { circleThrough } from "../instruments/geometry";
+import { nice, readNumber } from "../draw/nice";
+import { circleThrough, written as short } from "../instruments/geometry";
 import type { Point } from "./placement";
 
 /** Names of corners, lengths of sides, sizes of angles, lines such as a height, and marks of equal parts, on a drawn polygon or a line. Pure geometry. */
@@ -7,6 +8,7 @@ import type { Point } from "./placement";
  * What is written on a shape, by the key of its place:
  * - v0, s0, a0: the first corner, the side after it and its angle.
  * - h0.1: a line from corner 0 to side 1 (`LINES`). d0.2: to corner 2. After it v, s, q, a and b are its end, its length, the angle at its end and the two angles beside it.
+ * - p0(2:1): a point that divides side 0 by this ratio, from its first corner. After it v is its name.
  * - O, I: the circle through the corners, and the one that touches the sides. After it v and r are the name of its centre and its radii.
  * - 1~h0.1: a part of a side, between two of its points: a corner, or the end of a line.
  * - =s0, =a0, /s0: marks of equal sides, equal angles and parallel sides. The text is how many.
@@ -73,9 +75,19 @@ export function angleSpot(key: string, p: Point, a: Point, b: Point, within: rea
 
 export type LineKind = "h" | "m" | "b" | "d";
 export const LINES: Record<LineKind, string> = { h: "גובה", m: "תיכון", b: "חוצה זווית", d: "אלכסון" };
-interface Added { key: string; kind: LineKind; from: number; to: number; end: Point; /** The place of the end on its side, from 0 to 1. */ t: number }
+/** A point that divides a side is one of these too, with no corner that it comes from. */
+export interface Added { key: string; kind: LineKind | "p"; from: number; to: number; end: Point; /** The place of the end on its side, from 0 to 1. */ t: number }
 
-function addedIn(corners: readonly Point[], key: string): Added | null {
+const DIVIDES = /^p(\d)\(([\d.]+):([\d.]+)\)$/;
+
+export function addedIn(corners: readonly Point[], key: string): Added | null {
+  const point = DIVIDES.exec(key);
+  if (point) {
+    const [to, one, two] = point.slice(1).map(Number);
+    const [a, b] = [corners[to], corners[(to + 1) % corners.length]];
+    const t = one / (one + two);
+    return a && b ? { key, kind: "p", from: -1, to, end: plus(a, minus(b, a), t), t } : null;
+  }
   const m = /^([hmbd])(\d)\.(\d)$/.exec(key);
   if (!m) return null;
   const [kind, from, to] = [m[1] as LineKind, Number(m[2]), Number(m[3])];
@@ -95,7 +107,7 @@ function addedIn(corners: readonly Point[], key: string): Added | null {
 const isWithin = ({ t }: Added) => t > 1e-3 && t < 1 - 1e-3;
 
 /** What is written on an added line or circle, or on what the line divides, goes with it. */
-export const belongs = (key: string, line: string) => /^([hmbd]\d\.\d|[OI])$/.test(line) && key.includes(line);
+export const belongs = (key: string, line: string) => /^([hmbd]\d\.\d|p\d\(.*\)|[OI])$/.test(line) && key.includes(line);
 
 export type CircleKind = "O" | "I";
 export const CIRCLES: Record<CircleKind, string> = { O: "מעגל חוסם", I: "מעגל חסום" };
@@ -152,14 +164,52 @@ export function toggled(line: readonly Point[], labels: Labels, key: string): Ma
   if (added.kind === "d") return out;
   const { kind, from, to, end } = added;
   if (kind === "h" && [to, (to + 1) % corners.length].some((i) => long(minus(corners[i], end)) < 2 && [1, corners.length - 1].includes((i - from + corners.length) % corners.length))) throw new Error("הגובה מהקודקוד הזה הוא הצלע עצמה");
-  // the letters of the corners are kept for them
-  const taken = [...labels.values(), ...corners.map((_, i) => String.fromCharCode(65 + i))];
-  if (![...labels.keys()].some((k) => { const x = addedIn(corners, k); return x && long(minus(x.end, end)) < 2; })) out.set(`${key}v`, nextLetter(taken));
+  if (!isTaken(corners, labels, end)) out.set(`${key}v`, newLetter(corners, labels));
   if (kind === "h") out.set(`${key}q`, "90°");
   const mark = freeMark(labels, kind === "m" ? "s" : "a");
   if (mark && kind === "m") for (const part of [`${to}~${key}`, `${key}~${(to + 1) % corners.length}`]) out.set(`=${part}`, mark);
   if (mark && kind === "b") for (const part of ["a", "b"]) out.set(`=${key}${part}`, mark);
   return out;
+}
+
+/** Is there already an end of a line, or a point, here? */
+const isTaken = (corners: readonly Point[], labels: Labels, at: Point) => [...labels.keys()].some((k) => { const x = addedIn(corners, k); return x && long(minus(x.end, at)) < 2; });
+/** For a point that isn't a corner. The letters of the corners are kept for them. */
+const newLetter = (corners: readonly Point[], labels: Labels) => nextLetter([...labels.values(), ...corners.map((_, i) => String.fromCharCode(65 + i))]);
+
+const UNIT = /\s*([סמק]["״]?מ|מ['׳]?|[ckm]?m)$/;
+export const unitOf = (text: string) => UNIT.exec(text)?.[1].replace(/["״'׳]/g, "") ?? "";
+/** The size that is written, without its unit. null for a letter. */
+export const numberOf = (text: string) => readNumber(text.replace(UNIT, "").replace(",", "."));
+
+const RATIO = /^\s*(\d+(?:[.,]\d+)?)\s*:\s*(\d+(?:[.,]\d+)?)\s*$/;
+/**
+ * What changes when a point divides a side by a ratio: the point, its letter, and the sizes of the two parts when nothing else divides the side.
+ * The ratio goes by the order of the letters: on AB it begins at A, also when B was drawn first. Without letters it goes from the left. Throws a message for the teacher.
+ */
+export function divided(line: readonly Point[], labels: Labels, side: number, ratio: string): Map<string, string> {
+  const typed = RATIO.exec(ratio)?.slice(1).map((x) => Number(x.replace(",", ".")));
+  if (!typed || typed.some((x) => !x)) throw new Error("כותבים יחס בין שני מספרים, למשל 2:1");
+  const corners = cornersOf(line);
+  const next = (side + 1) % corners.length;
+  const [a, b] = [corners[side], corners[next]];
+  const [A, B] = [labels.get(`v${side}`), labels.get(`v${next}`)];
+  const back = A && B && A !== B ? A > B : Math.abs(a.x - b.x) > 1 ? a.x > b.x : a.y > b.y;
+  const parts = back ? typed.reverse() : typed;
+  const whole = parts[0] + parts[1];
+  const key = `p${side}(${parts.join(":")})`;
+  if (isTaken(corners, labels, plus(a, minus(b, a), parts[0] / whole))) throw new Error("יש כבר נקודה במקום הזה");
+  const out = new Map([[key, "1"], [`${key}v`, newLetter(corners, labels)]]);
+  if ([...labels.keys()].some((k) => { const x = addedIn(corners, k); return x?.to === side && isWithin(x); })) return out;
+  const length = labels.get(`s${side}`) ?? labels.get(`-s${side}`) ?? "";
+  const [size, unit] = [numberOf(length), UNIT.exec(length)?.[0] ?? ""];
+  const letter = ["x", "y", "k", "t"].find((x) => ![...labels.values()].some((text) => text.includes(x))) ?? "x";
+  const [one, two] = parts.map((k) => {
+    if (!size) return k === 1 ? letter : `${k}${letter}`;
+    const v = (size * k) / whole;
+    return (Math.abs(v - Number(short(v))) < 1e-9 ? short(v) : nice(v).text) + unit;
+  });
+  return out.set(`${side}~${key}`, one).set(`${key}~${next}`, two);
 }
 
 // ---------- marks of equal and of parallel parts ----------
@@ -196,15 +246,21 @@ export function spotsOf(line: readonly Point[], labels: Iterable<string> = []): 
   });
 
   const ends = new Map<string, Point>(corners.map((p, i) => [String(i), p]));
-  for (const { key, kind, from, to, end } of added) {
-    const p = corners[from];
+  // when two end at one place, the one that has the letter already keeps it
+  const rank = ({ key, kind }: Added) => 2 * Number(keys.includes(`${key}v`)) + Number(kind === "p");
+  for (const { key, kind, from, to, end } of [...added].sort((x, y) => rank(y) - rank(x))) {
+    const [a, b] = [corners[to], corners[(to + 1) % n]];
     const shared = [...ends.values()].some((q) => long(minus(q, end)) < 2);
     ends.set(key, end);
+    if (kind === "p") {
+      if (!shared) add({ key: `${key}v`, kind: "corner", dot: end, from: end, way: sideSpot("", a, b, inside).way, off: 8 });
+      continue;
+    }
+    const p = corners[from];
     if (kind !== "d" && !shared) add({ key: `${key}v`, kind: "corner", dot: end, from: end, way: unit(minus(end, p)), off: 6 });
     add(sideSpot(`${key}s`, p, end));
     add(angleSpot(`${key}a`, p, at(from - 1)!, end));
     add(angleSpot(`${key}b`, p, end, at(from + 1)!));
-    const [a, b] = [corners[to], corners[(to + 1) % n]];
     if (kind === "h") add(angleSpot(`${key}q`, end, p, long(minus(a, end)) > long(minus(b, end)) ? a : b));
   }
   for (const kind of Object.keys(CIRCLES) as CircleKind[]) {
@@ -244,8 +300,8 @@ export function measured(line: readonly Point[], key: string): { a: Point; b: Po
   return a && b ? { a, b, ...(p ? { p } : {}) } : null;
 }
 
-/** What a click does: writes a text, adds a line, or adds a mark. */
-export type LabelMode = "names" | "lines" | "=" | "/" | "-";
+/** What a click does: writes a text, adds a line, divides a side by a ratio, or adds a mark. */
+export type LabelMode = "names" | "lines" | "ratio" | "=" | "/" | "-";
 /** `key`: of what a click writes. `index`: of a corner, a side or an angle of the shape itself. */
 export interface LabelPlace { spot: LabelSpot; key: string; index?: number }
 
@@ -256,6 +312,7 @@ export function placesFor(line: readonly Point[], labels: Labels, mode: LabelMod
     .filter(({ spot, key, index }) => {
       if (mode === "names") return true;
       if (mode === "-") return spot.kind === "side";
+      if (mode === "ratio") return spot.kind === "side" ? index !== undefined : spot.key.startsWith("p");
       if (mode !== "lines") return spot.kind === "side" ? !spot.parted || labels.has(key) : mode === "=" && spot.kind === "angle" && !key.endsWith("q");
       if (index === undefined) return false;
       if (from === undefined) return spot.kind === "corner" && targetsOf(line, kind, index).length > 0;
@@ -285,6 +342,10 @@ export function drawingsOf(line: readonly Point[], labels: Labels): Map<string, 
     const added = addedIn(corners, key);
     if (added) {
       const { from, to, end, t } = added;
+      if (added.kind === "p") {
+        out.set(key, { lines: [], circles: [{ c: end, r: 3 }] });
+        continue;
+      }
       const near = t < 0 ? corners[to] : corners[(to + 1) % corners.length];
       // the end of a height can be outside, on the line that goes on from the side
       out.set(key, { lines: [{ points: [corners[from], end] }, ...(t < -1e-3 || t > 1 + 1e-3 ? [{ points: [near, end], dashed: true as const }] : [])] });

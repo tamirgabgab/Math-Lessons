@@ -31,6 +31,11 @@ describe("a drawing becomes dynamic geometry", () => {
     // what was typed as a length or an angle isn't true any more after dragging
     expect(doc.some((o) => o.k === "len" || o.k === "angle")).toBe(false);
   });
+  it("a point that divides a side by a ratio is on it, also near a corner", () => {
+    const doc = fromDrawing([line([[200, 100], [100, 300], [1100, 300], [200, 100]], { v0: "A", v1: "B", v2: "C", "p0(1:9)": "1", "p0(1:9)v": "D" })]);
+    expect(names(doc)).toEqual(["A", "B", "C", "D"]);
+    expect(doc.find((o) => o.n === "D")).toMatchObject({ k: "on", t: 0.1 });
+  });
   it("ends that almost meet are one point, and an end on a side moves along it", () => {
     const doc = fromDrawing([line([[205, 108], [262, 293]]), line(TRIANGLE, { v0: "A", v1: "B", v2: "C" })]);
     expect(names(doc)).toEqual(["A", "B", "C", "D"]);

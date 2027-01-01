@@ -156,4 +156,4 @@ export const GROUPS: SettingGroup[] = [
 export const keysOfGroup = (g: SettingGroup): (keyof Settings)[] => [...(g.also ?? []), ...g.sections.flatMap((s) => s.rows.map((r) => r.key))];
 
 /** Kept by the app itself, and not a choice in the settings. */
-export const HIDDEN: (keyof Settings)[] = ["recentTools", "favouriteTools", "symbolCodes", "pageDraft", "closedDraft", "lastShape", "graphValues", "homeTab", "partColor", "toolWindow"];
+export const HIDDEN: (keyof Settings)[] = ["recentTools", "favouriteTools", "symbolCodes", "pageDraft", "closedDraft", "lastShape", "graphValues", "homeTab", "partColor", "sectorRadians", "toolWindow"];

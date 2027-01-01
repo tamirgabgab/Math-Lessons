@@ -4,7 +4,7 @@ import { toast } from "../ui/dialogs";
 import { lineOf } from "./inkActions";
 import { drawToScale, labelsOn, setLabels, toggleLine } from "./labelActions";
 import { NOTHING } from "./toScale";
-import { CIRCLES, LINES, lineKey, nextLetter, nextMark, placesFor, targetsOf, written, type CircleKind, type LabelMode, type LabelPlace, type LabelSpot, type LineKind } from "./labels";
+import { CIRCLES, divided, LINES, lineKey, nextLetter, nextMark, placesFor, targetsOf, written, type CircleKind, type LabelMode, type LabelPlace, type LabelSpot, type LineKind } from "./labels";
 import { focusBoard, keepFocus, passWheel, useInHand } from "./overlay";
 
 const ROUNDS = Object.keys(CIRCLES) as CircleKind[];
@@ -14,6 +14,7 @@ interface Dot extends LabelPlace { shape: string; text: string; x: number; y: nu
 const MODES: [LabelMode, string, string][] = [
   ["names", "שמות ומידות", "לוחצים על קודקוד, על צלע או בתוך זווית. שדה ריק מוחק"],
   ["lines", "קווי עזר", ""],
+  ["ratio", "חלוקה ביחס", "לוחצים על צלע וכותבים 2:1. בצלע AB מתחילים ב-A. לחיצה על נקודה מוחקת"],
   ["=", "שוויון", "כל לחיצה על צלע או על זווית מוסיפה סימן, והרביעית מוחקת"],
   ["/", "הקבלה", "כל לחיצה על צלע מוסיפה חץ, והרביעית מוחקת"],
 ];
@@ -25,15 +26,26 @@ export function LabelTool({ api, ids, onClose }: { api: ExcalidrawImperativeAPI;
   /** The corner that a line goes out of, while the other end is chosen. */
   const [start, setStart] = useState<{ shape: string; corner: number } | null>(null);
   const [dots, setDots] = useState<Dot[]>([]);
-  const [typing, setTyping] = useState<{ shape: string; spot: LabelSpot; text: string } | null>(null);
+  const [typing, setTyping] = useState<{ shape: string; spot: LabelSpot; text: string; /** It's the ratio that divides the side. */ ratio?: true } | null>(null);
   /** What the field holds now. */
   const typed = useRef<typeof typing>(null);
   const latest = useRef(onClose);
   latest.current = onClose;
-  const save = () => {
+  /** false: what was typed isn't a ratio, and it waits in the field. */
+  const save = (): boolean => {
     const now = typed.current;
     typed.current = null;
-    if (now) setLabels(api, now.shape, new Map([[now.spot.key, written(now.spot.kind, now.text)]]));
+    if (!now || (now.ratio && !now.text.trim())) return true;
+    const scene = api.getSceneElements();
+    const el = scene.find((x) => x.id === now.shape);
+    try {
+      if (el) setLabels(api, now.shape, now.ratio ? divided(lineOf(el), labelsOn(scene, el), Number(now.spot.key.slice(1)), now.text) : new Map([[now.spot.key, written(now.spot.kind, now.text)]]));
+      return true;
+    } catch (e) {
+      toast((e as Error).message, "error");
+      typed.current = now;
+      return false;
+    }
   };
   const type = (next: typeof typing) => {
     typed.current = next;
@@ -48,7 +60,7 @@ export function LabelTool({ api, ids, onClose }: { api: ExcalidrawImperativeAPI;
   };
   useInHand(api, () => (typing ? type(null) : start ? setStart(null) : onClose()));
   // however the tool is closed, what was typed stays
-  useLayoutEffect(() => save, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => () => void save(), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const read = () => {
@@ -87,6 +99,7 @@ export function LabelTool({ api, ids, onClose }: { api: ExcalidrawImperativeAPI;
       return targets.length > 1 ? setStart({ shape, corner: at }) : draw(shape, at, targets[0]);
     }
     save();
+    if (mode === "ratio") return spot.kind === "side" ? type({ shape, spot, text: "", ratio: true }) : toggleLine(api, shape, key.slice(0, -1));
     // a corner has its letter at once, and it can still be changed
     const letter = spot.kind === "corner" && !text ? nextLetter([...labelsOn(api.getSceneElements(), el).values()]) : text;
     if (letter !== text) setLabels(api, shape, new Map([[spot.key, letter]]));
@@ -114,7 +127,7 @@ export function LabelTool({ api, ids, onClose }: { api: ExcalidrawImperativeAPI;
   return (
     <>
       {dots.map((d) => {
-        const name = `${NAMES[d.spot.kind]} ${d.index === undefined ? d.spot.key : d.index + 1}`;
+        const name = mode === "ratio" && d.spot.kind === "corner" ? "מחיקת נקודה" : `${NAMES[d.spot.kind]} ${d.index === undefined ? d.spot.key : d.index + 1}`;
         return (
           <button key={`${d.shape} ${d.spot.key}`} type="button" className={`label-dot ${d.spot.kind} ${d === current ? "on" : ""}`} style={{ left: d.x, top: d.y }}
             data-spot={d.spot.key} aria-label={`${name}${d.text ? `: ${d.text}` : ""}`} title={`${NAMES[d.spot.kind]}${d.text ? `: ${d.text}` : ""}`}
@@ -124,14 +137,13 @@ export function LabelTool({ api, ids, onClose }: { api: ExcalidrawImperativeAPI;
       {current && (
         <input
           key={`${current.shape} ${current.spot.key}`} className="label-field" dir="ltr" autoFocus defaultValue={typing.text} spellCheck={false} autoComplete="off"
-          style={{ left: current.x, top: current.y }} aria-label={`מה לכתוב ב${NAMES[current.spot.kind]}`} placeholder={current.spot.kind === "angle" ? "40, α, 90" : current.spot.kind === "side" ? "5, x+2" : "A"}
-          onFocus={(e) => e.target.select()} onChange={(e) => { typed.current = { ...typing, text: e.target.value }; }} onBlur={save}
+          style={{ left: current.x, top: current.y }} aria-label={typing.ratio ? "היחס" : `מה לכתוב ב${NAMES[current.spot.kind]}`} placeholder={typing.ratio ? "2:1" : current.spot.kind === "angle" ? "40, α, 90" : current.spot.kind === "side" ? "5, x+2" : "A"}
+          onFocus={(e) => e.target.select()} onChange={(e) => { typed.current = { ...typing, text: e.target.value }; }} onBlur={() => { if (save() && typing.ratio) setTyping(null); }}
           onKeyDown={(e) => {
             e.stopPropagation();
             if (e.key !== "Enter") return;
             e.preventDefault();
-            save();
-            type(null);
+            if (save()) type(null);
           }}
         />
       )}

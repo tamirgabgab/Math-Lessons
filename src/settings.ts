@@ -75,6 +75,8 @@ export interface Settings {
   measures: boolean;
   /** Work on a part of an equation colours the part in both lines. */
   partColor: boolean;
+  /** The angle of a sector is written in radians. */
+  sectorRadians: boolean;
   /** Deleting an equation or a paragraph brings what is under it to its place. */
   closeGaps: boolean;
   /** Items are selected with a line that is drawn around them, and not with a rectangle. */
@@ -207,6 +209,7 @@ export const DEFAULTS: Settings = {
   magnet: true,
   measures: true,
   partColor: false,
+  sectorRadians: false,
   closeGaps: true,
   selectLasso: false,
   eraserPart: false,

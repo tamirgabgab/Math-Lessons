@@ -44,6 +44,7 @@ import { LaplacePanel } from "../laplace/ui/LaplacePanel";
 import { OdePanel } from "../ode/ui/OdePanel";
 import { SystemsPanel } from "../systems/ui/SystemsPanel";
 import { FourPanel } from "../stats4/ui/FourPanel";
+import { ChainPanel } from "../multi/ui/ChainPanel";
 import { SurfacePanel } from "../multi/ui/SurfacePanel";
 import { StepsPanel } from "../steps/ui/StepsPanel";
 import { CltPanel } from "../stats/ui/CltPanel";
@@ -151,6 +152,7 @@ const PANELS: Partial<Record<ToolId, ComponentType<ToolProps>>> = {
   implicit: ImplicitPanel,
   triple: TriplePanel,
   surface: SurfacePanel,
+  chain: ChainPanel,
   ode: OdePanel,
   powers: PowersPanel,
   fourier: FourierPanel,

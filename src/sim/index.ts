@@ -14,6 +14,7 @@ import { pValueSim } from "./pValue";
 import { warp } from "./warp";
 import { coverage } from "./coverage";
 import { ftc } from "./ftc";
+import { gridPaths } from "./gridPaths";
 import { inscribed } from "./inscribed";
 import { integralTest } from "./integralTest";
 import { inverse } from "./inverse";
@@ -24,6 +25,7 @@ import { density } from "./density";
 import { improper } from "./improper";
 import { ellipseSim, repeatSim } from "./linearMore";
 import { locusSim } from "./locus";
+import { mapping } from "./mapping";
 import { markovSim } from "./markov";
 import { meanValue } from "./meanValue";
 import { compareSim } from "./compare";
@@ -104,7 +106,7 @@ export const SIMS = {
   body: bodySim, section: sectionSim, "cone-cut": coneSim, lines: linesSim, uvw: uvwSim, locus: locusSim, transform: transformSim, fourier: fourierSim, heat: heatSim, string: stringSim,
   roots: rootsSim, "area-rules": areaRulesSim,
   tracer: tracerSim, rates: ratesSim, triple: tripleSim,
-  improper, directional, density, converge, warp, "p-value": pValueSim, beam, gram, waves, circles, sandwich, "arc-length": arcLength, slice,
+  improper, directional, density, converge, warp, "p-value": pValueSim, beam, gram, waves, circles, sandwich, "arc-length": arcLength, slice, mapping, "grid-paths": gridPaths,
   numberline,
   compare: compareSim,
 } as unknown as Record<SimId, Sim<SimState>>;
@@ -112,7 +114,7 @@ export const SIM_LIST = Object.values(SIMS);
 
 /** How the panel is divided. Dynamic geometry has a tool of its own. */
 export const SIM_GROUPS: { title: string; sims: SimId[] }[] = [
-  { title: "פונקציות וגרפים", sims: ["transform", "compose", "tracer", "objective"] },
+  { title: "פונקציות וגרפים", sims: ["mapping", "transform", "compose", "tracer", "objective"] },
   { title: "גבולות, רציפות ונגזרות", sims: ["limit", "sandwich", "ivt", "uniform", "inverse", "secant", "slope-graph", "mean-value", "taylor", "roots", "optimum", "rates", "parameters"] },
   { title: "אינטגרלים", sims: ["riemann", "area-rules", "ftc", "improper", "arc-length", "solid"] },
   { title: "סדרות וטורים", sims: ["stairs", "series-area", "sequence", "cobweb", "integral-test", "converge", "fourier", "circles"] },
@@ -122,7 +124,7 @@ export const SIM_GROUPS: { title: string; sims: SimId[] }[] = [
   { title: "משוואות דיפרנציאליות", sims: ["slope", "spring", "phase", "heat", "string"] },
   { title: "מכניקה", sims: ["motion-graphs", "motion", "projectile", "river", "pendulum", "waves", "collision", "beam"] },
   { title: "חשמל ומגנטיות", sims: ["charges", "circuit", "rc", "cyclotron", "resonance"] },
-  { title: "הסתברות", sims: ["trials", "bayes", "poisson", "arrivals", "density", "slice", "normal", "sum", "bounds", "clt", "markov", "walk"] },
+  { title: "הסתברות", sims: ["grid-paths", "trials", "bayes", "poisson", "arrivals", "density", "slice", "normal", "sum", "bounds", "clt", "markov", "walk"] },
   { title: "סטטיסטיקה", sims: ["regression", "coverage", "p-value", "power"] },
   { title: "וקטורים ולינארית", sims: ["projection", "gram", "det", "two-bases", "linear-map", "eigen", "power-steps", "ellipse"] },
   { title: "גאומטריה במרחב", sims: ["body", "section", "cone-cut", "lines", "uvw"] },
@@ -387,6 +389,8 @@ export const CARD_SIMS: Record<string, { sim: SimId; state?: SimState }> = {
   "de.systems/real": { sim: "phase", state: { f: "-2x+y", g: "x-2y", x: 2.4, y: -1.2 } },
   "de.systems/complex": { sim: "phase", state: { f: "-\\frac{x}{4}-2y", g: "2x-\\frac{y}{4}", x: 2.7, y: 0 } },
   "de.systems/double": { sim: "phase", state: { f: "-x+y", g: "-y", x: -2.4, y: 2.4 } },
+  "inf.functions/function": { sim: "mapping" },
+  "prob.binomial/choose": { sim: "grid-paths" }, "prob.counting/identities": { sim: "grid-paths" }, "inf.sup/newton": { sim: "grid-paths" },
   "de.phase/plane": { sim: "phase", state: { f: "-\\frac{x}{4}-2y", g: "2x-\\frac{y}{4}", x: 2.7, y: 0 } },
   "de.phase/types": { sim: "phase", state: { show: "many" } },
   "de.phase/draw": { sim: "phase", state: { show: "many" } },

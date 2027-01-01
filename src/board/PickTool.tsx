@@ -3,6 +3,7 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { chainTex, toggledPath, type ChainBranch } from "../multi/chainTree";
 import { MathView } from "../math/MathView";
 import { branchesTex, canPick, onPaths, toggled, wordTex, type Branch } from "../probability/branches";
 import { canPickCell, cellsTex, placeOf, tableOf, toggledCell, within, type CellMark, type Table } from "../probability/cells";
@@ -25,6 +26,7 @@ const PICKED = "#e03131";
 const GIVEN = "#1971c2";
 const TINTS: Record<string, string> = { [PICKED]: "#ffd8d8", [GIVEN]: "#d0ebff" };
 export const branchOf = (el: ExcalidrawElement): Branch | null => el.customData?.branch ?? null;
+export const chainOf = (el: ExcalidrawElement): ChainBranch | null => el.customData?.chain ?? null;
 export const cellOf = (el: ExcalidrawElement): CellMark | null => el.customData?.cell ?? null;
 export const outcomeOf = (el: ExcalidrawElement): Outcome | null => el.customData?.outcome ?? null;
 
@@ -34,7 +36,8 @@ interface Kind<T> {
   title: string;
   write: string;
   hint: string;
-  hintGiven: string;
+  /** What it says with a condition. Without it there are no conditions. */
+  hintGiven?: string;
   /** What is on the board now. */
   read: (figure: readonly ExcalidrawElement[], scene: readonly ExcalidrawElement[]) => { data: T; places: Place[] };
   can: (id: string, given: readonly string[] | null) => boolean;
@@ -48,24 +51,41 @@ interface Kind<T> {
   typing?: { example: string; /** In words, and not in signs. */ rtl?: boolean; guess: string; signs: readonly string[]; places: (data: T, typed: string) => string[]; tex: (data: T, typed: string) => string };
 }
 
+/** What the tree of probabilities and the one of the chain rule share: every line keeps its path. */
+function treeOf<T extends { path: string }>(of: (el: ExcalidrawElement) => T | null, label: (branch: T, all: readonly T[]) => string): Pick<Kind<T[]>, "read" | "covers" | "paint"> {
+  return {
+    read: (figure) => {
+      const found = figure.flatMap((el) => { const branch = of(el); const line = branch && lineOf(el); return line ? [{ branch, ends: [line[0], line[line.length - 1]] as [Point, Point] }] : []; });
+      const data = found.map((f) => f.branch);
+      return { data, places: found.map(({ branch, ends }) => ({ id: branch.path, label: label(branch, data), line: ends })) };
+    },
+    covers: (picked) => { const on = onPaths(picked); return (id) => on.has(id); },
+    // the colour that the teacher gave a branch stays
+    paint: (el, colourOf) => {
+      const branch = of(el);
+      const strokeColor = branch && (colourOf(branch.path) ?? ([PICKED, GIVEN].includes(el.strokeColor) ? COLORS.ink : null));
+      return strokeColor && strokeColor !== el.strokeColor ? newElementWith(el, { strokeColor }) : el;
+    },
+  };
+}
 const TREE: Kind<Branch[]> = {
+  ...treeOf(branchOf, (b) => `ענף ${b.label}`),
   title: "חישוב מהענפים",
   write: "כתוב מתחת לעץ",
   hint: "לוחצים על הקצה של ענף, והמסלול אליו נכפל. עוד ענפים מתחברים לסכום",
   hintGiven: "התנאי כחול. לוחצים על הענפים שבתוכו, של המאורע ששואלים עליו",
-  read: (figure) => {
-    const found = figure.flatMap((el) => { const branch = branchOf(el); const line = branch && lineOf(el); return line ? [{ branch, ends: [line[0], line[line.length - 1]] as [Point, Point] }] : []; });
-    return { data: found.map((f) => f.branch), places: found.map(({ branch, ends }) => ({ id: branch.path, label: `ענף ${branch.label}`, line: ends })) };
-  },
   can: canPick,
   toggle: toggled,
   tex: branchesTex,
-  covers: (picked) => { const on = onPaths(picked); return (id) => on.has(id); },
-  paint: (el, colourOf) => {
-    const branch = branchOf(el);
-    const strokeColor = branch && (colourOf(branch.path) ?? ([PICKED, GIVEN].includes(el.strokeColor) ? COLORS.ink : null));
-    return strokeColor && strokeColor !== el.strokeColor ? newElementWith(el, { strokeColor }) : el;
-  },
+};
+const CHAIN: Kind<ChainBranch[]> = {
+  ...treeOf(chainOf, ({ path, to }, all) => `המסלול דרך ${all.find((b) => b.path === path[0])?.to} אל ${to}`),
+  title: "מסלולים בעץ",
+  write: "כתוב מתחת לעץ",
+  hint: "לוחצים על סוף של מסלול, והנגזרות לאורכו נכפלות. כל המסלולים לאותו משתנה יחד הם הנגזרת",
+  can: (path) => path.includes("."),
+  toggle: (_, picked, path) => toggledPath(picked, path),
+  tex: chainTex,
 };
 /** A cell in the colour of what was picked, or without it. A colour that the teacher gave it stays. */
 function filled(el: ExcalidrawElement, colour: keyof typeof TINTS | null, empty = "transparent"): ExcalidrawElement {
@@ -190,10 +210,10 @@ const TWO: Kind<Outcome[]> = {
   },
 };
 
-/** Clicks on a tree, on a table, on the board of two experiments or on a Venn diagram: what is clicked is added up, and "בתנאי" makes what was picked the condition. */
+/** Clicks on a tree (of probabilities, or of the chain rule), on a table, on the board of two experiments or on a Venn diagram: what is clicked is added up, and "בתנאי" makes what was picked the condition. */
 export function PickTool({ api, groupId, onClose }: { api: ExcalidrawImperativeAPI; groupId: string; onClose: () => void }) {
   const figure = () => api.getSceneElements().filter((el) => el.groupIds.includes(groupId));
-  const [kind] = useState(() => (figure().some(branchOf) ? TREE : figure().some(cellOf) ? TABLE : figure().some(outcomeOf) ? TWO : VENN) as Kind<unknown>);
+  const [kind] = useState(() => (figure().some(branchOf) ? TREE : figure().some(chainOf) ? CHAIN : figure().some(cellOf) ? TABLE : figure().some(outcomeOf) ? TWO : VENN) as Kind<unknown>);
   const [picked, setPicked] = useState<string[]>([]);
   const [given, setGiven] = useState<string[] | null>(null);
   const [typed, setTyped] = useState({ now: "", given: "" });
@@ -292,8 +312,8 @@ export function PickTool({ api, groupId, onClose }: { api: ExcalidrawImperativeA
         );
       })}
       <div className="hand-bar" role="toolbar" aria-label={kind.title} onMouseDown={leaveField}>
-        <button type="button" className={given ? "on" : ""} aria-pressed={Boolean(given)} disabled={waiting || (!given && !picked.length)} title="מה שסומן נעשה התנאי, ואז מסמנים בתוכו את מה ששואלים עליו"
-          onClick={() => { setGiven(given ? null : picked); setPicked(given ?? []); setTyped(given ? { now: typed.given, given: "" } : { now: "", given: typed.now }); }}>בתנאי</button>
+        {kind.hintGiven && <button type="button" className={given ? "on" : ""} aria-pressed={Boolean(given)} disabled={waiting || (!given && !picked.length)} title="מה שסומן נעשה התנאי, ואז מסמנים בתוכו את מה ששואלים עליו"
+          onClick={() => { setGiven(given ? null : picked); setPicked(given ?? []); setTyped(given ? { now: typed.given, given: "" } : { now: "", given: typed.now }); }}>בתנאי</button>}
         <button type="button" disabled={!picked.length && !typed.now} onClick={() => { setPicked([]); setTyped({ ...typed, now: "" }); }}>נקה</button>
         <button type="button" disabled={!latex || waiting} onClick={write}>{kind.write}</button>
         <span className="divider" />

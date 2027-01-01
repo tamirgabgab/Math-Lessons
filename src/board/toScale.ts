@@ -1,5 +1,4 @@
-import { readNumber } from "../draw/nice";
-import { cornersOf, isClosed, measured, middle, type Labels } from "./labels";
+import { cornersOf, isClosed, measured, middle, numberOf, unitOf, type Labels } from "./labels";
 import type { Point } from "./placement";
 
 /** A drawn polygon that gets the sizes that are written on it. What isn't written changes as little as it can. Pure. */
@@ -19,11 +18,8 @@ const round = (line: readonly Point[]) => line.slice(1).reduce((s, p, i) => s + 
 /** One letter on two sides means that they are equal. */
 const isLetter = (text: string) => /^[a-zα-ω]$/.test(text);
 const UNITS: Record<string, number> = { מ: 1, m: 1, סמ: 0.01, cm: 0.01, ממ: 0.001, mm: 0.001, קמ: 1000, km: 1000 };
-const UNIT = /\s*([סמק]["״]?מ|מ['׳]?|[ckm]?m)$/;
-const unitOf = (text: string) => UNIT.exec(text)?.[1].replace(/["״'׳]/g, "") ?? "";
-const numberOf = (text: string) => readNumber(text.replace(UNIT, ""));
 /** Half of the last digit that is written after the point. A whole length is exact, and an angle such as 53° may be rounded. */
-const rounding = (text: string, whole = 0) => { const digits = /[.](\d+)/.exec(text)?.[1].length; return digits ? 0.5 * 10 ** -digits : whole; };
+const rounding = (text: string, whole = 0) => { const digits = /[.,](\d+)/.exec(text)?.[1].length; return digits ? 0.5 * 10 ** -digits : whole; };
 
 export const NOTHING = "כותבים קודם מידות על הצלעות או על הזוויות, למשל 5 או 60, ואז הציור מסתדר לפיהן";
 const AGAINST = "המידות סותרות זו את זו, ואין צורה כזאת";

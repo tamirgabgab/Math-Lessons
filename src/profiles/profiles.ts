@@ -13,7 +13,7 @@ export type ToolId =
   | "induction" | "words" | "optimum" | "analytic"
   | "trig" | "progression" | "spatial"
   | "rowreduce" | "matrix" | "space" | "linmap" | "eigen" | "eigenq" | "gramschmidt" | "complement" | "quadform" | "svd"
-  | "surface" | "double" | "triple" | "fields"
+  | "surface" | "chain" | "double" | "triple" | "fields"
   | "curves" | "implicit"
   | "ode" | "laplace" | "systems" | "fourier" | "separation" | "powers" | "numeric"
   | "study" | "parameter" | "tangent" | "chance" | "plane"
@@ -141,7 +141,7 @@ export const PROFILES: Record<ProfileId, Profile> = {
     short: "חדו״א 2",
     filters: [],
     tabs: [
-      { id: "functions", title: "שני משתנים", topics: ["mv.functions", "mv.partial"], tools: ["approach", "surface", "implicit", "analytic", "sims", "compare", "graph"] },
+      { id: "functions", title: "שני משתנים", topics: ["mv.functions", "mv.partial"], tools: ["approach", "surface", "chain", "implicit", "analytic", "sims", "compare", "graph"] },
       { id: "gradient", title: "גרדיאנט", topics: ["mv.gradient"], tools: ["surface", "sims"] },
       { id: "extrema", title: "קיצון ולגרנז'", topics: ["mv.extrema", "mv.lagrange"], tools: ["surface", "sims"] },
       { id: "double", title: "אינטגרל כפול", topics: ["mi.double", "mi.polar"], tools: ["double", "region", "curves", "sims", "integral"] },

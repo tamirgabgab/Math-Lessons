@@ -35,8 +35,16 @@ export function circleThrough(a: Point, b: Point, c: Point): { c: Point; r: numb
   return { c: center, r: dist(center, a) };
 }
 
-/** What is written about a drawing: a line with a size beside a side or between two places, and an angle between two lines. */
-export const isMeasure = ({ customData }: { customData?: Record<string, unknown> }) => Boolean(customData?.dimension || customData?.angle || (customData?.label as { at?: string } | undefined)?.at?.startsWith("-"));
+/** The arc that a line with many points goes along, in its direction. */
+export function arcThrough(line: readonly Point[]): Arc | null {
+  const circle = circleThrough(line[0], line[Math.floor(line.length / 2)], line[line.length - 1]);
+  if (!circle) return null;
+  const ways = line.map((p) => angleTo(circle.c, p));
+  return { ...circle, from: ways[0], sweep: ways.slice(1).reduce((sum, a, i) => sum + turn(a - ways[i]), 0) };
+}
+
+/** What is written about a drawing: a line with a size beside a side or between two places, an angle between two lines, and the one of a sector. */
+export const isMeasure = ({ customData }: { customData?: Record<string, unknown> }) => Boolean(customData?.dimension || customData?.angle || customData?.measure || (customData?.label as { at?: string } | undefined)?.at?.startsWith("-"));
 
 /** Lines, circles and corners of the drawings on the board, and the points where they meet. */
 export function shapesOf(elements: readonly Drawn[]): Shapes {
@@ -52,13 +60,10 @@ export function shapesOf(elements: readonly Drawn[]): Shapes {
       const c = { x: el.x + (Math.min(...xs) + Math.max(...xs)) / 2, y: el.y + (Math.min(...ys) + Math.max(...ys)) / 2 };
       const list = el.points.map((p): Point => { const q = { x: el.x + p[0], y: el.y + p[1] }; return el.angle ? at(c, dist(c, q), angleTo(c, q) + (el.angle * 180) / Math.PI) : q; });
       if (el.customData?.arc) {
-        const circle = circleThrough(list[0], list[Math.floor(list.length / 2)], list[list.length - 1]);
-        if (!circle) continue;
-        const from = angleTo(circle.c, list[0]);
-        let sweep = 0;
-        for (let i = 1; i < list.length; i++) sweep += turn(angleTo(circle.c, list[i]) - angleTo(circle.c, list[i - 1]));
-        out.arcs.push({ ...circle, from, sweep });
-        out.points.push(circle.c, list[0], list[list.length - 1]);
+        const arc = arcThrough(list);
+        if (!arc) continue;
+        out.arcs.push(arc);
+        out.points.push(arc.c, list[0], list[list.length - 1]);
       } else if (!el.roundness && list.length <= 12) {
         out.points.push(...list);
         for (let i = 1; i < list.length; i++) if (dist(list[i - 1], list[i]) > 1) out.segments.push({ a: list[i - 1], b: list[i] });
