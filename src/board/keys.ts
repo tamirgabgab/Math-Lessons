@@ -13,7 +13,7 @@ export type BoardAction =
   | "addPage" | "duplicatePage" | "deletePage" | "nextPage" | "prevPage" | "overview" | "squares" | "lines" | "dots" | "plain"
   | "nextLine" | "prevLine" | "lineDown" | "lineUp" | "part" | "changes"
   | "tidy" | "clearPage" | "space" | "letter" | "frame" | "brace" | "stamps" | "words" | "link" | "pin" | "toPage" | "style" | "repeat" | "zoom"
-  | "select" | "pen" | "marker" | "eraser" | "clearInk" | "student" | "laser" | "temp" | "wheel" | "fill" | Shape
+  | "select" | "pen" | "marker" | "eraser" | "clearInk" | "student" | "laser" | "temp" | "wheel" | "fill" | "trim" | "dimension" | Shape
   | "present" | "fullscreen" | "knowledge" | "theme"
   | "search" | "tools" | "help" | "settings" | "pdf" | "word" | "latex" | "copyText" | "copyPicture" | "exportPicture" | "template";
 /** The shapes of the pen bar. The ids are the names that Excalidraw has for its tools. */
@@ -88,6 +88,8 @@ export const ACTIONS: Record<BoardAction, ActionInfo> = {
   temp: { title: "סימון זמני", about: "מסמנים על הלוח תוך כדי הסבר, והכול נעלם עם Esc או עם כלי אחר. לא נשמר ולא נכנס ל-PDF", icon: "marker", group: PENS, keys: "W" },
   wheel: { title: "גלגל כלים ליד העכבר", about: "מחזיקים את המקש, מזיזים לכיוון הכלי ועוזבים. גם לחיצה ימנית כשעט ביד", icon: "shapes", group: PENS, keys: "Q" },
   fill: { title: "מילוי שטח", about: "לחיצה בתוך שטח שסגור בין קווים צובעת אותו או מקווקוות אותו", icon: "bucket", group: DRAW, keys: "B" },
+  trim: { title: "קיצוץ והארכה של קו", about: "מוריד את מה שיוצא מעבר לחיתוך, או מותח קו עד הקו הבא. Shift מחליף ביניהם", icon: "scissors", group: DRAW, keys: "C" },
+  dimension: { title: "קו מידה", about: "חץ עם שני ראשים ליד צלע או בין שתי נקודות, עם מספר או אות", icon: "dimension", group: DRAW, keys: "N" },
 
   rectangle: { title: "מלבן", about: "עם Shift: ריבוע", icon: "rect", group: DRAW, keys: "R" },
   ellipse: { title: "אליפסה", about: "עם Shift: עיגול", icon: "ellipse", group: DRAW, keys: "O" },

@@ -216,6 +216,11 @@ import { usePenLine } from "./usePenLine";
 import { BondLights, BondTool } from "./BondTool";
 import { FillTool } from "./FillTool";
 import { MagnetLayer } from "./MagnetLayer";
+import { Measures } from "./Measures";
+import { CollectLayer } from "./CollectLayer";
+import { DimensionTool } from "./DimensionTool";
+import { ParallelTool } from "./ParallelTool";
+import { TrimTool } from "./TrimTool";
 import { QuickWrite } from "./QuickWrite";
 import { TurnTool } from "./TurnTool";
 import { TempPen } from "./TempPen";
@@ -780,8 +785,8 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   const [marking, setMarking] = useState(false);
   const typing = substituting ?? converting ?? resolving ?? tabling ?? operating ?? bar?.ids.join() ?? parting ?? compared?.selected ?? bracing?.ids.join() ?? null;
   const [labelling, setLabelling] = useState<string[] | null>(null);
-  /** Filling, marks that aren't kept, drawings that are reflected or turned, or an equation that is connected to a drawing. */
-  const [layer, setLayer] = useState<{ tool: "fill" | "temp" } | { tool: "turn"; ids: string[] } | { tool: "bond"; id: string } | null>(null);
+  /** Filling, cutting, dimension lines, a parallel line, marks that aren't kept, drawings that are reflected or turned, or an equation that is connected to a drawing. */
+  const [layer, setLayer] = useState<{ tool: "fill" | "temp" | "trim" | "dimension" } | { tool: "parallel"; id: string } | { tool: "turn"; ids: string[] } | { tool: "bond"; id: string } | null>(null);
   /** The forces, the circuit with this group or the lines inside a body are being drawn on the board. */
   const [physics, setPhysics] = useState<"forces" | { circuit: string; fresh: boolean } | { body: string } | null>(null);
   /** The tree that a probability is being read from. */
@@ -790,6 +795,8 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   const [wheel, setWheel] = useState<(Point & { held: string | null }) | null>(null);
   /** An empty place that was clicked twice, in the scene. */
   const [writing, setWriting] = useState<Point | null>(null);
+  /** What the editor of the equation takes from the board. */
+  const insertRef = useRef<((latex: string) => void) | null>(null);
   const inHand = stamping !== null || brush !== null || marking || layer !== null || labelling !== null || branching !== null || physics !== null;
   const { remember, watch, repeat } = useRepeat(api);
   useBraces(api);
@@ -1726,6 +1733,8 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     if (next >= 0 && next < (contentRef.current?.pages.length ?? 0)) void switchToPage(next);
   };
   const hold = (type: "selection" | "freedraw" | "eraser" | "laser" | Shape) => () => apiRef.current?.setActiveTool({ type });
+  /** Takes a layer over the board into the hand, or puts it down. */
+  const toggleLayer = (tool: "fill" | "temp" | "trim" | "dimension") => () => { const on = layer?.tool === tool; closeEditor(); emptyHands(); setLayer(on ? null : { tool }); };
   /** For a tool that is on only while its key is held. What it returns takes back the tool that is in the hand now. "on": it's the same tool. */
   const borrow = (id: HeldTool) => {
     const s = apiRef.current?.getAppState();
@@ -1790,8 +1799,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     clearPage: () => void clearPage(),
     student: () => (turn === null ? startTurn() : endTurn(true)),
     laser: hold("laser"),
-    fill: () => { const on = layer?.tool === "fill"; closeEditor(); emptyHands(); setLayer(on ? null : { tool: "fill" }); },
-    temp: () => { const on = layer?.tool === "temp"; closeEditor(); emptyHands(); setLayer(on ? null : { tool: "temp" }); },
+    fill: toggleLayer("fill"), temp: toggleLayer("temp"), trim: toggleLayer("trim"), dimension: toggleLayer("dimension"),
     wheel: () => setWheel((open) => open ?? (mouse.current.down ? null : { ...mouse.current })),
     ...(Object.fromEntries(SHAPES.map((s) => [s, hold(s)])) as Record<Shape, () => void>),
     present: () => void togglePresenting(false),
@@ -1997,6 +2005,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
       components: (item) => { emptyHands(); closeEditor(); setResolving(item.id); },
       labels: (ids) => { emptyHands(); closeEditor(); setLabelling(ids); },
       turn: startTurning,
+      parallel: (id) => { emptyHands(); closeEditor(); setLayer({ tool: "parallel", id }); },
       bond: (x) => { emptyHands(); closeEditor(); setLayer({ tool: "bond", id: x.id }); },
       back: (item, next) => insertSafely((a) => { addLine(a, item, { next }); }),
       operate: (item) => setOperating(item.id),
@@ -2184,7 +2193,9 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           {api && parting && !editor && !colouring && <PartBar key={parting} api={api} id={parting} notes={partNotes} four={profileId === "u4"} onAdd={addPart} onClose={() => setParting((now) => (now === parting ? null : now))} />}
           {api && compared && !editor && <ChangesView key={compared.lines.map((x) => x.id).join()} api={api} {...compared} onKeep={() => insertSafely((a) => { keepChanges(a, compared, partColor()); setCompared(null); })} onClose={() => setCompared(null)} />}
           {api && <Straighten api={api} />}
+          {api && turn === null && <Measures key={`sizes-${page.id}`} api={api} />}
           {api && turn === null && <MagnetLayer api={api} />}
+          {api && turn === null && editor?.kind === "math" && <CollectLayer key={`collect-${page.id}`} api={api} editing={editor.existing?.id} onPick={(latex) => insertRef.current?.(latex)} />}
           {api && turn === null && layer?.tool !== "bond" && <BondLights key={`lights-${page.id}`} api={api} />}
           {api && !presenting && loadSetting("sheetLines") && <SheetLines key={`sheets-${page.id}`} api={api} first={pages.slice(0, pageIndex).every((p) => p.elements.every((el) => el.isDeleted))} />}
           {api && page.pin && <PinnedItem key={page.pin} api={api} id={page.pin} theme={theme} onClose={() => setPin()} />}
@@ -2224,6 +2235,9 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           {api && writing && !editor && <QuickWrite key={`${page.id} ${writing.x} ${writing.y}`} api={api} at={writing} onAdd={addWritten} onMore={moreWriting} onLost={onLost} onClose={() => setWriting(null)} />}
           {api && marking && !editor && <WordsTool key={`words-${page.id}`} api={api} onClose={() => setMarking(false)} />}
           {api && labelling && !editor && <LabelTool key={`labels-${page.id}`} api={api} ids={labelling} onClose={() => setLabelling(null)} />}
+          {api && layer?.tool === "trim" && !editor && <TrimTool key={`trim-${page.id}`} api={api} onClose={() => setLayer(null)} />}
+          {api && layer?.tool === "dimension" && !editor && <DimensionTool key={`dimension-${page.id}`} api={api} onClose={() => setLayer(null)} />}
+          {api && layer?.tool === "parallel" && !editor && <ParallelTool key={`parallel-${page.id}-${layer.id}`} api={api} id={layer.id} onClose={() => setLayer(null)} />}
           {api && layer?.tool === "turn" && !editor && <TurnTool key={`turn-${page.id}`} api={api} ids={layer.ids} onClose={() => setLayer(null)} />}
           {api && layer?.tool === "bond" && !editor && <BondTool key={`bond-${page.id}-${layer.id}`} api={api} id={layer.id} onClose={() => setLayer(null)} />}
           {api && branching && !editor && <PickTool key={`${page.id} ${branching}`} api={api} groupId={branching} onClose={() => setBranching(null)} />}
@@ -2265,8 +2279,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
             onClear={wipe}
             onLaser={() => api?.setActiveTool({ type: "laser" })}
             temp={layer?.tool === "temp"}
-            onFill={actions.fill}
-            onTemp={actions.temp}
+            onDraw={(id) => actions[id]()}
             onShape={(shape) => hold(shape)()}
           >
             {presenting && (
@@ -2295,6 +2308,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
             above={() => (turn === null && api ? equationAbove(api, editor.existing?.id) : null)}
             onLost={onLost}
             onBringBack={bringBack}
+            insertRef={insertRef}
             onSubmit={(value, mode) => onEditorSubmit((api, existing) => upsertEquation(api, { ...value, ...mark }, existing), mode)}
             onCancel={closeEditor}
           />

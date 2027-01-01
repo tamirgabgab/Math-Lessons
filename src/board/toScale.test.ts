@@ -80,6 +80,7 @@ describe("a drawing by the sizes that are written on it", () => {
   it.each<[string, Record<string, string>, RegExp]>([
     ["angles", { a0: "60°", a1: "70°", a2: "80°" }, /180°.*210°/],
     ["sides", { s0: "1", s1: "2", s2: "5" }, /צלע אחת/],
+    ["sides with dimension lines", { "-s0": "1", s1: "2", "-s2": "5" }, /צלע אחת/],
     ["a right angle", { s0: "3", s1: "9", s2: "4", a0: "90°" }, /סותרות|צלע/],
     ["no sizes", { v0: "A", s0: "x+2" }, /כותבים קודם/],
     ["zero", { s0: "0" }, /חיובי/],

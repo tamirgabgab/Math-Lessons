@@ -8,6 +8,7 @@ import type { Point } from "./placement";
  * - h0.1: a line from corner 0 to side 1 (`LINES`). d0.2: to corner 2. After it v, s, q, a and b are its end, its length, the angle at its end and the two angles beside it.
  * - 1~h0.1: a part of a side, between two of its points: a corner, or the end of a line.
  * - =s0, =a0, /s0: marks of equal sides, equal angles and parallel sides. The text is how many.
+ * - -s0: a line with two heads beside the side, with its size. A space is one without a size yet.
  */
 export type Labels = ReadonlyMap<string, string>;
 
@@ -177,7 +178,7 @@ export function spotsOf(line: readonly Point[], labels: Iterable<string> = []): 
     if (kind === "h") add(angleSpot(`${key}q`, end, p, long(minus(a, end)) > long(minus(b, end)) ? a : b));
   }
   // the parts of the sides: those between one point and the next, and any others that something is written on
-  const used = new Set(keys.map((key) => key.replace(/^[=/]/, "")).filter((key) => key.includes("~")));
+  const used = new Set(keys.map((key) => key.replace(/^[=/-]/, "")).filter((key) => key.includes("~")));
   const parts = new Set(used);
   for (let i = 0; i < n; i++) {
     const on = added.filter((x) => x.to === i && isWithin(x)).sort((x, y) => x.t - y.t);
@@ -201,7 +202,7 @@ export function measured(line: readonly Point[], key: string): { a: Point; b: Po
   const corners = cornersOf(line);
   const at = (i: number) => (isClosed(line) ? corners[(i + corners.length) % corners.length] : corners[i]);
   const spot = (name: string) => (/^\d$/.test(name) ? at(Number(name)) : addedIn(corners, name)?.end);
-  const m = /^(?:([sa])(\d)|(.+)~(.+)|([hmbd](\d)\.\d)([sab]))$/.exec(key);
+  const m = /^(?:([sa])(\d)|(.+)~(.+)|([hmbd](\d)\.\d)([sab]))$/.exec(key.replace(/^-/, ""));
   if (!m) return null;
   const from = Number(m[2] ?? m[6]);
   const end = m[5] && spot(m[5]);
@@ -209,17 +210,21 @@ export function measured(line: readonly Point[], key: string): { a: Point; b: Po
   return a && b ? { a, b, ...(p ? { p } : {}) } : null;
 }
 
+/** A line with a size beside a side, or between two places. */
+export const isDimension = ({ customData }: { customData?: Record<string, unknown> }) => Boolean(customData?.dimension || (customData?.label as { at?: string } | undefined)?.at?.startsWith("-"));
+
 /** What a click does: writes a text, adds a line, or adds a mark. */
-export type LabelMode = "names" | "lines" | "=" | "/";
+export type LabelMode = "names" | "lines" | "=" | "/" | "-";
 /** `key`: of what a click writes. `index`: of a corner, a side or an angle of the shape itself. */
 export interface LabelPlace { spot: LabelSpot; key: string; index?: number }
 
 /** Where a click does something. `from`: the corner that a line goes out of, while its other end is chosen. */
 export function placesFor(line: readonly Point[], labels: Labels, mode: LabelMode, kind: LineKind, from?: number): LabelPlace[] {
   const places = spotsOf(line, labels.keys())
-    .map((spot): LabelPlace => ({ spot, key: (mode === "=" || mode === "/" ? mode : "") + spot.key, ...(/^[vsa]\d$/.test(spot.key) ? { index: Number(spot.key[1]) } : {}) }))
+    .map((spot): LabelPlace => ({ spot, key: (/^[=/-]$/.test(mode) ? mode : "") + spot.key, ...(/^[vsa]\d$/.test(spot.key) ? { index: Number(spot.key[1]) } : {}) }))
     .filter(({ spot, key, index }) => {
       if (mode === "names") return true;
+      if (mode === "-") return spot.kind === "side";
       if (mode !== "lines") return spot.kind === "side" ? !spot.parted || labels.has(key) : mode === "=" && spot.kind === "angle" && !key.endsWith("q");
       if (index === undefined) return false;
       if (from === undefined) return spot.kind === "corner" && targetsOf(line, kind, index).length > 0;
@@ -245,16 +250,31 @@ export function drawingsOf(line: readonly Point[], labels: Labels): Map<string, 
       out.set(key, { lines: [{ points: [corners[from], end] }, ...(t < -1e-3 || t > 1 + 1e-3 ? [{ points: [near, end], dashed: true as const }] : [])] });
       continue;
     }
-    const sign = /^[=/]/.exec(key)?.[0];
+    const sign = /^[=/-]/.exec(key)?.[0];
     const spot = spots.get(sign ? key.slice(1) : key);
     if (!spot) continue;
-    if (sign) out.set(key, { lines: marksOf(spot, sign, Number(text), labels.has(`=${key.slice(1)}`)).map((points) => ({ points })) });
+    if (sign === "-") out.set(key, dimensionOf(spot, measured(line, key)!, text, labels.has(spot.key)));
+    else if (sign) out.set(key, { lines: marksOf(spot, sign, Number(text), labels.has(`=${key.slice(1)}`)).map((points) => ({ points })) });
     else {
       const right = spot.kind === "angle" && isRight(text);
       out.set(key, { lines: spot.arc ? [{ points: angleMark(spot, right) }] : [], ...(right ? {} : { text: { spot, value: text } }) });
     }
   }
   return out;
+}
+
+/** A line with two heads beside a side, from end to end, and its size over it. `further`: the side has a text of its own. */
+function dimensionOf({ way, off, ...spot }: LabelSpot, { a, b }: { a: Point; b: Point }, text: string, further: boolean): Drawing {
+  const by = off + (further ? 40 : 17);
+  const along = unit(minus(b, a));
+  const head = Math.min(10, long(minus(b, a)) / 4);
+  // one line that goes over itself: an end with its head, and the other one
+  const end = (p: Point, inward: number) => {
+    const at = plus(p, way, by);
+    const back = plus(at, along, inward * head);
+    return [at, plus(back, way, head / 2), at, plus(back, way, -head / 2), at, plus(at, way, 7), plus(at, way, -7), at];
+  };
+  return { lines: [{ points: [...end(a, 1), ...end(b, -1)] }], ...(text.trim() ? { text: { spot: { ...spot, way, from: plus(spot.from, way, by), off: 3 }, value: text } } : {}) };
 }
 
 /** `beside`: there are marks of both kinds on the side, so the arrows are a little further along it. */

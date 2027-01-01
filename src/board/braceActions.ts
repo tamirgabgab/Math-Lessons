@@ -23,6 +23,11 @@ export interface BraceData extends BraceValue {
   at: Box;
 }
 
+/** A brace beside something that was cut is beside all of its pieces. `added`: the new pieces of each one. */
+export function withPieces(el: ExcalidrawElement, added: ReadonlyMap<string, readonly string[]>): ExcalidrawElement {
+  const of = getBraceData(el)?.of;
+  return of?.some((id) => added.get(id)?.length) ? newElementWith(el, { customData: { ...el.customData, of: of.flatMap((id) => [id, ...(added.get(id) ?? [])]) } }) : el;
+}
 export function getBraceData(el: ExcalidrawElement | null | undefined): BraceData | null {
   const data = el?.customData as BraceData | undefined;
   return el?.type === "image" && data?.kind === "brace" ? data : null;

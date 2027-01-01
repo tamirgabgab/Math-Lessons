@@ -111,13 +111,15 @@ function crossed(line: readonly Point[]): boolean {
 function reason(line: readonly Point[], labels: Labels): string {
   const n = cornersOf(line).length;
   if (!isClosed(line)) return AGAINST;
-  const read = (kind: string) => Array.from({ length: n }, (_, i) => numberOf(labels.get(`${kind}${i}`) ?? ""));
+  /** On the side, or on its dimension line. */
+  const on = (key: string) => labels.get(key) ?? labels.get(`-${key}`) ?? "";
+  const read = (kind: string) => Array.from({ length: n }, (_, i) => numberOf(on(`${kind}${i}`)));
   const [angles, sides] = [read("a"), read("s")];
   const sum = angles.reduce<number>((s, a) => s + (a ?? 0), 0);
   const whole = (n - 2) * 180;
   if (angles.every((a) => a !== null) ? Math.abs(sum - whole) > 1e-6 : sum >= whole) return `${AGAINST}: סכום הזוויות צריך להיות ${whole}°, והכתובות הן ${Number(sum.toFixed(2))}°`;
   const most = Math.max(...sides.map((s) => s ?? 0));
-  if (sides.every((s, i) => s !== null && unitOf(labels.get(`s${i}`)!) === unitOf(labels.get("s0")!)) && 2 * most >= sides.reduce<number>((s, x) => s + x!, 0)) return `${AGAINST}: צלע אחת ארוכה כמו כל האחרות יחד, או יותר`;
+  if (sides.every((s, i) => s !== null && unitOf(on(`s${i}`)) === unitOf(on("s0"))) && 2 * most >= sides.reduce<number>((s, x) => s + x!, 0)) return `${AGAINST}: צלע אחת ארוכה כמו כל האחרות יחד, או יותר`;
   return AGAINST;
 }
 

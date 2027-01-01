@@ -35,6 +35,8 @@ function spotAt(spots: readonly Spot[], x: number, y: number, reach = 24): Spot 
 
 interface Mouse {
   onClick: (spot: Spot) => void;
+  /** What a click takes. Without it, the part itself is what is lit under the mouse. */
+  rangeOf?: (spot: Spot) => Range | null;
   /** From the part where the button went down to the one under the mouse now. The drag goes on outside the equation too. */
   onDrag?: (from: Spot, to: Spot) => void;
   /** The end of a drag. */
@@ -119,6 +121,7 @@ export function useParts(api: ExcalidrawImperativeAPI, id: string, alive: () => 
     const frame = area.current!.getBoundingClientRect();
     return spotAt(spots, e.clientX - frame.left, e.clientY - frame.top, reach);
   };
+  const boxOf = (range: Range, formula = 0) => union(spots.filter((s) => inRange(s, formula, range)));
   const events = ({ onClick, onDrag, onDrop }: Mouse): React.HTMLAttributes<HTMLDivElement> => ({
     onPointerDown: (e) => onDrag && e.currentTarget.setPointerCapture(e.pointerId),
     onMouseDown: (e) => {
@@ -149,15 +152,19 @@ export function useParts(api: ExcalidrawImperativeAPI, id: string, alive: () => 
   return {
     el, item, zoom, left, top,
     size: el.width / picture.width,
-    boxOf: (range, formula = 0) => union(spots.filter((s) => inRange(s, formula, range))),
-    layer: (marks, mouse) => (
+    boxOf,
+    layer: (marks, mouse) => {
+      const range = over && mouse?.rangeOf?.(over);
+      const lit = range ? boxOf(range, over!.formula) : mouse ? over : null;
+      return (
       <div ref={area} className="parts-area" style={{ left, top, width: el.width * zoom, height: el.height * zoom, ...(mouse ? { cursor: over ? "pointer" : "default" } : { pointerEvents: "none" }) }} {...(mouse && events(mouse))}>
         <div ref={copy} className="parts-copy" style={{ width: picture.width, height: picture.height, transform: `scale(${scale})` }} />
-        {mouse && over && <span className="part-over" style={{ left: over.x - 2, top: over.y - 2, width: over.width + 4, height: over.height + 4 }} />}
+        {lit && <span className="part-over" style={{ left: lit.x - 2, top: lit.y - 2, width: lit.width + 4, height: lit.height + 4 }} />}
         {mouse?.carried && <span className="part-carried" style={{ left: hand.x, top: hand.y }}>{mouse.carried}</span>}
         {marks.map((m, i) => m && <span key={i} className="part-marked" style={{ left: m.x - 4, top: m.y - 4, width: m.width + 8, height: m.height + 8 }} />)}
       </div>
-    ),
+      );
+    },
   };
 }
 

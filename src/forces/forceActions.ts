@@ -81,14 +81,17 @@ function hostOf(scene: Scene, at: Point, body: string | null): ExcalidrawElement
   return [...scene].reverse().find((el) => !el.locked && (body ? el.id === body : piecesOf([el]).some((b) => inside(at, { ...wide, x: b.x - 8, y: b.y - 8, width: b.width + 16, height: b.height + 16 })))) ?? null;
 }
 
-/** The groups for something that sticks to the host. A figure, a shape with names on it and another force are groups of their own, and get one around them. */
-function joining(scene: Scene, host: ExcalidrawElement): { groups: string[]; wrap: Map<string, string[]> } {
+/** The groups for something that sticks to the host, and the board with the host in them. A figure, a shape with names on it and another force are groups of their own, and get one around them. */
+export function joining(scene: Scene, host: ExcalidrawElement | null): { groups: string[]; joined: (all: Scene) => Scene } {
+  const same = (all: Scene) => all;
+  if (!host) return { groups: [], joined: same };
   const mates = host.groupIds.length ? scene.filter((el) => el.groupIds[0] === host.groupIds[0]) : [host];
   const own = mates.some((el) => el.customData?.kind === "figure" || el.customData?.label || isForce(el)) && host.groupIds.length > 0;
   const groups = host.groupIds.slice(own ? 1 : 0);
-  if (groups.length) return { groups, wrap: new Map() };
+  if (groups.length) return { groups, joined: same };
   const around = crypto.randomUUID();
-  return { groups: [around], wrap: new Map((own ? mates : [host]).map((el) => [el.id, [...el.groupIds, around]])) };
+  const inner = new Set((own ? mates : [host]).map((el) => el.id));
+  return { groups: [around], joined: (all) => all.map((el) => (inner.has(el.id) ? newElementWith(el, { groupIds: [...el.groupIds, around] }) : el)) };
 }
 
 const partsOf = (scene: Scene, el: ExcalidrawElement) => (el.groupIds.length ? scene.filter((x) => x.customData?.forcePart && !x.isDeleted && x.groupIds[0] === el.groupIds[0]) : []);
@@ -97,12 +100,12 @@ const partsOf = (scene: Scene, el: ExcalidrawElement) => (el.groupIds.length ? s
 export function addForce(api: ExcalidrawImperativeAPI, { from, to, force, body }: Plan): string {
   const scene = api.getSceneElements();
   const host = hostOf(scene, from, body);
-  const { groups, wrap } = host ? joining(scene, host) : { groups: [], wrap: new Map<string, string[]>() };
+  const { groups, joined } = joining(scene, host);
   const groupIds = [crypto.randomUUID(), ...groups];
   const sticks = host ? { note: true, ink: true } : {};
   const made = drawingOf(force, from, to).map((el, i) => ({ ...el, groupIds, customData: { ...sticks, ...(i ? { forcePart: true } : { force }) } }) as ExcalidrawElement);
   api.updateScene({
-    elements: [...api.getSceneElementsIncludingDeleted().map((el) => (wrap.has(el.id) ? newElementWith(el, { groupIds: wrap.get(el.id)! }) : el)), ...made],
+    elements: [...joined(api.getSceneElementsIncludingDeleted()), ...made],
     captureUpdate: CaptureUpdateAction.IMMEDIATELY,
   });
   return made[0].id;

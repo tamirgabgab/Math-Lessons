@@ -134,6 +134,8 @@ interface Handlers {
   /** Names and sizes on shapes. */
   labels: (ids: string[]) => void;
   turn: () => void;
+  /** A line of the same length, parallel to this one. */
+  parallel: (id: string) => void;
   /** Works on one part of the equation. */
   part: (el: ExcalidrawElement) => void;
   /** The next line, with the old letter in the place of a new one. */
@@ -210,13 +212,15 @@ export function contextActions(api: ExcalidrawImperativeAPI, el: ExcalidrawEleme
   const selected = api.getSceneElements().filter((x) => api.getAppState().selectedElementIds[x.id]);
   const shapes = isEditable(el) ? [] : selected.filter((x) => hasCorners(api.getSceneElements(), x)).map((x) => x.id);
   const labels: ContextAction[] = shapes.length ? [{ id: "labels", label: "שמות וקווי עזר", icon: "text", title: "אותיות, אורכים וזוויות, גובה, תיכון, חוצה זווית ואלכסון, וסימונים של שוויון והקבלה", onSelect: () => on.labels(shapes) }] : [];
+  const [line] = shapes.length === 1 ? selected.filter((x) => x.id === shapes[0] && "points" in x && x.points.length === 2) : [];
+  const parallel: ContextAction[] = line ? [{ id: "parallel", label: "קו מקביל", icon: "parallel", title: "קו באותו אורך שמקביל לקו המסומן. זז עם העכבר עד הלחיצה", onSelect: () => on.parallel(line.id) }] : [];
   // the item with its forces are one group
   const forces: ContextAction[] = hasForces(selected) ? [{ id: "forces", label: "ערוך כוחות", icon: "arrow", title: "כיוון, אורך, רכיבים ומשוואות הכוחות", onSelect: () => on.tool("forces") }] : [];
   // forces on a photo are one group with it, and only the photo is what is selected
   const arrows = isEditable(el) ? [] : selected.filter(isArrow);
   const components: ContextAction[] = arrowsIn(arrows) ? arrowActions(arrows, on) : arrows.length ? [{ id: "components", label: "רכיבים", icon: "ruler", title: "גודל וזווית לחץ, והרכיבים שלו על הצירים. עובד גם על צירים מוטים", onSelect: () => on.components(arrows[0]) }] : [];
   const drawn: ContextAction[] = axesUnder(api, el) ? [{ id: "axes-equation", label: "משוואה מהציור", icon: "function", title: "מזהה ישר, מעגל או פרבולה, מיישר את הציור לנקודות עגולות וכותב ליד הצירים את המשוואה, מכוסה", onSelect: () => on.equation(el) }] : [];
-  return [...actionsOf(api, el, on), ...drawn, ...components, ...forces, ...labels, ...turnAction(selected, on.turn), ...(isEditable(el) ? [] : [...dynamicActions(api, selected, on.simulation), ...(getPhotoData(el) ? [] : circleActions(api, selected, on.simulation))]), ...style, link, ...ink, zoom];
+  return [...actionsOf(api, el, on), ...drawn, ...components, ...forces, ...labels, ...parallel, ...turnAction(selected, on.turn), ...(isEditable(el) ? [] : [...dynamicActions(api, selected, on.simulation), ...(getPhotoData(el) ? [] : circleActions(api, selected, on.simulation))]), ...style, link, ...ink, zoom];
 }
 
 function actionsOf(api: ExcalidrawImperativeAPI, el: ExcalidrawElement, on: Handlers): ContextAction[] {

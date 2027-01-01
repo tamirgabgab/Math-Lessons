@@ -39,7 +39,7 @@ export function circleThrough(a: Point, b: Point, c: Point): { c: Point; r: numb
 export function shapesOf(elements: readonly Drawn[]): Shapes {
   const out: Shapes = { points: [], segments: [], arcs: [] };
   for (const el of elements) {
-    if (el.customData?.fill) continue; // a colour between lines that are here by themselves
+    if (el.customData?.fill || el.customData?.dimension) continue; // a colour between lines that are here by themselves, or a size beside them
     const mid = { x: el.x + el.width / 2, y: el.y + el.height / 2 };
     const place = (p: Point): Point => (el.angle ? at(mid, dist(mid, p), angleTo(mid, p) + (el.angle * 180) / Math.PI) : p);
     if ((el.type === "line" || el.type === "arrow") && el.points && el.points.length > 1) {

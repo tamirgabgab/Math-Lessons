@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { angleMark, belongs, drawingsOf, isRight, lineKey, nextLetter, nextMark, placesFor, spotsOf, targetsOf, textPlace, toggled, written, type LabelMode, type LineKind } from "./labels";
+import { angleMark, belongs, drawingsOf, isRight, lineKey, measured, nextLetter, nextMark, placesFor, spotsOf, targetsOf, textPlace, toggled, written, type LabelMode, type LineKind } from "./labels";
 
 const triangle = [{ x: 0, y: 100 }, { x: 100, y: 100 }, { x: 0, y: 0 }, { x: 0, y: 100 }];
 const spot = (line: { x: number; y: number }[], key: string) => spotsOf(line).find((s) => s.key === key)!;
@@ -30,6 +30,25 @@ describe("the places of the labels", () => {
   });
   it("has no angle at a flat corner", () => {
     expect(spotsOf([{ x: 0, y: 0 }, { x: 50, y: 0 }, { x: 100, y: 0 }]).some((s) => s.kind === "angle")).toBe(false);
+  });
+});
+
+describe("a dimension line", () => {
+  it("is parallel to the side, outside the shape, with its size further out", () => {
+    const { lines: [{ points }], text } = drawingsOf(triangle, new Map([["-s0", "5"]])).get("-s0")!;
+    const ends = points.filter((p) => Math.abs(p.x) < 1e-9 || Math.abs(p.x - 100) < 1e-9);
+    expect(Math.min(...points.map((p) => p.y))).toBeGreaterThan(105);
+    expect([Math.min(...points.map((p) => p.x)), Math.max(...points.map((p) => p.x))]).toEqual([0, 100]);
+    expect(ends.length).toBeGreaterThan(4);
+    const at = textPlace(text!.spot, 14, 26);
+    expect([at.x + 7, at.y > points[0].y]).toEqual([50, true]);
+  });
+  it("makes room for the text of the side, is there without a size, and counts as a length", () => {
+    const y = (labels: [string, string][]) => drawingsOf(triangle, new Map(labels)).get("-s0")!.lines[0].points[0].y;
+    expect(y([["-s0", "5"], ["s0", "a"]])).toBeGreaterThan(y([["-s0", "5"]]) + 15);
+    expect(drawingsOf(triangle, new Map([["-s0", " "]])).get("-s0")!.text).toBeUndefined();
+    expect(measured(triangle, "-s1")).toEqual({ a: triangle[1], b: triangle[2] });
+    expect(placesFor(triangle, new Map(), "-", "h").map((p) => p.key)).toEqual(["-s0", "-s1", "-s2"]);
   });
 });
 

@@ -3,8 +3,7 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import { contains } from "../forces/forces";
 import { polyline } from "../instruments/draw";
-import type { Drawn } from "../instruments/geometry";
-import { axesLines } from "./axesActions";
+import { axesWalls } from "./axesActions";
 import { areaAt, type Wall } from "./fill";
 import { byHand, drawnLine, isInk, lineOf } from "./inkActions";
 import type { Point } from "./placement";
@@ -27,7 +26,7 @@ const look = ({ color, striped }: FillStyle) => ({ backgroundColor: FILLS.find((
 /** The lines of everything that is drawn, also of ready figures and of empty axes. */
 const wallsOf = (scene: Scene): Wall[] => [
   ...scene.filter(isStroke).map((el) => ({ id: el.id, points: drawnLine(el) })),
-  ...axesLines(scene).map((l: Drawn) => ({ id: "axes", points: l.points!.map(([x, y]) => ({ x: l.x + x, y: l.y + y })) })),
+  ...axesWalls(scene),
 ];
 
 /**

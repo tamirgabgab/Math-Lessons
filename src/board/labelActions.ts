@@ -7,7 +7,7 @@ import { polyline } from "../instruments/draw";
 import { curved, type Line } from "../sim/circles/trace";
 import { around, INK_TYPES } from "./ink";
 import { isInk, lineOf, selectionWith } from "./inkActions";
-import { drawingsOf, textPlace, toggled, type Drawing, type Labels } from "./labels";
+import { drawingsOf, isDimension, textPlace, toggled, type Drawing, type Labels } from "./labels";
 import { followed } from "./fill";
 import { isFill, isNote } from "./sceneUtils";
 import type { Point } from "./placement";
@@ -27,8 +27,8 @@ const SIZE = 22;
 export const MOST = 9;
 
 /** A shape that wasn't made by a tool, and isn't a part of another drawing. Only the first element of a figure says that it is one. */
-const isDrawn = (scene: readonly ExcalidrawElement[], el: ExcalidrawElement) =>
-  !(el.locked || isFill(el) || labelOf(el) || isForce(el) || (isNote(el) && !isInk(el)) || scene.some((x) => x.customData?.kind === "figure" && (x.id === el.id || (x.groupIds.length > 0 && el.groupIds.includes(x.groupIds[0])))));
+export const isDrawn = (scene: readonly ExcalidrawElement[], el: ExcalidrawElement) =>
+  !(el.locked || isFill(el) || isDimension(el) || labelOf(el) || isForce(el) || (isNote(el) && !isInk(el)) || scene.some((x) => x.customData?.kind === "figure" && (x.id === el.id || (x.groupIds.length > 0 && el.groupIds.includes(x.groupIds[0])))));
 /** A drawn shape with corners. */
 export function hasCorners(scene: readonly ExcalidrawElement[], el: ExcalidrawElement): boolean {
   if (!isDrawn(scene, el)) return false;
@@ -88,13 +88,16 @@ export function labelled(scene: readonly ExcalidrawElement[], id: string, change
   });
 }
 
-/** Writes on a shape, in one step of undo. What fills a shape that is changed changes with it. */
+/** Writes on a shape, in one step of undo. What fills a shape that is changed changes with it, and so do the dimensions between its corners. */
 export function setLabels(api: ExcalidrawImperativeAPI, id: string, changes: Labels, reshaped?: ExcalidrawElement) {
   const scene = api.getSceneElementsIncludingDeleted();
   const made = labelled(scene, id, changes, reshaped);
   if (!made) return;
   const shape = scene.find((el) => el.id === id)!;
-  const elements = reshaped ? made.map((el) => (isFill(el) && !el.isDeleted && el.groupIds.at(-1) === shape.groupIds.at(-1) ? onPoints(el, followed(lineOf(el), lineOf(shape), lineOf(reshaped))) : el)) : made;
+  const follows = (el: ExcalidrawElement) => !el.isDeleted && el.id !== id && el.groupIds.length > 0 && el.groupIds.at(-1) === shape.groupIds.at(-1);
+  const after = (el: ExcalidrawElement) => onPoints(el, followed(lineOf(el), lineOf(shape), lineOf(reshaped!)));
+  const elements = !reshaped ? made
+    : made.filter((el) => el.customData?.dimension && follows(el)).reduce((all, el) => labelled(all, el.id, new Map(), after(el)) ?? all, made.map((el) => (isFill(el) && follows(el) ? after(el) : el)));
   // it can be saved when something else is already selected
   const selected = api.getAppState().selectedElementIds[id];
   api.updateScene({ elements, ...(selected ? { appState: selectionWith(elements, new Set([id])) as AppState } : {}), captureUpdate: CaptureUpdateAction.IMMEDIATELY });

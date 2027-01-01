@@ -2,9 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { hashElementsVersion } from "@excalidraw/excalidraw";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { toSegment } from "./straighten";
-import { axesLines } from "./axesActions";
+import { magnetsOn } from "./axesActions";
 import { lineOf } from "./inkActions";
-import { magnetsOf, pulled } from "./magnet";
+import { pulled } from "./magnet";
 import { keepFocus, onScreen, passWheel, scenePoint, useBoardChanges, useInHand } from "./overlay";
 import type { Point } from "./placement";
 import { labelOf } from "./labelActions";
@@ -37,7 +37,7 @@ export function TurnTool({ api, ids: first, onClose }: { api: ExcalidrawImperati
   const { lines, magnets } = useMemo(() => {
     const scene = api.getSceneElements();
     const mine = scene.filter((el) => ids.includes(el.id) && el.type !== "text" && !labelOf(el));
-    return { lines: mine.map(lineOf), magnets: magnetsOf([...scene, ...axesLines(scene)]) };
+    return { lines: mine.map(lineOf), magnets: magnetsOn(scene) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api, ids, version]);
 

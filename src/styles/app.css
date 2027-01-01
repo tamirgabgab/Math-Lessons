@@ -1338,13 +1338,22 @@ button.sheet-row:hover { background: var(--primary-soft); }
 .turn .ghost { opacity: 0.6; }
 .turn .mirror { stroke-width: 3; stroke-dasharray: 9 6; }
 .turn circle { fill: var(--primary); }
+.turn .cut { stroke: var(--danger); stroke-width: 4; stroke-dasharray: 7 5; }
+.turn .side { stroke-width: 7; opacity: 0.35; stroke-linecap: round; }
+.size-field { position: absolute; z-index: 8; display: flex; direction: ltr; gap: 2px; padding: 2px; transform: translate(-50%, 14px); border: 1px solid var(--primary); border-radius: 8px; background: var(--surface); box-shadow: var(--shadow); }
+.size-field input { width: 72px; height: 32px; padding: 0 8px; border: 0; background: none; color: var(--text); font: inherit; text-align: center; outline: none; }
+.collect-text { position: absolute; z-index: 5; margin: -3px; padding: 3px; box-sizing: content-box; border-radius: 6px; cursor: pointer; background: color-mix(in srgb, var(--primary) 18%, transparent); box-shadow: 0 0 0 2px var(--primary); }
 
 /* ---------- what the end of a line is drawn to ---------- */
 .magnet-layer { position: absolute; inset: 0; z-index: 4; overflow: hidden; pointer-events: none; direction: ltr; }
 .magnet { position: absolute; padding: 0 0 0 12px; transform: translateY(-26px); color: var(--primary); font-size: 13px; font-weight: 500; white-space: nowrap; }
 .magnet i { position: absolute; left: -6px; top: 20px; width: 12px; height: 12px; border: 2px solid var(--primary); }
-.magnet:is(.center, .crossing) i { border-radius: 50%; }
+.magnet:is(.center, .crossing, .parallel) i { border-radius: 50%; }
 .magnet.middle i { transform: rotate(45deg); }
+.measures { position: absolute; display: flex; gap: 10px; padding: 3px 9px; transform: translate(14px, 14px); border-radius: 8px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); color: var(--muted); font-size: 13px; white-space: nowrap; }
+.measures b { display: inline-block; color: var(--text); font-weight: 500; }
+.measures .typed { color: var(--primary); }
+.measures .on b { border-bottom: 2px solid var(--primary); }
 
 /* ---------- tools around the mouse. It counts the size of the interface by itself ---------- */
 .dropdown.tool-wheel { position: fixed; inset: 0; zoom: 1; max-width: none; max-height: none; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; direction: ltr; }

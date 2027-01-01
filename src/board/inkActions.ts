@@ -5,7 +5,7 @@ import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import { isForce } from "../forces/forces";
 import { loadSetting } from "../settings";
 import { curved } from "../sim/circles/trace";
-import { getBraceData } from "./braceActions";
+import { withPieces } from "./braceActions";
 import { along, around, cutOut, hostOf, INK_TYPES, outline, scaled, touches, type Host, type InkPoint, type InkType } from "./ink";
 import { belongs } from "./labels";
 import { withGoto } from "./links";
@@ -33,6 +33,14 @@ export function lineOf(el: ExcalidrawElement): InkPoint[] {
   const { x, y, width, height } = boxOf([newElementWith(el, { angle: 0 as typeof el.angle })]);
   const [cx, cy, cos, sin] = [x + width / 2, y + height / 2, Math.cos(el.angle), Math.sin(el.angle)];
   return points.map((p) => ({ ...p, x: cx + (p.x - cx) * cos - (p.y - cy) * sin, y: cy + (p.x - cx) * sin + (p.y - cy) * cos }));
+}
+
+/** Where the side that is being drawn now begins: the last corner that was put. */
+export function startOf(el: ExcalidrawElement): Point {
+  const line = lineOf(el);
+  // a corner that was put with a click, and the mouse hasn't moved from it yet
+  const still = "lastCommittedPoint" in el && el.lastCommittedPoint !== null && el.points.at(-1) === el.lastCommittedPoint;
+  return line[Math.max(0, line.length - (still ? 1 : 2))];
 }
 
 /** The same line, with the points between when it's bent. */
@@ -292,12 +300,7 @@ export function useInkEraser(api: ExcalidrawImperativeAPI | null, wrap: React.Re
         added.set(el.id, drawn.slice(1).map((x) => x.id));
         return drawn;
       });
-      // a brace beside the line is beside all of its pieces
-      const braced = (el: ExcalidrawElement) => {
-        const of = getBraceData(el)?.of;
-        return last && of?.some((id) => added.get(id)?.length) ? newElementWith(el, { customData: { ...el.customData, of: of.flatMap((id) => [id, ...(added.get(id) ?? [])]) } }) : el;
-      };
-      api.updateScene({ elements: elements.map(braced), captureUpdate: last ? CaptureUpdateAction.IMMEDIATELY : CaptureUpdateAction.NEVER });
+      api.updateScene({ elements: last ? elements.map((el) => withPieces(el, added)) : elements, captureUpdate: last ? CaptureUpdateAction.IMMEDIATELY : CaptureUpdateAction.NEVER });
       return new Set([...added.values()].flat());
     };
 

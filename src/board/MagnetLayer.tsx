@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { CaptureUpdateAction, hashElementsVersion } from "@excalidraw/excalidraw";
-import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+import { hashElementsVersion } from "@excalidraw/excalidraw";
+import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { loadSetting } from "../settings";
+import { startOf } from "./inkActions";
 import { magnetsOf, pulled, WHY, type Magnet, type Magnets } from "./magnet";
-import { scenePoint } from "./overlay";
-import type { Point } from "./placement";
+import { moveMouse, MOVED, scenePoint, seenAt } from "./overlay";
 
 const LINES = new Set(["line", "arrow"]);
 const SHAPES = new Set(["rectangle", "ellipse", "diamond"]);
@@ -20,8 +20,6 @@ export function MagnetLayer({ api }: { api: ExcalidrawImperativeAPI }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const box = ref.current!.parentElement!;
-    /** Where the line that is drawn now begins. With clicks: its last corner. */
-    let from: Point | undefined;
     let down = false;
     /** What is on the board without the line that is being drawn: it's found before that, and again after it. */
     let known: (Magnets & { version: number }) | null = null;
@@ -32,24 +30,17 @@ export function MagnetLayer({ api }: { api: ExcalidrawImperativeAPI }) {
       const line = LINES.has(s.activeTool.type);
       if (e.type === "pointerdown" ? !(e.target instanceof HTMLCanvasElement) || !box.contains(e.target) || e.button !== 0 : !down && !(e.target instanceof HTMLCanvasElement)) return show(null);
       if (!(line || SHAPES.has(s.activeTool.type)) || !loadSetting("magnet")) return show(null);
-      if (!down && !s.multiElement) from = undefined;
       const { points, segments } = (known ??= { ...magnetsOf(api.getSceneElements()), version: hashElementsVersion(api.getSceneElements()) });
       const own = s.multiElement;
+      const drawn = own ?? s.newElement;
       const places = own && own.points.length > 2 ? [...points, { x: own.x, y: own.y, why: "corner" as const }] : points;
-      const found = e.ctrlKey || e.metaKey || e.shiftKey ? null : pulled(scenePoint(api, e), { points: places, segments: line ? segments : [] }, REACH / s.zoom.value, from);
+      const found = MOVED.has(e) || e.ctrlKey || e.metaKey || e.shiftKey ? null : pulled(scenePoint(api, e), { points: places, segments: line ? segments : [] }, REACH / s.zoom.value, drawn && "points" in drawn ? startOf(drawn) : undefined);
       if (found) {
-        const at = { x: (found.x + s.scrollX) * s.zoom.value, y: (found.y + s.scrollY) * s.zoom.value };
-        // Excalidraw reads the place from the event, and with Ctrl it doesn't move it to the squares of the page or to other items
-        const ctrl = s.gridModeEnabled || s.objectsSnapModeEnabled;
-        Object.defineProperties(e, { clientX: { value: at.x + s.offsetLeft }, clientY: { value: at.y + s.offsetTop }, ctrlKey: { value: ctrl }, metaKey: { value: ctrl } });
-        // and with Ctrl an arrow isn't tied to the shape that it reaches
-        if (e.type === "pointerup" && !s.isBindingEnabled) api.updateScene({ appState: { isBindingEnabled: true } as AppState, captureUpdate: CaptureUpdateAction.NEVER });
-        show({ ...at, why: found.why });
+        moveMouse(api, e, found);
+        show({ ...seenAt(api, found), why: found.why });
       } else show(null);
-      if (e.type === "pointerdown") {
-        from = scenePoint(api, e);
-        down = true;
-      } else if (e.type !== "pointermove") {
+      if (e.type === "pointerdown") down = true;
+      else if (e.type !== "pointermove") {
         down = false;
         show(null);
       }

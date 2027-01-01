@@ -23,8 +23,7 @@ export function PenBar({
   onClear,
   onLaser,
   temp,
-  onTemp,
-  onFill,
+  onDraw,
   onShape,
   instruments,
   onInstruments,
@@ -41,8 +40,8 @@ export function PenBar({
   onLaser: () => void;
   /** The pen whose marks aren't kept is in the hand. */
   temp: boolean;
-  onTemp: () => void;
-  onFill: () => void;
+  /** A tool for what is already drawn. */
+  onDraw: (id: "fill" | "trim" | "dimension" | "temp") => void;
   onShape: (shape: Shape) => void;
   /** The ruler, the compass and the protractor are out. */
   instruments: boolean;
@@ -129,7 +128,7 @@ export function PenBar({
             name="shapes" title="צורות" className={`icon-btn narrow ${temp || active === "hand" || active === "image" ? "on" : ""}`} button={<Icon name="up" size={14} />}
             sections={[
               { items: SHAPES.map((id) => ({ id, label: ACTIONS[id].title, description: ACTIONS[id].about, icon: ACTIONS[id].icon, shortcut: keysOf(id), on: active === id, onSelect: () => onShape(id) })) },
-              { items: [{ id: "fill", icon: "bucket", label: ACTIONS.fill.title, description: ACTIONS.fill.about, shortcut: keysOf("fill"), onSelect: onFill }, { id: "temp", icon: "marker", label: ACTIONS.temp.title, description: ACTIONS.temp.about, shortcut: keysOf("temp"), on: temp, onSelect: onTemp }, { id: "locked", icon: locked ? "lock" : "unlock", label: "להישאר בצורה אחרי הציור", description: "כדי לצייר כמה צורות ברצף", on: locked, onSelect: () => { const tool = api?.getAppState().activeTool; if (api && tool && tool.type !== "custom") api.setActiveTool({ type: tool.type === "selection" ? shape : tool.type, locked: !locked } as Parameters<typeof api.setActiveTool>[0]); } }] },
+              { items: [...(["fill", "trim", "dimension", "temp"] as const).map((id) => ({ id, icon: ACTIONS[id].icon, label: ACTIONS[id].title, description: ACTIONS[id].about, shortcut: keysOf(id), on: id === "temp" && temp, onSelect: () => onDraw(id) })), { id: "locked", icon: locked ? "lock" : "unlock", label: "להישאר בצורה אחרי הציור", description: "כדי לצייר כמה צורות ברצף", on: locked, onSelect: () => { const tool = api?.getAppState().activeTool; if (api && tool && tool.type !== "custom") api.setActiveTool({ type: tool.type === "selection" ? shape : tool.type, locked: !locked } as Parameters<typeof api.setActiveTool>[0]); } }] },
             ]}
           />
         </span>

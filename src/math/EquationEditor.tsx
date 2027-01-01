@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { MathfieldElement } from "mathlive";
 import { assetUrl } from "../assetUrl";
 import { cellChanges, changeCells, tabInCells, type CellChange } from "./cells";
@@ -56,6 +56,7 @@ export function EquationEditor({
   onCancel,
   onLost,
   onBringBack,
+  insertRef,
 }: {
   initial?: Partial<EquationValue>;
   /** An existing equation is being changed (otherwise a new one is written). */
@@ -71,6 +72,8 @@ export function EquationEditor({
   /** The editor was closed with something that isn't on the board. */
   onLost: (typed: Closed) => void;
   onBringBack: () => void;
+  /** For the board: puts LaTeX at the caret. */
+  insertRef: RefObject<((latex: string) => void) | null>;
 }) {
   const mfRef = useRef<MathfieldElement>(null);
   const codeRef = useRef<HTMLTextAreaElement>(null);
@@ -218,6 +221,9 @@ export function EquationEditor({
     syncFromVisual();
     mf.focus();
   };
+  /** At the caret, in the field or in the code. */
+  const insertHere = (latex: string) => (document.activeElement === codeRef.current ? void document.execCommand("insertText", false, latex) : insert(latex));
+  insertRef.current = insertHere;
 
   const onCells = (change: CellChange) => {
     const mf = mfRef.current!;
@@ -296,8 +302,7 @@ export function EquationEditor({
         if (!latex) return;
         e.preventDefault();
         e.stopPropagation();
-        if (e.target === codeRef.current) document.execCommand("insertText", false, latex);
-        else insert(latex);
+        insertHere(latex);
       }} className={`editor-row ${codeOpen ? "with-code" : ""}`}>
         <div dir="ltr" className="eq-field-wrap">
           <math-field ref={mfRef} math-virtual-keyboard-policy="manual" style={{ fontSize: 26, color }} />

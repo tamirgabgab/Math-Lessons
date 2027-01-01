@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Drawn } from "../instruments/geometry";
-import { magnetsOf, pulled } from "./magnet";
+import { magnetsOf, movedTo, pulled } from "./magnet";
 
 const line = (...points: [number, number][]): Drawn => ({ type: "line", x: points[0][0], y: points[0][1], width: 0, height: 0, angle: 0, points: points.map(([x, y]) => [x - points[0][0], y - points[0][1]]) });
 const box = (type: string, x: number, y: number, width: number, height: number): Drawn => ({ type, x, y, width, height, angle: 0 });
@@ -20,6 +20,22 @@ describe("what a line is drawn to", () => {
     expect([foot.why, foot.x, foot.y].map((v) => (typeof v === "number" ? Math.round(v) : v))).toEqual(["foot", 192, 144]);
     // the same place without a line that begins is nothing
     expect(pulled({ x: 190, y: 140 }, board, 10)).toBeNull();
+  });
+  it("parallel to a side, and then up to the side that it reaches", () => {
+    const triangle = magnetsOf([line([0, 0], [300, 0], [0, 400], [0, 0])]);
+    // from the height 100 of the left side, almost horizontal
+    expect(pulled({ x: 120, y: 105 }, triangle, 10, { x: 0, y: 100 })).toEqual({ x: 120, y: 100, why: "parallel" });
+    expect(pulled({ x: 220, y: 106 }, triangle, 10, { x: 0, y: 100 })).toEqual({ x: 225, y: 100, why: "parallel" });
+    // not when it's far from parallel, when it's short, or along the side itself
+    expect(pulled({ x: 120, y: 115 }, triangle, 20, { x: 0, y: 100 })).toBeNull();
+    expect(pulled({ x: 20, y: 101 }, triangle, 10, { x: 0, y: 100 })).toBeNull();
+    expect(pulled({ x: 450, y: 4 }, triangle, 10, { x: 320, y: 1 })).toBeNull();
+  });
+  it("a line that is moved stays parallel, and goes through the mouse or reaches it", () => {
+    const [a, b] = [{ x: 0, y: 0 }, { x: 100, y: 0 }];
+    expect(movedTo(a, b, { x: 30, y: 50 })).toEqual([{ x: 0, y: 50 }, { x: 100, y: 50 }]);
+    expect(movedTo(a, b, { x: 130, y: 50 })).toEqual([{ x: 30, y: 50 }, { x: 130, y: 50 }]);
+    expect(movedTo(a, b, { x: -20, y: 50 })).toEqual([{ x: -20, y: 50 }, { x: 80, y: 50 }]);
   });
   it("nothing when it's far, or when it's the beginning itself", () => {
     expect(pulled({ x: 330, y: 30 }, board, 10)).toBeNull();

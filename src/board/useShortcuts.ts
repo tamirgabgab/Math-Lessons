@@ -1,18 +1,17 @@
-import { CaptureUpdateAction } from "@excalidraw/excalidraw";
 import { useEffect, useRef } from "react";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawElement, ExcalidrawImageElement } from "@excalidraw/excalidraw/element/types";
 import { dialogOpen, isEditable, isTypingTarget, latinKey } from "./boardItems";
 import { isBrace } from "./braceActions";
 import { actionOf, comboOf, isCanvasKey, isRetired, keysOf, type ActionId } from "./keys";
-import { PASSED, pressKey } from "./overlay";
+import { asOneStep, PASSED, pressKey } from "./overlay";
 import { singleSelected } from "./sceneUtils";
 
 /** Tools that can be on only while their key is held, by the name that Excalidraw has for them. */
 export const HELD_TOOLS = { eraser: "eraser", laser: "laser", select: "selection", marker: "freedraw" } as const;
 export type HeldTool = keyof typeof HELD_TOOLS;
 /** A key that is held does these only once. */
-const ONCE: ReadonlySet<ActionId> = new Set(["wheel", "temp", "fill", "space", "words"]);
+const ONCE: ReadonlySet<ActionId> = new Set(["wheel", "temp", "fill", "trim", "dimension", "space", "words"]);
 /** A key that is down for longer than this was held. */
 const HOLD = 300;
 
@@ -110,7 +109,7 @@ export function useShortcuts(api: ExcalidrawImperativeAPI | null, handlers: Hand
     };
     const pointer = ["pointerdown", "pointerup", "pointercancel"] as const;
     // Excalidraw moves with the arrow keys without a step of undo, and then Ctrl+Z took away the item itself.
-    // When the key is up, the old places come back for a moment and the move is written as one step
+    // When the key is up, the move is written as one step
     let before: Map<string, ExcalidrawElement> | null = null;
     const onArrowDown = (e: KeyboardEvent) => {
       const { api } = latest.current;
@@ -123,11 +122,7 @@ export function useShortcuts(api: ExcalidrawImperativeAPI | null, handlers: Hand
       const { api } = latest.current;
       const old = before;
       before = null;
-      const now = api?.getSceneElementsIncludingDeleted() ?? [];
-      if (!api || !now.some((el) => old.has(el.id) && old.get(el.id)!.version !== el.version)) return;
-      const moved = now.map((el) => (old.has(el.id) && old.get(el.id)!.version !== el.version ? { ...el } : el));
-      api.updateScene({ elements: now.map((el) => old.get(el.id) ?? el) });
-      api.updateScene({ elements: moved, captureUpdate: CaptureUpdateAction.IMMEDIATELY });
+      if (api) asOneStep(api, old);
     };
     window.addEventListener("keydown", onArrowDown, true);
     window.addEventListener("keyup", onArrowUp);

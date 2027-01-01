@@ -4,7 +4,9 @@ import type { ExcalidrawElement, ExcalidrawImageElement, FileId } from "@excalid
 import { axesPicture, curvePicture, readAxes, written, type AxesConfig, type Picture } from "../axes/axes";
 import type { Drawn } from "../instruments/geometry";
 import { svgToDataURL } from "../math/latexToSvg";
+import type { Wall } from "./fill";
 import { keepGoto } from "./links";
+import { magnetsOf } from "./magnet";
 import { overlaps } from "./placement";
 import { ensureVisible, placementCenter, viewBox } from "./sceneUtils";
 
@@ -39,6 +41,10 @@ export const axesLines = (elements: readonly ExcalidrawElement[]): Drawn[] =>
     const [x, y] = [plane.X(0), plane.Y(0)];
     return [...(x > 0 && x < width ? [line(x, 0, x, height)] : []), ...(y > 0 && y < height ? [line(0, y, width, y)] : [])];
   });
+/** The axes as walls that an area or a line ends at. */
+export const axesWalls = (elements: readonly ExcalidrawElement[]): Wall[] => axesLines(elements).map((l) => ({ id: "axes", points: l.points!.map(([x, y]) => ({ x: l.x + x, y: l.y + y })) }));
+/** What a tool over the board can snap to: everything, with the axes. */
+export const magnetsOn = (elements: readonly ExcalidrawElement[]) => magnetsOf([...elements, ...axesLines(elements)]);
 /** The empty axes that are on the screen now (the top ones, if there are several). */
 export const visibleAxes = (api: ExcalidrawImperativeAPI) => api.getSceneElements().filter((el) => getAxesData(el) && overlaps(el, viewBox(api))).at(-1);
 function curveData(el: ExcalidrawElement): CurveData | null {

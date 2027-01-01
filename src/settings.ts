@@ -71,6 +71,8 @@ export interface Settings {
   straighten: boolean;
   /** The end of a line that is drawn goes to a corner, a middle or a crossing that is near. */
   magnet: boolean;
+  /** The length and the angle beside the mouse while something is drawn. */
+  measures: boolean;
   /** Work on a part of an equation colours the part in both lines. */
   partColor: boolean;
   /** Deleting an equation or a paragraph brings what is under it to its place. */
@@ -203,6 +205,7 @@ export const DEFAULTS: Settings = {
   stickInk: true,
   straighten: true,
   magnet: true,
+  measures: true,
   partColor: false,
   closeGaps: true,
   selectLasso: false,

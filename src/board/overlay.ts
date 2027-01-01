@@ -1,5 +1,7 @@
 import { useEffect, useReducer, useRef, type KeyboardEvent as Key, type WheelEvent as Wheel } from "react";
-import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+import { CaptureUpdateAction } from "@excalidraw/excalidraw";
+import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { Point } from "./placement";
 
 /** What the layers that lie over the board share (a space, stamps, the style brush). */
@@ -12,10 +14,42 @@ export function scenePoint(api: ExcalidrawImperativeAPI, e: { clientX: number; c
   return { x: (e.clientX - s.offsetLeft) / s.zoom.value - s.scrollX, y: (e.clientY - s.offsetTop) / s.zoom.value - s.scrollY };
 }
 
-/** Places of the board as "x,y" on the screen, for an SVG over it. */
-export function onScreen(api: ExcalidrawImperativeAPI, line: readonly Point[]): string[] {
+/** A place of the board on the screen, from the corner of the board. */
+export function seenAt(api: ExcalidrawImperativeAPI, p: Point): Point {
   const { scrollX, scrollY, zoom } = api.getAppState();
-  return line.map((p) => `${(p.x + scrollX) * zoom.value},${(p.y + scrollY) * zoom.value}`);
+  return { x: (p.x + scrollX) * zoom.value, y: (p.y + scrollY) * zoom.value };
+}
+
+/** Events of the mouse that already have the place that they need. */
+export const MOVED = new WeakSet<Event>();
+/** While something is drawn: as if the mouse was exactly at this place of the board. Excalidraw reads it from the event. */
+export function moveMouse(api: ExcalidrawImperativeAPI, e: PointerEvent, to: Point) {
+  const s = api.getAppState();
+  // with Ctrl it doesn't move the place to the squares of the page or to other items
+  const ctrl = s.gridModeEnabled || s.objectsSnapModeEnabled;
+  const seen = seenAt(api, to);
+  const [x, y] = [seen.x + s.offsetLeft, seen.y + s.offsetTop];
+  Object.defineProperties(e, { clientX: { value: x }, clientY: { value: y }, ctrlKey: { value: ctrl }, metaKey: { value: ctrl } });
+  // and with Ctrl an arrow isn't tied to the shape that it reaches
+  if (e.type === "pointerup" && !s.isBindingEnabled) api.updateScene({ appState: { isBindingEnabled: true } as AppState, captureUpdate: CaptureUpdateAction.NEVER });
+  MOVED.add(e);
+  if (e.type !== "pointerup") return;
+  // Excalidraw skips moves that come in the same frame, and the last one is the one that counts
+  const last = new PointerEvent("pointermove", { clientX: x, clientY: y, ctrlKey: ctrl, metaKey: ctrl, pointerId: e.pointerId, pointerType: e.pointerType, buttons: 1, bubbles: true });
+  MOVED.add(last);
+  e.target!.dispatchEvent(last);
+}
+
+/** Places of the board as "x,y" on the screen, for an SVG over it. */
+export const onScreen = (api: ExcalidrawImperativeAPI, line: readonly Point[]) => line.map((p) => { const { x, y } = seenAt(api, p); return `${x},${y}`; });
+/** Makes one step of undo of what changed without one. Excalidraw leaves out elements that it knows already, so the old ones come back for a moment. */
+export function asOneStep(api: ExcalidrawImperativeAPI, old: ReadonlyMap<string, ExcalidrawElement>) {
+  const now = api.getSceneElementsIncludingDeleted();
+  const changed = (el: ExcalidrawElement) => old.has(el.id) && old.get(el.id)!.version !== el.version;
+  if (!now.some(changed)) return;
+  const next = now.map((el) => (changed(el) ? { ...el } : el));
+  api.updateScene({ elements: now.map((el) => old.get(el.id) ?? el) });
+  api.updateScene({ elements: next, captureUpdate: CaptureUpdateAction.IMMEDIATELY });
 }
 /** Draws again when the board changes or moves. */
 export function useBoardChanges(api: ExcalidrawImperativeAPI) {
