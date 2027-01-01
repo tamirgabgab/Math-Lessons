@@ -1,4 +1,4 @@
-import { addPage, elementsOf, equation, expect, itemAction, lines, newLesson, select, test } from "./app";
+import { addPage, boardReady, elementsOf, equation, expect, itemAction, lines, newLesson, select, test } from "./app";
 import type { Page } from "@playwright/test";
 
 const T = "שיעור בדיקה";
@@ -59,6 +59,8 @@ test("the table of a limit has covered values, and a click shows one", async ({ 
   await addPage(page);
   await expect(form).toHaveCount(0);
   await page.locator(".page-thumb").first().click();
+  await boardReady(page);
+  await page.waitForTimeout(300); // the page takes its place by the width of the board
   await select(page, latex);
   await itemAction(page, "טבלה לגבול");
   await field.fill("1.9, 1.99, 2.01, 2.1");

@@ -115,6 +115,7 @@ test("a deleted page and a deleted lesson come back", async ({ page }) => {
   await expect.poll(async () => (await stored(page, TITLE))!.pages.length).toBe(1);
   await page.reload();
   await boardReady(page);
+  await page.locator(".pages-panel").hover();
   await page.getByRole("button", { name: "נמחקו (1)" }).click();
   await page.getByRole("button", { name: "החזר לשיעור" }).click();
   await expect(page.locator(".page-thumb")).toHaveCount(2);

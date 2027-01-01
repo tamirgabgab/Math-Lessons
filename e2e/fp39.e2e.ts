@@ -224,6 +224,7 @@ test("letting go over the floating window adds nothing", async ({ page }) => {
   };
   await drag(preview.x + 100, preview.y + 70);
   await expect(page.locator(".sim-embed")).toHaveCount(0);
+  await expect(page.locator(".drag-layer")).toHaveCount(0); // it goes a moment after the hand
   await drag(preview.x + 700, preview.y + 70);
   await expect(page.locator(".sim-embed")).toHaveCount(1);
 });
