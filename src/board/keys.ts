@@ -78,13 +78,13 @@ export const ACTIONS: Record<BoardAction, ActionInfo> = {
   repeat: { title: "חזור על הפעולה האחרונה", about: "מה שעשית לפריט אחד נעשה גם במסומן: מסגרת, גודל, צבע, חותמת, הצבה או פעולה על שני האגפים", icon: "again", group: EDIT, keys: "F4" },
   zoom: { title: "התקרב לפריט המסומן", about: "הפריט ממלא את המסך, ושוב כדי לחזור", icon: "zoom", group: EDIT, keys: "Alt+Z" },
 
-  select: { title: "בחירה והזזה", icon: "cursor", group: PENS, keys: "V" },
+  select: { title: "בחירה והזזה", about: "מחזיקים את המקש, מזיזים, ועוזבים: העט חוזר", icon: "cursor", group: PENS, keys: "V" },
   pen: { title: "עט", icon: "pen", group: PENS, keys: "P" },
-  marker: { title: "מרקר", icon: "marker", group: PENS, keys: "U" },
-  eraser: { title: "מחק", about: "גומי", icon: "eraser", group: PENS, keys: "E" },
+  marker: { title: "מרקר", about: "כשמחזיקים את המקש, רק עד שעוזבים", icon: "marker", group: PENS, keys: "U" },
+  eraser: { title: "מחק", about: "גומי. מחזיקים את המקש, מוחקים, ועוזבים: העט חוזר", icon: "eraser", group: PENS, keys: "E" },
   clearInk: { title: "מחק את כתב היד", about: "כל מה שצויר ביד בעמוד, או רק על הפריטים המסומנים. משוואות, פסקאות, תמונות וגרפים נשארים", icon: "eraser", group: PENS, keys: "Alt+6" },
   student: { title: "עט לתלמיד", about: "התלמיד מקבל שליטה ב-Zoom, כותב בצבע משלו ומוחק רק את מה שכתב. שאר הלוח נעול", icon: "user", group: PENS, keys: "Alt+7" },
-  laser: { title: "מצביע לייזר", icon: "laser", group: PENS, keys: "K" },
+  laser: { title: "מצביע לייזר", about: "כשמחזיקים את המקש, רק עד שעוזבים", icon: "laser", group: PENS, keys: "K" },
 
   rectangle: { title: "מלבן", about: "עם Shift: ריבוע", icon: "rect", group: DRAW, keys: "R" },
   ellipse: { title: "אליפסה", about: "עם Shift: עיגול", icon: "ellipse", group: DRAW, keys: "O" },

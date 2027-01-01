@@ -3,7 +3,7 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { loadSetting, saveSetting } from "../settings";
 import { Icon } from "../ui/icons";
 import { Menu, type MenuItem, type MenuSection } from "../ui/Menu";
-import { keepFocus, pressUndo } from "./overlay";
+import { keepFocus, leaveField, pressUndo } from "./overlay";
 import { ACTIONS, keysOf, SHAPES, withKeys, type Shape } from "./keys";
 import { PenEdit } from "./PenEdit";
 import { dotSize, penAt, pens, type Pen } from "./pens";
@@ -72,7 +72,7 @@ export function PenBar({
   }, [shape]);
 
   const button = (id: string, title: string, onClick: (e: MouseEvent) => void, content: ReactNode, more?: ButtonHTMLAttributes<HTMLButtonElement>) => (
-    <button key={id} className={`icon-btn ${active === id ? "on" : ""}`} aria-pressed={active === id} title={title} aria-label={title} onClick={onClick} {...more}>
+    <button key={id} className={`icon-btn ${active === id ? "on" : ""}`} aria-pressed={active === id} title={title} aria-label={title} onMouseDown={leaveField} onClick={onClick} {...more}>
       {content}
     </button>
   );
