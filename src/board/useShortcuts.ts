@@ -11,6 +11,8 @@ import { singleSelected } from "./sceneUtils";
 /** Tools that can be on only while their key is held, by the name that Excalidraw has for them. */
 export const HELD_TOOLS = { eraser: "eraser", laser: "laser", select: "selection", marker: "freedraw" } as const;
 export type HeldTool = keyof typeof HELD_TOOLS;
+/** A key that is held does these only once. */
+const ONCE: ReadonlySet<ActionId> = new Set(["wheel", "temp", "fill", "space", "words"]);
 /** A key that is down for longer than this was held. */
 const HOLD = 300;
 
@@ -61,6 +63,7 @@ export function useShortcuts(api: ExcalidrawImperativeAPI | null, handlers: Hand
       if ((action === "nextPage" || action === "prevPage") && !on.presenting && /^Page/.test(comboOf(e)!)) return;
       // moving a point of a simulation with the arrows
       if (action !== "help" && action !== "nextPage" && action !== "prevPage" && e.target instanceof Element && e.target.closest(".sim-body")) return;
+      if (action && e.repeat && ONCE.has(action)) return handled();
       if (action) {
         const { key, code, timeStamp: since } = e;
         const back = action in HELD_TOOLS ? on.borrow(action as HeldTool) : null;

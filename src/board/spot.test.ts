@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { cornerAt, setSpot, takeSpot } from "./spot";
+import { cornerAt, setSpot, startsEquation, takeSpot } from "./spot";
 
 describe("the place that was clicked", () => {
   it("is for one item, of one canvas", () => {
@@ -13,6 +13,10 @@ describe("the place that was clicked", () => {
     setSpot(a, { x: 1, y: 1 });
     setSpot(a, null);
     expect(takeSpot(a)).toBeNull();
+  });
+  it("the first character says what is written", () => {
+    expect([..."xA5-(\\"].map(startsEquation)).toEqual(Array(6).fill(true));
+    expect([..."אש \"'.?"].map(startsEquation)).toEqual(Array(7).fill(false));
   });
   it("a line is written at the height of the click", () => {
     expect(cornerAt({ x: 100, y: 100 }, 80, 30)).toEqual({ x: 100, y: 85 });

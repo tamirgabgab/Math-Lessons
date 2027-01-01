@@ -46,7 +46,7 @@ export default function Preview() {
       {items.map((p) => <img key={p.id} src={svgToDataURL(p.svg)} alt="" style={{ insetInlineStart: "auto", left: `${(p.x / WIDTH) * 100}%`, top: `${(p.y / HEIGHT) * 100}%`, width: `${(p.width / WIDTH) * 100}%` }} />)}
       <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} fill="none" strokeLinecap="round">
         {/* Excalidraw draws a stroke of the pen about four times wider than its number */}
-        {list.map(({ color, width }, i) => <path key={i} d={wave(400 + i * 120, 220)} stroke={color} strokeWidth={width * 2} />)}
+        {list.map(({ color, width, line }, i) => <path key={i} d={wave(400 + i * 120, 220)} stroke={color} strokeWidth={width * 2} strokeDasharray={line === "dashed" ? `8 ${8 + width * 2}` : undefined} />)}
         <path d="M400 280H640" stroke={loadSetting("markerColor")} strokeWidth={loadSetting("markerWidth") * 4} opacity={loadSetting("markerOpacity") / 100} />
       </svg>
     </div>

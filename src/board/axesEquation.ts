@@ -7,10 +7,10 @@ import { equationDefaults, getMathData, redrawEquation } from "../math/insertEqu
 import { getParaData, renderPara } from "../para/insertParagraph";
 import { answersHidden, loadSetting } from "../settings";
 import { getAxesData } from "./axesActions";
-import { INK_TYPES, inside, middle } from "./ink";
+import { inside, middle } from "./ink";
 import { lineOf } from "./inkActions";
 import { overlaps, type Point } from "./placement";
-import { keepInView } from "./sceneUtils";
+import { isStroke, keepInView } from "./sceneUtils";
 import { shapeOf } from "./Straighten";
 import { redrawn } from "./svgElement";
 import { column } from "./systemActions";
@@ -19,7 +19,7 @@ import type { Straight } from "./straighten";
 
 /** The empty axes that a drawing is on. A force, or an arrow with its components, isn't the graph of anything. */
 export const axesUnder = (api: ExcalidrawImperativeAPI, el: ExcalidrawElement) =>
-  INK_TYPES.has(el.type) && !el.customData?.force && !el.customData?.vector ? api.getSceneElements().filter((x) => getAxesData(x) && inside(middle(boxOf([el])), x)).at(-1) : undefined;
+  isStroke(el) && !el.customData?.force && !el.customData?.vector ? api.getSceneElements().filter((x) => getAxesData(x) && inside(middle(boxOf([el])), x)).at(-1) : undefined;
 
 const moved = (shape: Straight, to: (p: Point) => Point, k: number): Straight => {
   if ("points" in shape) return { ...shape, points: shape.points.map(to) };

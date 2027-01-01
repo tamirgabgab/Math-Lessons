@@ -15,14 +15,14 @@ const NEAR_LINE = 18;
 const NEAR_RING = 40;
 const MOSTLY = 0.6;
 
-const wider = (b: Box, by: number): Box => ({ x: b.x - by, y: b.y - by, width: b.width + 2 * by, height: b.height + 2 * by });
+export const wider = (b: Box, by: number): Box => ({ x: b.x - by, y: b.y - by, width: b.width + 2 * by, height: b.height + 2 * by });
 export const inside = (p: Point, b: Box) => p.x >= b.x && p.x <= b.x + b.width && p.y >= b.y && p.y <= b.y + b.height;
 export const middle = (b: Box): Point => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 });
 const area = (b: Box) => b.width * b.height;
 export const around = (points: readonly Point[]): Box => {
-  const [xs, ys] = [points.map((p) => p.x), points.map((p) => p.y)];
-  const [x, y] = [Math.min(...xs), Math.min(...ys)];
-  return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
+  let [x, y, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity]; // a loop, because a list of all the cells of an area is too long for Math.min
+  for (const p of points) [x, y, right, bottom] = [Math.min(x, p.x), Math.min(y, p.y), Math.max(right, p.x), Math.max(bottom, p.y)];
+  return { x, y, width: right - x, height: bottom - y };
 };
 
 /** Points at equal distances along a line, so that a slow hand doesn't count more than a fast one. */

@@ -20,16 +20,17 @@ const dist = (a: Point, b: Point) => Math.hypot(b.x - a.x, b.y - a.y);
 const mean = (list: readonly number[]) => list.reduce((a, b) => a + b, 0) / list.length;
 const lengthOf = (points: readonly Point[]) => points.slice(1).reduce((sum, p, i) => sum + dist(points[i], p), 0);
 
-/** From a point to a segment. */
-function toSegment(p: Point, a: Point, b: Point): number {
+/** The point of a segment that is nearest to `p`, and how far it is. */
+export function nearest(p: Point, a: Point, b: Point): Point {
   const [dx, dy] = [b.x - a.x, b.y - a.y];
   const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
-  return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
+  return { x: a.x + t * dx, y: a.y + t * dy };
 }
+export const toSegment = (p: Point, a: Point, b: Point) => dist(p, nearest(p, a, b));
 const farthest = (points: readonly Point[], by: (p: Point) => number) => points.reduce((best, p, i) => (by(p) > by(points[best]) ? i : best), 0);
 
 /** The points where the line really turns (Ramer–Douglas–Peucker). */
-function corners(points: readonly Point[], near: number): Point[] {
+export function corners(points: readonly Point[], near: number): Point[] {
   const [a, b] = [points[0], points[points.length - 1]];
   const i = farthest(points, (p) => toSegment(p, a, b));
   if (points.length < 3 || toSegment(points[i], a, b) <= near) return [a, b];

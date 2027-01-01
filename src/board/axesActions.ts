@@ -2,6 +2,7 @@ import { CaptureUpdateAction, convertToExcalidrawElements, newElementWith } from
 import type { BinaryFileData, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawElement, ExcalidrawImageElement, FileId } from "@excalidraw/excalidraw/element/types";
 import { axesPicture, curvePicture, readAxes, written, type AxesConfig, type Picture } from "../axes/axes";
+import type { Drawn } from "../instruments/geometry";
 import { svgToDataURL } from "../math/latexToSvg";
 import { keepGoto } from "./links";
 import { overlaps } from "./placement";
@@ -27,6 +28,17 @@ export function getAxesData(el: ExcalidrawElement | null | undefined): AxesData 
   const data = el?.customData as AxesData | undefined;
   return el?.type === "image" && data?.kind === "axes" ? data : null;
 }
+/** The two axes as lines, for whatever works with lines on the board. */
+export const axesLines = (elements: readonly ExcalidrawElement[]): Drawn[] =>
+  elements.flatMap((el) => {
+    const data = getAxesData(el);
+    if (!data) return [];
+    const { plane, width, height } = readAxes(data.config);
+    const k = el.width / data.baseWidth;
+    const line = (x1: number, y1: number, x2: number, y2: number): Drawn => ({ type: "line", x: el.x + k * x1, y: el.y + k * y1, width: k * (x2 - x1), height: k * (y2 - y1), angle: 0, points: [[0, 0], [k * (x2 - x1), k * (y2 - y1)]] });
+    const [x, y] = [plane.X(0), plane.Y(0)];
+    return [...(x > 0 && x < width ? [line(x, 0, x, height)] : []), ...(y > 0 && y < height ? [line(0, y, width, y)] : [])];
+  });
 /** The empty axes that are on the screen now (the top ones, if there are several). */
 export const visibleAxes = (api: ExcalidrawImperativeAPI) => api.getSceneElements().filter((el) => getAxesData(el) && overlaps(el, viewBox(api))).at(-1);
 function curveData(el: ExcalidrawElement): CurveData | null {

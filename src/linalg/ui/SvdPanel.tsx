@@ -19,6 +19,8 @@ const MATRICES: Record<Exclude<Mode, "fit">, string[][]> = {
   low: [["3", "0"], ["4", "5"]],
   pseudo: [["1", "2"], ["2", "4"]],
 };
+/** Always the same one: with a new one in every drawing the solution would be a new one too, and close. */
+const NONE = [["1"]];
 const plain = (cells: string[][]): GridValue => ({ cells, bar: false });
 const real = (text: string) => readValue(Q, text) as Rat;
 const POINTS: Record<Model, string> = { line: "0, 6\n1, 0\n2, 0", through: "1, 1\n2, 3\n3, 4", parabola: "0, 1\n1, 2\n2, 2\n3, 5", plane: "0, 0, 1\n1, 0, 2\n0, 1, 3\n1, 1, 5" };
@@ -35,7 +37,7 @@ export function SvdPanel({ board, onClose, selected }: ToolProps) {
   const [rank, setRank] = useKept("svd.rank", "1");
   const [model, setModel] = useKept<Model>("svd.model", "line");
   const [points, setPoints] = useKept("svd.points", POINTS);
-  const A = found ? grid : plain(mode === "fit" ? [["1"]] : own[mode]);
+  const A = found ? grid : plain(mode === "fit" ? NONE : own[mode]);
   const change = (v: GridValue) => (found ? setGrid(v) : mode !== "fit" && setOwn({ ...own, [mode]: v.cells }));
   const text = points[model];
   const { value, error } = useMemo(() => attempt((): Worked & { seed?: GraphSeed; circle?: Record<string, number> } => {

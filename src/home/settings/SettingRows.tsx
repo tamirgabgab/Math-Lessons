@@ -1,5 +1,5 @@
-import { isDefault, LIMITS, loadSetting, resetSettings, saveSetting, type Settings } from "../../settings";
-import { pens } from "../../board/pens";
+import { isDefault, LIMITS, loadSetting, PEN_LINES, resetSettings, saveSetting, type PenLine, type Settings } from "../../settings";
+import { LINE_NAMES, pens } from "../../board/pens";
 import { Icon } from "../../ui/icons";
 import type { SettingRow } from "./rows";
 
@@ -72,6 +72,19 @@ function Control({ row }: { row: SettingRow }) {
               <span className="pen-dot" style={{ background: color }} />
               <input type="range" aria-label={`עובי של עט ${i + 1}`} {...LIMITS.penWidth} value={width} onChange={(e) => saveSetting(row.key, loadSetting(row.key).map((w, j) => (j === i ? Number(e.target.value) : w)))} />
               <output>{width}</output>
+            </label>
+          ))}
+        </span>
+      );
+    case "lines":
+      return (
+        <span className="setting-widths">
+          {pens().map(({ color, line }, i) => (
+            <label key={i}>
+              <span className={`pen-dot ${line}`} style={{ background: color }} />
+              <select aria-label={`סוג הקו של עט ${i + 1}`} value={line} onChange={(e) => saveSetting(row.key, loadSetting(row.key).map((l, j) => (j === i ? (e.target.value as PenLine) : l)))}>
+                {PEN_LINES.map((l) => <option key={l} value={l}>{LINE_NAMES[l]}</option>)}
+              </select>
             </label>
           ))}
         </span>

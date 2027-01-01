@@ -2,6 +2,7 @@ import { CaptureUpdateAction, convertToExcalidrawElements, FONT_FAMILY, newEleme
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import { around, inside, INK_TYPES } from "../board/ink";
+import { isStroke } from "../board/sceneUtils";
 import { lineOf } from "../board/inkActions";
 import { overlaps, type Point } from "../board/placement";
 import { boxOf, piecesOf, unitsOf } from "../board/units";
@@ -22,7 +23,7 @@ export const hasForces = (els: Scene) => els.some(forceOf);
 
 /** What is drawn on the board, as lines: bodies, surfaces and ropes. */
 export function strokesOn(api: ExcalidrawImperativeAPI): Stroke[] {
-  return api.getSceneElements().filter((el) => INK_TYPES.has(el.type) && el.type !== "arrow" && !isForce(el) && !el.customData?.label).map((el) => {
+  return api.getSceneElements().filter((el) => isStroke(el) && el.type !== "arrow" && !isForce(el) && !el.customData?.label).map((el) => {
     const points = lineOf(el);
     const [a, b, box] = [points[0], points[points.length - 1], around(points)];
     const near = el.type === "freedraw" ? 0.3 * Math.max(box.width, box.height) : 3;

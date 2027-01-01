@@ -39,7 +39,7 @@ const CELL_BUTTONS: { change: CellChange; label: string; title: string }[] = [
 const memory = { keyboard: false, tab: PALETTE[0].id };
 
 /** LaTeX that MathJax can render (MathLive placeholders/macros removed). */
-function cleanLatex(mf: MathfieldElement): string {
+export function cleanLatex(mf: MathfieldElement): string {
   return mf
     .getValue("latex-expanded")
     .replace(/\\placeholder(\[[^\]]*\])?\{[^}]*\}/g, "{}")

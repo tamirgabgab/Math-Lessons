@@ -22,6 +22,9 @@ export function PenBar({
   onEraser,
   onClear,
   onLaser,
+  temp,
+  onTemp,
+  onFill,
   onShape,
   instruments,
   onInstruments,
@@ -36,6 +39,10 @@ export function PenBar({
   onEraser: () => void;
   onClear: () => void;
   onLaser: () => void;
+  /** The pen whose marks aren't kept is in the hand. */
+  temp: boolean;
+  onTemp: () => void;
+  onFill: () => void;
   onShape: (shape: Shape) => void;
   /** The ruler, the compass and the protractor are out. */
   instruments: boolean;
@@ -49,7 +56,7 @@ export function PenBar({
   const last = loadSetting("lastShape");
   const [shape, setShape] = useState<Shape>(remembered(last) ? last : "rectangle");
 
-  /** The pen whose colour and width are being changed. */
+  /** The pen that is being changed. */
   const [editing, setEditing] = useState<{ index: number; anchor: DOMRect } | null>(null);
   const edit = (index: number, e: MouseEvent) => setEditing({ index, anchor: e.currentTarget.getBoundingClientRect() });
   const closeEdit = useCallback(() => setEditing(null), []);
@@ -96,8 +103,8 @@ export function PenBar({
       {pens().map((pen, i) => {
         const title = `עט ${NAMES[pen.color] ?? `${i + 1}, בצבע שלך`}`;
         const size = dotSize(pen.width);
-        return button(`pen${i}`, title, (e) => (active === `pen${i}` ? edit(i, e) : onPen(pen)), <span className="pen-dot" style={{ background: pen.color, width: size, height: size }} />, {
-          title: `${title}. לחיצה ימנית, או עוד לחיצה כשהוא נבחר: צבע ועובי`,
+        return button(`pen${i}`, title, (e) => (active === `pen${i}` ? edit(i, e) : onPen(pen)), <span className={`pen-dot ${pen.line}`} style={{ background: pen.color, width: size, height: size }} />, {
+          title: `${title}. לחיצה ימנית, או עוד לחיצה כשהוא נבחר: צבע, עובי וסוג הקו`,
           onContextMenu: (e) => { e.preventDefault(); onPen(pen); edit(i, e); },
         });
       })}
@@ -119,10 +126,10 @@ export function PenBar({
         <span className="pen-pair">
           {button(shape, withKeys(ACTIONS[shape].title, shape), () => onShape(shape), <Icon name={ACTIONS[shape].icon} />)}
           <Menu
-            name="shapes" title="צורות" className={`icon-btn narrow ${active === "hand" || active === "image" ? "on" : ""}`} button={<Icon name="up" size={14} />}
+            name="shapes" title="צורות" className={`icon-btn narrow ${temp || active === "hand" || active === "image" ? "on" : ""}`} button={<Icon name="up" size={14} />}
             sections={[
               { items: SHAPES.map((id) => ({ id, label: ACTIONS[id].title, description: ACTIONS[id].about, icon: ACTIONS[id].icon, shortcut: keysOf(id), on: active === id, onSelect: () => onShape(id) })) },
-              { items: [{ id: "locked", icon: locked ? "lock" : "unlock", label: "להישאר בצורה אחרי הציור", description: "כדי לצייר כמה צורות ברצף", on: locked, onSelect: () => { const tool = api?.getAppState().activeTool; if (api && tool && tool.type !== "custom") api.setActiveTool({ type: tool.type === "selection" ? shape : tool.type, locked: !locked } as Parameters<typeof api.setActiveTool>[0]); } }] },
+              { items: [{ id: "fill", icon: "bucket", label: ACTIONS.fill.title, description: ACTIONS.fill.about, shortcut: keysOf("fill"), onSelect: onFill }, { id: "temp", icon: "marker", label: ACTIONS.temp.title, description: ACTIONS.temp.about, shortcut: keysOf("temp"), on: temp, onSelect: onTemp }, { id: "locked", icon: locked ? "lock" : "unlock", label: "להישאר בצורה אחרי הציור", description: "כדי לצייר כמה צורות ברצף", on: locked, onSelect: () => { const tool = api?.getAppState().activeTool; if (api && tool && tool.type !== "custom") api.setActiveTool({ type: tool.type === "selection" ? shape : tool.type, locked: !locked } as Parameters<typeof api.setActiveTool>[0]); } }] },
             ]}
           />
         </span>

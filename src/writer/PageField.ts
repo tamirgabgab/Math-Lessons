@@ -839,7 +839,7 @@ function settle(mf: MathfieldElement) {
 }
 
 /** `mf.focus()` moves the keyboard to the field only 60 ms later, and the first letters would be written outside it. */
-function focusNow(mf: MathfieldElement) {
+export function focusNow(mf: MathfieldElement) {
   settle(mf);
   const sink = mf.shadowRoot?.querySelector<HTMLElement>(".ML__keyboard-sink");
   if (sink) sink.focus({ preventScroll: true });

@@ -39,6 +39,7 @@ export function circleThrough(a: Point, b: Point, c: Point): { c: Point; r: numb
 export function shapesOf(elements: readonly Drawn[]): Shapes {
   const out: Shapes = { points: [], segments: [], arcs: [] };
   for (const el of elements) {
+    if (el.customData?.fill) continue; // a colour between lines that are here by themselves
     const mid = { x: el.x + el.width / 2, y: el.y + el.height / 2 };
     const place = (p: Point): Point => (el.angle ? at(mid, dist(mid, p), angleTo(mid, p) + (el.angle * 180) / Math.PI) : p);
     if ((el.type === "line" || el.type === "arrow") && el.points && el.points.length > 1) {
@@ -62,8 +63,8 @@ export function shapesOf(elements: readonly Drawn[]): Shapes {
     } else if (el.type === "ellipse") {
       out.points.push(mid);
       if (Math.abs(el.width - el.height) < 1 && el.width > 12) out.arcs.push({ c: mid, r: el.width / 2, from: 0, sweep: 360 });
-    } else if (el.type === "rectangle") {
-      const corners = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([i, j]) => place({ x: el.x + i * el.width, y: el.y + j * el.height }));
+    } else if (el.type === "rectangle" || el.type === "diamond") {
+      const corners = (el.type === "diamond" ? [[0.5, 0], [1, 0.5], [0.5, 1], [0, 0.5]] : [[0, 0], [1, 0], [1, 1], [0, 1]]).map(([i, j]) => place({ x: el.x + i * el.width, y: el.y + j * el.height }));
       out.points.push(...corners);
       corners.forEach((p, i) => out.segments.push({ a: p, b: corners[(i + 1) % 4] }));
     }

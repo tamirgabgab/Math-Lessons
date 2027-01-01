@@ -45,7 +45,7 @@ import { currentSource } from "./oldTools";
 import { rememberTool, toggleFavourite, useToolMemory } from "./toolMemory";
 import { toolGroups, toolInfo } from "./tools";
 import { DeletedPages } from "./DeletedPages";
-import { copySelected, focusBoard, keepFocus, PASSED, pressKey, scenePoint } from "./overlay";
+import { copySelected, focusBoard, keepFocus, PASSED, pressKey, pressUndo, scenePoint } from "./overlay";
 import { Flash, GotoMarks } from "./GotoMarks";
 import { LinkDialog } from "./LinkDialog";
 import { gotoOf, withGoto, type Goto } from "./links";
@@ -158,7 +158,7 @@ import { ContextBar, type ContextAction } from "./ContextBar";
 import { greyOf } from "../sim/circles/grey";
 import { ofPhoto } from "../sim/circles/circlesSim";
 import { unwrapRaster } from "./photo";
-import { arrowActions, circleActions, dynamicActions, contextActions } from "./contextActions";
+import { arrowActions, turnAction, circleActions, dynamicActions, contextActions } from "./contextActions";
 import { insertAxes } from "./axesActions";
 import { AxesBars } from "./AxesBars";
 import { equationOf } from "./axesEquation";
@@ -211,7 +211,15 @@ import { TopBar, type SaveState } from "./TopBar";
 import { usePresenting } from "./usePresenting";
 import { useBoardLock, type BoardLock } from "./useBoardLock";
 import { onEquations, useRepeat } from "./useRepeat";
-import { pens, widthOf, type Pen } from "./pens";
+import { dotSize, penLine, pens, takeLine, widthOf, type Pen } from "./pens";
+import { usePenLine } from "./usePenLine";
+import { BondLights, BondTool } from "./BondTool";
+import { FillTool } from "./FillTool";
+import { MagnetLayer } from "./MagnetLayer";
+import { QuickWrite } from "./QuickWrite";
+import { TurnTool } from "./TurnTool";
+import { TempPen } from "./TempPen";
+import { ToolWheel, type WheelTool } from "./ToolWheel";
 import { PointsPanel } from "../graph/PointsPanel";
 import { AreaPanel } from "../graph/AreaPanel";
 import { WherePanel } from "../graph/WherePanel";
@@ -772,15 +780,22 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   const [marking, setMarking] = useState(false);
   const typing = substituting ?? converting ?? resolving ?? tabling ?? operating ?? bar?.ids.join() ?? parting ?? compared?.selected ?? bracing?.ids.join() ?? null;
   const [labelling, setLabelling] = useState<string[] | null>(null);
+  /** Filling, marks that aren't kept, drawings that are reflected or turned, or an equation that is connected to a drawing. */
+  const [layer, setLayer] = useState<{ tool: "fill" | "temp" } | { tool: "turn"; ids: string[] } | { tool: "bond"; id: string } | null>(null);
   /** The forces, the circuit with this group or the lines inside a body are being drawn on the board. */
   const [physics, setPhysics] = useState<"forces" | { circuit: string; fresh: boolean } | { body: string } | null>(null);
   /** The tree that a probability is being read from. */
   const [branching, setBranching] = useState<string | null>(null);
-  const inHand = stamping !== null || brush !== null || marking || labelling !== null || branching !== null || physics !== null;
+  /** Where the wheel of tools is open, on the screen. */
+  const [wheel, setWheel] = useState<(Point & { held: string | null }) | null>(null);
+  /** An empty place that was clicked twice, in the scene. */
+  const [writing, setWriting] = useState<Point | null>(null);
+  const inHand = stamping !== null || brush !== null || marking || layer !== null || labelling !== null || branching !== null || physics !== null;
   const { remember, watch, repeat } = useRepeat(api);
   useBraces(api);
   useInk(api, turn);
   useInkEraser(api, canvasRef, turn !== null);
+  usePenLine(api, canvasRef, turn === null);
   const openEquationEditor = useCallback((initial?: Partial<EquationValue>) => {
     setEditor({ key: Date.now(), kind: "math", initial });
   }, []);
@@ -990,6 +1005,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     setStamping(null);
     setBrush(null);
     setMarking(false);
+    setLayer(null);
     setLabelling(null);
     setPhysics(null);
     setSpacing(false);
@@ -1160,11 +1176,14 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
       putUnder(a, a.getSceneElementsIncludingDeleted(), boxOf(a.getSceneElements().filter((el) => on[el.id])), lines);
       setBar(null);
     });
+  const everySelected = () => api!.getSceneElements().filter((el) => api!.getAppState().selectedElementIds[el.id]);
+  // the whole group is selected a moment after the item, so what is selected is read at the click
+  const startTurning = () => { emptyHands(); closeEditor(); setLayer({ tool: "turn", ids: everySelected().map((el) => el.id) }); };
   const actionsForMany = (items: ExcalidrawElement[]): ContextAction[] =>
     arrowsIn(items)
       ? arrowActions(arrowsIn(items)!, { resultant: addSum, forces: startForces })
       : !items.some(isEditable)
-      ? [...(api ? [...dynamicActions(api, items, boardActions.simulation), ...circleActions(api, items, boardActions.simulation)] : []), ...graphsIn(items), ...(items.some(customKind) ? aligning() : [])]
+      ? [...turnAction(everySelected(), startTurning), ...(api ? [...dynamicActions(api, items, boardActions.simulation), ...circleActions(api, items, boardActions.simulation)] : []), ...graphsIn(items), ...(items.some(customKind) ? aligning() : [])]
       : [
           items.some(isBrace)
             ? { id: "brace", label: "מתח את הסוגר על כולם", icon: "brace", title: "הסוגר המסומן נפתח על כל הפריטים המסומנים", onSelect: braceSelected }
@@ -1339,8 +1358,9 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     api.setActiveTool({ type: "freedraw" });
   };
 
-  const activatePen = ({ color, width }: Pen) => {
+  const activatePen = ({ color, width, line }: Pen) => {
     if (!api) return;
+    takeLine(line);
     const previous = highlighterPrevRef.current ?? {};
     highlighterPrevRef.current = null;
     api.updateScene({ appState: { currentItemOpacity: 100, ...previous, currentItemStrokeColor: color, currentItemStrokeWidth: width } as AppState });
@@ -1368,7 +1388,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     try {
       await freezeGraph(api, id);
       const { currentItemStrokeColor: color, currentItemStrokeWidth: width } = { ...api.getAppState(), ...highlighterPrevRef.current };
-      activatePen({ color, width });
+      activatePen({ color, width, line: penLine(color, width) });
       focusBoard(); // the button that was clicked is gone
     } catch (e) {
       toast((e as Error).message, "error");
@@ -1605,7 +1625,12 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   const onDoubleClickCapture = (e: React.MouseEvent) => {
     if (!api || isTypingTarget(e.target)) return;
     const el = elementAtClientPoint(api, e.clientX, e.clientY, (x): x is ExcalidrawImageElement => isEditable(x) || isBrace(x) || isStamp(x));
-    if (!el && !selectWriting(api, e, false)) return;
+    if (!el && !selectWriting(api, e, false)) {
+      if (turn !== null || !(e.target instanceof HTMLCanvasElement) || api.getAppState().activeTool.type !== "selection") return;
+      const at = scenePoint(api, e);
+      if (itemsAt(api, at)?.some((x) => !x.locked)) return;
+      setWriting(at);
+    }
     e.preventDefault();
     e.stopPropagation();
     if (el && !isStamp(el)) openEditorFor(el);
@@ -1617,6 +1642,35 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     if (api && e.detail === 3 && Math.hypot(e.clientX - pressRef.current.x, e.clientY - pressRef.current.y) < 4) selectWriting(api, e, true);
   };
 
+  /** Where the mouse is and which key is held, for the wheel. */
+  const mouse = useRef({ x: window.innerWidth / 2, y: window.innerHeight / 2, down: false, held: null as string | null });
+  useEffect(() => {
+    const read = (e: PointerEvent) => Object.assign(mouse.current, { x: e.clientX, y: e.clientY, down: e.buttons > 0 });
+    const key = (e: KeyboardEvent) => void (mouse.current.held = e.type === "keydown" ? e.code : null);
+    const events = ["pointermove", "pointerdown", "pointerup"] as const;
+    const keys = ["keydown", "keyup"] as const;
+    for (const name of events) window.addEventListener(name, read, true);
+    for (const name of keys) window.addEventListener(name, key, true);
+    return () => {
+      events.forEach((name) => window.removeEventListener(name, read, true));
+      keys.forEach((name) => window.removeEventListener(name, key, true));
+    };
+  }, []);
+
+  /** What was written on an empty place goes there. */
+  const addWritten = (typed: Closed) => {
+    if (!api || !writing) return;
+    setSpot(api, writing);
+    try {
+      if (typed.kind === "math") upsertEquation(api, typed.value);
+      else upsertParagraph(api, typed.value);
+    } finally {
+      setSpot(api, null);
+    }
+  };
+  const moreWriting = (kind: Closed["kind"], typed: Closed | null) =>
+    openHere(writing!, "editor", () => setEditor({ key: Date.now(), unsaved: typed !== null, ...(kind === "math" ? { kind, initial: typed?.value as EquationValue } : { kind, initial: typed?.value as ParagraphValue }) }));
+
   // the right button on an empty place opens our menu, and what is chosen there goes to that place
   const onContextMenuCapture = (e: React.MouseEvent) => {
     if (!api || PASSED.has(e.nativeEvent) || !(e.target instanceof HTMLCanvasElement)) return;
@@ -1625,6 +1679,11 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     if (["touch", "pen"].includes((e.nativeEvent as PointerEvent).pointerType) && e.button !== 2 && s.activeTool.type !== "selection") return;
     const scene = scenePoint(api, e);
     if (s.editingTextElement) return;
+    if (s.activeTool.type === "freedraw") {
+      e.preventDefault();
+      e.stopPropagation();
+      return setWheel({ x: e.clientX, y: e.clientY, held: null });
+    }
     const item = itemsAt(api, scene) ?? undefined;
     if (item?.some((el) => el.locked)) return; // the canvas has the row that lets it go
     e.preventDefault();
@@ -1731,6 +1790,9 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     clearPage: () => void clearPage(),
     student: () => (turn === null ? startTurn() : endTurn(true)),
     laser: hold("laser"),
+    fill: () => { const on = layer?.tool === "fill"; closeEditor(); emptyHands(); setLayer(on ? null : { tool: "fill" }); },
+    temp: () => { const on = layer?.tool === "temp"; closeEditor(); emptyHands(); setLayer(on ? null : { tool: "temp" }); },
+    wheel: () => setWheel((open) => open ?? (mouse.current.down ? null : { ...mouse.current })),
     ...(Object.fromEntries(SHAPES.map((s) => [s, hold(s)])) as Record<Shape, () => void>),
     present: () => void togglePresenting(false),
     fullscreen: () => void togglePresenting(true),
@@ -1758,6 +1820,11 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     },
     template: () => void saveTemplate(),
   };
+  const wheelTools = (): WheelTool[] => [
+    ...pens().map((pen, i): WheelTool => ({ id: `pen${i}`, title: `עט ${i + 1}`, content: <span className={`pen-dot ${pen.line}`} style={{ background: pen.color, width: dotSize(pen.width), height: dotSize(pen.width) }} />, run: () => activatePen(pen) })),
+    ...(["eraser", "line", "arrow"] as const).map((id): WheelTool => ({ id, title: ACTIONS[id].title, content: <Icon name={ACTIONS[id].icon} />, run: actions[id] })),
+    { id: "undo", title: "בטל", content: <Icon name="undo" />, run: () => pressUndo() },
+  ];
   const runAction = (id: ActionId) => (id.startsWith("tool:") ? openTool(id.slice(5) as ToolId) : actions[id as BoardAction]());
   useShortcuts(api, {
     run: runAction,
@@ -1929,6 +1996,8 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
       forces: startForces,
       components: (item) => { emptyHands(); closeEditor(); setResolving(item.id); },
       labels: (ids) => { emptyHands(); closeEditor(); setLabelling(ids); },
+      turn: startTurning,
+      bond: (x) => { emptyHands(); closeEditor(); setLayer({ tool: "bond", id: x.id }); },
       back: (item, next) => insertSafely((a) => { addLine(a, item, { next }); }),
       operate: (item) => setOperating(item.id),
       rows: (item) => setBar({ kind: "rows", ids: [item.id] }),
@@ -2115,6 +2184,8 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           {api && parting && !editor && !colouring && <PartBar key={parting} api={api} id={parting} notes={partNotes} four={profileId === "u4"} onAdd={addPart} onClose={() => setParting((now) => (now === parting ? null : now))} />}
           {api && compared && !editor && <ChangesView key={compared.lines.map((x) => x.id).join()} api={api} {...compared} onKeep={() => insertSafely((a) => { keepChanges(a, compared, partColor()); setCompared(null); })} onClose={() => setCompared(null)} />}
           {api && <Straighten api={api} />}
+          {api && turn === null && <MagnetLayer api={api} />}
+          {api && turn === null && layer?.tool !== "bond" && <BondLights key={`lights-${page.id}`} api={api} />}
           {api && !presenting && loadSetting("sheetLines") && <SheetLines key={`sheets-${page.id}`} api={api} first={pages.slice(0, pageIndex).every((p) => p.elements.every((el) => el.isDeleted))} />}
           {api && page.pin && <PinnedItem key={page.pin} api={api} id={page.pin} theme={theme} onClose={() => setPin()} />}
           {api && flash && <Flash key={flash.key} api={api} id={flash.id} onDone={() => setFlash(null)} />}
@@ -2148,8 +2219,13 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           {api && spacing !== false && <SpaceTool key={`space-${page.id}`} api={api} at={spacing === true ? undefined : spacing} onClose={() => setSpacing(false)} />}
           {api && stamping && !editor && <StampTool onUse={() => rememberStamp(stamping, true)} key={`stamp-${page.id}`} api={api} stamp={stamping} onStamp={setStamping} onClose={() => setStamping(null)} />}
           {api && brush && !editor && <BrushTool key={`brush-${page.id}`} api={api} look={brush} onUse={() => remember((a, items) => applyLook(a, items, brush))} onClose={() => setBrush(null)} />}
+          {api && layer?.tool === "fill" && !editor && <FillTool key={`fill-${page.id}`} api={api} onOpen={() => toast("השטח הזה לא סגור: יש בין הקווים רווח גדול מדי, או שהלחיצה מחוץ לציור.")} onClose={() => setLayer(null)} />}
+          {api && layer?.tool === "temp" && !editor && <TempPen key={`temp-${page.id}`} api={api} onClose={() => setLayer(null)} />}
+          {api && writing && !editor && <QuickWrite key={`${page.id} ${writing.x} ${writing.y}`} api={api} at={writing} onAdd={addWritten} onMore={moreWriting} onLost={onLost} onClose={() => setWriting(null)} />}
           {api && marking && !editor && <WordsTool key={`words-${page.id}`} api={api} onClose={() => setMarking(false)} />}
           {api && labelling && !editor && <LabelTool key={`labels-${page.id}`} api={api} ids={labelling} onClose={() => setLabelling(null)} />}
+          {api && layer?.tool === "turn" && !editor && <TurnTool key={`turn-${page.id}`} api={api} ids={layer.ids} onClose={() => setLayer(null)} />}
+          {api && layer?.tool === "bond" && !editor && <BondTool key={`bond-${page.id}-${layer.id}`} api={api} id={layer.id} onClose={() => setLayer(null)} />}
           {api && branching && !editor && <PickTool key={`${page.id} ${branching}`} api={api} groupId={branching} onClose={() => setBranching(null)} />}
           {api && physics === "forces" && !editor && <ForceTool key={`forces-${page.id}`} api={api} onEquations={(list) => { setPhysics(null); insertSafely((a) => insertEquations(a, list)); }} onClose={() => setPhysics(null)} />}
           {api && physics && typeof physics === "object" && "body" in physics && !editor && <InsideTool key={`${physics.body}-${page.id}`} api={api} groupId={physics.body} onClose={(done) => { setPhysics(null); if (done) { selectCircuit(api, physics.body); focusBoard(); } }} />}
@@ -2188,6 +2264,9 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
             onEraser={() => api?.setActiveTool({ type: "eraser" })}
             onClear={wipe}
             onLaser={() => api?.setActiveTool({ type: "laser" })}
+            temp={layer?.tool === "temp"}
+            onFill={actions.fill}
+            onTemp={actions.temp}
             onShape={(shape) => hold(shape)()}
           >
             {presenting && (
@@ -2285,6 +2364,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
         )}
       </div>
 
+      {wheel && <ToolWheel at={wheel} held={wheel.held} tools={wheelTools()} onClose={() => setWheel(null)} />}
       {hereMenu && <HereMenu here={hereMenu} sections={(hereMenu.item ? itemSections : hereSections)(hereMenu)} onClose={() => setHereMenu(null)} />}
       {snippetDialog && (
         <SnippetDialog

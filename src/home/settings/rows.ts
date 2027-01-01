@@ -17,6 +17,7 @@ export type SettingRow = Base & (
   | { kind: "texts"; key: "stamps"; each: string; most: number; length: number }
   | { kind: "colors"; key: "penColors" | "graphColors" | "tintColors"; each: string }
   | { kind: "widths"; key: "penWidths" }
+  | { kind: "lines"; key: "penLines" }
   | { kind: "names"; key: "tintNames" }
 );
 export interface SettingSection { title: string; rows: SettingRow[] }
@@ -83,6 +84,7 @@ export const GROUPS: SettingGroup[] = [
         { kind: "colors", key: "penColors", title: "צבעי העטים", each: "עט" },
         { kind: "number", key: "penWidth", title: "עובי הקו", hint: "של כל עט שלא קבעת לו עובי משלו" },
         { kind: "widths", key: "penWidths", title: "עובי לכל עט", hint: "גם בלחיצה ימנית על העט בלוח" },
+        { kind: "lines", key: "penLines", title: "סוג הקו של כל עט", hint: "רק מה שכותבים בעט. קווים וצורות נשארים רציפים" },
         { kind: "color", key: "markerColor", title: "צבע המרקר" },
         { kind: "number", key: "markerWidth", title: "עובי המרקר" },
         { kind: "number", key: "markerOpacity", title: "אטימות המרקר", unit: "%", hint: "ככל שהיא נמוכה יותר, רואים טוב יותר את מה שמתחת" },
@@ -92,6 +94,7 @@ export const GROUPS: SettingGroup[] = [
         { kind: "switch", key: "eraserPart", title: "המחק מוחק רק מה שעוברים עליו", hint: "במקום קו שלם. אפשר לבחור גם ליד המחק בלוח" },
         { kind: "switch", key: "stickInk", title: "הצמד כתב יד לפריט שמתחתיו", hint: "ציור על משוואה או על גרף זז, משתנה בגודל ונמחק יחד איתם. לפריט המסומן יש כפתור שמנתק" },
         { kind: "switch", key: "straighten", title: "יישר ציור כשעוצרים בסופו", hint: "קו, חץ, עיגול, מצולע או פרבולה: מחזיקים את העכבר חצי שנייה לפני שמרימים. Ctrl+Z מחזיר את הציור" },
+        { kind: "switch", key: "magnet", title: "קווים וצורות נצמדים למה שכבר מצויר", hint: "לקצה, לאמצע, לחיתוך, למרכז של עיגול ולזווית ישרה, עם סימן שאומר למה. Ctrl מבטל לרגע" },
         { kind: "switch", key: "shapesBar", title: "הצג סרגל צורות מעל הלוח", hint: "הסרגל הגדול של מלבן, חץ, קו וטקסט. כשכבוי, הצורות בכפתור אחד בסרגל העטים" },
       ] },
     ],

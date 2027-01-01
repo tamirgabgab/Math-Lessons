@@ -24,6 +24,9 @@ export function takeSpot(api: object): Spot | null {
 }
 
 /** How far above the point a line starts, so that it's written at the height of the click. */
-const LINE = 20;
+export const LINE = 20;
 /** Corner of an item that is written there: an equation goes on from the point to the right, and Hebrew to the left. */
 export const cornerAt = ({ x, y }: Point, width: number, height: number, align: "left" | "right" = "left"): Point => ({ x: align === "right" ? x - width : x, y: y - Math.min(LINE, height / 2) });
+
+/** The first character of what is written on an empty place: a letter in English, a digit or a sign begins an equation, and anything else a paragraph. */
+export const startsEquation = (key: string) => /^[^\s\u0590-\u05ff"'.,:;?!]$/.test(key);

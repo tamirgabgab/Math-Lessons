@@ -1,4 +1,4 @@
-import { useEffect, useRef, type KeyboardEvent as Key, type WheelEvent as Wheel } from "react";
+import { useEffect, useReducer, useRef, type KeyboardEvent as Key, type WheelEvent as Wheel } from "react";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { Point } from "./placement";
 
@@ -10,6 +10,20 @@ export const passWheel = (e: Wheel) => void document.querySelector(".excalidraw 
 export function scenePoint(api: ExcalidrawImperativeAPI, e: { clientX: number; clientY: number }): Point {
   const s = api.getAppState();
   return { x: (e.clientX - s.offsetLeft) / s.zoom.value - s.scrollX, y: (e.clientY - s.offsetTop) / s.zoom.value - s.scrollY };
+}
+
+/** Places of the board as "x,y" on the screen, for an SVG over it. */
+export function onScreen(api: ExcalidrawImperativeAPI, line: readonly Point[]): string[] {
+  const { scrollX, scrollY, zoom } = api.getAppState();
+  return line.map((p) => `${(p.x + scrollX) * zoom.value},${(p.y + scrollY) * zoom.value}`);
+}
+/** Draws again when the board changes or moves. */
+export function useBoardChanges(api: ExcalidrawImperativeAPI) {
+  const [, changed] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => {
+    const off = [api.onChange(changed), api.onScrollChange(() => queueMicrotask(changed))];
+    return () => off.forEach((f) => f());
+  }, [api]);
 }
 
 /** The keyboard stays with the board after a click on a bar, so Ctrl+Z works right away. */

@@ -3,6 +3,7 @@ import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/t
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import { loadSetting } from "../settings";
 import { cornerAt, takeSpot, waitingSpot, type Spot } from "./spot";
+import { INK_TYPES } from "./ink";
 import { boxOf, piecesOf, unitsOf } from "./units";
 import { findFreeSpot, lineBelow, overlaps, type Box, type Point } from "./placement";
 
@@ -149,10 +150,14 @@ export function selectedOf(elements: readonly ExcalidrawElement[], selected: App
   if (ids.length === 0) return null;
   const chosen = elements.filter((el) => ids.includes(el.id) && (ids.length === 1 || !isNote(el)));
   if (chosen.length !== 1) return null;
-  return ids.length === 1 || elements.some((el) => ids.includes(el.id) && el.customData?.label?.at) || ["math", "para", "ggb", "photo", "sim"].includes((chosen[0].customData as { kind?: string } | undefined)?.kind ?? "") ? chosen[0] : null;
+  return ids.length === 1 || elements.some((el) => ids.includes(el.id) && (el.customData?.label?.at || isFill(el))) || ["math", "para", "ggb", "photo", "sim"].includes((chosen[0].customData as { kind?: string } | undefined)?.kind ?? "") ? chosen[0] : null;
 }
 export const singleSelected = (api: ExcalidrawImperativeAPI) => selectedOf(api.getSceneElements(), api.getAppState().selectedElementIds);
 
+/** An area that was filled. It's a group with the lines around it. */
+export const isFill = (el: ExcalidrawElement) => Boolean(el.customData?.fill);
+/** A line or a shape that was drawn, and not a colour between them. */
+export const isStroke = (el: ExcalidrawElement) => INK_TYPES.has(el.type) && !isFill(el);
 /** An arrow or its text, which explains a part of an equation. */
 export const isNote = (el: ExcalidrawElement) => Boolean((el.customData as { note?: boolean } | undefined)?.note);
 /** What was written while the student had the mouse, with the time when that turn began. */

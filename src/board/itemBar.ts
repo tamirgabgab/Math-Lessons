@@ -38,6 +38,7 @@ export const ITEM_BUTTONS: { id: string; title: string; icon: IconName; group: k
   { id: "number", title: "מספר", icon: "hash", group: "look" },
   { id: "frame", title: "מסגרת", icon: "frame", group: "look" },
   { id: "colour", title: "צבע חלקים", icon: "marker", group: "look" },
+  { id: "bond", title: "קשר לציור", icon: "bond", group: "draw" },
   { id: "word", title: "Word", icon: "download", group: "out" },
   { id: "copyText", title: "העתק ל-WhatsApp", icon: "copy", group: "out" },
   { id: "copyPicture", title: "העתק כתמונה", icon: "image", group: "out" },

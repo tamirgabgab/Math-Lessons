@@ -1,5 +1,6 @@
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { Page } from "../storage/db";
+import type { Bond } from "./bond";
 import { followed } from "./links";
 import type { Box, Point } from "./placement";
 
@@ -26,14 +27,15 @@ export function landing(items: Box, there: Box | null, gap: number, view: Point)
 
 /**
  * The items as they are on the other page. Their ids are new, because a page that was duplicated has the same ones, and whatever ties them
- * to each other follows: a group, a text in a shape, an arrow that is held by one, a frame, a brace. A tie to what stays behind is let go.
+ * to each other follows: a group, a text in a shape, an arrow that is held by one, a frame, a brace, a part of an equation that is connected to a drawing. A tie to what stays behind is let go.
  */
 export function landed(items: readonly ExcalidrawElement[], by: Point): ExcalidrawElement[] {
   const ids = new Map(items.map((el) => [el.id, crypto.randomUUID() as string]));
   const groups = new Map(items.flatMap((el) => el.groupIds.map((id) => [id, crypto.randomUUID() as string])));
   const held = <T extends { elementId: string }>(tie: T | null) => (tie && ids.has(tie.elementId) ? { ...tie, elementId: ids.get(tie.elementId)! } : null);
   const data = (old: ExcalidrawElement["customData"]) =>
-    old?.kind === "brace" ? { ...old, of: old.of.map((id: string) => ids.get(id) ?? id), at: { ...old.at, x: old.at.x + by.x, y: old.at.y + by.y } } : old;
+    old?.kind === "brace" ? { ...old, of: old.of.map((id: string) => ids.get(id) ?? id), at: { ...old.at, x: old.at.x + by.x, y: old.at.y + by.y } }
+    : old?.bonds ? { ...old, bonds: old.bonds.flatMap((b: Bond) => (ids.has(b.shape) ? [{ ...b, shape: ids.get(b.shape) }] : [])) } : old;
   return items.map((el) => ({
     ...el,
     id: ids.get(el.id)!,

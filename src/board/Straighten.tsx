@@ -16,14 +16,16 @@ const wider = (el: ExcalidrawElement) => el.strokeWidth * (el.type !== "freedraw
 
 /** The shape that takes the place of a drawing, with its colour and on the item that it was drawn on. */
 export function shapeOf(old: ExcalidrawElement, shape: Straight): ExcalidrawElement {
-  const [type, box] = "points" in shape ? [shape.kind === "arrow" ? ("arrow" as const) : ("line" as const), around(shape.points)] : [shape.kind, shape.box];
+  const [type, box] = "points" in shape ? [shape.kind === "arrow" || (old.type === "arrow" && shape.kind !== "polygon") ? ("arrow" as const) : ("line" as const), around(shape.points)] : [shape.kind, shape.box];
   const points = "points" in shape && shape.points;
   const [made] = convertToExcalidrawElements([{
     type, ...box, strokeColor: old.strokeColor, strokeWidth: wider(old), opacity: old.opacity, roughness: 0,
     ...(points ? { x: points[0].x, y: points[0].y, points: points.map((p) => [p.x - points[0].x, p.y - points[0].y]) } : {}),
   }] as unknown as Parameters<typeof convertToExcalidrawElements>[0]);
   const arc = shape.kind === "curve" && shape.arc;
-  return { ...made, groupIds: old.groupIds, angle: shape.kind === "ellipse" ? shape.angle : 0, customData: arc ? { ...old.customData, arc } : old.customData, index: null } as ExcalidrawElement;
+  // dashes start again at every corner, and a curve has many
+  const look = old.strokeStyle === "solid" ? {} : { strokeStyle: old.strokeStyle, ...(shape.kind === "curve" ? { roundness: { type: 2 } } : {}) };
+  return { ...made, ...look, groupIds: old.groupIds, angle: shape.kind === "ellipse" ? shape.angle : 0, customData: arc ? { ...old.customData, arc } : old.customData, index: null } as ExcalidrawElement;
 }
 /** One more step of undo brings the drawing back. */
 function replace(api: ExcalidrawImperativeAPI, id: string, shape: Straight) {

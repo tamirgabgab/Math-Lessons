@@ -63,7 +63,8 @@ function corners(s: Stroke): Point[] {
   return line;
 }
 
-const contains = (ring: readonly Point[], p: Point) =>
+/** Is the point inside the closed line? */
+export const contains = (ring: readonly Point[], p: Point) =>
   ring.reduce((odd, a, i) => {
     const b = ring[(i + 1) % ring.length];
     return a.y > p.y !== b.y > p.y && p.x < a.x + ((p.y - a.y) * (b.x - a.x)) / (b.y - a.y) ? !odd : odd;

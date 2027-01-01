@@ -16,10 +16,11 @@ export function gotoOf(el: WithData | null | undefined): Goto | null {
   return typeof to?.page === "string" ? to : null;
 }
 
-/** An item that is drawn again gets new data, and its link stays. */
+/** An item that is drawn again gets new data, and its link stays, and what its parts are connected to (`bond.ts`). */
 export function keepGoto<T extends object>(old: WithData | null | undefined, data: T): T {
   const to = gotoOf(old);
-  return to ? { ...data, goto: to } : data;
+  const bonds = old?.customData?.bonds;
+  return { ...data, ...(to ? { goto: to } : {}), ...(bonds ? { bonds } : {}) };
 }
 
 /** The same data with a link, or without one. */

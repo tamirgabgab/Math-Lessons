@@ -4,6 +4,7 @@ import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/t
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import { isForce } from "../forces/forces";
 import { loadSetting } from "../settings";
+import { curved } from "../sim/circles/trace";
 import { getBraceData } from "./braceActions";
 import { along, around, cutOut, hostOf, INK_TYPES, outline, scaled, touches, type Host, type InkPoint, type InkType } from "./ink";
 import { belongs } from "./labels";
@@ -11,7 +12,7 @@ import { withGoto } from "./links";
 import { scenePoint } from "./overlay";
 import type { Point } from "./placement";
 import { boxOf, unitsOf } from "./units";
-import { isStudents } from "./sceneUtils";
+import { isFill, isStudents } from "./sceneUtils";
 
 /**
  * What is drawn on an item sticks to it. The two become one group, like an equation with its notes, so moving, resizing, copying
@@ -33,6 +34,10 @@ export function lineOf(el: ExcalidrawElement): InkPoint[] {
   const [cx, cy, cos, sin] = [x + width / 2, y + height / 2, Math.cos(el.angle), Math.sin(el.angle)];
   return points.map((p) => ({ ...p, x: cx + (p.x - cx) * cos - (p.y - cy) * sin, y: cy + (p.x - cx) * sin + (p.y - cy) * cos }));
 }
+
+/** The same line, with the points between when it's bent. */
+export const drawnLine = (el: ExcalidrawElement): Point[] =>
+  "points" in el && el.type !== "freedraw" && el.roundness ? curved(lineOf(el).map((p): [number, number] => [p.x, p.y])).map(([x, y]) => ({ x, y })) : lineOf(el);
 
 /**
  * A drawing like `el` for each piece that is left of its line. The first one is still the same element, so a brace and links find it.
@@ -166,7 +171,7 @@ export function releaseInk(api: ExcalidrawImperativeAPI, el: ExcalidrawElement) 
 }
 
 /** Drawn by hand, with the drawing instruments or straightened, and what is written on such a shape. Not a part of an equation or of a ready figure. */
-export const byHand = (el: ExcalidrawElement) => isInk(el) || isForce(el) || Boolean(el.customData?.label) || (INK_TYPES.has(el.type) && !kindOf(el) && !el.customData?.note);
+export const byHand = (el: ExcalidrawElement) => isInk(el) || isFill(el) || isForce(el) || Boolean(el.customData?.label) || (INK_TYPES.has(el.type) && !kindOf(el) && !el.customData?.note);
 
 /** Takes away everything that was drawn by hand on the page, or only on the selected items. Says how many units went, and if it was only the selected ones. */
 export function clearInk(api: ExcalidrawImperativeAPI): { gone: number; some: boolean } {
@@ -220,6 +225,9 @@ export function useInkEraser(api: ExcalidrawImperativeAPI | null, wrap: React.Re
     interface Gesture { id: number; part: boolean; last: Point; gone: Set<string>; cut: Map<string, { el: ExcalidrawElement; lines: Lines; drawn?: ExcalidrawElement[] }>; pieces: Set<string>; under: Set<string>; spared: Set<string> }
     let gesture: Gesture | null = null;
     const may = (el: ExcalidrawElement) => !student || isStudents(el);
+    /** It's in groups only because of areas that were filled, so it's erased by itself. */
+    const alone = (scene: Scene, el: ExcalidrawElement) => el.groupIds.every((id) => scene.some((x) => isFill(x) && x.groupIds[0] === id));
+    const inFilled = (scene: Scene, el: ExcalidrawElement) => together(scene, el).some(isFill);
 
     const hits = (el: ExcalidrawElement, at: Point, near: number) => {
       const b = boxOf([el]);
@@ -229,13 +237,13 @@ export function useInkEraser(api: ExcalidrawImperativeAPI | null, wrap: React.Re
     const erase = (to: Point) => {
       const g = gesture!;
       const near = 8 / api.getAppState().zoom.value;
-      const scene = api.getSceneElementsIncludingDeleted().filter((el) => !el.locked && (!el.isDeleted || g.cut.has(el.id)) && !g.pieces.has(el.id) && may(el));
+      const scene = api.getSceneElementsIncludingDeleted().filter((el) => !el.locked && (!el.isDeleted || g.cut.has(el.id)) && !g.pieces.has(el.id) && may(el) && !isFill(el));
       let changed = false;
       for (const at of along([g.last, to], near)) {
         for (const el of scene) {
           const before = g.cut.get(el.id);
           if (g.gone.has(el.id) || (!before && !hits(el, at, near))) continue;
-          const drawn = isInk(el) || isForce(el) || (INK_TYPES.has(el.type) && !el.groupIds.length);
+          const drawn = isInk(el) || isForce(el) || (INK_TYPES.has(el.type) && alone(api.getSceneElements(), el));
           if (isInk(el)) for (const x of together(scene, el)) g.spared.add(x.id);
           if (!drawn) {
             g.under.add(el.id);
@@ -299,7 +307,7 @@ export function useInkEraser(api: ExcalidrawImperativeAPI | null, wrap: React.Re
       const canvas = e.target instanceof HTMLCanvasElement ? e.target : null;
       if (!canvas || e.button !== 0 || s.activeTool.type !== "eraser" || s.viewModeEnabled || canvas.style.cursor.startsWith("grab")) return;
       const part = loadSetting("eraserPart");
-      if (!part && !student && !api.getSceneElements().some(isInk)) return;
+      if (!part && !student && !api.getSceneElements().some((el) => isInk(el) || isFill(el))) return;
       e.preventDefault();
       e.stopPropagation();
       canvas.setPointerCapture(e.pointerId);
@@ -327,7 +335,8 @@ export function useInkEraser(api: ExcalidrawImperativeAPI | null, wrap: React.Re
       const scene = api.getSceneElements().filter(may);
       for (const el of scene) {
         if (!under.has(el.id) || spared.has(el.id) || (part && !student && [el, ...together(scene, el)].some((x) => HOSTS.has(kindOf(x) ?? "")))) continue;
-        for (const x of [el, ...together(scene, el), ...scene.filter((t) => ("containerId" in t && t.containerId === el.id) || t.frameId === el.id)]) gone.add(x.id);
+        const unit = inFilled(scene, el) ? scene.filter((x) => x.groupIds[0] === el.groupIds[0]) : together(scene, el);
+        for (const x of [el, ...unit, ...scene.filter((t) => ("containerId" in t && t.containerId === el.id) || t.frameId === el.id)]) gone.add(x.id);
       }
       // the names go with their shape
       const shapes = scene.filter((el) => (gone.has(el.id) || g.cut.has(el.id)) && !el.customData?.label);
@@ -335,6 +344,8 @@ export function useInkEraser(api: ExcalidrawImperativeAPI | null, wrap: React.Re
       // and what is written on an added line goes with the line
       const lines = scene.filter((el) => gone.has(el.id) && el.customData?.label?.at);
       for (const el of scene) if (el.customData?.label?.at && lines.some((x) => x.groupIds[0] === el.groupIds[0] && belongs(el.customData!.label.at, x.customData!.label.at))) gone.add(el.id);
+      // an area without any of its lines
+      for (const el of scene) if (isFill(el) && el.groupIds.length && scene.filter((x) => x !== el && x.groupIds.includes(el.groupIds[0])).every((x) => isFill(x) || gone.has(x.id) || g.cut.get(x.id)?.lines.length === 0)) gone.add(el.id);
       if (gone.size || g.cut.size) show(g, true);
     };
     box.addEventListener("pointerdown", down, true);

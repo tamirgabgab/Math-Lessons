@@ -13,7 +13,7 @@ export type BoardAction =
   | "addPage" | "duplicatePage" | "deletePage" | "nextPage" | "prevPage" | "overview" | "squares" | "lines" | "dots" | "plain"
   | "nextLine" | "prevLine" | "lineDown" | "lineUp" | "part" | "changes"
   | "tidy" | "clearPage" | "space" | "letter" | "frame" | "brace" | "stamps" | "words" | "link" | "pin" | "toPage" | "style" | "repeat" | "zoom"
-  | "select" | "pen" | "marker" | "eraser" | "clearInk" | "student" | "laser" | Shape
+  | "select" | "pen" | "marker" | "eraser" | "clearInk" | "student" | "laser" | "temp" | "wheel" | "fill" | Shape
   | "present" | "fullscreen" | "knowledge" | "theme"
   | "search" | "tools" | "help" | "settings" | "pdf" | "word" | "latex" | "copyText" | "copyPicture" | "exportPicture" | "template";
 /** The shapes of the pen bar. The ids are the names that Excalidraw has for its tools. */
@@ -85,6 +85,9 @@ export const ACTIONS: Record<BoardAction, ActionInfo> = {
   clearInk: { title: "מחק את כתב היד", about: "כל מה שצויר ביד בעמוד, או רק על הפריטים המסומנים. משוואות, פסקאות, תמונות וגרפים נשארים", icon: "eraser", group: PENS, keys: "Alt+6" },
   student: { title: "עט לתלמיד", about: "התלמיד מקבל שליטה ב-Zoom, כותב בצבע משלו ומוחק רק את מה שכתב. שאר הלוח נעול", icon: "user", group: PENS, keys: "Alt+7" },
   laser: { title: "מצביע לייזר", about: "כשמחזיקים את המקש, רק עד שעוזבים", icon: "laser", group: PENS, keys: "K" },
+  temp: { title: "סימון זמני", about: "מסמנים על הלוח תוך כדי הסבר, והכול נעלם עם Esc או עם כלי אחר. לא נשמר ולא נכנס ל-PDF", icon: "marker", group: PENS, keys: "W" },
+  wheel: { title: "גלגל כלים ליד העכבר", about: "מחזיקים את המקש, מזיזים לכיוון הכלי ועוזבים. גם לחיצה ימנית כשעט ביד", icon: "shapes", group: PENS, keys: "Q" },
+  fill: { title: "מילוי שטח", about: "לחיצה בתוך שטח שסגור בין קווים צובעת אותו או מקווקוות אותו", icon: "bucket", group: DRAW, keys: "B" },
 
   rectangle: { title: "מלבן", about: "עם Shift: ריבוע", icon: "rect", group: DRAW, keys: "R" },
   ellipse: { title: "אליפסה", about: "עם Shift: עיגול", icon: "ellipse", group: DRAW, keys: "O" },

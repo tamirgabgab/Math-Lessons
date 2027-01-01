@@ -7,6 +7,7 @@ import { getBraceData, isBrace, redrawBrace } from "./braceActions";
 import { withRoom } from "./changeItems";
 import { dressFor, sizeOf, type Look, type LookKind } from "./look";
 import { overlaps, type Box, type Point } from "./placement";
+import { isFill } from "./sceneUtils";
 import { redrawn } from "./svgElement";
 import { boxOf, piecesOf } from "./units";
 
@@ -15,7 +16,7 @@ import { boxOf, piecesOf } from "./units";
 const SHAPES = new Set(["rectangle", "ellipse", "diamond", "line", "arrow", "freedraw"]);
 
 function kindOf(el: ExcalidrawElement): LookKind | null {
-  if (el.locked) return null;
+  if (el.locked || isFill(el)) return null;
   if (getMathData(el)) return "math";
   if (getParaData(el)) return "para";
   if (isBrace(el)) return "brace";

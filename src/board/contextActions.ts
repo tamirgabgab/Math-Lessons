@@ -46,6 +46,7 @@ import { getPhotoData, setPhotoColors } from "./photoActions";
 import { withKeys } from "./keys";
 import { drawingOf, hasCorners, isDrawing, shapesOf } from "./labelActions";
 import { gotoOf } from "./links";
+import { canTurn } from "./turnActions";
 import { isLong } from "./systemActions";
 import { holdsIntegral } from "../substitute/integral";
 import { holdsLimit } from "../steps/hopital";
@@ -88,6 +89,8 @@ interface Handlers {
   signs: (el: ExcalidrawImageElement, full: boolean) => void;
   editSim: (el: ExcalidrawElement) => void;
   colour: (el: ExcalidrawElement) => void;
+  /** Connects parts of the equation to places of a drawing. */
+  bond: (el: ExcalidrawElement) => void;
   /** A marker on words of the paragraphs. */
   words: () => void;
   /** Puts a number in a letter of the equation. */
@@ -130,6 +133,7 @@ interface Handlers {
   forces: (arrows: ExcalidrawElement[]) => void;
   /** Names and sizes on shapes. */
   labels: (ids: string[]) => void;
+  turn: () => void;
   /** Works on one part of the equation. */
   part: (el: ExcalidrawElement) => void;
   /** The next line, with the old letter in the place of a new one. */
@@ -193,6 +197,10 @@ export function circleActions(api: ExcalidrawImperativeAPI, items: readonly Exca
 /** Whether one item has buttons: an item of ours, a shape that gets names, or a drawing on empty axes. */
 export const hasActions = (api: ExcalidrawImperativeAPI, el: ExcalidrawElement) => Boolean(el.customData || hasCorners(api.getSceneElements(), el) || axesUnder(api, el) || isDrawing(api.getSceneElements(), el));
 
+/** A mirror and a quarter of a turn, for what was drawn by hand. */
+export const turnAction = (items: readonly ExcalidrawElement[], onSelect: () => void): ContextAction[] =>
+  canTurn(items) ? [{ id: "turn", label: "שיקוף וסיבוב", icon: "again", title: "שיקוף בקו שעל הלוח, למשל בציר y, או סיבוב של 90° סביב נקודה", onSelect }] : [];
+
 /** Floating actions for the selected item. Every one of them can also be seen from close. */
 export function contextActions(api: ExcalidrawImperativeAPI, el: ExcalidrawElement, on: Handlers): ContextAction[] {
   const zoom: ContextAction = { id: "zoom", label: on.close ? "חזור לתצוגה הקודמת" : "התקרב", icon: "zoom", small: isEditable(el), title: withKeys(on.close ? "חזור לתצוגה הקודמת" : "הפריט ממלא את המסך, ואפשר להמשיך לכתוב. לחיצה נוספת או Esc מחזירים", "zoom"), onSelect: () => on.zoom(el) };
@@ -208,7 +216,7 @@ export function contextActions(api: ExcalidrawImperativeAPI, el: ExcalidrawEleme
   const arrows = isEditable(el) ? [] : selected.filter(isArrow);
   const components: ContextAction[] = arrowsIn(arrows) ? arrowActions(arrows, on) : arrows.length ? [{ id: "components", label: "רכיבים", icon: "ruler", title: "גודל וזווית לחץ, והרכיבים שלו על הצירים. עובד גם על צירים מוטים", onSelect: () => on.components(arrows[0]) }] : [];
   const drawn: ContextAction[] = axesUnder(api, el) ? [{ id: "axes-equation", label: "משוואה מהציור", icon: "function", title: "מזהה ישר, מעגל או פרבולה, מיישר את הציור לנקודות עגולות וכותב ליד הצירים את המשוואה, מכוסה", onSelect: () => on.equation(el) }] : [];
-  return [...actionsOf(api, el, on), ...drawn, ...components, ...forces, ...labels, ...(isEditable(el) ? [] : [...dynamicActions(api, selected, on.simulation), ...(getPhotoData(el) ? [] : circleActions(api, selected, on.simulation))]), ...style, link, ...ink, zoom];
+  return [...actionsOf(api, el, on), ...drawn, ...components, ...forces, ...labels, ...turnAction(selected, on.turn), ...(isEditable(el) ? [] : [...dynamicActions(api, selected, on.simulation), ...(getPhotoData(el) ? [] : circleActions(api, selected, on.simulation))]), ...style, link, ...ink, zoom];
 }
 
 function actionsOf(api: ExcalidrawImperativeAPI, el: ExcalidrawElement, on: Handlers): ContextAction[] {
@@ -265,7 +273,7 @@ function actionsOf(api: ExcalidrawImperativeAPI, el: ExcalidrawElement, on: Hand
       actions.push({ id: "number", label: math.number ? `הסר (${math.number})` : "מספר", icon: "hash", title: math.number ? "מוריד את המספר מהמשוואה" : "נותן למשוואה מספר, וכשכותבים אותו בפסקה, למשל (1), הוא קישור אליה", onSelect: () => on.number(el) });
     if (math) actions.push({ id: "frame", label: math.frame ? "הסר מסגרת" : "מסגרת", icon: "frame", title: math.frame ? "מוריד את המסגרת" : withKeys("מסגרת לתשובה הסופית. הסגנון נבחר בהגדרות", "frame"), onSelect: () => on.frame(el) });
     if (!el.angle && colorable(el))
-      actions.push({ id: "colour", label: "צבע חלקים", icon: "marker", title: "לחיצה על איבר צובעת אותו, ואפשר להוסיף חץ עם הסבר", onSelect: () => on.colour(el) });
+      actions.push({ id: "colour", label: "צבע חלקים", icon: "marker", title: "לחיצה על איבר צובעת אותו, ואפשר להוסיף חץ עם הסבר", onSelect: () => on.colour(el) }, { id: "bond", label: "קשר לציור", icon: "bond", title: "מחברים איבר לצלע, לקודקוד או לזווית. אחר כך לחיצה על אחד מהם מדגישה את שניהם באותו צבע", onSelect: () => on.bond(el) });
     if (!math && !el.angle) actions.push({ id: "words", label: "מרקר", icon: "marker", title: withKeys("נתון, מבקשים או חשוב: לוחצים על מילים, או גוררים עליהן", "words"), onSelect: on.words });
     actions.push({ id: "word", label: "Word", icon: "download", small: math !== null, title: "מוריד קובץ Word עם משוואות שאפשר לערוך. להעתקה רגילה: Ctrl+C כאן ו-Ctrl+V ב-Word", onSelect: () => downloadDocx(textsOf([el]), "משוואות") });
     actions.push({ id: "copyText", label: "העתק ל-WhatsApp", icon: "copy", small: math !== null, title: "מעתיק כטקסט שקוראים בכל מקום: x² - 5x + 6 = 0", onSelect: on.copyText });
