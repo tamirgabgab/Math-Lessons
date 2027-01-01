@@ -17,7 +17,7 @@ export function ParallelTool({ api, id, onClose }: { api: ExcalidrawImperativeAP
     if (!el) return null;
     const p = scenePoint(api, e);
     const [a, b] = lineOf(el);
-    return movedTo(a, b, (!e.ctrlKey && !e.metaKey && pulled(p, { points: magnets.points, segments: [] }, 12 / api.getAppState().zoom.value)) || p);
+    return movedTo(a, b, (!e.ctrlKey && !e.metaKey && pulled(p, magnets, 12 / api.getAppState().zoom.value)) || p);
   };
   return (
     <>

@@ -1,11 +1,11 @@
 import { CaptureUpdateAction, convertToExcalidrawElements, newElementWith } from "@excalidraw/excalidraw";
-import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
-import { joining } from "../forces/forceActions";
+import { joining, onlyUnit, writeJoined } from "../forces/forceActions";
 import { penOf, polyline } from "../instruments/draw";
 import { dist, type Point } from "../instruments/geometry";
 import { inside, middle } from "./ink";
-import { lineOf, selectionWith } from "./inkActions";
+import { lineOf } from "./inkActions";
 import { hasCorners, labelOf, labelsOn, matesOf, onPoints, setLabels } from "./labelActions";
 import { measured, placesFor } from "./labels";
 import { isStroke } from "./sceneUtils";
@@ -65,15 +65,11 @@ export function addDimension(api: ExcalidrawImperativeAPI, a: Point, b: Point): 
   const on = (el: ExcalidrawElement, p: Point) => nearestOn(lineOf(el), p).far < 3 || (el.type === "ellipse" && dist(p, middle(el)) < 3);
   const touched = scene.filter((el) => isStroke(el) && !el.locked && (on(el, a) || on(el, b)));
   const both = touched.filter((el) => on(el, a) && on(el, b));
-  const units = new Set((both.length ? both : touched).map((el) => el.groupIds.at(-1) ?? el.id));
-  const host = units.size === 1 ? (both[0] ?? touched[0]) : null;
+  const host = onlyUnit(both.length ? both : touched);
   const { groups, joined } = joining(scene, host);
   const [made] = convertToExcalidrawElements([{ ...polyline([a, b], penOf(api)), type: "arrow", strokeWidth: 1.5, startArrowhead: "arrow", endArrowhead: "arrow" } as never]);
   // exactly from place to place: an arrow that was just made is half a unit shorter
   const arrow = { ...onPoints(made, [a, b]), index: null, groupIds: groups, customData: { dimension: true, ...(host ? { note: true, ink: true } : {}) } } as unknown as ExcalidrawElement;
-  const elements = [...joined(api.getSceneElementsIncludingDeleted()), arrow];
-  // a drawing that is selected now is a part of a group
-  const selected = new Set(Object.keys(api.getAppState().selectedElementIds));
-  api.updateScene({ elements, appState: selectionWith(elements, selected) as AppState, captureUpdate: CaptureUpdateAction.IMMEDIATELY });
+  writeJoined(api, [...joined(api.getSceneElementsIncludingDeleted()), arrow]);
   return { id: arrow.id, key: "s0", a, b };
 }

@@ -32,6 +32,10 @@ export interface EquationValue {
   split?: SplitMark;
   /** An answer that is drawn as a box until it's clicked. */
   covered?: boolean;
+  /** The graph whose sliders give this line its numbers, the line with letters, and what the sliders wrote: a line that says anything else doesn't follow them any more. Not one object: see `keepLive`. */
+  graph?: string;
+  letters?: string;
+  slid?: string;
   /** Written by the student: when their turn on the board began. */
   student?: number;
 }
@@ -82,7 +86,7 @@ function written({ latex, broken }: Pick<EquationValue, "latex" | "broken">, ids
 }
 
 /** The picture of an equation, and what its element remembers. */
-export function renderEquation({ latex, fontSize, color, number, mark, from, frame, broken, case: part, split, covered, student }: EquationValue, ids?: string) {
+export function renderEquation({ latex, fontSize, color, number, mark, from, frame, broken, case: part, split, covered, graph, letters, slid, student }: EquationValue, ids?: string) {
   const draw = (tex: string) => latexToSvg(tex, { fontSize, color, pixelScale: PIXEL_SCALE });
   const drawn = written({ latex, broken }, ids);
   const { full, tail } = dressed(drawn, { number, mark, from });
@@ -90,7 +94,7 @@ export function renderEquation({ latex, fontSize, color, number, mark, from, fra
   const before = full === tail ? 0 : bare.width - draw(tail).width;
   const rendered = frame ? framed(bare, frame, { fontSize, color, from: before, to: mark ? before + draw(drawn).width : bare.width, scale: PIXEL_SCALE }) : bare;
   const lead = before + ((rendered as { shift?: number }).shift ?? 0);
-  const data: MathData = { kind: "math", latex, fontSize, color, baseWidth: rendered.width, ...(number ? { number } : {}), ...(mark ? { mark } : {}), ...(from ? { from } : {}), ...(frame ? { frame } : {}), ...(broken ? { broken } : {}), ...(part ? { case: part } : {}), ...(split ? { split } : {}), ...(covered ? { covered } : {}), ...(student ? { student } : {}), ...(lead ? { lead } : {}) };
+  const data: MathData = { kind: "math", latex, fontSize, color, baseWidth: rendered.width, ...(number ? { number } : {}), ...(mark ? { mark } : {}), ...(from ? { from } : {}), ...(frame ? { frame } : {}), ...(broken ? { broken } : {}), ...(part ? { case: part } : {}), ...(split ? { split } : {}), ...(covered ? { covered } : {}), ...(graph && letters && slid === latex ? { graph, letters, slid } : {}), ...(student ? { student } : {}), ...(lead ? { lead } : {}) };
   return { rendered: covered ? { ...rendered, svg: coverPicture(rendered.width, rendered.height) } : rendered, data };
 }
 
@@ -142,14 +146,14 @@ export function redrawEquation(store: FileStore, el: ExcalidrawImageElement, val
 }
 
 /** An operation that is written beside an equation, and the line that comes out of it, with its relation sign under the one above. */
-export function addLine(api: ExcalidrawImperativeAPI, el: ExcalidrawImageElement, { mark, next, from, above: again }: { mark?: string; next: string; from?: string; /** The equation itself, with other colours. */ above?: string }): string {
+export function addLine(api: ExcalidrawImperativeAPI, el: ExcalidrawImageElement, { mark, next, from, above: again, follow }: { mark?: string; next: string; from?: string; follow?: Pick<EquationValue, "graph" | "letters">; /** The equation itself, with other colours. */ above?: string }): string {
   const math = getMathData(el)!;
   let above = el;
   if (mark || again) {
     const { rendered, data } = renderEquation({ ...math, mark: mark ?? math.mark, latex: again ?? math.latex });
     above = redrawn(api, el, rendered, data, "left", lowered(math, data));
   }
-  const { rendered, data } = renderEquation({ latex: next, fontSize: math.fontSize, color: math.color, from });
+  const { rendered, data } = renderEquation({ latex: next, fontSize: math.fontSize, color: math.color, from, ...follow, slid: next });
   const now = getMathData(above)!;
   const [sign, own] = [signAt(now), signAt(data)];
   const x = sign !== null && own !== null ? above.x + (sign * above.width) / now.baseWidth - own : undefined;

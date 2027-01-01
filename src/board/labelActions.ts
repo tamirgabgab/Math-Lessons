@@ -5,9 +5,10 @@ import { isForce } from "../forces/forces";
 import type { Drawn } from "../geo/fromDrawing";
 import { polyline } from "../instruments/draw";
 import { curved, type Line } from "../sim/circles/trace";
+import { isMeasure } from "../instruments/geometry";
 import { around, INK_TYPES } from "./ink";
 import { isInk, lineOf, selectionWith } from "./inkActions";
-import { drawingsOf, isDimension, textPlace, toggled, type Drawing, type Labels } from "./labels";
+import { drawingsOf, textPlace, toggled, type Drawing, type Labels } from "./labels";
 import { followed } from "./fill";
 import { isFill, isNote } from "./sceneUtils";
 import type { Point } from "./placement";
@@ -28,7 +29,7 @@ export const MOST = 9;
 
 /** A shape that wasn't made by a tool, and isn't a part of another drawing. Only the first element of a figure says that it is one. */
 export const isDrawn = (scene: readonly ExcalidrawElement[], el: ExcalidrawElement) =>
-  !(el.locked || isFill(el) || isDimension(el) || labelOf(el) || isForce(el) || (isNote(el) && !isInk(el)) || scene.some((x) => x.customData?.kind === "figure" && (x.id === el.id || (x.groupIds.length > 0 && el.groupIds.includes(x.groupIds[0])))));
+  !(el.locked || isFill(el) || isMeasure(el) || labelOf(el) || isForce(el) || (isNote(el) && !isInk(el)) || scene.some((x) => x.customData?.kind === "figure" && (x.id === el.id || (x.groupIds.length > 0 && el.groupIds.includes(x.groupIds[0])))));
 /** A drawn shape with corners. */
 export function hasCorners(scene: readonly ExcalidrawElement[], el: ExcalidrawElement): boolean {
   if (!isDrawn(scene, el)) return false;
@@ -58,8 +59,12 @@ const labelsOf = (scene: readonly ExcalidrawElement[], shape: ExcalidrawElement)
 /** What is written on a shape, by the place. */
 export const labelsOn = (scene: readonly ExcalidrawElement[], shape: ExcalidrawElement) => new Map(labelsOf(scene, shape).map((el) => [labelOf(el)!.at, labelOf(el)!.text]));
 
-function elementsOf({ lines, text }: Drawing, { strokeColor }: ExcalidrawElement): ExcalidrawElement[] {
-  const drawn = convertToExcalidrawElements(lines.map(({ points, dashed }) => ({ ...polyline(points, { color: strokeColor, width: 1.5 }), ...(dashed ? { strokeStyle: "dashed" as const } : {}) })));
+export function elementsOf({ lines, circles = [], text }: Drawing, { strokeColor }: { strokeColor: string }): ExcalidrawElement[] {
+  const drawn = convertToExcalidrawElements([
+    ...lines.map(({ points, dashed }) => ({ ...polyline(points, { color: strokeColor, width: 1.5 }), ...(dashed ? { strokeStyle: "dashed" as const } : {}) })),
+    // a very small one is a point
+    ...circles.map(({ c, r }) => ({ type: "ellipse" as const, x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r, strokeColor, strokeWidth: 1.5, roughness: 0, ...(r < 5 ? { backgroundColor: strokeColor, fillStyle: "solid" as const } : {}) })),
+  ]);
   if (!text) return drawn;
   const [el] = convertToExcalidrawElements([{ type: "text", x: 0, y: 0, text: text.value, fontSize: SIZE, fontFamily: FONT_FAMILY.Helvetica, strokeColor, textAlign: "center" }]);
   return [...drawn, { ...el, ...textPlace(text.spot, el.width, el.height) }];
@@ -103,7 +108,7 @@ export function setLabels(api: ExcalidrawImperativeAPI, id: string, changes: Lab
   api.updateScene({ elements, ...(selected ? { appState: selectionWith(elements, new Set([id])) as AppState } : {}), captureUpdate: CaptureUpdateAction.IMMEDIATELY });
 }
 
-/** Adds a line such as a height, or takes it away. Throws a message for the teacher. */
+/** Adds a line such as a height or a circle, or takes it away. Throws a message for the teacher. */
 export function toggleLine(api: ExcalidrawImperativeAPI, id: string, key: string) {
   const scene = api.getSceneElements();
   const shape = scene.find((el) => el.id === id);

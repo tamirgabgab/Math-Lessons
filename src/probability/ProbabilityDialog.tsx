@@ -6,14 +6,9 @@ import type { Skeleton } from "./shapes";
 import { buildTree, treeBranches, treeWarnings, type TreeDirection } from "./tree";
 import { buildVenn, VENN_REGIONS, type VennRegion } from "./venn";
 import { buildTable } from "./table";
+import { buildTwo, KINDS, splitLabels, type Experiment } from "./two";
 
-type Tab = "tree" | "venn" | "table";
-
-const splitLabels = (s: string) =>
-  s
-    .split(/[,،]/)
-    .map((x) => x.trim())
-    .filter(Boolean);
+type Tab = "tree" | "venn" | "table" | "two";
 
 const resize = <T,>(arr: T[], n: number, fill: (i: number) => T) =>
   Array.from({ length: n }, (_, i) => (i < arr.length ? arr[i] : fill(i)));
@@ -62,6 +57,7 @@ function Dialog({ onInsert, onCancel, editing }: { onInsert: (skeletons: Skeleto
               ["tree", "עץ הסתברויות"],
               ["venn", "דיאגרמת ון"],
               ["table", "טבלה דו-ממדית"],
+              ["two", "שני ניסויים"],
             ] as const
           ).map(([id, label]) => (
             <button
@@ -70,7 +66,7 @@ function Dialog({ onInsert, onCancel, editing }: { onInsert: (skeletons: Skeleto
               aria-selected={tab === id}
               className={tab === id ? "active" : ""}
               onClick={() => {
-                // only the tree reports warnings; it sets them again when it mounts
+                // a form reports its warnings again when it mounts
                 setWarnings([]);
                 setTab(id);
               }}
@@ -85,6 +81,7 @@ function Dialog({ onInsert, onCancel, editing }: { onInsert: (skeletons: Skeleto
             {tab === "tree" && <TreeForm onChange={setSkeletons} onWarnings={setWarnings} />}
             {tab === "venn" && <VennForm onChange={setSkeletons} />}
             {tab === "table" && <TableForm onChange={setSkeletons} />}
+            {tab === "two" && <TwoForm onChange={setSkeletons} onWarnings={setWarnings} />}
           </div>
           <div className="prob-preview-wrap">
             <span className="muted small">תצוגה מקדימה</span>
@@ -398,6 +395,47 @@ function TableForm({ onChange }: { onChange: (s: Skeleton[]) => void }) {
         <input type="checkbox" checked={rtl} onChange={(e) => setRtl(e.target.checked)} />
         כותרות השורות בצד ימין
       </label>
+    </div>
+  );
+}
+
+// ---------------- two experiments ----------------
+
+function TwoForm({ onChange, onWarnings }: { onChange: (s: Skeleton[]) => void; onWarnings: (w: string[]) => void }) {
+  const start: Experiment = { kind: "d6", values: KINDS.own.values };
+  const first = useKeptUpdate<Experiment>("prob.first", start);
+  const second = useKeptUpdate<Experiment>("prob.second", start);
+  const [[a], [b]] = [first, second];
+
+  useEffect(() => {
+    try {
+      onChange(buildTwo(a, b));
+      onWarnings([]);
+    } catch (e) {
+      onChange([]);
+      onWarnings([(e as Error).message]);
+    }
+  }, [a, b, onChange, onWarnings]);
+
+  return (
+    <div className="form-grid">
+      {([["הניסוי הראשון", first], ["הניסוי השני", second]] as const).map(([title, [value, set]]) => (
+        <div key={title} className="stage-block">
+          <label className="row">
+            {title}
+            <select value={value.kind} onChange={(e) => set({ ...value, kind: e.target.value as Experiment["kind"] })}>
+              {Object.entries(KINDS).map(([id, k]) => <option key={id} value={id}>{k.title}</option>)}
+            </select>
+          </label>
+          {value.kind === "own" && (
+            <label>
+              מה כתוב על הסביבון, בחלקים שווים (עם פסיק ביניהם)
+              <input dir="auto" value={value.values} onChange={(e) => set({ ...value, values: e.target.value })} />
+            </label>
+          )}
+        </div>
+      ))}
+      <p className="muted small">אחרי ההוספה: "חישוב מהלוח" צובע משבצות בלחיצה או לפי תנאי, למשל הסכום 7, וכותב את ההסתברות.</p>
     </div>
   );
 }

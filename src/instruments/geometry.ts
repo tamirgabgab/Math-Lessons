@@ -35,11 +35,14 @@ export function circleThrough(a: Point, b: Point, c: Point): { c: Point; r: numb
   return { c: center, r: dist(center, a) };
 }
 
+/** What is written about a drawing: a line with a size beside a side or between two places, and an angle between two lines. */
+export const isMeasure = ({ customData }: { customData?: Record<string, unknown> }) => Boolean(customData?.dimension || customData?.angle || (customData?.label as { at?: string } | undefined)?.at?.startsWith("-"));
+
 /** Lines, circles and corners of the drawings on the board, and the points where they meet. */
 export function shapesOf(elements: readonly Drawn[]): Shapes {
   const out: Shapes = { points: [], segments: [], arcs: [] };
   for (const el of elements) {
-    if (el.customData?.fill || el.customData?.dimension) continue; // a colour between lines that are here by themselves, or a size beside them
+    if (el.customData?.fill || isMeasure(el)) continue; // a colour between lines that are here by themselves, or a size of them
     const mid = { x: el.x + el.width / 2, y: el.y + el.height / 2 };
     const place = (p: Point): Point => (el.angle ? at(mid, dist(mid, p), angleTo(mid, p) + (el.angle * 180) / Math.PI) : p);
     if ((el.type === "line" || el.type === "arrow") && el.points && el.points.length > 1) {
@@ -78,7 +81,7 @@ const onSegment = (s: Segment, p: Point) => {
   const t = ((p.x - s.a.x) * (s.b.x - s.a.x) + (p.y - s.a.y) * (s.b.y - s.a.y)) / l ** 2;
   return t > -1 / l && t < 1 + 1 / l;
 };
-const onArc = (a: Arc, p: Point) => {
+export const onArc = (a: Arc, p: Point) => {
   if (Math.abs(a.sweep) >= 359.9) return true;
   const way = Math.sign(a.sweep) || 1;
   const gone = (((way * (angleTo(a.c, p) - a.from)) % 360) + 360) % 360;

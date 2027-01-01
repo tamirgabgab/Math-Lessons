@@ -309,6 +309,15 @@ export function paint(root: Row, { path, from, to }: Range, color: string | null
   return go(root, 0);
 }
 
+/** The tree with other parts in the place of a range. */
+export function spliced(root: Row, { path, from, to }: Range, inside: Row): Row {
+  const go = (row: Row, depth: number): Row =>
+    depth === path.length
+      ? [...row.slice(0, from), ...inside, ...row.slice(to)]
+      : row.map((p, i) => (i === path[depth] ? { ...p, kids: p.kids.map((kid, k) => (k === path[depth + 1] ? go(kid, depth + 2) : kid)) } : p));
+  return go(root, 0);
+}
+
 const solid = (p: Part) => p.kind !== "space";
 const isPrimed = (p: Part) => !p.kids.length && p.pieces[0].endsWith("'");
 /** Does the part carry an index or a power? */

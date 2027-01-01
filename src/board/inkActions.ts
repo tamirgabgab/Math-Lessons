@@ -6,6 +6,7 @@ import { isForce } from "../forces/forces";
 import { loadSetting } from "../settings";
 import { curved } from "../sim/circles/trace";
 import { withPieces } from "./braceActions";
+import { isMeasure } from "../instruments/geometry";
 import { along, around, cutOut, hostOf, INK_TYPES, outline, scaled, touches, type Host, type InkPoint, type InkType } from "./ink";
 import { belongs } from "./labels";
 import { withGoto } from "./links";
@@ -179,7 +180,7 @@ export function releaseInk(api: ExcalidrawImperativeAPI, el: ExcalidrawElement) 
 }
 
 /** Drawn by hand, with the drawing instruments or straightened, and what is written on such a shape. Not a part of an equation or of a ready figure. */
-export const byHand = (el: ExcalidrawElement) => isInk(el) || isFill(el) || isForce(el) || Boolean(el.customData?.label) || (INK_TYPES.has(el.type) && !kindOf(el) && !el.customData?.note);
+export const byHand = (el: ExcalidrawElement) => isInk(el) || isFill(el) || isForce(el) || Boolean(el.customData?.label) || isMeasure(el) || (INK_TYPES.has(el.type) && !kindOf(el) && !el.customData?.note);
 
 /** Takes away everything that was drawn by hand on the page, or only on the selected items. Says how many units went, and if it was only the selected ones. */
 export function clearInk(api: ExcalidrawImperativeAPI): { gone: number; some: boolean } {

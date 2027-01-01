@@ -3,7 +3,7 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawElement, ExcalidrawImageElement } from "@excalidraw/excalidraw/element/types";
 import { dialogOpen, isEditable, isTypingTarget, latinKey } from "./boardItems";
 import { isBrace } from "./braceActions";
-import { actionOf, comboOf, isCanvasKey, isRetired, keysOf, type ActionId } from "./keys";
+import { actionOf, comboOf, DRAW_TOOLS, isCanvasKey, isRetired, keysOf, type ActionId } from "./keys";
 import { asOneStep, PASSED, pressKey } from "./overlay";
 import { singleSelected } from "./sceneUtils";
 
@@ -11,7 +11,7 @@ import { singleSelected } from "./sceneUtils";
 export const HELD_TOOLS = { eraser: "eraser", laser: "laser", select: "selection", marker: "freedraw" } as const;
 export type HeldTool = keyof typeof HELD_TOOLS;
 /** A key that is held does these only once. */
-const ONCE: ReadonlySet<ActionId> = new Set(["wheel", "temp", "fill", "trim", "dimension", "space", "words"]);
+const ONCE: ReadonlySet<ActionId> = new Set(["wheel", ...DRAW_TOOLS, "space", "words"]);
 /** A key that is down for longer than this was held. */
 const HOLD = 300;
 

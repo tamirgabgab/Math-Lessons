@@ -4,7 +4,7 @@ import { loadSetting, saveSetting } from "../settings";
 import { Icon } from "../ui/icons";
 import { Menu, type MenuItem, type MenuSection } from "../ui/Menu";
 import { keepFocus, leaveField, pressUndo } from "./overlay";
-import { ACTIONS, keysOf, SHAPES, withKeys, type Shape } from "./keys";
+import { DRAW_TOOLS, type DrawTool, ACTIONS, keysOf, SHAPES, withKeys, type Shape } from "./keys";
 import { PenEdit } from "./PenEdit";
 import { dotSize, penAt, pens, type Pen } from "./pens";
 
@@ -41,7 +41,7 @@ export function PenBar({
   /** The pen whose marks aren't kept is in the hand. */
   temp: boolean;
   /** A tool for what is already drawn. */
-  onDraw: (id: "fill" | "trim" | "dimension" | "temp") => void;
+  onDraw: (id: DrawTool) => void;
   onShape: (shape: Shape) => void;
   /** The ruler, the compass and the protractor are out. */
   instruments: boolean;
@@ -128,7 +128,7 @@ export function PenBar({
             name="shapes" title="צורות" className={`icon-btn narrow ${temp || active === "hand" || active === "image" ? "on" : ""}`} button={<Icon name="up" size={14} />}
             sections={[
               { items: SHAPES.map((id) => ({ id, label: ACTIONS[id].title, description: ACTIONS[id].about, icon: ACTIONS[id].icon, shortcut: keysOf(id), on: active === id, onSelect: () => onShape(id) })) },
-              { items: [...(["fill", "trim", "dimension", "temp"] as const).map((id) => ({ id, icon: ACTIONS[id].icon, label: ACTIONS[id].title, description: ACTIONS[id].about, shortcut: keysOf(id), on: id === "temp" && temp, onSelect: () => onDraw(id) })), { id: "locked", icon: locked ? "lock" : "unlock", label: "להישאר בצורה אחרי הציור", description: "כדי לצייר כמה צורות ברצף", on: locked, onSelect: () => { const tool = api?.getAppState().activeTool; if (api && tool && tool.type !== "custom") api.setActiveTool({ type: tool.type === "selection" ? shape : tool.type, locked: !locked } as Parameters<typeof api.setActiveTool>[0]); } }] },
+              { items: [...DRAW_TOOLS.map((id) => ({ id, icon: ACTIONS[id].icon, label: ACTIONS[id].title, description: ACTIONS[id].about, shortcut: keysOf(id), on: id === "temp" && temp, onSelect: () => onDraw(id) })), { id: "locked", icon: locked ? "lock" : "unlock", label: "להישאר בצורה אחרי הציור", description: "כדי לצייר כמה צורות ברצף", on: locked, onSelect: () => { const tool = api?.getAppState().activeTool; if (api && tool && tool.type !== "custom") api.setActiveTool({ type: tool.type === "selection" ? shape : tool.type, locked: !locked } as Parameters<typeof api.setActiveTool>[0]); } }] },
             ]}
           />
         </span>

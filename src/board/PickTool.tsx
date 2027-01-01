@@ -4,11 +4,12 @@ import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { MathView } from "../math/MathView";
-import { branchesTex, canPick, onPaths, toggled, type Branch } from "../probability/branches";
+import { branchesTex, canPick, onPaths, toggled, wordTex, type Branch } from "../probability/branches";
 import { canPickCell, cellsTex, placeOf, tableOf, toggledCell, within, type CellMark, type Table } from "../probability/cells";
 import { bitsOf, readEvent, regionsOf, vennTex, eventTex, type Venn } from "../probability/events";
 import { around, outlines, regionAt } from "../probability/regions";
 import { COLORS } from "../probability/shapes";
+import { matching, twoTex, type Outcome } from "../probability/two";
 import { polyline } from "../draw/figures";
 import { TOTAL_FILL } from "../probability/table";
 import { toast } from "../ui/dialogs";
@@ -25,6 +26,7 @@ const GIVEN = "#1971c2";
 const TINTS: Record<string, string> = { [PICKED]: "#ffd8d8", [GIVEN]: "#d0ebff" };
 export const branchOf = (el: ExcalidrawElement): Branch | null => el.customData?.branch ?? null;
 export const cellOf = (el: ExcalidrawElement): CellMark | null => el.customData?.cell ?? null;
+export const outcomeOf = (el: ExcalidrawElement): Outcome | null => el.customData?.outcome ?? null;
 
 /** Something on the drawing that can be clicked: the end of a branch, a cell, or a region of a Venn diagram. In places of the board. */
 interface Place { id: string; label: string; line?: [Point, Point]; cell?: Box; loops?: Point[][] }
@@ -43,7 +45,7 @@ interface Kind<T> {
   /** The element in the colour of the calculation, or without the one of the last calculation. */
   paint: (el: ExcalidrawElement, colourOf: (id: string) => string | null, figure: readonly ExcalidrawElement[]) => ExcalidrawElement | ExcalidrawElement[];
   /** What can also be typed: the signs on the buttons, the places that a text means, and how it is written. */
-  typing?: { signs: readonly string[]; places: (data: T, typed: string) => string[]; tex: (data: T, typed: string) => string };
+  typing?: { example: string; /** In words, and not in signs. */ rtl?: boolean; guess: string; signs: readonly string[]; places: (data: T, typed: string) => string[]; tex: (data: T, typed: string) => string };
 }
 
 const TREE: Kind<Branch[]> = {
@@ -65,6 +67,11 @@ const TREE: Kind<Branch[]> = {
     return strokeColor && strokeColor !== el.strokeColor ? newElementWith(el, { strokeColor }) : el;
   },
 };
+/** A cell in the colour of what was picked, or without it. A colour that the teacher gave it stays. */
+function filled(el: ExcalidrawElement, colour: keyof typeof TINTS | null, empty = "transparent"): ExcalidrawElement {
+  const backgroundColor = colour ? TINTS[colour] : Object.values(TINTS).includes(el.backgroundColor) ? empty : el.backgroundColor;
+  return backgroundColor === el.backgroundColor ? el : newElementWith(el, { backgroundColor });
+}
 const TABLE: Kind<Table> = {
   title: "חישוב מהתאים",
   write: "כתוב מתחת לטבלה",
@@ -91,8 +98,7 @@ const TABLE: Kind<Table> = {
     const cell = cellOf(el);
     if (!cell) return el;
     const colour = cell.row && cell.col ? colourOf(placeOf(cell, true) ?? "all") : null;
-    const backgroundColor = colour ? TINTS[colour] : Object.values(TINTS).includes(el.backgroundColor) ? (cell.sum ? TOTAL_FILL : "transparent") : el.backgroundColor;
-    return backgroundColor === el.backgroundColor ? el : newElementWith(el, { backgroundColor });
+    return filled(el, colour, cell.sum ? TOTAL_FILL : "transparent");
   },
 };
 
@@ -107,6 +113,8 @@ function regionsIn(figure: readonly ExcalidrawElement[]) {
   else loops.delete(0);
   return loops;
 }
+/** One more place, or one less. */
+const switched = (_: unknown, picked: readonly string[], id: string) => (picked.includes(id) ? picked.filter((p) => p !== id) : [...picked, id]);
 const VENN: Kind<Venn> = {
   title: "חישוב מהאזורים",
   write: "כתוב מתחת לדיאגרמה",
@@ -128,7 +136,7 @@ const VENN: Kind<Venn> = {
     return { data: { names, values, framed: Boolean(frame) }, places: [...regions].sort(([a], [b]) => a - b).map(([mask, loops]) => ({ id: String(mask), label: `${label(mask)}: ${values[mask] || "ריק"}`, loops })) };
   },
   can: (id, given) => !given || given.includes(id),
-  toggle: (_, picked, id) => (picked.includes(id) ? picked.filter((p) => p !== id) : [...picked, id]),
+  toggle: switched,
   tex: (venn, picked, given, typed, typedGiven) => {
     const asked = (ids: readonly string[], text: string) => ({ bits: bitsOf(ids.map(Number)), typed: text.trim() ? readEvent(text, venn.names) : null });
     return vennTex(venn, asked(picked, typed), given && asked(given, typedGiven));
@@ -147,16 +155,45 @@ const VENN: Kind<Venn> = {
     return frame ? [el, ...made] : [...made, el];
   },
   typing: {
+    example: "(A∪B)'", guess: "הצג את האזור",
     signs: ["∪", "∩", "'", "\\", "(", ")"],
     places: (venn, typed) => { const bits = regionsOf(readEvent(typed, venn.names), venn.names.length); return venn.values.map((_, i) => i).filter((i) => (bits >> i) & 1 && (i || venn.framed)).map(String); },
     tex: (venn, typed) => eventTex(readEvent(typed, venn.names), venn.names),
   },
 };
 
-/** Clicks on a tree, on a table or on a Venn diagram: what is clicked is added up, and "בתנאי" makes what was picked the condition. */
+const idOf = ({ i, j }: Outcome) => `${i},${j}`;
+const TWO: Kind<Outcome[]> = {
+  title: "חישוב מהלוח",
+  write: "כתוב מתחת ללוח",
+  hint: "לוחצים על משבצות, או כותבים תנאי כמו הסכום 7 והן נצבעות",
+  hintGiven: "התנאי כחול. לוחצים על המשבצות שבתוכו, או כותבים את המאורע ששואלים עליו",
+  read: (figure) => {
+    const found = figure.flatMap((el) => { const outcome = outcomeOf(el); return outcome ? [{ outcome, cell: boxed(el) }] : []; });
+    return { data: found.map((f) => f.outcome), places: found.map(({ outcome, cell }) => ({ id: idOf(outcome), label: `${outcome.a} ו-${outcome.b}`, cell })) };
+  },
+  can: VENN.can,
+  toggle: switched,
+  tex: (all, picked, given, typed, typedGiven) => {
+    for (const s of [typed, typedGiven]) if (s.trim()) matching(all, s); // throws when it can't be read
+    return twoTex(all.length, picked.length, given && given.length, typed, typedGiven);
+  },
+  covers: VENN.covers,
+  paint: (el, colourOf) => {
+    const outcome = outcomeOf(el);
+    return outcome ? filled(el, colourOf(idOf(outcome))) : el;
+  },
+  typing: {
+    example: "הסכום 7", rtl: true, guess: "הצג את המשבצות", signs: ["הסכום ", "המקסימום ", "הראשון ", "לפחות ", " וגם ", " או "],
+    places: (all, typed) => matching(all, typed).map(idOf),
+    tex: (_, typed) => wordTex(typed.trim()),
+  },
+};
+
+/** Clicks on a tree, on a table, on the board of two experiments or on a Venn diagram: what is clicked is added up, and "בתנאי" makes what was picked the condition. */
 export function PickTool({ api, groupId, onClose }: { api: ExcalidrawImperativeAPI; groupId: string; onClose: () => void }) {
   const figure = () => api.getSceneElements().filter((el) => el.groupIds.includes(groupId));
-  const [kind] = useState(() => (figure().some(branchOf) ? TREE : figure().some(cellOf) ? TABLE : VENN) as Kind<unknown>);
+  const [kind] = useState(() => (figure().some(branchOf) ? TREE : figure().some(cellOf) ? TABLE : figure().some(outcomeOf) ? TWO : VENN) as Kind<unknown>);
   const [picked, setPicked] = useState<string[]>([]);
   const [given, setGiven] = useState<string[] | null>(null);
   const [typed, setTyped] = useState({ now: "", given: "" });
@@ -249,8 +286,8 @@ export function PickTool({ api, groupId, onClose }: { api: ExcalidrawImperativeA
       {places.map(({ id, label, line, cell }) => {
         const at = cell ?? line?.[1];
         return at && kind.can(id, given) && (
-          <button key={id} type="button" className={`${cell ? "cell-pick" : "label-dot"} ${picked.includes(id) ? "on" : ""}`} style={{ left: at.x, top: at.y, width: cell?.width, height: cell?.height }}
-            data-pick={id} aria-label={label} aria-pressed={picked.includes(id)} title={label}
+          <button key={id} type="button" className={`${cell ? "cell-pick" : "label-dot"} ${!waiting && picked.includes(id) ? "on" : ""}`} style={{ left: at.x, top: at.y, width: cell?.width, height: cell?.height }}
+            data-pick={id} aria-label={label} aria-pressed={!waiting && picked.includes(id)} title={label}
             onMouseDown={keepFocus} onClick={() => pick(id)} onWheel={passWheel} />
         );
       })}
@@ -263,11 +300,11 @@ export function PickTool({ api, groupId, onClose }: { api: ExcalidrawImperativeA
         <button type="button" onClick={onClose}>סיום (Esc)</button>
         {kind.typing && (
           <div className="hand-row">
-            <input ref={input} className="event-field" dir="ltr" aria-label="ביטוי" placeholder="(A∪B)'" spellCheck={false} value={typed.now} onChange={(e) => type(e.target.value)}
+            <input ref={input} className="event-field" dir={kind.typing.rtl ? "rtl" : "ltr"} aria-label={kind.typing.rtl ? "תנאי" : "ביטוי"} placeholder={kind.typing.example} spellCheck={false} value={typed.now} onChange={(e) => type(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter" && latex) { e.preventDefault(); (waiting ? show : write)(); } }} />
             {kind.typing.signs.map((s) => <button key={s} type="button" onClick={() => sign(s)}>{s}</button>)}
-            <button type="button" className={guess.on ? "on" : ""} aria-pressed={guess.on} title="הביטוי נכתב, והאזור נצבע רק כשלוחצים על הצג" onClick={() => setGuess({ on: !guess.on, shown: false })}>ניחוש</button>
-            {waiting && <button type="button" disabled={!latex} onClick={show}>הצג את האזור</button>}
+            <button type="button" className={guess.on ? "on" : ""} aria-pressed={guess.on} title="מה שכתוב נצבע רק כשלוחצים על הצג" onClick={() => setGuess({ on: !guess.on, shown: false })}>ניחוש</button>
+            {waiting && <button type="button" disabled={!latex} onClick={show}>{kind.typing.guess}</button>}
           </div>
         )}
         {latex ? <span className="tree-line" dir="ltr"><MathView latex={latex} fontSize={17} /></span> : <span className="hint">{error || (given ? kind.hintGiven : kind.hint)}</span>}

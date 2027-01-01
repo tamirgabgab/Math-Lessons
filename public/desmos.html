@@ -456,6 +456,7 @@
             }
           }
           function scheduleSave() {
+            if (bridge) bridge.moved(key);
             clearTimeout(timer);
             timer = setTimeout(save, 700);
           }

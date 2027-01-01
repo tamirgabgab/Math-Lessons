@@ -4,9 +4,10 @@ import { toast } from "../ui/dialogs";
 import { lineOf } from "./inkActions";
 import { drawToScale, labelsOn, setLabels, toggleLine } from "./labelActions";
 import { NOTHING } from "./toScale";
-import { LINES, lineKey, nextLetter, nextMark, placesFor, targetsOf, written, type LabelMode, type LabelPlace, type LabelSpot, type LineKind } from "./labels";
+import { CIRCLES, LINES, lineKey, nextLetter, nextMark, placesFor, targetsOf, written, type CircleKind, type LabelMode, type LabelPlace, type LabelSpot, type LineKind } from "./labels";
 import { focusBoard, keepFocus, passWheel, useInHand } from "./overlay";
 
+const ROUNDS = Object.keys(CIRCLES) as CircleKind[];
 const NAMES = { corner: "קודקוד", side: "צלע", angle: "זווית" };
 interface Dot extends LabelPlace { shape: string; text: string; x: number; y: number }
 
@@ -91,16 +92,21 @@ export function LabelTool({ api, ids, onClose }: { api: ExcalidrawImperativeAPI;
     if (letter !== text) setLabels(api, shape, new Map([[spot.key, letter]]));
     type({ shape, spot, text: letter });
   };
-  const scale = () => {
+  /** On each selected shape by itself: one that it can't be done to doesn't stop the others. */
+  const onEach = (run: (id: string) => void) => {
     save();
     type(null);
     setStart(null);
-    // each shape by itself: one without sizes doesn't stop the others
     const { selectedElementIds } = api.getAppState();
-    const failed = ids.filter((id) => selectedElementIds[id]).map((id) => { try { drawToScale(api, id); return ""; } catch (e) { return (e as Error).message; } });
+    const failed = ids.filter((id) => selectedElementIds[id]).map((id) => { try { run(id); return ""; } catch (e) { return (e as Error).message; } });
     const message = failed.find((m) => m && m !== NOTHING) ?? (failed.every(Boolean) ? failed[0] : "");
     if (message) toast(message, "error");
   };
+  const marks = (id: string): ReadonlyMap<string, string> => { const scene = api.getSceneElements(); const el = scene.find((x) => x.id === id); return el ? labelsOn(scene, el) : new Map(); };
+  const has = (key: string) => ids.some((id) => marks(id).has(key));
+  const circle = (key: CircleKind) => { const on = has(key); onEach((id) => marks(id).has(key) === on && toggleLine(api, id, key)); };
+  const hasRadii = () => ROUNDS.some((k) => has(`${k}r`));
+  const radii = () => { const on = hasRadii(); onEach((id) => setLabels(api, id, new Map(ROUNDS.filter((k) => marks(id).has(k)).map((k) => [`${k}r`, on ? "" : "1"])))); };
   const current = typing && dots.find((d) => d.shape === typing.shape && d.spot.key === typing.spot.key);
   const lines = (Object.keys(LINES) as LineKind[]).map((k) => [k, LINES[k]] as const);
   const hint = mode !== "lines" ? MODES.find(([id]) => id === mode)![2] : start ? `לוחצים על ${kind === "d" ? "הקודקוד השני" : "הצלע שהקו מגיע אליה"}` : dots.length ? "לוחצים על הקודקוד שהקו יוצא ממנו. עוד לחיצה מוחקת" : kind === "d" ? "אלכסון יש רק במרובע ובמצולע" : "קווי עזר יש רק בצורה סגורה";
@@ -133,8 +139,11 @@ export function LabelTool({ api, ids, onClose }: { api: ExcalidrawImperativeAPI;
         {MODES.map(([id, name]) => <button key={id} type="button" className={mode === id ? "on" : ""} aria-pressed={mode === id} onClick={() => choose(id)}>{name}</button>)}
         {mode === "lines" && <span className="divider" />}
         {mode === "lines" && lines.map(([id, name]) => <button key={id} type="button" className={kind === id ? "on" : ""} aria-pressed={kind === id} onClick={() => { setStart(null); setKind(id); }}>{name}</button>)}
+        {mode === "lines" && <span className="divider" />}
+        {mode === "lines" && ROUNDS.map((id) => <button key={id} type="button" className={has(id) ? "on" : ""} aria-pressed={has(id)} title={id === "O" ? "המעגל שעובר בכל הקודקודים, עם המרכז שלו" : "המעגל שמשיק לכל הצלעות, עם המרכז שלו"} onClick={() => circle(id)}>{CIRCLES[id]}</button>)}
+        {mode === "lines" && ROUNDS.some(has) && <button type="button" className={hasRadii() ? "on" : ""} aria-pressed={hasRadii()} title="מהמרכז לקודקודים, או לנקודות ההשקה עם סימן של 90°" onClick={radii}>רדיוסים</button>}
         <span className="hint">{hint}</span>
-        <button type="button" title="מצייר את הצורה מחדש, ביחסים שכתובים עליה" onClick={scale}>צייר לפי המידות</button>
+        <button type="button" title="מצייר את הצורה מחדש, ביחסים שכתובים עליה" onClick={() => onEach((id) => drawToScale(api, id))}>צייר לפי המידות</button>
         <span className="divider" />
         <button type="button" onClick={onClose}>סיום (Esc)</button>
       </div>

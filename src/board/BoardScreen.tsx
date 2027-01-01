@@ -95,6 +95,8 @@ import {
   keepLive,
   type GraphData,
 } from "../graph/graphs";
+import { FollowLines } from "../graph/FollowLines";
+import { followGraph, settleAll, unfollow } from "../graph/followActions";
 import { ProbabilityDialog } from "../probability/ProbabilityDialog";
 import { insertDiagram, selectedFigure } from "../probability/materialize";
 import { graphExpressions, mergeExpressions } from "../graph/fromLatex";
@@ -172,7 +174,7 @@ import { questionItem } from "../exercises/find";
 import { sheetItem } from "../library/sheets/types";
 import type { Hit } from "../search/find";
 import { take } from "../search/handoff";
-import { ACTIONS, keysOf, SHAPES, withKeys, type ActionId, type BoardAction, type Shape } from "./keys";
+import { DRAW_TOOLS, type DrawTool, ACTIONS, keysOf, SHAPES, withKeys, type ActionId, type BoardAction, type Shape } from "./keys";
 import { GraphRowsDialog } from "./GraphRowsDialog";
 import { LetterDialog } from "./LetterDialog";
 import type { Look } from "./look";
@@ -218,7 +220,11 @@ import { FillTool } from "./FillTool";
 import { MagnetLayer } from "./MagnetLayer";
 import { Measures } from "./Measures";
 import { CollectLayer } from "./CollectLayer";
+import { AngleTool } from "./AngleTool";
+import { CircleTool } from "./CircleTool";
 import { DimensionTool } from "./DimensionTool";
+import { FixTool, type At } from "./FixTool";
+import { colorable } from "../math/colorable";
 import { ParallelTool } from "./ParallelTool";
 import { TrimTool } from "./TrimTool";
 import { QuickWrite } from "./QuickWrite";
@@ -407,6 +413,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     if (!page) return "same";
     flushSims();
     flushGraphs();
+    settleAll(api);
     const key = contentKey(api.getSceneElementsIncludingDeleted(), api.getFiles());
     const before = JSON.stringify(page.view);
     const s = api.getAppState();
@@ -772,6 +779,8 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   const closeBar = () => setBar((now) => (now === bar ? null : now)); // it may already be at the next matrix
   /** The equation that one part of it is being worked on. */
   const [parting, setParting] = useState<string | null>(null);
+  /** Another value in a part of an equation. */
+  const [fixing, setFixing] = useState<{ id: string; at?: At } | null>(null);
   const [partNotes, setPartNotes] = useState<string[]>();
   /** Two lines, with marks on what changed between them. */
   const [compared, setCompared] = useState<Compared | null>(null);
@@ -783,10 +792,10 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   const [brush, setBrush] = useState<Look | null>(null);
   /** A marker for words of paragraphs is in the hand. */
   const [marking, setMarking] = useState(false);
-  const typing = substituting ?? converting ?? resolving ?? tabling ?? operating ?? bar?.ids.join() ?? parting ?? compared?.selected ?? bracing?.ids.join() ?? null;
+  const typing = substituting ?? converting ?? resolving ?? tabling ?? operating ?? bar?.ids.join() ?? parting ?? fixing?.id ?? compared?.selected ?? bracing?.ids.join() ?? null;
   const [labelling, setLabelling] = useState<string[] | null>(null);
-  /** Filling, cutting, dimension lines, a parallel line, marks that aren't kept, drawings that are reflected or turned, or an equation that is connected to a drawing. */
-  const [layer, setLayer] = useState<{ tool: "fill" | "temp" | "trim" | "dimension" } | { tool: "parallel"; id: string } | { tool: "turn"; ids: string[] } | { tool: "bond"; id: string } | null>(null);
+  /** Filling, cutting, dimension lines, angles, a circle through three points, a parallel line, marks that aren't kept, drawings that are reflected or turned, or an equation that is connected to a drawing. */
+  const [layer, setLayer] = useState<{ tool: DrawTool } | { tool: "parallel"; id: string } | { tool: "turn"; ids: string[] } | { tool: "bond"; id: string } | null>(null);
   /** The forces, the circuit with this group or the lines inside a body are being drawn on the board. */
   const [physics, setPhysics] = useState<"forces" | { circuit: string; fresh: boolean } | { body: string } | null>(null);
   /** The tree that a probability is being read from. */
@@ -962,6 +971,11 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     if (el.angle || !hasParts(latex)) return toast("במשוואה הזאת אין חלק שאפשר לפשט או לפרק.");
     startPart(el);
   };
+  const startFix = (el: ExcalidrawElement, at?: At) => {
+    closeEditor();
+    emptyHands();
+    setFixing({ id: el.id, at });
+  };
   const startPart = (el: ExcalidrawElement) => {
     closeEditor();
     emptyHands();
@@ -1026,6 +1040,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     setBar(null);
     setBranching(null);
     setParting(null);
+    setFixing(null);
     setCompared(null);
   };
   /** The student gets the mouse: only a pen, an eraser of its own writing, and the pages. */
@@ -1646,7 +1661,11 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   const pressRef = useRef({ x: 0, y: 0 });
   const onPointerDownCapture = (e: React.PointerEvent) => void (pressRef.current = { x: e.clientX, y: e.clientY });
   const onClickCapture = (e: React.MouseEvent) => {
-    if (api && e.detail === 3 && Math.hypot(e.clientX - pressRef.current.x, e.clientY - pressRef.current.y) < 4) selectWriting(api, e, true);
+    if (!api || Math.hypot(e.clientX - pressRef.current.x, e.clientY - pressRef.current.y) >= 4) return;
+    if (e.detail === 3) selectWriting(api, e, true);
+    if (!e.altKey || turn !== null || inHand || !(e.target instanceof HTMLCanvasElement) || api.getAppState().activeTool.type !== "selection") return;
+    const el = elementAtClientPoint(api, e.clientX, e.clientY, (x): x is ExcalidrawElement => !x.locked && colorable(x) !== null);
+    if (el) startFix(el, { clientX: e.clientX, clientY: e.clientY });
   };
 
   /** Where the mouse is and which key is held, for the wheel. */
@@ -1734,7 +1753,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   };
   const hold = (type: "selection" | "freedraw" | "eraser" | "laser" | Shape) => () => apiRef.current?.setActiveTool({ type });
   /** Takes a layer over the board into the hand, or puts it down. */
-  const toggleLayer = (tool: "fill" | "temp" | "trim" | "dimension") => () => { const on = layer?.tool === tool; closeEditor(); emptyHands(); setLayer(on ? null : { tool }); };
+  const toggleLayer = (tool: DrawTool) => () => { const on = layer?.tool === tool; closeEditor(); emptyHands(); setLayer(on ? null : { tool }); };
   /** For a tool that is on only while its key is held. What it returns takes back the tool that is in the hand now. "on": it's the same tool. */
   const borrow = (id: HeldTool) => {
     const s = apiRef.current?.getAppState();
@@ -1799,7 +1818,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     clearPage: () => void clearPage(),
     student: () => (turn === null ? startTurn() : endTurn(true)),
     laser: hold("laser"),
-    fill: toggleLayer("fill"), temp: toggleLayer("temp"), trim: toggleLayer("trim"), dimension: toggleLayer("dimension"),
+    ...(Object.fromEntries(DRAW_TOOLS.map((tool) => [tool, toggleLayer(tool)])) as Record<DrawTool, () => void>),
     wheel: () => setWheel((open) => open ?? (mouse.current.down ? null : { ...mouse.current })),
     ...(Object.fromEntries(SHAPES.map((s) => [s, hold(s)])) as Record<Shape, () => void>),
     present: () => void togglePresenting(false),
@@ -1916,6 +1935,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   const copyAsPicture = async (page = false) => {
     if (!api) return;
     flushGraphs();
+    settleAll(api);
     flushSims();
     const scene = api.getSceneElements();
     const { selectedElementIds: chosen } = api.getAppState();
@@ -1994,6 +2014,8 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           if (said) toast(said);
         }),
       part: startPart,
+      fix: startFix,
+      follow: (el, graph) => insertSafely((a) => { if (graph) followGraph(a, el, graph); else unfollow(a, el); }),
       cases: (item) => insertSafely((a) => splitCases(a, item)),
       unite: (item) => insertSafely((a) => { const left = uniteCases(a, item); if (left) toast(left); }),
       signs: (item, full) => insertSafely((a) => addUnder(a, item, [signsOf(plainLatex(item)!, full)])),
@@ -2191,8 +2213,10 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           {api && tabling && !editor && !colouring && <ValuesBar key={tabling} api={api} id={tabling} onAdd={addValues} onClose={() => setTabling(null)} />}
           {api && operating && !editor && !colouring && <OperateBar key={operating} api={api} id={operating} numbers={numbers()} onAdd={addOperation} onClear={(el) => insertSafely((a) => { upsertEquation(a, { ...getMathData(el)!, mark: undefined }, el); })} onClose={() => setOperating((now) => (now === operating ? null : now)) /* the bar may already be at the next line */} />}
           {api && parting && !editor && !colouring && <PartBar key={parting} api={api} id={parting} notes={partNotes} four={profileId === "u4"} onAdd={addPart} onClose={() => setParting((now) => (now === parting ? null : now))} />}
+          {api && fixing && !editor && <FixTool key={`fix-${fixing.id}-${fixing.at?.clientX}-${fixing.at?.clientY}`} api={api} {...fixing} onClose={() => setFixing(null)} />}
           {api && compared && !editor && <ChangesView key={compared.lines.map((x) => x.id).join()} api={api} {...compared} onKeep={() => insertSafely((a) => { keepChanges(a, compared, partColor()); setCompared(null); })} onClose={() => setCompared(null)} />}
           {api && <Straighten api={api} />}
+          {api && <FollowLines key={`follow-${page.id}`} api={api} paper={page.color ?? WHITE} />}
           {api && turn === null && <Measures key={`sizes-${page.id}`} api={api} />}
           {api && turn === null && <MagnetLayer api={api} />}
           {api && turn === null && editor?.kind === "math" && <CollectLayer key={`collect-${page.id}`} api={api} editing={editor.existing?.id} onPick={(latex) => insertRef.current?.(latex)} />}
@@ -2237,6 +2261,8 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           {api && labelling && !editor && <LabelTool key={`labels-${page.id}`} api={api} ids={labelling} onClose={() => setLabelling(null)} />}
           {api && layer?.tool === "trim" && !editor && <TrimTool key={`trim-${page.id}`} api={api} onClose={() => setLayer(null)} />}
           {api && layer?.tool === "dimension" && !editor && <DimensionTool key={`dimension-${page.id}`} api={api} onClose={() => setLayer(null)} />}
+          {api && layer?.tool === "angle" && !editor && <AngleTool key={`angle-${page.id}`} api={api} onClose={() => setLayer(null)} />}
+          {api && layer?.tool === "circle3" && !editor && <CircleTool key={`circle3-${page.id}`} api={api} onClose={() => setLayer(null)} />}
           {api && layer?.tool === "parallel" && !editor && <ParallelTool key={`parallel-${page.id}-${layer.id}`} api={api} id={layer.id} onClose={() => setLayer(null)} />}
           {api && layer?.tool === "turn" && !editor && <TurnTool key={`turn-${page.id}`} api={api} ids={layer.ids} onClose={() => setLayer(null)} />}
           {api && layer?.tool === "bond" && !editor && <BondTool key={`bond-${page.id}-${layer.id}`} api={api} id={layer.id} onClose={() => setLayer(null)} />}

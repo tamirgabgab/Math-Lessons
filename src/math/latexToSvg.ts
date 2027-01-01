@@ -29,16 +29,20 @@ const EX_RATIO = 0.43;
 
 /** Letters missing from the TeX fonts are placed one by one from left to right, 0.6em each. */
 const LETTER = 600;
-const HEBREW_RUN = /<text [^>]*>[\u0590-\u05FF]<\/text>(?:(?:<path data-c="(?:20|A0|2D|2C|27|22)"[^>]*><\/path>)*<text [^>]*>[\u0590-\u05FF]<\/text>)*/g;
+/** What is written in one \text{…}. */
+const TEXT = /(<g data-mml-node="mtext"[^>]*>)((?:<text [^>]*>[^<]*<\/text>|<path [^>]*><\/path>)+)(?=<\/g>)/g;
 
-/** Hebrew words inside \text{…}: one piece of text per run, so the browser orders the letters correctly. */
+/** A \text{…} with Hebrew in it becomes one piece of text, with its numbers and brackets, so the browser orders all of it correctly. */
 function joinHebrew(svg: string): string {
-  return svg.replace(HEBREW_RUN, (run) => {
-    const parts = [...run.matchAll(/<(?:text ([^>]*)>([^<])<\/text|path data-c="([0-9A-F]+)")/g)];
-    const letters = parts.map((p) => p[2] ?? String.fromCodePoint(parseInt(p[3], 16))).join("");
-    const x = (p: RegExpMatchArray) => Number(/translate\((-?[\d.]+)/.exec(p[1])?.[1] ?? 0);
-    const middle = (x(parts[0]) + x(parts[parts.length - 1]) + LETTER) / 2;
-    return `<text transform="translate(${middle},0) scale(1,-1)" text-anchor="middle" direction="rtl" font-size="950px" font-family="${textFont()}">${letters.replace(/"/g, "&quot;")}</text>`;
+  return svg.replace(TEXT, (all, open: string, run: string) => {
+    // bold digits and hard spaces are signs of their own there
+    const signs = [...run.matchAll(/<(?:text ([^>]*)>([^<]*)<\/text|path data-c="([0-9A-F]+)"([^>]*))/g)].map((p) => ({ place: p[1] ?? p[4], letter: (p[2] ?? String.fromCodePoint(parseInt(p[3], 16))).normalize("NFKC") }));
+    const letters = signs.map((s) => s.letter).join("").trim();
+    if (!/[\u0590-\u05FF]/.test(letters)) return all;
+    const seen = signs.filter((s) => s.letter.trim());
+    const x = ({ place }: { place: string }) => Number(/translate\((-?[\d.]+)/.exec(place)?.[1] ?? 0);
+    const middle = (x(seen[0]) + x(seen[seen.length - 1]) + LETTER) / 2;
+    return `${open}<text transform="translate(${middle},0) scale(1,-1)" text-anchor="middle" direction="rtl" font-size="950px" font-family="${textFont()}">${letters.replace(/[<>"&]/g, (c) => `&#${c.charCodeAt(0)};`)}</text>`;
   });
 }
 

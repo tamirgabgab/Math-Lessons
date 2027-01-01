@@ -11,6 +11,7 @@ import { fromDrawing, isWorth } from "../geo/fromDrawing";
 import { buildDynamic } from "../geo/templates";
 import { hasParameter } from "../graph/family";
 import { graphExpressions } from "../graph/fromLatex";
+import { graphFor } from "../graph/followActions";
 import { engineOf, getFrozenGraph, getGraphData, thawGraph } from "../graph/graphs";
 import { rowsIn } from "../linalg/rowOps";
 import { holdsMatrix } from "../linalg/input";
@@ -53,7 +54,7 @@ import { holdsLimit } from "../steps/hopital";
 import { hasQuantifier } from "../negate/claim";
 import { canSplit } from "../substitute/fractions";
 import { nextStage } from "./coverActions";
-import { branchOf, cellOf } from "./PickTool";
+import { branchOf, cellOf, outcomeOf } from "./PickTool";
 import { stagesOf } from "../probability/reverse";
 import { arrowsIn, isArrow } from "./vectorActions";
 import { hasPanel } from "./ToolHost";
@@ -61,7 +62,11 @@ import { hasPanel } from "./ToolHost";
 /** What the board does when an action is chosen. */
 interface Handlers {
   edit: (el: ExcalidrawImageElement) => void;
+  /** Another value in one part of the line itself. */
+  fix: (el: ExcalidrawElement) => void;
   nextLine: (initial: Partial<EquationValue>) => void;
+  /** A line with the numbers of the sliders of this graph. null: it stays with the numbers that it has. */
+  follow: (el: ExcalidrawImageElement, graph: string | null) => void;
   save: (el: ExcalidrawElement) => void;
   copyText: () => void;
   copyPicture: () => void;
@@ -228,11 +233,15 @@ function actionsOf(api: ExcalidrawImperativeAPI, el: ExcalidrawElement, on: Hand
     const actions: ContextAction[] = [
       { id: "edit", label: "ערוך", icon: "edit", title: "עריכה (Enter או לחיצה כפולה)", onSelect: () => on.edit(el) },
     ];
+    const parts = colorable(el) !== null;
+    if (parts) actions.push({ id: "fix", label: "תקן חלק", icon: "edit", title: "מספר, אות או סימן אחר בתוך השורה עצמה, בלי שורה חדשה. גם Alt ולחיצה עליו", onSelect: () => on.fix(el) });
     const math = getMathData(el);
     if (math) {
       const { fontSize, color } = math;
       const latex = withoutColors(math.latex);
       if (canGraph(latex)) actions.push({ id: "graph", label: "הצג בגרף", icon: "graph", title: "מוסיף לגרף שעל המסך, או פותח גרף חדש", onSelect: () => on.graph(latex) });
+      const slider = math.graph ? null : graphFor(api, latex);
+      if (math.graph || slider) actions.push({ id: "follow", label: slider ? "חבר למחוון" : "נתק מהמחוון", icon: slider ? "link" : "unlink", title: slider ? "כותב מתחת את השורה עם המספרים של המחוונים בגרף, והם משתנים כשהמחוון זז" : "השורה נשארת עם המספרים שיש בה עכשיו", onSelect: () => on.follow(el, slider) });
       if (hasParameter(latex)) actions.push({ id: "family", label: "משפחת פונקציות", icon: "graph", title: "הגרפים של כמה ערכים של הפרמטר יחד, או גרף אחד שזז עם מחוון", onSelect: () => on.tool("family") });
       const solver = solverFor(latex);
       // a matrix has its own button
@@ -276,7 +285,7 @@ function actionsOf(api: ExcalidrawImperativeAPI, el: ExcalidrawElement, on: Hand
     if (math)
       actions.push({ id: "number", label: math.number ? `הסר (${math.number})` : "מספר", icon: "hash", title: math.number ? "מוריד את המספר מהמשוואה" : "נותן למשוואה מספר, וכשכותבים אותו בפסקה, למשל (1), הוא קישור אליה", onSelect: () => on.number(el) });
     if (math) actions.push({ id: "frame", label: math.frame ? "הסר מסגרת" : "מסגרת", icon: "frame", title: math.frame ? "מוריד את המסגרת" : withKeys("מסגרת לתשובה הסופית. הסגנון נבחר בהגדרות", "frame"), onSelect: () => on.frame(el) });
-    if (!el.angle && colorable(el))
+    if (parts)
       actions.push({ id: "colour", label: "צבע חלקים", icon: "marker", title: "לחיצה על איבר צובעת אותו, ואפשר להוסיף חץ עם הסבר", onSelect: () => on.colour(el) }, { id: "bond", label: "קשר לציור", icon: "bond", title: "מחברים איבר לצלע, לקודקוד או לזווית. אחר כך לחיצה על אחד מהם מדגישה את שניהם באותו צבע", onSelect: () => on.bond(el) });
     if (!math && !el.angle) actions.push({ id: "words", label: "מרקר", icon: "marker", title: withKeys("נתון, מבקשים או חשוב: לוחצים על מילים, או גוררים עליהן", "words"), onSelect: on.words });
     actions.push({ id: "word", label: "Word", icon: "download", small: math !== null, title: "מוריד קובץ Word עם משוואות שאפשר לערוך. להעתקה רגילה: Ctrl+C כאן ו-Ctrl+V ב-Word", onSelect: () => downloadDocx(textsOf([el]), "משוואות") });
@@ -309,6 +318,7 @@ function actionsOf(api: ExcalidrawImperativeAPI, el: ExcalidrawElement, on: Hand
     if (open) actions.push(...stages.slice(1).map((labels, i): ContextAction => ({ id: `reverse${i}`, label: stages.length > 2 ? `הפוך: ${called(labels, i + 1)} קודם` : "הפוך את העץ", icon: "swap", title: `מצייר ליד העץ אותו עץ, אבל עם שלב ${i + 2} (${labels.join(" / ")}) בהתחלה. ההסתברויות מכוסות, ולחיצה חושפת שלב שלם`, onSelect: () => on.reverse(figure.groupId, i + 1) })));
     if (open) actions.push({ id: "branches", label: "חישוב מהענפים", icon: "plus", title: "לוחצים על ענפים בעץ, והמכפלה והסכום נכתבים מתחת. גם הסתברות מותנית", onSelect: () => on.branches(figure.groupId) });
     if (figure.elements.some(cellOf)) actions.push({ id: "branches", label: "חישוב מהתאים", icon: "plus", title: "לוחצים על תאים בטבלה, וההסתברות נכתבת מתחת. גם הסתברות מותנית", onSelect: () => on.branches(figure.groupId) });
+    if (figure.elements.some(outcomeOf)) actions.push({ id: "branches", label: "חישוב מהלוח", icon: "plus", title: "לוחצים על משבצות או כותבים תנאי כמו הסכום 7, וההסתברות נכתבת מתחת. גם הסתברות מותנית", onSelect: () => on.branches(figure.groupId) });
     if (source.tool === "prob" && source.config["prob.tab"] === "venn") actions.push({ id: "branches", label: "חישוב מהאזורים", icon: "plus", title: "לוחצים על אזורים או כותבים ביטוי, והאזור נצבע וההסתברות נכתבת מתחת", onSelect: () => on.branches(figure.groupId) });
     const { config } = source;
     const template = source.tool === "geometry" ? GEOMETRY.find((g) => g.id === config["geometry.id"]) : undefined;

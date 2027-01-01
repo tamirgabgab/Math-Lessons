@@ -21,7 +21,8 @@ const mark = (latex: string, index: number) => withIds(latex, `p${index}_`);
 
 export function colorable(el: ExcalidrawElement | null | undefined): Colorable | null {
   const image = el as ExcalidrawImageElement;
-  if (!el || isCovered(el)) return null;
+  // what is clicked lies over the board and isn't turned
+  if (!el || el.angle || isCovered(el)) return null;
   const math = getMathData(el);
   if (math)
     return {

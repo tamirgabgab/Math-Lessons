@@ -465,6 +465,15 @@ export function keepLive(api: ExcalidrawImperativeAPI) {
   }
 }
 
+/** Set by the board: something in a graph moves now, such as a slider. It comes many times in a second. */
+let moved: ((key: string) => void) | null = null;
+export const onGraphMove = (fn: typeof moved) => {
+  moved = fn;
+  return () => {
+    moved = null;
+  };
+};
+
 /** Shows a state that was changed in full screen in the small graph on the board. */
 export function pushDesmosState(key: string, state: string) {
   const calculator = windowOf(key)?.calculator;
@@ -498,6 +507,7 @@ declare global {
       /** The next click is waited for, and this is its place. */
       isPicking: (key: string) => boolean;
       picked: (key: string, at: Point) => void;
+      moved: (key: string) => void;
     };
   }
 }
@@ -510,6 +520,7 @@ export function installGgbBridge(getApi: () => ExcalidrawImperativeAPI | null) {
   window.mlGgbBridge = {
     theme: currentTheme,
     isPicking: (key) => picking?.key === key,
+    moved: (key) => moved?.(key),
     picked(key, at) {
       const done = picking?.key === key && picking.done;
       picking = null;

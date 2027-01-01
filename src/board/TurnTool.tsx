@@ -46,7 +46,7 @@ export function TurnTool({ api, ids: first, onClose }: { api: ExcalidrawImperati
   /** What a click at this place does. */
   const turnAt = (p: Point | null): Turn | null => {
     if (!p) return null;
-    const point = pulled(p, { points: magnets.points, segments: [] }, NEAR / zoom) ?? p;
+    const point = pulled(p, magnets, NEAR / zoom) ?? p;
     if (mode !== "reflect") return { kind: "rotate", at: point, way: mode === "right" ? 1 : -1 };
     if (from && Math.hypot(p.x - from.x, p.y - from.y) * zoom > LONG) return { kind: "reflect", a: from, b: point };
     const [line] = magnets.segments.map((seg) => ({ seg, far: toSegment(p, seg.a, seg.b) })).filter((x) => x.far * zoom < NEAR).sort((a, b) => a.far - b.far);
@@ -74,7 +74,7 @@ export function TurnTool({ api, ids: first, onClose }: { api: ExcalidrawImperati
           e.currentTarget.setPointerCapture(e.pointerId);
           const p = scenePoint(api, e);
           setMouse(p);
-          setFrom(pulled(p, { points: magnets.points, segments: [] }, NEAR / zoom) ?? p);
+          setFrom(pulled(p, magnets, NEAR / zoom) ?? p);
         }}
         onPointerMove={(e) => setMouse(scenePoint(api, e))}
         onPointerUp={(e) => from && act(scenePoint(api, e))}

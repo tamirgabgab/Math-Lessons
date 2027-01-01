@@ -54,6 +54,8 @@ interface Parts {
   /** How much bigger the element is than its picture at scale 1. */
   size: number;
   boxOf: (range: Range, formula?: number) => Box | null;
+  /** The part that is nearest to a place on the screen. null: the places aren't measured yet. */
+  spotAt: (at: { clientX: number; clientY: number }) => Spot | null;
   /** The layer over the element: an invisible copy of its picture, and the marks. Without `mouse` clicks go through it. */
   layer: (marks: readonly (Box | null)[], mouse?: Mouse) => React.ReactNode;
 }
@@ -117,7 +119,7 @@ export function useParts(api: ExcalidrawImperativeAPI, id: string, alive: () => 
 
   if (!view || !el || !item || !picture) return null;
   const [left, top] = [(el.x + view.s.scrollX) * zoom, (el.y + view.s.scrollY) * zoom];
-  const under = (e: React.MouseEvent, reach?: number) => {
+  const under = (e: { clientX: number; clientY: number }, reach?: number) => {
     const frame = area.current!.getBoundingClientRect();
     return spotAt(spots, e.clientX - frame.left, e.clientY - frame.top, reach);
   };
@@ -153,6 +155,7 @@ export function useParts(api: ExcalidrawImperativeAPI, id: string, alive: () => 
     el, item, zoom, left, top,
     size: el.width / picture.width,
     boxOf,
+    spotAt: (at) => (spots.length ? under(at, Infinity) : null),
     layer: (marks, mouse) => {
       const range = over && mouse?.rangeOf?.(over);
       const lit = range ? boxOf(range, over!.formula) : mouse ? over : null;

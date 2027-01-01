@@ -1,3 +1,4 @@
+import { circleThrough } from "../instruments/geometry";
 import type { Point } from "./placement";
 
 /** Names of corners, lengths of sides, sizes of angles, lines such as a height, and marks of equal parts, on a drawn polygon or a line. Pure geometry. */
@@ -6,6 +7,7 @@ import type { Point } from "./placement";
  * What is written on a shape, by the key of its place:
  * - v0, s0, a0: the first corner, the side after it and its angle.
  * - h0.1: a line from corner 0 to side 1 (`LINES`). d0.2: to corner 2. After it v, s, q, a and b are its end, its length, the angle at its end and the two angles beside it.
+ * - O, I: the circle through the corners, and the one that touches the sides. After it v and r are the name of its centre and its radii.
  * - 1~h0.1: a part of a side, between two of its points: a corner, or the end of a line.
  * - =s0, =a0, /s0: marks of equal sides, equal angles and parallel sides. The text is how many.
  * - -s0: a line with two heads beside the side, with its size. A space is one without a size yet.
@@ -51,7 +53,7 @@ function sideSpot(key: string, a: Point, b: Point, inside?: Point, parted = fals
 }
 
 /** The angle between p–a and p–b. `within`: lines that go out of the corner between them, and the text is in the widest part. null: it's flat. */
-function angleSpot(key: string, p: Point, a: Point, b: Point, within: readonly Point[] = []): LabelSpot | null {
+export function angleSpot(key: string, p: Point, a: Point, b: Point, within: readonly Point[] = []): LabelSpot | null {
   const [u, w] = [unit(minus(a, p)), unit(minus(b, p))];
   if (long(plus(u, w, 1)) < 0.05) return null;
   const turnTo = (d: Point) => Math.atan2(cross(u, d), dot(u, d));
@@ -92,8 +94,31 @@ function addedIn(corners: readonly Point[], key: string): Added | null {
 }
 const isWithin = ({ t }: Added) => t > 1e-3 && t < 1 - 1e-3;
 
-/** What is written on an added line, or on what it divides, goes with it. */
-export const belongs = (key: string, line: string) => /^[hmbd]\d\.\d$/.test(line) && key.includes(line);
+/** What is written on an added line or circle, or on what the line divides, goes with it. */
+export const belongs = (key: string, line: string) => /^([hmbd]\d\.\d|[OI])$/.test(line) && key.includes(line);
+
+export type CircleKind = "O" | "I";
+export const CIRCLES: Record<CircleKind, string> = { O: "מעגל חוסם", I: "מעגל חסום" };
+/** The end of the line from `p` that is square to the line ab. */
+const footOn = (p: Point, a: Point, b: Point) => plus(a, unit(minus(b, a)), dot(minus(p, a), unit(minus(b, a))));
+/** The circle through all the corners, or the one that touches all the sides, and where it meets them. null: there is no such circle. */
+export function circleOf(line: readonly Point[], kind: CircleKind): { c: Point; r: number; ends: Point[] } | null {
+  const corners = cornersOf(line);
+  const n = corners.length;
+  if (!isClosed(line)) return null;
+  if (kind === "O") {
+    const circle = circleThrough(corners[0], corners[1], corners[2]);
+    return circle && corners.every((p) => Math.abs(long(minus(p, circle.c)) - circle.r) < 1 + circle.r / 100) ? { ...circle, ends: [...corners] } : null;
+  }
+  // the lines that divide the first two angles meet in it
+  const way = (i: number) => plus(unit(minus(corners[(i + n - 1) % n], corners[i])), unit(minus(corners[(i + 1) % n], corners[i])), 1);
+  const [u, w] = [way(0), way(1)];
+  const c = plus(corners[0], u, cross(minus(corners[1], corners[0]), w) / cross(u, w));
+  const ends = corners.map((p, i) => footOn(c, p, corners[(i + 1) % n]));
+  const r = long(minus(ends[0], c));
+  const on = ends.every((p, i) => Math.abs(long(minus(p, c)) - r) < 1 + r / 100 && dot(minus(p, corners[i]), minus(p, corners[(i + 1) % n])) < 0);
+  return Number.isFinite(r) && r > 1 && on ? { c, r, ends } : null;
+}
 
 /** Where a line of this kind can go to from a corner: a side by its first corner, or another corner. */
 export function targetsOf(line: readonly Point[], kind: LineKind, from: number): number[] {
@@ -116,6 +141,11 @@ export const lineKey = (kind: LineKind, from: number, to: number) => (kind === "
 export function toggled(line: readonly Point[], labels: Labels, key: string): Map<string, string> {
   if (labels.has(key)) return new Map([...labels.keys()].filter((k) => belongs(k, key)).map((k) => [k, ""]));
   const corners = cornersOf(line);
+  if (key === "O" || key === "I") {
+    if (!circleOf(line, key)) throw new Error(!isClosed(line) ? "מעגל חוסם או חסום יש רק לצורה סגורה" : key === "O" ? "אין מעגל שעובר בכל הקודקודים של הצורה הזאת" : "אין מעגל שמשיק לכל הצלעות של הצורה הזאת");
+    const used = [...labels.values()];
+    return new Map([[key, "1"], [`${key}v`, ["O", "M"].find((letter) => !used.includes(letter)) ?? nextLetter(used)]]);
+  }
   const added = addedIn(corners, key);
   if (!added) throw new Error("אי אפשר להוסיף כאן את הקו הזה");
   const out = new Map([[key, "1"]]);
@@ -177,6 +207,10 @@ export function spotsOf(line: readonly Point[], labels: Iterable<string> = []): 
     const [a, b] = [corners[to], corners[(to + 1) % n]];
     if (kind === "h") add(angleSpot(`${key}q`, end, p, long(minus(a, end)) > long(minus(b, end)) ? a : b));
   }
+  for (const kind of Object.keys(CIRCLES) as CircleKind[]) {
+    const circle = keys.includes(kind) && circleOf(line, kind);
+    if (circle) add({ key: `${kind}v`, kind: "corner", dot: circle.c, from: circle.c, way: unit({ x: 1, y: -1 }), off: 4 });
+  }
   // the parts of the sides: those between one point and the next, and any others that something is written on
   const used = new Set(keys.map((key) => key.replace(/^[=/-]/, "")).filter((key) => key.includes("~")));
   const parts = new Set(used);
@@ -210,9 +244,6 @@ export function measured(line: readonly Point[], key: string): { a: Point; b: Po
   return a && b ? { a, b, ...(p ? { p } : {}) } : null;
 }
 
-/** A line with a size beside a side, or between two places. */
-export const isDimension = ({ customData }: { customData?: Record<string, unknown> }) => Boolean(customData?.dimension || (customData?.label as { at?: string } | undefined)?.at?.startsWith("-"));
-
 /** What a click does: writes a text, adds a line, or adds a mark. */
 export type LabelMode = "names" | "lines" | "=" | "/" | "-";
 /** `key`: of what a click writes. `index`: of a corner, a side or an angle of the shape itself. */
@@ -234,7 +265,7 @@ export function placesFor(line: readonly Point[], labels: Labels, mode: LabelMod
   return places.filter((p, i) => !places.some((o, k) => long(minus(o.spot.dot, p.spot.dot)) < 2 && (labels.has(o.key) === labels.has(p.key) ? k < i : labels.has(o.key))));
 }
 
-export interface Drawing { lines: { points: Point[]; dashed?: true }[]; text?: { spot: LabelSpot; value: string } }
+export interface Drawing { lines: { points: Point[]; dashed?: true }[]; circles?: { c: Point; r: number }[]; text?: { spot: LabelSpot; value: string } }
 
 /** What is drawn for every label. */
 export function drawingsOf(line: readonly Point[], labels: Labels): Map<string, Drawing> {
@@ -242,6 +273,15 @@ export function drawingsOf(line: readonly Point[], labels: Labels): Map<string, 
   const spots = new Map(spotsOf(line, labels.keys()).map((s) => [s.key, s]));
   const out = new Map<string, Drawing>();
   for (const [key, text] of labels) {
+    const round = /^([OI])(r?)$/.exec(key);
+    const circle = round && circleOf(line, round[1] as CircleKind);
+    if (circle) {
+      const { c, r, ends } = circle;
+      // where a side is touched the radius is square to it
+      const square = (p: Point, i: number) => (round[1] === "I" ? [{ points: angleMark({ from: p, arc: { u: unit(minus(c, p)), w: unit(minus(corners[i], p)), r: Math.min(14, r * 0.4) } }, true) }] : []);
+      out.set(key, round[2] ? { lines: ends.flatMap((p, i) => [{ points: [c, p] }, ...square(p, i)]) } : { lines: [], circles: [{ c, r }, { c, r: 2.5 }] });
+      continue;
+    }
     const added = addedIn(corners, key);
     if (added) {
       const { from, to, end, t } = added;
@@ -300,7 +340,7 @@ export function textPlace({ from, way, off }: Pick<LabelSpot, "from" | "way" | "
 }
 
 /** The mark of an angle: a part of a circle, or a small square for 90. */
-export function angleMark({ from, arc }: LabelSpot, right: boolean): Point[] {
+export function angleMark({ from, arc }: Pick<LabelSpot, "from" | "arc">, right: boolean): Point[] {
   const { u, w, r } = arc!;
   if (right) {
     const s = Math.min(16, r * 0.7);

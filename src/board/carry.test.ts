@@ -36,6 +36,8 @@ describe("items that go to another page", () => {
     expect(text.containerId).toBe(box.id);
     const [side, eq] = landed([el("side", {}), el("eq", { customData: { kind: "math", bonds: [{ shape: "side", key: "s0" }, { shape: "stays", key: "s1" }] } })], { x: 0, y: 0 });
     expect(eq.customData!.bonds).toEqual([{ shape: side.id, key: "s0" }]);
+    const [graph, line, alone] = landed([el("graph", {}), el("line", { customData: { kind: "math", graph: "graph", letters: "y=ax" } }), el("alone", { customData: { kind: "math", graph: "stays", letters: "y=ax" } })], { x: 0, y: 0 });
+    expect([line.customData!.graph, alone.customData!.graph]).toEqual([graph.id, undefined]);
     // the brace isn't moved a second time after its items
     expect(brace.customData).toMatchObject({ of: [box.id, arrow.id], at: { x: 13, y: -30, width: 5 } });
   });

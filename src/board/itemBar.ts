@@ -6,7 +6,9 @@ const GROUPS = { item: "הפריט", calc: "פתרון וחישוב", draw: "ג�
 /** Every button that a selected equation can have. Which of them are always there is the setting `itemBar`, and the others are behind ⋯. */
 export const ITEM_BUTTONS: { id: string; title: string; icon: IconName; group: keyof typeof GROUPS }[] = [
   { id: "edit", title: "ערוך", icon: "edit", group: "item" },
+  { id: "fix", title: "תקן חלק", icon: "edit", group: "item" },
   { id: "graph", title: "הצג בגרף", icon: "graph", group: "draw" },
+  { id: "follow", title: "חבר למחוון", icon: "link", group: "draw" },
   { id: "family", title: "משפחת פונקציות", icon: "graph", group: "draw" },
   { id: "solve", title: "פתור בצעדים", icon: "list", group: "calc" },
   { id: "units", title: "בדוק יחידות", icon: "ruler", group: "calc" },

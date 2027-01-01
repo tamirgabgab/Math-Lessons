@@ -5,7 +5,7 @@ import { termsOf, total } from "../analysis/poly";
 import { bin, derive, evaluate, num, substitute, variable, type Expr } from "../investigate/expr";
 import { findRoots } from "../investigate/numeric";
 import { byPower, ONE, slotRing, slotsOf } from "../letters/world";
-import { ladder, readParts, rowAt, withoutColors, write, type Part, type Range, type Row } from "../math/parts";
+import { ladder, readParts, rowAt, spliced, withoutColors, write, type Part, type Range, type Row } from "../math/parts";
 import { isLong, isSum, NoWay, parts } from "../steps/common";
 import { namesOf } from "../steps/formula";
 import { asNumber } from "../steps/ring";
@@ -169,11 +169,7 @@ export function put(root: Row, range: Range, e: Expr, boxed: boolean): { root: R
   if (before && /^\d/.test(text) && !edge(before) && before.kind !== "sign" && !isName(before) && !isBig(before) && !/^\\(?:cdot|times|text|mbox)/.test(before.pieces[0])) text = `\\cdot ${text}`;
   if (after && /^\d/.test(write([after])) && /\d$/.test(text)) text += "\\cdot ";
   const inside = readParts(text);
-  const go = (level: Row, depth: number): Row =>
-    depth === path.length
-      ? [...level.slice(0, from), ...inside, ...level.slice(to)]
-      : level.map((p, i) => (i === path[depth] ? { ...p, kids: p.kids.map((kid, k) => (k === path[depth + 1] ? go(kid, depth + 2) : kid)) } : p));
-  return { root: go(root, 0), range: { path, from, to: from + inside.length } };
+  return { root: spliced(root, { path, from, to }, inside), range: { path, from, to: from + inside.length } };
 }
 
 /** The dx that ends an integral. */

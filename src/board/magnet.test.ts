@@ -31,6 +31,15 @@ describe("what a line is drawn to", () => {
     expect(pulled({ x: 20, y: 101 }, triangle, 10, { x: 0, y: 100 })).toBeNull();
     expect(pulled({ x: 450, y: 4 }, triangle, 10, { x: 320, y: 1 })).toBeNull();
   });
+  it("the place where it touches a circle, and not from inside it", () => {
+    const circle = magnetsOf([box("ellipse", 0, 0, 200, 200)]);
+    const found = pulled({ x: 96, y: 194 }, circle, 10, { x: -100, y: 200 })!;
+    expect([found.why, found.c]).toEqual(["tangent", { x: 100, y: 100 }]);
+    // the radius is square to the line
+    expect((found.x - 100) * (found.x + 100) + (found.y - 100) * (found.y - 200)).toBeCloseTo(0);
+    expect(Math.hypot(found.x - 100, found.y - 100)).toBeCloseTo(100);
+    expect(pulled({ x: 100, y: 4 }, circle, 10, { x: 120, y: 40 })).toBeNull();
+  });
   it("a line that is moved stays parallel, and goes through the mouse or reaches it", () => {
     const [a, b] = [{ x: 0, y: 0 }, { x: 100, y: 0 }];
     expect(movedTo(a, b, { x: 30, y: 50 })).toEqual([{ x: 0, y: 50 }, { x: 100, y: 50 }]);

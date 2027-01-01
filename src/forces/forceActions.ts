@@ -1,9 +1,9 @@
 import { CaptureUpdateAction, convertToExcalidrawElements, FONT_FAMILY, newElementWith } from "@excalidraw/excalidraw";
-import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import { around, inside, INK_TYPES } from "../board/ink";
 import { isStroke } from "../board/sceneUtils";
-import { lineOf } from "../board/inkActions";
+import { lineOf, selectionWith } from "../board/inkActions";
 import { overlaps, type Point } from "../board/placement";
 import { boxOf, piecesOf, unitsOf } from "../board/units";
 import { arc, arrow } from "../draw/figures";
@@ -95,6 +95,12 @@ export function joining(scene: Scene, host: ExcalidrawElement | null): { groups:
 }
 
 const partsOf = (scene: Scene, el: ExcalidrawElement) => (el.groupIds.length ? scene.filter((x) => x.customData?.forcePart && !x.isDeleted && x.groupIds[0] === el.groupIds[0]) : []);
+
+/** The one thing that all of them are, or null when they move apart. */
+export const onlyUnit = (els: Scene): ExcalidrawElement | null => (new Set(els.map((el) => el.groupIds.at(-1) ?? el.id)).size === 1 ? els[0] : null);
+/** Writes the board after `joined`: a drawing that is selected now may be a part of a group. */
+export const writeJoined = (api: ExcalidrawImperativeAPI, elements: Scene) =>
+  api.updateScene({ elements, appState: selectionWith(elements, new Set(Object.keys(api.getAppState().selectedElementIds))) as AppState, captureUpdate: CaptureUpdateAction.IMMEDIATELY });
 
 /** Adds the force, and returns the id of its arrow. */
 export function addForce(api: ExcalidrawImperativeAPI, { from, to, force, body }: Plan): string {

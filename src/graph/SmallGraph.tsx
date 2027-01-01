@@ -41,7 +41,7 @@ export function SmallGraph({ api }: { api: ExcalidrawImperativeAPI }) {
     const show = () => {
       if (!mouse) return hide();
       const p = scenePoint(api, mouse);
-      const el = [...api.getSceneElements()].reverse().find((x) => !x.angle && colorable(x) && p.x >= x.x && p.x <= x.x + x.width && p.y >= x.y && p.y <= x.y + x.height);
+      const el = [...api.getSceneElements()].reverse().find((x) => colorable(x) && p.x >= x.x && p.x <= x.x + x.width && p.y >= x.y && p.y <= x.y + x.height);
       const latex = el && formulaAt(el, p);
       if (latex === over) return;
       const graph = latex ? smallGraph(latex) : null;

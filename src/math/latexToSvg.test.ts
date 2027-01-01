@@ -41,6 +41,8 @@ describe("latexToSvg", () => {
 });
 
 it("Hebrew inside a formula stays whole words, in one text element per run", () => {
-  const { svg } = latexToSvg(String.raw`x\text{ או נקודת אי-רציפות 12 }y`, { fontSize: 20, color: "#000" });
-  expect([...svg.matchAll(/<text[^>]*>([^<]*)</g)].map((m) => m[1])).toEqual(["או נקודת אי-רציפות"]);
+  const { svg } = latexToSvg(String.raw`x^{12}\text{ או נקודת אי-רציפות 12 }y\text{3 כדורים}+45`, { fontSize: 20, color: "#000" });
+  expect([...svg.matchAll(/<text[^>]*>([^<]*)</g)].map((m) => m[1])).toEqual(["או נקודת אי-רציפות 12", "3 כדורים"]);
+  const mixed = latexToSvg(String.raw`P(\text{הסכום (7) בין 1:2})\textbf{שלב 2}\text{נקודה A}\text{a 1}`, { fontSize: 20, color: "#000" }).svg;
+  expect([...mixed.matchAll(/<text[^>]*>([^<]*)</g)].map((m) => m[1])).toEqual(["הסכום (7) בין 1:2", "שלב 2", "נקודה A"]);
 });

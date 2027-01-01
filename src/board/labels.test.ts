@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { angleMark, belongs, drawingsOf, isRight, lineKey, measured, nextLetter, nextMark, placesFor, spotsOf, targetsOf, textPlace, toggled, written, type LabelMode, type LineKind } from "./labels";
+import { angleMark, belongs, circleOf, drawingsOf, isRight, lineKey, measured, nextLetter, nextMark, placesFor, spotsOf, targetsOf, textPlace, toggled, written, type LabelMode, type LineKind } from "./labels";
 
 const triangle = [{ x: 0, y: 100 }, { x: 100, y: 100 }, { x: 0, y: 0 }, { x: 0, y: 100 }];
 const spot = (line: { x: number; y: number }[], key: string) => spotsOf(line).find((s) => s.key === key)!;
@@ -207,5 +207,34 @@ describe("the marks of equal and parallel parts", () => {
   it("draws arcs inside each other", () => {
     const radii = lines([["=a0", "3"]], "=a0").map(([p]) => Math.hypot(p.x, p.y));
     expect(radii[0] - radii[2]).toBeCloseTo(10);
+  });
+});
+
+describe("circles of a shape", () => {
+  const at = (x: number, y: number) => ({ x, y });
+  const right = [at(0, 30), at(40, 30), at(0, 0), at(0, 30)]; // 3, 4, 5
+  it("go through the corners, and touch the sides", () => {
+    const [out, within] = [circleOf(right, "O")!, circleOf(right, "I")!];
+    expect([out.c, out.r]).toEqual([at(20, 15), 25]);
+    expect(within.c.x).toBeCloseTo(10);
+    expect(within.c.y).toBeCloseTo(20);
+    expect(within.r).toBeCloseTo(10);
+    expect(within.ends.map((p) => [Math.round(p.x), Math.round(p.y)])).toEqual([[10, 30], [16, 12], [0, 20]]);
+  });
+  it("are only where they really are", () => {
+    const shape = (...points: [number, number][]) => [...points, points[0]].map(([x, y]) => at(x, y));
+    const [rectangle, rhombus, other] = [shape([0, 0], [80, 0], [80, 40], [0, 40]), shape([0, 30], [40, 0], [80, 30], [40, 60]), shape([0, 0], [90, 0], [70, 40], [0, 60])];
+    expect([rectangle, rhombus, other].map((s) => [circleOf(s, "O") !== null, circleOf(s, "I") !== null])).toEqual([[true, false], [false, true], [false, false]]);
+    expect(circleOf(right.slice(0, 3), "O")).toBeNull();
+    expect(() => toggled(rectangle, new Map(), "I")).toThrow("משיק");
+  });
+  it("come with the centre, and go with it and with the radii", () => {
+    const made = toggled(right, new Map(), "O");
+    expect([...made]).toEqual([["O", "1"], ["Ov", "O"]]);
+    expect([...toggled(right, made, "I")]).toEqual([["I", "1"], ["Iv", "M"]]);
+    const all = new Map([...made, ["Or", "1"], ["v0", "A"]]);
+    expect(drawingsOf(right, all).get("Or")!.lines).toHaveLength(3);
+    expect(drawingsOf(right, new Map([["I", "1"], ["Ir", "1"]])).get("Ir")!.lines).toHaveLength(6);
+    expect([...toggled(right, all, "O")]).toEqual([["O", ""], ["Ov", ""], ["Or", ""]]);
   });
 });
