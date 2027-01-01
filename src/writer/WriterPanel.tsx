@@ -8,6 +8,7 @@ import { askConfirm, toast } from "../ui/dialogs";
 import { TintButtons } from "../para/TintButtons";
 import { SizeAndColor } from "../ui/EditorDock";
 import { Icon } from "../ui/icons";
+import { zoomOf } from "../ui/zoom";
 import { copyForWord, downloadDocx } from "../word/clipboard";
 import type { WordText } from "../word/document";
 import { Legend } from "./Legend";
@@ -147,8 +148,9 @@ export function WriterPanel({ initial, editingId, formulas, onSubmit, onClose }:
       },
       key: (e) => now.current.menuKey(e),
       menu: (by, at) => {
-        const box = pageRef.current!.closest(".writer-panel")!.getBoundingClientRect();
-        setMenu({ by, query: "", index: 0, left: Math.max(8, Math.min(at.left - box.left - 20, box.width - 330)), top: at.bottom - box.top + 6, bottom: box.bottom - at.top + 6 });
+        const panel = pageRef.current!.closest(".writer-panel")!;
+        const [box, zoom] = [panel.getBoundingClientRect(), zoomOf(panel)];
+        setMenu({ by, query: "", index: 0, left: Math.max(8, Math.min((at.left - box.left) / zoom - 20, box.width / zoom - 330)), top: (at.bottom - box.top) / zoom + 6, bottom: (box.bottom - at.top) / zoom + 6 });
       },
       submit: () => now.current.submit(),
       close: () => void now.current.close(),
@@ -166,7 +168,7 @@ export function WriterPanel({ initial, editingId, formulas, onSubmit, onClose }:
   useEffect(() => field.current?.setEven(style.even), [style]);
 
   const noBlur = (e: React.MouseEvent) => e.preventDefault();
-  const height = pageRef.current?.closest(".writer-panel")?.getBoundingClientRect().height ?? 800;
+  const height = pageRef.current?.closest<HTMLElement>(".writer-panel")?.offsetHeight ?? 800;
   const below = menu && height - menu.top > 260;
 
   return (

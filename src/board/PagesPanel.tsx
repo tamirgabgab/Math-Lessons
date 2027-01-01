@@ -35,7 +35,9 @@ export function PagesPanel({
   onBackground: (background: PageBackground) => void;
 }) {
   const background = pages[current]?.background ?? "squares";
-  const folded = loadSetting("pagesFolded");
+  // one page needs no pictures of pages
+  const single = pages.length === 1;
+  const folded = single || loadSetting("pagesFolded");
   const fold = (title: string, icon: IconName) => <button className="icon-btn" onClick={() => saveSetting("pagesFolded", !folded)} title={title} aria-label={title}><Icon name={icon} size={16} /></button>;
   return (
     <aside className={`pages-panel ${folded ? "folded" : ""}`} aria-label="עמודים">
@@ -46,7 +48,9 @@ export function PagesPanel({
               <button key={page.id} className={`page-mark ${i === current ? "active" : ""}`} aria-current={i === current || undefined} onClick={() => onSelect(i)} aria-label={pageTitle(page, i)}>{i + 1}</button>
             ))}
           </div>
-          <div className="pages-actions">{fold("פתח את טור העמודים", "forward")}</div>
+          <div className="pages-actions">
+            {single ? <button className="icon-btn" onClick={onAdd} title="עמוד חדש אחרי העמוד הנוכחי" aria-label="עמוד"><Icon name="plus" size={18} /></button> : fold("פתח את טור העמודים", "forward")}
+          </div>
         </>
       )}
       <div className="pages-whole">
@@ -68,7 +72,7 @@ export function PagesPanel({
             <button className="btn primary small" onClick={onAdd} title="עמוד חדש אחרי העמוד הנוכחי">
               <Icon name="plus" size={16} /> עמוד
             </button>
-            {fold(folded ? "השאר את הטור פתוח" : "קפל את הטור למספרים", folded ? "pin" : "back")}
+            {!single && fold(folded ? "השאר את הטור פתוח" : "קפל את הטור למספרים", folded ? "pin" : "back")}
           </div>
           <button className="btn small" onClick={onOverview} title={withKeys("כל העמודים בתמונות גדולות: סדר, שמות, שכפול ומחיקה של כמה יחד", "overview")}>
             <Icon name="pages" size={16} /> כל העמודים

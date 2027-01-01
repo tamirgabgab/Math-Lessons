@@ -52,6 +52,9 @@ export async function boardReady(page: Page) {
   await page.locator(".excalidraw canvas.interactive").waitFor();
 }
 
+/** A setting of the browser, from the next time that the page loads. */
+export const setting = (page: Page, key: string, value: unknown) => page.addInitScript(([k, v]) => localStorage.setItem(`math-lessons:${k}`, v), [key, JSON.stringify(value)]);
+
 /** A new page is a new canvas, and until it's ready the board ignores the keyboard. */
 export async function addPage(page: Page) {
   const pages = page.locator(".pages-panel");
@@ -122,12 +125,13 @@ export async function screenBox(page: Page, el: { x: number; y: number; width: n
     const open = indexedDB.open("math-lessons");
     const db = await new Promise<IDBDatabase>((ok) => (open.onsuccess = () => ok(open.result)));
     const q = db.transaction("contents").objectStore("contents").getAll();
-    const list = await new Promise<{ pages: { view?: { scrollX: number; scrollY: number; zoom: number } }[] }[]>((ok) => (q.onsuccess = () => ok(q.result)));
+    const list = await new Promise<{ pages: { view?: { scrollX: number; scrollY: number; zoom: number; width?: number } }[] }[]>((ok) => (q.onsuccess = () => ok(q.result)));
     db.close();
-    return list.at(-1)!.pages[0].view ?? { scrollX: 0, scrollY: 0, zoom: 1 };
+    return list.at(-1)!.pages[0].view ?? { scrollX: 0, scrollY: 0, zoom: 1, width: undefined };
   });
   const canvas = (await page.locator(".excalidraw canvas.interactive").boundingBox())!;
-  return { x: canvas.x + (el.x + s.scrollX) * s.zoom, y: canvas.y + (el.y + s.scrollY) * s.zoom, width: el.width * s.zoom, height: el.height * s.zoom };
+  const wider = canvas.width - (s.width ?? canvas.width); // the board stays fixed to its right edge
+  return { x: canvas.x + wider + (el.x + s.scrollX) * s.zoom, y: canvas.y + (el.y + s.scrollY) * s.zoom, width: el.width * s.zoom, height: el.height * s.zoom };
 }
 
 /** The lines of the page from the top: the LaTeX of an equation, or the text of a paragraph. */

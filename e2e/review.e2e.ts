@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { addParagraph, elementsOf, expect, newLesson, pick, stored, test } from "./app";
+import { addParagraph, elementsOf, expect, newLesson, pick, setting, stored, test } from "./app";
 
 const TITLE = "שיעור בדיקה";
 
@@ -18,6 +18,9 @@ async function middle(page: Page, item: Item) {
   const canvas = (await page.locator(".excalidraw canvas.interactive").boundingBox())!;
   return { x: canvas.x + item.x + item.width / 2, y: canvas.y + item.y + item.height / 2 };
 }
+// a folded panel moves the board
+test.beforeEach(({ page }) => setting(page, "panelsStay", true));
+
 const click = async (page: Page, item: Item) => {
   const at = await middle(page, item);
   await page.mouse.click(at.x, at.y);

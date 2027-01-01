@@ -1,4 +1,4 @@
-import { addPage, elementsOf, equation, expect, itemAction, lines, newLesson, select, test } from "./app";
+import { addPage, boardReady, elementsOf, equation, expect, itemAction, lines, newLesson, select, setting, test } from "./app";
 import type { Page } from "@playwright/test";
 
 const T = "שיעור בדיקה";
@@ -53,6 +53,10 @@ test("the equations of forces that were drawn, with an acceleration on one axis"
 });
 
 test("operations on the rows of a matrix go on beside it, and then under it", async ({ page }) => {
+  await setting(page, "panelsStay", true); // a board without room for three
+  await page.setViewportSize({ width: 1270, height: 768 });
+  await page.reload();
+  await boardReady(page);
   const A = r`\begin{pmatrix}1&2&3\\2&5&7\\3&1&4\end{pmatrix}`;
   await equation(page, A);
   await itemAction(page, "פעולת שורה");

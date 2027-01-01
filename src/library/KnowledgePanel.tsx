@@ -10,6 +10,7 @@ import { itemsOf, tabOf } from "../profiles/scope";
 import type { Student } from "../storage/db";
 import type { SimId, SimState } from "../sim/types";
 import { Icon } from "../ui/icons";
+import { StayButton } from "../ui/StayButton";
 import { PanelEdge, panelStyle } from "../ui/PanelEdge";
 import { BUILTIN } from "./content";
 import { LibraryCard } from "./LibraryCard";
@@ -213,6 +214,7 @@ export function KnowledgePanel({
           }}
         />
         <button className="icon-btn" title="מפת הנושאים: איך הם קשורים, ומה צריך לדעת לפני כל אחד" aria-label="מפה" onClick={() => setMapOpen(true)}><Icon name="map" size={18} /></button>
+        {onClose && <StayButton />}
         {onClose && <button className="icon-btn" onClick={onClose} title="סגור את הפאנל" aria-label="סגור את הפאנל"><Icon name="close" size={16} /></button>}
       </div>
       <div className="lib-scope">

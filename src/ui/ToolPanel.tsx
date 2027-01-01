@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import { loadSetting, saveSetting } from "../settings";
 import { useSettingsVersion } from "../useSettings";
 import { Icon } from "./icons";
+import { StayButton } from "./StayButton";
 import { PanelEdge, panelStyle } from "./PanelEdge";
 import { useFloating } from "./useFloating";
 
@@ -41,6 +42,7 @@ export function ToolPanel({ title, onClose, children, footer }: { title: string;
       {!floats && <PanelEdge of="toolWidth" title="רוחב פאנל הכלים" />}
       <header className="tool-head" {...(floats ? header : {})}>
         <h2>{title}</h2>
+        {canFloat && !floats && <StayButton />}
         {canFloat && (
           <button className="icon-btn" onClick={() => saveSetting("toolFloats", !floats)} title={floats ? "החזר לצד הלוח" : "פתח בחלון צף, והלוח נשאר ברוחב מלא"} aria-label={floats ? "החזר לצד הלוח" : "פתח בחלון צף"}>
             <Icon name={floats ? "columns" : "window"} size={16} />

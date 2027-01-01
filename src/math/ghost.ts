@@ -1,5 +1,6 @@
 import type { MathfieldElement } from "mathlive";
 import { loadSetting } from "../settings";
+import { zoomOf } from "../ui/zoom";
 import { pictureOf } from "./MathView";
 import { nextTerm } from "./nextTerm";
 
@@ -45,9 +46,10 @@ export class Ghost {
     const picture = latex && pictureOf(latex, size);
     if (!picture) return;
     const [caret, frame] = [caretBox(mf), this.host.getBoundingClientRect()];
+    const zoom = zoomOf(this.host);
     const x = caret.width > 4 ? caret.left + 4 : caret.right; // an empty field may have no caret yet
     Object.assign(this.img, { src: picture.url, alt: latex, title: "Tab כותב את האיבר הבא מהשורה הקודמת", hidden: false });
-    Object.assign(this.img.style, { width: `${picture.width}px`, left: `${x - frame.left + this.host.scrollLeft + 3}px`, top: `${caret.top + caret.height / 2 - frame.top + this.host.scrollTop - picture.height / 2}px` });
+    Object.assign(this.img.style, { width: `${picture.width}px`, left: `${(x - frame.left) / zoom + this.host.scrollLeft + 3}px`, top: `${(caret.top + caret.height / 2 - frame.top) / zoom + this.host.scrollTop - picture.height / 2}px` });
     this.next = { mf, latex };
   }
 

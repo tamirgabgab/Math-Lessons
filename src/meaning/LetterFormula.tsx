@@ -2,6 +2,7 @@ import { useMemo, useState, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
 import { installFonts, textFont } from "../fonts/fonts";
 import { latexToSvg } from "../math/latexToSvg";
+import { loadSetting } from "../settings";
 import { unitText } from "../units/units";
 import { meaningOf, type Meaning } from "./letters";
 import { markLetters } from "./mark";
@@ -43,7 +44,8 @@ export function LetterFormula({ id, latex, onTip }: { id: string; latex: string;
       return;
     }
     const box = at.getBoundingClientRect();
-    show({ meaning, x: Math.min(Math.max(box.left + box.width / 2, 130), window.innerWidth - 130), y: box.top });
+    const size = loadSetting("uiSize"); // the hint is in pixels of its own
+    show({ meaning, x: Math.min(Math.max((box.left + box.width / 2) / size, 130), window.innerWidth / size - 130), y: box.top / size });
   };
   return (
     <>

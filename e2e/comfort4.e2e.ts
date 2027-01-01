@@ -207,6 +207,7 @@ test("a page and its copy don't share the items that move between them", async (
   await addParagraph(page, "אותה שורה");
   const count = () => Promise.all([0, 1].map(async (i) => (await onPage(page, i)).length));
   await expect.poll(async () => (await drawn(page)).length).toBe(1);
+  await page.locator(".pages-panel").hover();
   await page.getByRole("button", { name: "שכפל עמוד" }).click();
   await boardReady(page);
   await expect.poll(count).toEqual([1, 1]);

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { loadSetting } from "../settings";
 import { Icon, type IconName } from "./icons";
 
 export interface MenuItem {
@@ -50,6 +51,7 @@ export function Menu({
   className = "tool-btn",
   sections,
   tabs = false,
+  brief = false,
   search,
   name,
 }: {
@@ -59,6 +61,8 @@ export function Menu({
   sections: MenuSection[];
   /** For a long menu: every section is a tab, and what an item does is written at the bottom. */
   tabs?: boolean;
+  /** One list with headings: short rows in two columns, and what a row does is written at the bottom. */
+  brief?: boolean;
   /** Shows a search field with this label at the top. */
   search?: string;
   /** For opening the menu from the keyboard. */
@@ -86,6 +90,7 @@ export function Menu({
           anchor={anchor}
           sections={sections}
           tabs={tabs}
+          brief={brief}
           search={search}
           onClose={(refocus) => {
             setAnchor(null);
@@ -98,16 +103,22 @@ export function Menu({
 }
 
 const TABS_WIDTH = 680;
+const BRIEF_WIDTH = 500;
 
 /** The menu itself, under a button or at a point of the screen. `onClose` says if the keyboard should go back to where it was. */
-export function Dropdown({ anchor, sections, tabs = false, search, label, onClose }: {
+export function Dropdown({ anchor: { x, y, width: wide, height: tall }, sections, tabs = false, brief = false, search, label, onClose }: {
   anchor: DOMRect;
   sections: MenuSection[];
   tabs?: boolean;
+  brief?: boolean;
   search?: string;
   label?: string;
   onClose: (refocus: boolean) => void;
 }) {
+  // the window and the button, in the pixels of the menu itself
+  const size = loadSetting("uiSize");
+  const anchor = new DOMRect(x / size, y / size, wide / size, tall / size);
+  const [roomWide, roomTall] = [window.innerWidth / size, window.innerHeight / size];
   const listRef = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
   const found = filterSections(sections, query);
@@ -115,6 +126,8 @@ export function Dropdown({ anchor, sections, tabs = false, search, label, onClos
   const titles = tabs && !query.trim() ? sections.filter((s) => !s.chips).map((s) => s.title ?? "") : [];
   const [chosen, setTab] = useState<string | null>(null);
   const tab = chosen !== null && titles.includes(chosen) ? chosen : titles[0];
+  /** What the row under the mouse does is written at the bottom, and not in the row. */
+  const below = tabs || brief;
   const [about, setAbout] = useState("");
   const openTab = (title: string) => {
     setTab(title);
@@ -171,19 +184,19 @@ export function Dropdown({ anchor, sections, tabs = false, search, label, onClos
   }, []);
 
   // a menu at a point is as long as it is, and moves up when it doesn't fit under the point
-  const point = anchor.width === 0;
+  const point = wide === 0;
   useLayoutEffect(() => {
     const list = listRef.current;
-    if (point && list) list.style.top = `${Math.max(8, Math.min(anchor.top, window.innerHeight - list.offsetHeight - 8))}px`;
-  }, [anchor, point]);
+    if (point && list) list.style.top = `${Math.max(8, Math.min(anchor.top, roomTall - list.offsetHeight - 8))}px`;
+  }, [anchor.top, roomTall, point]);
 
   // keep the menu inside the window whichever side the button is on
-  const width = Math.min(tabs ? TABS_WIDTH : 340, window.innerWidth - 16);
+  const width = Math.min(tabs ? TABS_WIDTH : brief ? BRIEF_WIDTH : 340, roomWide - 16);
   const place = (r: DOMRect) =>
-    r.right > 340 ? { right: Math.max(8, Math.min(window.innerWidth - r.right, window.innerWidth - width - 8)) } : { left: Math.max(8, r.left), right: "auto" };
+    r.right > 340 ? { right: Math.max(8, Math.min(roomWide - r.right, roomWide - width - 8)) } : { left: Math.max(8, r.left), right: "auto" };
 
-  // a button at the bottom of the screen opens its menu upwards
-  const vertical = (r: DOMRect) => (point ? { top: r.top } : r.top > window.innerHeight / 2 ? { top: "auto", bottom: window.innerHeight - r.top + 6 } : { top: r.bottom + 6 });
+  // a button at the bottom of the screen opens its menu upwards. What has no room is scrolled
+  const vertical = (r: DOMRect) => (point ? { top: r.top } : r.top > roomTall / 2 ? { top: "auto", bottom: roomTall - r.top + 6, maxHeight: r.top - 14 } : { top: r.bottom + 6, maxHeight: roomTall - r.bottom - 14 });
 
   const row = (item: MenuItem, chip = false) => {
     const button = (
@@ -193,17 +206,17 @@ export function Dropdown({ anchor, sections, tabs = false, search, label, onClos
         disabled={item.disabled}
         className={item.on ? "on" : undefined}
         aria-current={item.on || undefined}
-        title={chip && !tabs ? item.description : undefined}
+        title={chip && !below ? item.description : undefined}
         onClick={() => {
           close(false);
           item.onSelect();
         }}
-        {...(tabs ? { onMouseEnter: () => setAbout(item.description ?? ""), onFocus: () => setAbout(item.description ?? "") } : {})}
+        {...(below ? { onMouseEnter: () => setAbout(item.description ?? ""), onFocus: () => setAbout(item.description ?? "") } : {})}
       >
         {item.icon && <Icon name={item.icon} />}
         <span className="dropdown-label">
           {item.label}
-          {item.description && !chip && !tabs && <small>{item.description}</small>}
+          {item.description && !chip && !below && <small>{item.description}</small>}
         </span>
         {item.shortcut && !chip && <kbd dir="ltr">{item.shortcut}</kbd>}
       </button>
@@ -225,10 +238,12 @@ export function Dropdown({ anchor, sections, tabs = false, search, label, onClos
     </div>
   );
 
+  const explained = <p className="menu-about" aria-live="polite">{about || `כאן כתוב מה ${tabs ? "הכלי" : "הפעולה"} עושה, כשהעכבר ${tabs ? "עליו" : "עליה"}.`}</p>;
+
   return createPortal(
     <>
       <div className="menu-overlay" onClick={() => close(false)} />
-      <div ref={listRef} className={`dropdown ${tabs ? "tabbed" : ""}`} role="menu" aria-label={label} dir="rtl" style={{ position: "fixed", ...vertical(anchor), ...place(anchor) }}>
+      <div ref={listRef} className={`dropdown ${tabs ? "tabbed" : brief ? "brief" : ""}`} role="menu" aria-label={label} dir="rtl" style={{ position: "fixed", ...vertical(anchor), ...place(anchor) }}>
         {search && (
           <label className="dropdown-search">
             <Icon name="search" size={16} />
@@ -236,7 +251,12 @@ export function Dropdown({ anchor, sections, tabs = false, search, label, onClos
           </label>
         )}
         {found.length === 0 && <div className="dropdown-group">לא נמצא "{query.trim()}". אפשר לנסות מילה אחרת.</div>}
-        {!tabs ? found.map((s, i) => section(s, i)) : (
+        {brief ? (
+          <>
+            <div className="menu-list">{found.map((s, i) => section(s, i))}</div>
+            {explained}
+          </>
+        ) : !tabs ? found.map((s, i) => section(s, i)) : (
           <>
             {found.filter((s) => s.chips).map((s, i) => section(s, i))}
             <div className="menu-body">
@@ -251,7 +271,7 @@ export function Dropdown({ anchor, sections, tabs = false, search, label, onClos
                 {found.filter((s) => !s.chips && (!titles.length || s.title === tab)).map((s, i) => section(s, i, titles.length ? "" : s.title))}
               </div>
             </div>
-            <p className="menu-about" aria-live="polite">{about || "כאן כתוב מה הכלי עושה, כשהעכבר עליו."}</p>
+            {explained}
           </>
         )}
       </div>

@@ -60,7 +60,7 @@ async function addLesson(book: Book, meta: Lesson, content: BoardContent) {
   const [margin, titled, printed] = [loadSetting("pdfMargin"), loadSetting("pdfHeader"), loadSetting("pdfBackground")];
   const from = book.widths.length;
   const placed: PlacedPage[] = [];
-  for (const { id, background, elements } of content.pages) {
+  for (const { id, background, color, elements } of content.pages) {
     const first = book.widths.length === from;
     const sheets = sheetsOf(elements, content.files, first);
     placed.push({ id, elements, ...(sheets ? { at: { sheet: book.widths.length + 1, box: sheets.box, parts: sheets.parts } } : {}) });
@@ -80,7 +80,7 @@ async function addLesson(book: Book, meta: Lesson, content: BoardContent) {
       exportPadding: PADDING,
       getDimensions: (width: number, height: number) => ({ width: width * scale, height: height * scale, scale }),
     });
-    const canvas = printed ? withBackground(drawn, background, { x: box.x, y: box.y, zoom: scale }) : drawn;
+    const canvas = printed ? withBackground(drawn, background, color, { x: box.x, y: box.y, zoom: scale }) : drawn;
 
     for (const [i, part] of parts.entries()) {
       const pdf = await book.sheet(part.orientation, part.pageWidth);
@@ -143,11 +143,11 @@ export async function exportNotebook(title: string, lessons: readonly (Lesson & 
 }
 
 /** The drawing over the squares or the lines of its page. */
-function withBackground(drawn: HTMLCanvasElement, background: PageBackground | undefined, place: { x: number; y: number; zoom: number }): HTMLCanvasElement {
+function withBackground(drawn: HTMLCanvasElement, background: PageBackground | undefined, color: string | undefined, place: { x: number; y: number; zoom: number }): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
   [canvas.width, canvas.height] = [drawn.width, drawn.height];
   const ctx = canvas.getContext("2d")!;
-  ctx.fillStyle = "#ffffff";
+  ctx.fillStyle = color ?? "#ffffff";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   drawBackground(ctx, background, { ...place, width: canvas.width, height: canvas.height }, Math.max(1, Math.round(place.zoom)));
   ctx.drawImage(drawn, 0, 0);

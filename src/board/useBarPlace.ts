@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, type RefObject } from "react";
 import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+import { zoomOf } from "../ui/zoom";
 import { overlaps, type Box } from "./placement";
 
 /** A box of the scene, where it is on the screen. */
@@ -21,11 +22,12 @@ export function useBarPlace(api: ExcalidrawImperativeAPI, ref: RefObject<HTMLEle
       const box = latest.current();
       const board = bar?.parentElement;
       if (!bar || !box || !board) return;
-      const [width, height] = [bar.offsetWidth, bar.offsetHeight];
+      const zoom = zoomOf(bar);
+      const [width, height] = [bar.offsetWidth * zoom, bar.offsetHeight * zoom];
       const x = (board.clientWidth - width) / 2;
-      const bottom = board.clientHeight - parseFloat(getComputedStyle(bar).getPropertyValue("--bar-bottom")) - height;
+      const bottom = board.clientHeight - parseFloat(getComputedStyle(bar).getPropertyValue("--bar-bottom")) * zoom - height;
       const covers = (y: number) => overlaps({ x, y, width, height }, onScreen(api.getAppState(), box));
-      bar.classList.toggle("up", covers(bottom) && !covers(16));
+      bar.classList.toggle("up", covers(bottom) && !covers(16 * zoom));
     };
     place();
     const off = [api.onChange(place), api.onScrollChange(() => queueMicrotask(place))];

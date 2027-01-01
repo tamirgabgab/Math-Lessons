@@ -1,11 +1,12 @@
 import { FONT_FAMILY } from "@excalidraw/excalidraw";
 import type { AppState } from "@excalidraw/excalidraw/types";
-import { loadSetting, type PageBackground } from "../settings";
+import { loadSetting } from "../settings";
+import type { Page } from "../storage/db";
 import { canvasLook } from "./background";
 import { widthOf } from "./pens";
 
 /** Clean, "math notebook" defaults instead of Excalidraw's hand-drawn look. */
-export const defaultAppState = (background?: PageBackground): Partial<AppState> => ({
+export const defaultAppState = (page: Pick<Page, "background" | "color">): Partial<AppState> => ({
   currentItemRoughness: 0,
   currentItemFontFamily: FONT_FAMILY.Nunito,
   currentItemStrokeWidth: widthOf("#1e1e1e", 0) as AppState["currentItemStrokeWidth"],
@@ -13,7 +14,7 @@ export const defaultAppState = (background?: PageBackground): Partial<AppState> 
   currentItemRoundness: "sharp",
   currentItemTextAlign: "right",
   objectsSnapModeEnabled: loadSetting("snapItems"),
-  ...canvasLook(background),
+  ...canvasLook(page),
 });
 
 /** Tool settings carried over when switching pages. */

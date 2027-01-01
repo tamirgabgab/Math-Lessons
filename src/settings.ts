@@ -95,6 +95,12 @@ export interface Settings {
   joinSimplify: boolean;
   /** Digits after the point in the decimal value that is added beside an exact one. */
   decimals: number;
+  /** The panel beside the board doesn't fold when the work on the board begins. */
+  panelsStay: boolean;
+  /** Seconds until the bars go away while presenting. 0: they stay. */
+  presentHide: number;
+  /** The size of the menus and the panels, and not of the board. */
+  uiSize: number;
   /** The column of the pages shows only their numbers. */
   pagesFolded: boolean;
   /** The buttons of a selected equation that are always there: see board/itemBar.ts. The others are behind ⋯. */
@@ -205,6 +211,9 @@ export const DEFAULTS: Settings = {
   nextTerm: true,
   joinSimplify: false,
   decimals: 3,
+  panelsStay: false,
+  presentHide: 3,
+  uiSize: 1,
   pagesFolded: false,
   itemBar: ["edit", "graph", "solve", "substitute", "operate", "back", "reduce", "next", "break", "split"],
   homeTab: "students",
@@ -264,6 +273,8 @@ export const LIMITS: { [K in keyof Settings as Settings[K] extends number ? K : 
   protractorSize: { min: 100, max: 300, step: 10 },
   recentCount: { min: 0, max: 15, step: 1 },
   graphScale: { min: 0.8, max: 2, step: 0.05 },
+  presentHide: { min: 0, max: 60, step: 1 },
+  uiSize: { min: 1, max: 1.3, step: 0.15 },
   pdfMargin: { min: 0, max: 30, step: 1 },
   saveDelay: { min: 0.5, max: 60, step: 0.5 },
   trashDays: { min: 1, max: 365, step: 1 },

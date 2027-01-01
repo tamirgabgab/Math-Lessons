@@ -9,6 +9,7 @@ import { textsOf, tintedAt } from "../para/marker";
 import { formulaSpans, piecesOf, TINTS } from "../para/parse";
 import { sectionKey } from "../para/sections";
 import { loadSetting } from "../settings";
+import { zoomOf } from "../ui/zoom";
 import { evenLines, startOf } from "./even";
 import { directionOf, lineOf, runsOf, type Run } from "./source";
 import { latinOf, slashIsFraction, TYPED } from "./symbols";
@@ -703,7 +704,7 @@ export class PageField {
     if (e.key === "ArrowUp" || e.key === "ArrowDown") {
       const next = (e.key === "ArrowUp" ? line.previousElementSibling : line.nextElementSibling) as HTMLElement | null;
       // an equation alone in its line has no text for the caret to land in
-      if (e.shiftKey || !next?.classList.contains("only") || line.getBoundingClientRect().height > 60) return false;
+      if (e.shiftKey || !next?.classList.contains("only") || line.offsetHeight > 60) return false;
       this.enterLine(next);
       return true;
     }
@@ -857,8 +858,9 @@ function around(mf: MathfieldElement): string {
 
 /** Where a relation sign that should be about here really is in the field: MathLive's spaces aren't exactly those of the board. */
 function signAt(mf: MathfieldElement, about: number): number {
-  const left = mf.getBoundingClientRect().left + 3; // the border and the padding
-  const signs = [...(mf.shadowRoot?.querySelectorAll("span") ?? [])].filter((x) => !x.children.length && /^[=<>≤≥≠≈∼≡∈→⇒⟹⇔⟺⊂⊆∝≅]$/.test(x.textContent ?? "")).map((x) => x.getBoundingClientRect().left - left);
+  const zoom = zoomOf(mf);
+  const left = mf.getBoundingClientRect().left + 3 * zoom; // the border and the padding
+  const signs = [...(mf.shadowRoot?.querySelectorAll("span") ?? [])].filter((x) => !x.children.length && /^[=<>≤≥≠≈∼≡∈→⇒⟹⇔⟺⊂⊆∝≅]$/.test(x.textContent ?? "")).map((x) => (x.getBoundingClientRect().left - left) / zoom);
   const near = signs.sort((a, b) => Math.abs(a - about) - Math.abs(b - about))[0];
   return near !== undefined && Math.abs(near - about) < 10 ? near : about;
 }

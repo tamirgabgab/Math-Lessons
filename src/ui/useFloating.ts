@@ -1,4 +1,5 @@
 import { useEffect, useRef, type PointerEvent } from "react";
+import { zoomOf } from "./zoom";
 
 export interface Place { x: number; y: number }
 
@@ -14,7 +15,8 @@ export function useFloating(setPlace: (next: (now: Place | null) => Place | null
     const el = box.current;
     const parent = el?.offsetParent;
     if (!el || !parent) return { x, y };
-    return { x: Math.max(4, Math.min(parent.clientWidth - el.offsetWidth - 4, x)), y: Math.max(4, Math.min(parent.clientHeight - el.offsetHeight - 4, y)) };
+    const zoom = zoomOf(el);
+    return { x: Math.max(4, Math.min(parent.clientWidth / zoom - el.offsetWidth - 4, x)), y: Math.max(4, Math.min(parent.clientHeight / zoom - el.offsetHeight - 4, y)) };
   };
   useEffect(() => {
     const el = box.current;
@@ -37,7 +39,8 @@ export function useFloating(setPlace: (next: (now: Place | null) => Place | null
     },
     onPointerMove: (e: PointerEvent) => {
       const from = drag.current;
-      if (from) setPlace(() => inside({ x: e.clientX - from.x, y: e.clientY - from.y }));
+      const zoom = zoomOf(box.current!);
+      if (from) setPlace(() => inside({ x: (e.clientX - from.x) / zoom, y: (e.clientY - from.y) / zoom }));
     },
     onPointerUp: end,
     onPointerCancel: end,
@@ -48,13 +51,15 @@ export function useFloating(setPlace: (next: (now: Place | null) => Place | null
     title: "גרור כדי לשנות את הגודל",
     onPointerDown: (e: PointerEvent) => {
       const { offsetWidth, offsetHeight } = box.current!;
-      pull.current = { x: offsetWidth - e.clientX, y: offsetHeight - e.clientY };
+      const zoom = zoomOf(box.current!);
+      pull.current = { x: offsetWidth - e.clientX / zoom, y: offsetHeight - e.clientY / zoom };
       e.currentTarget.setPointerCapture(e.pointerId);
     },
     onPointerMove: (e: PointerEvent) => {
       const [el, from] = [box.current!, pull.current];
       const room = el.offsetParent!;
-      if (from) resize({ width: Math.min(room.clientWidth - el.offsetLeft - 4, from.x + e.clientX), height: Math.min(room.clientHeight - el.offsetTop - 4, from.y + e.clientY) });
+      const zoom = zoomOf(el);
+      if (from) resize({ width: Math.min(room.clientWidth / zoom - el.offsetLeft - 4, from.x + e.clientX / zoom), height: Math.min(room.clientHeight / zoom - el.offsetTop - 4, from.y + e.clientY / zoom) });
     },
     onPointerUp: end,
     onPointerCancel: end,

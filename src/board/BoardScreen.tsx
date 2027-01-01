@@ -3,7 +3,6 @@ import { flushSync } from "react-dom";
 import {
   CaptureUpdateAction,
   Excalidraw,
-  MainMenu,
   newElementWith,
 } from "@excalidraw/excalidraw";
 import type {
@@ -127,7 +126,7 @@ import { onEmbedSize } from "./EmbedSizes";
 import { Icon, type IconName } from "../ui/icons";
 import type { MenuItem, MenuSection } from "../ui/Menu";
 import { useSettingsVersion } from "../useSettings";
-import { canvasLook, isCanvasGrid } from "./background";
+import { canvasLook, isCanvasGrid, PAPERS, WHITE } from "./background";
 import { CARRIED_KEYS, defaultAppState, marker } from "./boardDefaults";
 import { restyle, wouldChange, type ApplyKey } from "./changeItems";
 import { contentKey, customKind, isEditable, isKnownEmbed, isTypingTarget, renderEmbed, simTitle } from "./boardItems";
@@ -220,6 +219,8 @@ import { TangentPanel } from "../graph/TangentPanel";
 import { BUILTIN } from "../library/content";
 import { formulasOf } from "../library/search";
 import { useRightEdge } from "./useRightEdge";
+import { useFold } from "./useFold";
+import { useIdle } from "./useIdle";
 import { useShortcuts } from "./useShortcuts";
 import { studentLook, useStudent } from "./useStudent";
 import { useTeacherWindow } from "./useTeacherWindow";
@@ -563,7 +564,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
 
   const addPage = () =>
     mutatePages((pages, cur) => {
-      pages.splice(cur + 1, 0, newPage(pages[cur]?.background));
+      pages.splice(cur + 1, 0, newPage(pages[cur]?.background, pages[cur]?.color));
       return cur + 1;
     });
   /** Another list of pages. The page on the screen stays, or the one with the id `show` comes instead. */
@@ -652,8 +653,22 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     setPages([...contentRef.current!.pages]);
     scheduleSave();
   };
-  const showBackground = ({ background }: Page) => {
-    const look = canvasLook(background);
+  const setPaper = (color: string) => {
+    const page = contentRef.current?.pages[pageIndexRef.current];
+    if (!page) return;
+    if (color === WHITE) delete page.color;
+    else page.color = color;
+    showBackground(page);
+    setPages([...contentRef.current!.pages]);
+    scheduleSave();
+  };
+  const otherPaper = () => {
+    const input = Object.assign(document.createElement("input"), { type: "color", value: contentRef.current?.pages[pageIndexRef.current]?.color ?? WHITE });
+    input.onchange = () => setPaper(input.value);
+    input.click();
+  };
+  const showBackground = (page: Page) => {
+    const look = canvasLook(page);
     gridRef.current = look.gridModeEnabled;
     apiRef.current?.updateScene({ appState: look as AppState, captureUpdate: CaptureUpdateAction.NEVER });
   };
@@ -954,6 +969,16 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     if (!gone) return toast(some ? "אין כתב יד על מה שמסומן. בלי סימון נמחק כתב היד של כל העמוד." : "אין כתב יד בעמוד הזה.");
     toast(`${some ? "כתב היד נמחק רק ממה שמסומן." : "כתב היד בעמוד נמחק."} Ctrl+Z מחזיר.`);
   };
+  /** Everything on the page, also what is locked. The page itself stays. */
+  const clearPage = async () => {
+    if (!api?.getSceneElements().length) return toast("העמוד הזה כבר ריק.");
+    const number = pageIndexRef.current + 1;
+    if (!(await askConfirm({ title: `ניקוי עמוד ${number}`, message: "כל מה שבעמוד הזה יימחק, גם מה שנעול. Ctrl+Z מחזיר אותו.", action: "נקה את העמוד", danger: true }))) return;
+    closeEditor();
+    emptyHands();
+    api.updateScene({ elements: api.getSceneElementsIncludingDeleted().map((el) => (el.isDeleted ? el : newElementWith(el, { isDeleted: true }))), appState: { selectedElementIds: {}, selectedGroupIds: {} }, captureUpdate: CaptureUpdateAction.IMMEDIATELY });
+    focusBoard();
+  };
   const toggleFrame = (el: ExcalidrawElement | null) => {
     const math = getMathData(el);
     if (!math) return toast("מסמנים קודם את המשוואה של התשובה, ואז מוסיפים מסגרת.");
@@ -1251,7 +1276,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     if (!api || !from) return;
     const { items, count } = itemsToMove(api);
     if (!count) return;
-    const move = send(items, from, chosen ?? { ...newPage(from.background), ...(from.view ? { view: { ...from.view, scrollY: 0 } } : {}) }, !chosen); // it opens at its top
+    const move = send(items, from, chosen ?? { ...newPage(from.background, from.color), ...(from.view ? { view: { ...from.view, scrollY: 0 } } : {}) }, !chosen); // it opens at its top
     const place = () => contentRef.current?.pages.findIndex((p) => p.id === move.to.id) ?? -1;
     toast(
       `${count === 1 ? "הפריט עבר" : `${count} פריטים עברו`} לעמוד ${place() + 1}.`,
@@ -1405,7 +1430,11 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   useEffect(() => void refreshSnippets(), [refreshSnippets]);
 
   const panelShown = presenting ? presentPanel : panelOpen;
+  const besideBoard = shownTool ? (loadSetting("toolFloats") ? null : `tool ${shownTool.key}`) : panelShown ? "knowledge" : null;
+  const { folded, unfold } = useFold(api, canvasRef, besideBoard, editor && editor.kind !== "page" ? editor.key : undefined);
+  const hidden = useIdle(presenting);
   const showPanel = (open: boolean) => {
+    unfold();
     if (presenting) return setPresentPanel(open);
     setPanelOpen(open);
     saveSetting("panelOpen", open);
@@ -1675,6 +1704,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     marker: activateHighlighter,
     eraser: hold("eraser"),
     clearInk: wipe,
+    clearPage: () => void clearPage(),
     student: () => (turn === null ? startTurn() : endTurn(true)),
     laser: hold("laser"),
     ...(Object.fromEntries(SHAPES.map((s) => [s, hold(s)])) as Record<Shape, () => void>),
@@ -1691,6 +1721,17 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     latex: () => void exportLatex(),
     copyText: () => copyAsText(),
     copyPicture: () => void copyAsPicture(),
+    exportPicture: () => {
+      if (!api) return;
+      // behind lines and dots the canvas has no colour, and the picture needs the one of the page
+      const colour = contentRef.current!.pages[pageIndexRef.current].color ?? WHITE;
+      api.updateScene({ appState: { openDialog: { name: "imageExport" }, viewBackgroundColor: colour }, captureUpdate: CaptureUpdateAction.NEVER });
+      const off = api.onChange((_, s) => {
+        if (s.openDialog) return;
+        off();
+        queueMicrotask(() => showBackground(contentRef.current!.pages[pageIndexRef.current]));
+      });
+    },
     template: () => void saveTemplate(),
   };
   const runAction = (id: ActionId) => (id.startsWith("tool:") ? openTool(id.slice(5) as ToolId) : actions[id as BoardAction]());
@@ -1777,10 +1818,10 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     flushGraphs();
     flushSims();
     const scene = api.getSceneElements();
-    const { selectedElementIds: chosen, viewBackgroundColor } = api.getAppState();
+    const { selectedElementIds: chosen } = api.getAppState();
     const own = page ? [] : scene.filter((el) => chosen[el.id] || ("containerId" in el && el.containerId && chosen[el.containerId]));
     try {
-      await copyPicture(own.length ? own : scene, api.getFiles(), theme === "dark", viewBackgroundColor);
+      await copyPicture(own.length ? own : scene, api.getFiles(), theme === "dark", contentRef.current?.pages[pageIndexRef.current]?.color ?? WHITE);
       toast(`${own.length ? "הועתק" : "כל העמוד הועתק"} כתמונה, ועם Ctrl+V מדביקים בכל מקום`);
     } catch (e) {
       toast((e as Error).message, "error");
@@ -1933,7 +1974,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   };
   const toggleKnowledge = () => {
     if (shownTool) setTool(null);
-    showPanel(shownTool ? true : !panelShown);
+    showPanel(shownTool || folded ? true : !panelShown);
   };
 
   const knowledgeShown = !shownTool && panelShown;
@@ -1948,7 +1989,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
       elements: stored.elements,
       files: content.files,
       appState: {
-        ...defaultAppState(stored.background),
+        ...defaultAppState(stored),
         ...carriedRef.current,
         ...(stored.view
           ? { scrollX: stored.view.scrollX, scrollY: stored.view.scrollY, zoom: { value: stored.view.zoom as AppState["zoom"]["value"] } }
@@ -1971,7 +2012,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
   if (!meta || !page || !initialData) return <div className="center-message">טוען…</div>;
 
   return (
-    <div className={`board-screen ${presenting ? "presenting" : ""} ${turn === null ? "" : "student-writes"}`}>
+    <div className={`board-screen ${presenting ? "presenting" : ""} ${turn === null ? "" : "student-writes"} ${hidden.bars ? "no-bars" : ""} ${hidden.frame ? "no-frame" : ""}`}>
       {!presenting && (
         <div className="still" inert={turn !== null}><TopBar
           meta={meta}
@@ -1979,7 +2020,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           profileId={profileId}
           saveState={saveState}
           exporting={exporting}
-          knowledgeOpen={panelOpen && !tool}
+          knowledgeOpen={panelOpen && !tool && !folded}
           graphItems={graphItems}
           toolSections={toolSections}
           onExit={() => void exit()}
@@ -1988,11 +2029,15 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           run={runAction}
           offered={(id) => id === "calculator" || offered(id)}
           onTeacher={showTeacherWindow}
+          colours={[
+            ...PAPERS.map((p) => ({ id: p.color, label: p.title, on: (page.color ?? WHITE) === p.color, onSelect: () => setPaper(p.color) })),
+            { id: "other", label: "צבע אחר…", on: page.color !== undefined && !PAPERS.some((p) => p.color === page.color), onSelect: otherPaper },
+          ]}
           onArrange={() => setSettingsOpen("bar")}
         /></div>
       )}
 
-      <div className={`board-body ${docked ? (shownTool && !loadSetting("toolFloats") ? "split with-tool" : "split") : ""}`}>
+      <div className={`board-body ${docked ? (shownTool && !folded && !loadSetting("toolFloats") ? "split with-tool" : "split") : ""}`}>
         {!presenting && (
           <div className="still" inert={turn !== null}><PagesPanel
             pages={pages}
@@ -2009,8 +2054,8 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           /></div>
         )}
         <div className="canvas-column">
-        <div className="canvas-wrap" ref={canvasRef} data-selected={selectedKind ?? (labelling || branching ? "labels" : shownTool ? "tool" : undefined)} data-shapes={loadSetting("shapesBar") ? "" : undefined} onDoubleClickCapture={onDoubleClickCapture} onContextMenuCapture={onContextMenuCapture}>
-          {api && page.background !== "plain" && !isCanvasGrid(page.background) && <PageBackdrop key={`behind-${page.id}`} api={api} background={page.background} sizes={{ grid: loadSetting("gridSize"), ruled: loadSetting("ruledSize") }} />}
+        <div className="canvas-wrap" ref={canvasRef} data-selected={selectedKind ?? (labelling || branching ? "labels" : shownTool && !folded ? "tool" : undefined)} data-shapes={loadSetting("shapesBar") ? "" : undefined} onDoubleClickCapture={onDoubleClickCapture} onContextMenuCapture={onContextMenuCapture}>
+          {api && page.background !== "plain" && !isCanvasGrid(page.background) && <PageBackdrop key={`behind-${page.id}`} api={api} background={page.background} color={page.color} sizes={{ grid: loadSetting("gridSize"), ruled: loadSetting("ruledSize") }} />}
           <Excalidraw
             key={page.id}
             excalidrawAPI={setApi}
@@ -2027,12 +2072,6 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
             }}
           >
             {!editor && turn === null && <BoardWelcome onEquation={() => openEquationEditor()} onParagraph={() => openParagraphEditor()} onWriter={openWriter} onGraph={addGraph} onProbability={() => setProbDialog({})} />}
-            <MainMenu>
-              <MainMenu.DefaultItems.SaveAsImage />
-              <MainMenu.DefaultItems.ClearCanvas />
-              <MainMenu.DefaultItems.ChangeCanvasBackground />
-              <MainMenu.Item onSelect={toggleTheme}>החלף בין כהה לבהיר</MainMenu.Item>
-            </MainMenu>
           </Excalidraw>
           {api && colouring && !editor && <PartsColoring key={colouring} api={api} id={colouring} onClose={() => setColouring(null)} />}
           {api && substituting && !editor && !colouring && <SubstituteBar key={substituting} api={api} id={substituting} onAdd={addSubstitution} onClose={() => setSubstituting(null)} />}
@@ -2070,6 +2109,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
                   api={api}
                   actionsForMany={actionsForMany}
                   onArrange={() => setSettingsOpen("bar")}
+                  closed={presenting}
                   actionsFor={actionsFor}
                 />
               )}
@@ -2129,8 +2169,8 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
               <PresentBar
                 pageIndex={pageIndex}
                 pageCount={pages.length}
-                toolOpen={shownTool !== null}
-                knowledgeOpen={knowledgeShown}
+                toolOpen={shownTool !== null && !folded}
+                knowledgeOpen={knowledgeShown && !folded}
                 graphItems={graphItems}
                 toolSections={toolSections}
                 onEquation={() => openEquationEditor()}
@@ -2184,7 +2224,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
         )}
         {tool && (
           <CanFloat.Provider value>
-          <div className="still" inert={turn !== null} style={{ display: shownTool && editor?.kind !== "page" ? "contents" : "none" }}>
+          <div className="still" inert={turn !== null} style={{ display: shownTool && !folded && editor?.kind !== "page" ? "contents" : "none" }}>
             {tool.on && onGraph ? (
               tool.on === "tangent" ? <TangentPanel key={tool.key} {...onGraph} onLine={(latex) => toBoard([latex])} />
               : tool.on === "area" ? <AreaPanel key={tool.key} {...onGraph} volumes={profileId !== "u4"} onLines={toBoard} onDiagram={(skeletons, source) => insertSafely((a) => insertDiagram(a, skeletons, source))} />
@@ -2195,7 +2235,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
           </CanFloat.Provider>
         )}
         {(knowledgeShown || (presenting && panelOpen && !tool)) && (
-          <div className="still" inert={turn !== null} style={{ display: knowledgeShown && editor?.kind !== "page" ? "contents" : "none" }}>
+          <div className="still" inert={turn !== null} style={{ display: knowledgeShown && !folded && editor?.kind !== "page" ? "contents" : "none" }}>
           <KnowledgePanel
             profileId={profileId}
             student={student}
@@ -2210,6 +2250,13 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
             onDeleteSnippet={(item) => void removeSnippet(item)}
           />
           </div>
+        )}
+        {hidden.bars && <div className="bars-edge" />}
+        {folded && editor?.kind !== "page" && turn === null && (
+          <button className="panel-strip" onClick={unfold} title="פתח שוב, בדיוק כמו שהיה">
+            <Icon name={shownTool ? toolInfo(shownTool.id, profileId).icon : "book"} />
+            <span>{shownTool ? toolInfo(shownTool.id, profileId).title : "פאנל הידע"}</span>
+          </button>
         )}
       </div>
 

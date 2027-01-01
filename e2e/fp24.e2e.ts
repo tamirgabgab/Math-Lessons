@@ -1,4 +1,4 @@
-import { addPage, boardReady, elementsOf, equation, expect, itemAction, lines, newLesson, screenBox, select, test } from "./app";
+import { addPage, boardReady, elementsOf, equation, expect, itemAction, lines, newLesson, screenBox, select, setting, test } from "./app";
 import type { Page } from "@playwright/test";
 
 const T = "שיעור בדיקה";
@@ -258,6 +258,9 @@ test("a name on an arrow that has components leaves them, and taking them away l
 });
 
 test("forces on a photo are added while only the photo is what is selected", async ({ page }) => {
+  await setting(page, "panelsStay", true); // the size of the graph is by the width of the board
+  await page.reload();
+  await boardReady(page);
   await equation(page, "y=x^2");
   await itemAction(page, "הצג בגרף");
   await expect(page.frameLocator("iframe.graph-frame").locator("#calc")).toContainText("y=x^{2}");

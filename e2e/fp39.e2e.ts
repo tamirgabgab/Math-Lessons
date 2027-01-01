@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { elementsOf, equation, expect, newLesson, pick, test } from "./app";
+import { elementsOf, equation, expect, newLesson, pick, setting, test } from "./app";
 
 const field = (page: Page) => page.locator(".eq-dock math-field");
 const valueOf = (page: Page) => field(page).evaluate((mf) => (mf as unknown as { value: string }).value.replace(/\\placeholder\{\}/g, "□").replace(/\s/g, ""));
@@ -125,6 +125,7 @@ const layout = async (page: Page) =>
 const resize = (page: Page, name: string) => page.locator(".embed-sizes").getByRole("button", { name }).click();
 
 test("the size of a graph in one click moves what is under it, and brings it back", async ({ page }) => {
+  await setting(page, "panelsStay", true); // the sizes are by the width of the board
   await newLesson(page);
   await page.keyboard.press("Alt+g");
   await resize(page, "קטן");

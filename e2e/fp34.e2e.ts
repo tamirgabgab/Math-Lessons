@@ -30,7 +30,7 @@ test("the orthogonal complement is solved in steps, for vectors and for polynomi
   await expect(panel.getByText("מטריצת ההטלה")).toHaveCount(0);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/complement.png` });
   await panel.getByRole("button", { name: "הוסף את הנתונים ללוח" }).click();
-  await expect(page.locator(".thumb, .page-thumb").first()).toBeVisible();
+  await expect(page.locator(".page-mark").first()).toBeVisible();
 });
 
 test("conditioning: a random sum, two stages and the first step", async ({ page }) => {

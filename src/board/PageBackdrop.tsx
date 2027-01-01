@@ -4,7 +4,7 @@ import type { PageBackground } from "../settings";
 import { drawBackground } from "./background";
 
 /** Lines, dots, or squares that nothing holds on to: a canvas behind the board, which is without a colour of its own. */
-export function PageBackdrop({ api, background, sizes }: { api: ExcalidrawImperativeAPI; background: PageBackground | undefined; sizes: { grid: number; ruled: number } }) {
+export function PageBackdrop({ api, background, color, sizes }: { api: ExcalidrawImperativeAPI; background: PageBackground | undefined; color?: string; sizes: { grid: number; ruled: number } }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const { grid, ruled } = sizes;
   useEffect(() => {
@@ -26,5 +26,5 @@ export function PageBackdrop({ api, background, sizes }: { api: ExcalidrawImpera
     const off = [api.onChange(draw), api.onScrollChange(() => queueMicrotask(draw))];
     return () => off.forEach((f) => f());
   }, [api, background, grid, ruled]);
-  return <canvas ref={ref} className="page-backdrop" aria-hidden="true" />;
+  return <canvas ref={ref} className="page-backdrop" style={{ background: color }} aria-hidden="true" />;
 }

@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import type { Profile } from "../profiles/profiles";
+import { loadSetting } from "../settings";
 import { Modal } from "../ui/Modal";
 import { after, before, topicMap, type MapNode } from "./map";
 import { topicTitle } from "./topics";
@@ -29,7 +30,7 @@ export function TopicMap({ profile, filter, onFilter, current, onOpen, onClose }
   const GAP = { x: long ? 30 : 44, y: ROW.gap };
   const width = map.columns * (BOX.width + GAP.x) - GAP.x + 2 * EDGE;
   const height = map.rows * (BOX.height + GAP.y) - GAP.y + 2 * EDGE;
-  const [room] = useState(() => ({ width: Math.min(1500, window.innerWidth * 0.96) - 48, height: window.innerHeight * 0.92 - 190 }));
+  const [room] = useState(() => { const size = loadSetting("uiSize"); return { width: Math.min(1500, (window.innerWidth / size) * 0.96) - 48, height: (window.innerHeight / size) * 0.92 - 190 }; });
   const scale = Math.min(1.15, Math.max(0.85, Math.min(room.width / width, room.height / height)));
   const right = (n: MapNode) => EDGE + n.column * (BOX.width + GAP.x);
   const top = (n: MapNode) => EDGE + n.row * (BOX.height + GAP.y);

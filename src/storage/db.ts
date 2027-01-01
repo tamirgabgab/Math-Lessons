@@ -26,6 +26,8 @@ export interface Page {
   thumbnail?: string;
   /** Missing: squares. */
   background?: PageBackground;
+  /** The colour of the paper, as it is in the light theme. Missing: white. */
+  color?: string;
   /** "שאלה 3, סעיף ב": shown beside the number, and found by the search. */
   name?: string;
   /** The id of an item that stays on the screen in a small window while this page is scrolled. */
@@ -165,7 +167,7 @@ export function newId() {
   return crypto.randomUUID() as string;
 }
 
-export const newPage = (background?: PageBackground): Page => ({ id: newId(), elements: [], ...(background && background !== "squares" ? { background } : {}) });
+export const newPage = (background?: PageBackground, color?: string): Page => ({ id: newId(), elements: [], ...(background && background !== "squares" ? { background } : {}), ...(color ? { color } : {}) });
 
 export async function requestPersistentStorage() {
   try {

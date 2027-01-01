@@ -2,6 +2,7 @@ import { loadSetting, type PageBackground } from "../settings";
 
 /** What is drawn behind a page: squares, lines, dots or nothing. Pure, apart from the sizes in the settings. */
 
+export const WHITE = "#ffffff";
 export const BACKGROUNDS: { id: PageBackground; title: string }[] = [
   { id: "squares", title: "משבצות" },
   { id: "lines", title: "שורות" },
@@ -10,11 +11,21 @@ export const BACKGROUNDS: { id: PageBackground; title: string }[] = [
 ];
 export const backgroundTitle = (id: PageBackground | undefined) => BACKGROUNDS.find((b) => b.id === (id ?? "squares"))!.title;
 
+/** Papers that ink is still clear on, in both themes. */
+export const PAPERS: { color: string; title: string }[] = [
+  { color: WHITE, title: "לבן" },
+  { color: "#fff8db", title: "שמנת" },
+  { color: "#e7f5ff", title: "תכלת" },
+  { color: "#ebfbee", title: "ירקרק" },
+  { color: "#fff0f6", title: "ורדרד" },
+  { color: "#f1f3f5", title: "אפור" },
+];
+
 /** Excalidraw draws squares by itself, and items hold on to them. Everything else is ours, behind a canvas without a colour. */
 export const isCanvasGrid = (id: PageBackground | undefined) => (id ?? "squares") === "squares" && loadSetting("snapGrid");
-export const canvasLook = (id: PageBackground | undefined) => {
+export const canvasLook = ({ background: id, color = WHITE }: { background?: PageBackground; color?: string }) => {
   const own = isCanvasGrid(id);
-  return { gridModeEnabled: own, gridSize: loadSetting("gridSize"), gridStep: 5, viewBackgroundColor: own || id === "plain" ? "#ffffff" : "transparent" };
+  return { gridModeEnabled: own, gridSize: loadSetting("gridSize"), gridStep: 5, viewBackgroundColor: own || id === "plain" ? color : "transparent" };
 };
 
 /** What is seen: the place of the top left corner on the board, and the size of the picture in pixels. */

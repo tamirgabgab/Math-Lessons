@@ -17,10 +17,11 @@ export const setThemeChoice = (choice: ThemeChoice) => saveSetting("theme", choi
 
 export const toggleTheme = () => setThemeChoice(currentTheme() === "dark" ? "light" : "dark");
 
-/** Keeps <html data-theme> in step with the setting; app.css reads it. */
+/** Keeps <html data-theme>, and the size of the interface, in step with the settings; app.css reads them. */
 export function installTheme() {
   const apply = () => {
     document.documentElement.dataset.theme = currentTheme();
+    document.documentElement.style.setProperty("--ui", String(loadSetting("uiSize")));
   };
   apply();
   // another tab (or the teacher window) changed the setting

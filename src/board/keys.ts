@@ -12,10 +12,10 @@ export type BoardAction =
   | "equation" | "equationWord" | "paragraph" | "writer" | "graph" | "graph3" | "graphBeside" | "import" | "openFile"
   | "addPage" | "duplicatePage" | "deletePage" | "nextPage" | "prevPage" | "overview" | "squares" | "lines" | "dots" | "plain"
   | "nextLine" | "prevLine" | "lineDown" | "lineUp" | "part" | "changes"
-  | "tidy" | "space" | "letter" | "frame" | "brace" | "stamps" | "words" | "link" | "pin" | "toPage" | "style" | "repeat" | "zoom"
+  | "tidy" | "clearPage" | "space" | "letter" | "frame" | "brace" | "stamps" | "words" | "link" | "pin" | "toPage" | "style" | "repeat" | "zoom"
   | "select" | "pen" | "marker" | "eraser" | "clearInk" | "student" | "laser" | Shape
   | "present" | "fullscreen" | "knowledge" | "theme"
-  | "search" | "tools" | "help" | "settings" | "pdf" | "word" | "latex" | "copyText" | "copyPicture" | "template";
+  | "search" | "tools" | "help" | "settings" | "pdf" | "word" | "latex" | "copyText" | "copyPicture" | "exportPicture" | "template";
 /** The shapes of the pen bar. The ids are the names that Excalidraw has for its tools. */
 export const SHAPES = ["rectangle", "ellipse", "diamond", "arrow", "line", "text", "image", "hand"] as const;
 export type Shape = (typeof SHAPES)[number];
@@ -64,6 +64,7 @@ export const ACTIONS: Record<BoardAction, ActionInfo> = {
   part: { title: "פעולה על חלק ממשוואה", about: "פישוט, פירוק לגורמים, מכנה משותף, השלמה לריבוע או זהות שמתאימה לחלק אחד, והשורה הבאה נכתבת מתחת", icon: "function", group: EDIT, keys: "Alt+1" },
   changes: { title: "מה השתנה בין שתי שורות", about: "מסמן את האיברים שהשתנו: בשתי המשוואות המסומנות, או במסומנת ובזו שמעליה", icon: "marker", group: EDIT, keys: "Alt+2" },
   tidy: { title: "סדר את העמוד", about: "רווחים שווים וסימני = זה מתחת לזה, או רק הפריטים המסומנים", icon: "tidy", group: EDIT, keys: "Alt+O" },
+  clearPage: { title: "נקה את העמוד", about: "מוחק את כל מה שבעמוד הזה, אחרי שאלה. Ctrl+Z מחזיר", icon: "trash", group: EDIT },
   space: { title: "הוסף רווח באמצע העמוד", about: "גוררים קו, וכל מה שמתחתיו זז", icon: "space", group: EDIT, keys: "Alt+J" },
   letter: { title: "החלף אות", about: "למשל x ב-t, בפריטים המסומנים או בכל העמוד", icon: "swap", group: EDIT, keys: "Alt+X" },
   frame: { title: "מסגרת לתשובה", about: "מסגרת סביב המשוואה המסומנת, ושוב כדי להוריד", icon: "frame", group: EDIT, keys: "Alt+B" },
@@ -108,6 +109,7 @@ export const ACTIONS: Record<BoardAction, ActionInfo> = {
   latex: { title: "הורד כקובץ LaTeX", about: "קובץ ZIP שנפתח ב-Overleaf: הטקסט והמשוואות של כל העמודים כטקסט, והציורים והגרפים כתמונות. כתב יד לא נכנס", icon: "function", group: MORE },
   copyText: { title: "העתק ל-WhatsApp", about: "הפריטים המסומנים, או כל העמוד, כטקסט קריא: x² - 5x + 6 = 0", icon: "copy", group: MORE },
   copyPicture: { title: "העתק כתמונה", about: "הפריטים המסומנים, או כל העמוד, כולל ציורים וגרפים, כמו שהם נראים על הלוח", icon: "image", group: MORE },
+  exportPicture: { title: "הורד כתמונה", about: "קובץ PNG או SVG של העמוד, או של הפריטים המסומנים", icon: "download", group: MORE },
   template: { title: "שמור כתבנית", about: "עותק של השיעור לשימוש חוזר", icon: "star", group: MORE },
 };
 

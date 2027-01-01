@@ -119,6 +119,7 @@ test("one item fills the board, and Escape brings the same view back", async ({ 
 
 test("each page has its own background, and a new one is like the page before it", async ({ page }) => {
   await newLesson(page);
+  await page.locator(".pages-panel").hover();
   await pick(page, "רקע העמוד", "שורות");
   await expect(page.locator(".page-backdrop")).toBeVisible();
   await addPage(page);

@@ -1,4 +1,5 @@
 import { useRef, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
+import { zoomOf } from "./zoom";
 import { DEFAULTS, LIMITS, loadSetting, resetSettings, saveSetting } from "../settings";
 
 export type PanelWidth = "knowledgeWidth" | "toolWidth";
@@ -30,7 +31,7 @@ export function PanelEdge({ of, title }: { of: PanelWidth | EditorHeight; title:
     const d = drag.current;
     if (!d) return;
     // saved at the end: every save draws the whole board again
-    d.size = fit(d.from + (tall ? d.at - e.clientY : e.clientX - d.at));
+    d.size = fit(d.from + (tall ? d.at - e.clientY : e.clientX - d.at) / zoomOf(d.panel));
     d.panel.style.setProperty(tall ? "--editor-height" : "--panel-width", `${d.size}px`);
   };
   const release = () => {

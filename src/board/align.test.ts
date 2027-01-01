@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { align, type Align } from "./align";
 import { DEFAULTS } from "../settings";
-import { divided, ITEM_BUTTONS } from "./itemBar";
+import { divided, grouped, ITEM_BUTTONS } from "./itemBar";
 import { overlaps, type Box } from "./placement";
 import type { TidyItem } from "./tidy";
 
@@ -58,6 +58,11 @@ describe("the buttons of an equation", () => {
   it("the ones that were chosen are in the bar, the rest are in the menu, and an unknown name hides nothing", () => {
     const actions = [{ id: "edit" }, { id: "number" }, { id: "next" }, { id: "new" }];
     expect(divided(actions, ["next", "edit", "gone"])).toEqual({ bar: [{ id: "edit" }, { id: "next" }], more: [{ id: "number" }, { id: "new" }] });
+  });
+  it("the menu has headings only for what is in it, and something without a group is still there", () => {
+    const groups = grouped([{ id: "new" }, { id: "number" }, { id: "edit" }]);
+    expect(groups.map((g) => g.items.map((i) => i.id))).toEqual([["new", "edit"], ["number"]]);
+    expect(grouped(ITEM_BUTTONS).flatMap((g) => g.items)).toHaveLength(ITEM_BUTTONS.length);
   });
   it("the first choice is in the order of the list, so that going back to it is the same thing", () => {
     expect(ITEM_BUTTONS.map((b) => b.id).filter((id) => DEFAULTS.itemBar.includes(id))).toEqual(DEFAULTS.itemBar);

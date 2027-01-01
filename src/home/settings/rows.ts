@@ -6,7 +6,7 @@ import { OWN_COUNT, OWN_LENGTH } from "../../board/stamps";
 
 type KeysOf<T> = { [K in keyof Settings]: Settings[K] extends T ? K : never }[keyof Settings];
 type NumberKey = keyof typeof LIMITS;
-type ChoiceKey = "frameStyle" | "pageBackground" | "graphScale";
+type ChoiceKey = "frameStyle" | "pageBackground" | "graphScale" | "uiSize";
 
 interface Base { title: string; hint?: string }
 export type SettingRow = Base & (
@@ -34,17 +34,22 @@ export interface SettingGroup {
 export const GROUPS: SettingGroup[] = [
   {
     id: "view", title: "תצוגה", icon: "eye", about: "איך האתר נראה, ומה התלמיד רואה.", also: ["theme", "textFont"],
-    sections: [{ title: "מה רואים בשיעור", rows: [
+    sections: [{ title: "גודל", rows: [
+      { kind: "choice", key: "uiSize", title: "גודל הממשק", hint: "הסרגלים, התפריטים והפאנלים. מה שכתוב על הלוח לא משתנה", options: [{ value: 1, label: "רגיל" }, { value: 1.15, label: "גדול" }, { value: 1.3, label: "גדול מאוד" }] },
+    ] },
+    { title: "מה רואים בשיעור", rows: [
       { kind: "switch", key: "hideAnswers", title: "הסתר תשובות עד לחיצה", hint: "התלמיד רואה את המסך, ולכן תשובה נחשפת רק כשלוחצים עליה" },
       { kind: "switch", key: "invertImages", title: "התאם צילומי מסך לרקע כהה", hint: "צילום לבן שמודבק ללוח הופך לכהה. ב-PDF הוא נשאר לבן" },
       { kind: "switch", key: "panelOpen", title: "פתח שיעור עם פאנל הידע", hint: "כשכבוי, פאנל הנוסחאות נפתח רק בלחיצה" },
+      { kind: "number", key: "presentHide", title: "בהצגה, הסרגלים נעלמים אחרי", unit: "שנ׳", least: "אף פעם", hint: "הם חוזרים כשהעכבר מתקרב לתחתית המסך, או עם קיצור מקלדת" },
       { kind: "switch", key: "teacherWindow", title: "חלון מורה נפרד", hint: "מוסיף לתפריט של הלוח חלון עם פאנל הידע, התשובות וההערות. ב-Zoom משתפים רק את חלון הלוח" },
     ] },
     { title: "פאנלים", rows: [
       { kind: "number", key: "knowledgeWidth", title: "פאנל הידע", hint: "אפשר גם לגרור את השוליים של הפאנל בשיעור" },
       { kind: "number", key: "toolWidth", title: "פאנל הכלים", hint: "רוחב אחד לכל הכלים" },
+      { kind: "switch", key: "panelsStay", title: "השאר את הפאנלים פתוחים", hint: "כשכבוי, פאנל הידע והכלי שליד הלוח מתקפלים לפס דק כשמתחילים לכתוב על הלוח, ולחיצה על הפס פותחת אותם. אפשר גם בנעץ שבראש הפאנל" },
       { kind: "switch", key: "toolFloats", title: "פתח כלים בחלון צף", hint: "מעל הלוח ולא לצידו. אפשר לעבור גם בכפתור שבראש הכלי" },
-      { kind: "switch", key: "pagesFolded", title: "קפל את טור העמודים", hint: "נשארים רק המספרים, ומעבר עכבר פותח את הטור מעל הלוח" },
+      { kind: "switch", key: "pagesFolded", title: "קפל את טור העמודים", hint: "נשארים רק המספרים, ומעבר עכבר פותח את הטור מעל הלוח. בשיעור עם עמוד אחד הוא תמיד מקופל" },
     ] }],
   },
   { id: "bar", title: "סרגלים", icon: "columns", about: "הכפתורים שמעל הלוח, והכפתורים של משוואה מסומנת.", sections: [], also: ["topBar", "itemBar"] },
