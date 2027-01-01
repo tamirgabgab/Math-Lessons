@@ -32,7 +32,7 @@ The owner asked for this order, for every feature that is added:
 1. Ask in Hebrew everything that has to be decided, before writing code.
 2. Write the feature with its tests, and update `docs/GUIDE.md`, this file and the current phase document.
 3. Run the `code-review` skill on the change and fix what it finds.
-4. Then run the `ponytail` skill, or `simplify`, on the same change, so that the code is as short and efficient as it can be without losing behaviour. Never shorten by removing checks, tests or behaviour that was asked for.
+4. Then run two more skills on the same change, in every round and in this order: first `ponytail`, then `simplify`, so that the code is as short and efficient as it can be without losing behaviour. Never shorten by removing checks, tests or behaviour that was asked for.
 5. Only then all the checks (type check of the app and of `e2e/`, unit tests, build, browser tests), and wait for them to pass before pushing to `main`.
 
 ## Architecture
