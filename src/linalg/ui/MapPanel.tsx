@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import type { ToolProps } from "../../board/boardActions";
 import type { Answer } from "../../draw/answers";
 import { attempt, Choice, Field, Pick, Problem, useKept } from "../../draw/ui";
+import { stateOf, typedMatrix } from "../../sim/space/fourSim";
 import { AnswerList } from "../../ui/AnswerList";
 import { ToolPanel } from "../../ui/ToolPanel";
 import { caseAnswers, inBases, mapAnswers, conditioned, type Step } from "../answers";
@@ -67,6 +68,8 @@ export function MapPanel({ board, onClose, selected }: ToolProps) {
       return { given: mode === "change" ? `נתונים הבסיסים ${bases}.` : `נתונה ההעתקה $${map}$, והבסיסים ${bases}.`, ...inBases(F, A, b, c) };
     });
   }, [value, current, cases, mode, by, formula]);
+  // the simulation has room only for numbers, and for a matrix up to 3×3
+  const drawn = useMemo(() => (numbers === "R" && mode === "kernel" && value && !value.s.letter ? attempt(() => stateOf(typedMatrix(value.A))).value : null), [numbers, mode, value]);
   return (
     <ToolPanel title="העתקות לינאריות" onClose={onClose}>
       <Pick<Mode> label="מה למצוא" value={mode} onChange={setMode} options={[["kernel", "גרעין ותמונה"], ["bases", "מטריצה לפי בסיסים"], ["change", "מטריצת מעבר"], ["conditions", "העתקה לפי תנאים"], ["build", "העתקה לפי גרעין ותמונה"]]} />
@@ -87,6 +90,7 @@ export function MapPanel({ board, onClose, selected }: ToolProps) {
       {result?.value && (
         <>
           <button className="btn small self-start" onClick={() => board.paragraph(result.value.given)}>הוסף את הנתונים ללוח</button>
+          {drawn && <button className="btn small self-start" onClick={() => board.simulation("four-spaces", drawn)}>הוסף הדמיה של ארבעת המרחבים</button>}
           <StepList title="הפתרון בצעדים" steps={result.value.steps} board={board} />
           <AnswerList title="תשובות" answers={current ? conditioned(result.value.answers, current) : result.value.answers} board={board} resetKey={result.value} />
         </>

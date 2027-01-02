@@ -1,5 +1,5 @@
 import { cross, dot, minus, norm, plus, times, type V3 } from "../../spatial/common";
-import { H, W } from "../types";
+import { H, W, type Handle } from "../types";
 import { INK, line, poly, text, type P } from "../svg";
 
 /** The camera of the simulations in space: degrees around the z axis, and degrees above the ground. */
@@ -10,6 +10,8 @@ export interface View {
   to: (p: V3) => P;
   /** From the body to the viewer, of length 1. */
   eye: V3;
+  /** To the right of the picture, of length 1. */
+  right: V3;
   /** Pixels in one unit. */
   k: number;
   /** The middle of the picture in space. */
@@ -29,7 +31,7 @@ export function viewOf(cam: Cam, points: readonly V3[], radius = 158, at: P = [W
   const middle = ends.map(([lo, hi]) => (lo + hi) / 2) as unknown as V3;
   const size = Math.max(1e-6, ...points.map((p) => norm(minus(p, middle))));
   const k = radius / size;
-  return { eye, k, middle, size, to: (p) => { const d = minus(p, middle); return [at[0] + k * dot(d, right), at[1] - k * dot(d, up)]; } };
+  return { eye, right, k, middle, size, to: (p) => { const d = minus(p, middle); return [at[0] + k * dot(d, right), at[1] - k * dot(d, up)]; } };
 }
 /** Turns the camera with the mouse. Seen from below is fine, upside down isn't. */
 export const turned = <S extends Cam>(s: S, dx: number, dy: number): S => ({ ...s, az: Math.round((((s.az - dx * 0.5) % 360) + 360) % 360 * 10) / 10, el: Math.round(Math.max(-88, Math.min(88, s.el + dy * 0.5)) * 10) / 10 });
@@ -42,6 +44,10 @@ export const looks = <S extends Cam>(s: S, front: Cam = FRONT) => ({
   options: LOOKS,
   set: (id: string): S => ({ ...s, ...(id === "front" ? front : LOOK[id] ?? front) }),
 });
+
+/** The axes, up to these points. `both`: to the other side too. */
+export const axes = (v: View, ends: readonly V3[], { width = 1.5, gap = 12, both = false } = {}) =>
+  ends.map((p, i) => line(v.to(both ? times(-1, p) : [0, 0, 0]), v.to(p), { color: "#ced4da", width }) + nameAt(v, p, "xyz"[i], [0, 0, 0], INK.soft, gap)).join("");
 
 // ---------- what hides what ----------
 
@@ -92,7 +98,9 @@ export function head(v: View, a: V3, b: V3, color: string, size = 11): string {
   const [x, y] = [(q[0] - p[0]) / n, (q[1] - p[1]) / n];
   return poly([[q[0] - size * x - 0.45 * size * y, q[1] - size * y + 0.45 * size * x], q, [q[0] - size * x + 0.45 * size * y, q[1] - size * y - 0.45 * size * x]], { color, fill: color, width: 1 }, true);
 }
-const unit = (a: V3) => times(1 / (norm(a) || 1), a);
+/** A vector with its head, or nothing when it is zero. */
+export const arrow = (v: View, to: V3, color: string, width = 4, dashed = false, from: V3 = [0, 0, 0]) => (norm(minus(to, from)) < 1e-9 ? "" : line(v.to(from), v.to(to), { color, width, dashed }) + head(v, from, to, color, width > 3 ? 13 : 10));
+export const unit = (a: V3) => times(1 / (norm(a) || 1), a);
 /** The mark of a right angle at v, lying in its own plane, so it turns with the body. */
 export function rightMark(v: View, at: V3, a: V3, b: V3, color: string = INK.line): string {
   const s = Math.min(12 / v.k, norm(minus(a, at)) / 2, norm(minus(b, at)) / 2);
@@ -175,4 +183,43 @@ export function drawMesh(v: View, m: Mesh, ink: Ink = {}, paint = INK.blue): { s
   }
   const tint = m.faces.filter((_, i) => shows[i]).map((f) => fill(v, f.map((x) => m.v[x]), paint, m.rings ? 0.05 : 0.07)).join("");
   return { svg: tint + back.join("") + front.join(""), walls: m.faces.filter((_, i) => shows[i]).map((f) => wallOf(v, f.map((x) => m.v[x]))) };
+}
+
+// ---------- vectors that are dragged ----------
+
+const LIFT = 27;
+const EDGE = 12;
+/** The two points that move the end of a vector: one along the floor, and an empty one above it that changes only the height. */
+export const tipHandles = (v: View, id: string, name: string, tip: V3, color: string): Handle[] => {
+  const [x, y] = v.to(tip);
+  return [
+    { id, label: `קצה הווקטור ${name}, במקביל לרצפה`, x, y, color },
+    // from above the height can't be seen
+    ...(Math.sqrt(1 - v.eye[2] ** 2) > 0.25 ? [{ id: `${id}-up`, label: `הגובה של ${name}`, x, y: y - LIFT, color, hollow: true }] : []),
+  ];
+};
+/** How far the axes go: the first of these that has room for the vectors. */
+export const roomFor = (values: readonly number[]) => { const most = Math.max(...values.map(Math.abs)); return [3, 5, 8, 12, 20, 30, 50, 80].find((s) => s >= most) ?? Math.ceil(most); };
+/** Where the end of the vector goes when its point is dragged to (x, y): half units, not further than `most` and not out of the picture. What the point doesn't move stays as it was typed. */
+export function moveTip(v: View, tip: V3, up: boolean, x: number, y: number, most: number): V3 {
+  const [cosA, sinA, cosE, sinE] = [v.right[1], -v.right[0], Math.hypot(v.eye[0], v.eye[1]), v.eye[2]];
+  const step = most > 6 ? 1 : 0.5;
+  const round = (c: number) => Math.max(-most, Math.min(most, Math.round(c / step) * step)) + 0;
+  [x, y] = [Math.max(EDGE, Math.min(W - EDGE, x)), Math.max(EDGE, Math.min(H - EDGE, y))];
+  if (up) return [tip[0], tip[1], round(tip[2] + (v.to(tip)[1] - LIFT - y) / (v.k * cosE))];
+  const [ox, oy] = v.to([0, 0, 0]);
+  const side = (x - ox) / v.k;
+  // from the side the floor is a line, so only the part along it can be dragged
+  const near = Math.abs(sinE) < 0.12 ? tip[0] * cosA + tip[1] * sinA : (tip[2] * cosE + (y - oy) / v.k) / sinE;
+  return [round(near * cosA - side * sinA), round(near * sinA + side * cosA), tip[2]];
+}
+/** A look at which no plane is seen from its side and no line from its end. `flats`: the normals of the planes. */
+export function bestLook(flats: readonly V3[], ways: readonly V3[]): Cam {
+  let best = { cam: { az: 28, el: 20 }, score: -1 };
+  for (const el of [20, 32, 10]) for (const az of [28, 45, 12, 65, -20, -45, 95, 130]) {
+    const { eye } = viewOf({ az, el }, [[0, 0, 0], [1, 1, 1]]);
+    const score = Math.min(0.42, ...flats.map((n) => Math.abs(dot(unit(n), eye))), ...ways.map((u) => norm(cross(unit(u), eye)) * 0.6));
+    if (score > best.score + 1e-6) best = { cam: { az, el }, score };
+  }
+  return best.cam;
 }

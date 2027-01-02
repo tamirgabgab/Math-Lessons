@@ -7,7 +7,7 @@ import { pickExample, type Example } from "../examples";
 import { cached } from "../surfaces";
 import { circle, dot as point, formula, INK, line, ltr, text } from "../svg";
 import type { Fact, Sim } from "../types";
-import { fill, head, looks, nameAt, rightMark, turned, viewOf } from "./view";
+import { arrow, fill, looks, nameAt, rightMark, turned, viewOf } from "./view";
 
 /** Gram–Schmidt in space: from every vector we take away its projection on the ones before it, and what is left is at a right angle to them. */
 type State = { vs: string; t: number; az: number; el: number };
@@ -35,14 +35,19 @@ export interface Stage {
   n: number | null;
 }
 interface Work { stages: Stage[]; ws: Rat[][]; plane: boolean }
-const real = (v: readonly Rat[]) => [0, 1, 2].map((i) => (v[i] ? toNumber(v[i]) : 0)) as unknown as V3;
+export const real = (v: readonly Rat[]) => [0, 1, 2].map((i) => (v[i] ? toNumber(v[i]) : 0)) as unknown as V3;
 
+/** Vectors that are typed in one line, with ; between them. */
+export function readRows(typed: string, what: string): Rat[][] {
+  const { s, sets } = readVectors("R", "tuple", [typed.replace(/;/g, "\n")], [what]);
+  if (s.letter) throw new Error("כאן אפשר להכניס רק מספרים, בלי פרמטר");
+  return sets[0] as Rat[][];
+}
 const works = cached<Work>();
 /** The process itself, with exact fractions. Vectors of the plane lie on the floor. */
 export const process = (typed: string): Work => works(typed, () => {
-  const { s, sets, dim } = readVectors("R", "tuple", [typed.replace(/;/g, "\n")], ["כותבים שלושה וקטורים, עם ; ביניהם"]);
-  const vs = sets[0] as Rat[][];
-  if (s.letter) throw new Error("כאן אפשר להכניס רק מספרים, בלי פרמטר");
+  const vs = readRows(typed, "כותבים שלושה וקטורים, עם ; ביניהם");
+  const dim = vs[0].length;
   if (dim < 2 || dim > 3) throw new Error("בציור יש מקום לוקטורים עם 2 או 3 רכיבים");
   if (vs.length > 3) throw new Error("בציור יש מקום לשלושה וקטורים");
   if (vs.flat().every(Q.isZero)) throw new Error("כל הווקטורים הם וקטור האפס");
@@ -56,7 +61,7 @@ export const process = (typed: string): Work => works(typed, () => {
   return { stages, ws, plane: dim === 2 };
 });
 
-const plain = (x: Rat) => (x.d === 1n ? String(x.n) : `${x.n}/${x.d}`).replace("-", "−");
+export const plain = (x: Rat) => (x.d === 1n ? String(x.n) : `${x.n}/${x.d}`).replace("-", "−");
 const row = (v: readonly Rat[]) => ltr(`(${v.map(plain).join(", ")})`);
 /** (1, −1, 2)/√6 */
 function unit(w: readonly Rat[]): string {
@@ -85,7 +90,6 @@ export const gram: Sim<State> = {
     const all = [...stages.flatMap((x) => [x.v, x.left, x.foot]), O];
     const size = Math.max(...all.flat().map(Math.abs), 1);
     const v = viewOf(s, [...all, [size / 2, 0, 0], [0, size / 2, 0], [0, 0, size / 2]], 160, [330, 204]);
-    const arrow = (to: V3, color: string, width = 4, dashed = false, from = O) => (norm(minus(to, from)) < 1e-9 ? "" : line(v.to(from), v.to(to), { color, width, dashed }) + head(v, from, to, color, width > 3 ? 13 : 10));
     const axis = ([[size, 0, 0], [0, size, 0], [0, 0, size]] as V3[]).slice(0, plane ? 2 : 3).map((p, i) => line(v.to(O), v.to(p), { color: "#ced4da", width: 1.5 }) + nameAt(v, p, "xyz"[i], O, INK.soft, 12)).join("");
     const on = !last && now ? stages[now - 1] : null;
     /** The vectors that already came out. */
@@ -100,24 +104,24 @@ export const gram: Sim<State> = {
     stages.forEach((x, i) => {
       if (last || norm(x.v) < 1e-9 || (i < now && x.n !== null && norm(x.foot) < 1e-9)) return;
       const waits = i >= now;
-      out.push(arrow(x.v, waits ? COLORS[i] : i === now - 1 ? INK.line : "#adb5bd", waits ? 4 : 2.5, !waits && i < now - 1), nameAt(v, x.v, `v${LOW[i]}`, O, waits ? COLORS[i] : INK.soft));
+      out.push(arrow(v, x.v, waits ? COLORS[i] : i === now - 1 ? INK.line : "#adb5bd", waits ? 4 : 2.5, !waits && i < now - 1), nameAt(v, x.v, `v${LOW[i]}`, O, waits ? COLORS[i] : INK.soft));
     });
     if (last) out.push(circle(v.to(O), v.k, { color: INK.soft, width: 1.3, dashed: true }));
     before.forEach((w, k) => {
       const to = last ? times(1 + part * (1 / norm(w) - 1), w) : w;
-      out.push(arrow(to, INK.red, 4), nameAt(v, to, `${last && part === 1 ? "e" : "w"}${LOW[k]}`, O, INK.red));
+      out.push(arrow(v, to, INK.red, 4), nameAt(v, to, `${last && part === 1 ? "e" : "w"}${LOW[k]}`, O, INK.red));
     });
     if (on) {
       const { foot, left, parts, n } = on;
       if (norm(foot) > 1e-9) {
         // the projection is the sum of its parts, one along each vector before it
         const live = parts.filter((p) => p.k.n);
-        if (live.length > 1) live.forEach((p) => { const q = times(toNumber(p.k), before[p.w]); out.push(line(v.to(q), v.to(foot), { color: INK.orange, width: 1.4, dashed: true }), arrow(q, INK.orange, 2.4)); });
-        out.push(arrow(foot, INK.orange, 3.6), text(v.to(foot)[0], v.to(foot)[1] + 20, "ההיטל", { color: INK.orange, size: 16 }));
+        if (live.length > 1) live.forEach((p) => { const q = times(toNumber(p.k), before[p.w]); out.push(line(v.to(q), v.to(foot), { color: INK.orange, width: 1.4, dashed: true }), arrow(v, q, INK.orange, 2.4)); });
+        out.push(arrow(v, foot, INK.orange, 3.6), text(v.to(foot)[0], v.to(foot)[1] + 20, "ההיטל", { color: INK.orange, size: 16 }));
         if (n !== null) out.push(line(v.to(on.v), v.to(foot), { color: INK.line, width: 1.6, dashed: true }), rightMark(v, foot, O, on.v, INK.line));
       }
       const tip = minus(on.v, times(part, foot));
-      out.push(arrow(tip, INK.red, 4.5));
+      out.push(arrow(v, tip, INK.red, 4.5));
       if (n !== null) out.push(part < 1 && norm(foot) > 1e-9 ? "" : nameAt(v, left, norm(foot) < 1e-9 ? `w${LOW[n]} = v${LOW[now - 1]}` : `w${LOW[n]}`, O, INK.red, norm(foot) < 1e-9 ? 26 : 16));
       if (n !== null && part === 1) out.push(...before.map((w) => rightMark(v, O, left, w, INK.red)));
     }

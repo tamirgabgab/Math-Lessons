@@ -6,7 +6,7 @@ import { exactly } from "../plane";
 import { dot as spot, INK, line as flat, text } from "../svg";
 import type { Fact, Sim, SimView } from "../types";
 import { onLine } from "./bodies";
-import { angleArc, fill, head, looks, nameAt, rightMark, stroke, turned, viewOf, wallOf, type Cam } from "./view";
+import { angleArc, bestLook, fill, head, looks, nameAt, rightMark, stroke, turned, viewOf, wallOf, type Cam } from "./view";
 
 /** Lines and planes that are typed: where they meet, the angle and the distance. */
 type State = { what: string; line: string; line2: string; plane: string; plane2: string; point: string; az: number; el: number; left: number };
@@ -32,21 +32,14 @@ const foot = (p: V3, { n, d }: Plane) => plus(p, n, -(dot(n, p) + d) / dot(n, n)
 export function camFor(s: State): Cam {
   let p: Parts;
   try { p = read(s); } catch { return START; }
-  const flats = p.planes.map((x) => times(1 / norm(x.p.n), x.p.n));
+  const flats = p.planes.map((x) => x.p.n);
   // the plane through two lines, or between parallel ones: from its side they'd look like one line
   p.lines.forEach((l, i) => p.lines.slice(i + 1).forEach((m) => {
     const n = cross(l.l.u, m.l.u);
     const apart = norm(n) > 1e-9 ? n : cross(l.l.u, minus(m.l.p, l.l.p));
-    if (norm(apart) > 1e-9) flats.push(times(1 / norm(apart), apart));
+    if (norm(apart) > 1e-9) flats.push(apart);
   }));
-  const ways = [...p.lines.map((l) => l.l.u), ...p.joins.map((j) => minus(j.b, j.a))].map((u) => times(1 / norm(u), u));
-  let best = { cam: START, score: -1 };
-  for (const el of [20, 32, 10]) for (const az of [28, 45, 12, 65, -20, -45, 95, 130]) {
-    const { eye } = viewOf({ az, el }, [[0, 0, 0], [1, 1, 1]]);
-    const score = Math.min(0.42, ...flats.map((n) => Math.abs(dot(n, eye))), ...ways.map((u) => norm(cross(u, eye)) * 0.6));
-    if (score > best.score + 1e-6) best = { cam: { az, el }, score };
-  }
-  return best.cam;
+  return bestLook(flats, [...p.lines.map((l) => l.l.u), ...p.joins.map((j) => minus(j.b, j.a))]);
 }
 
 interface Parts { lines: { l: Line; name: string; color: string; marks: V3[] }[]; planes: { p: Plane; name: string; color: string; marks: V3[] }[]; points: { p: V3; name: string; color: string }[]; joins: { a: V3; b: V3; color: string }[]; right: (readonly [V3, V3, V3])[]; arcs: { at: V3; a: V3; b: V3 }[]; both?: Line; facts: Fact[] }

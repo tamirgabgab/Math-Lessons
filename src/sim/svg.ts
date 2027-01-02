@@ -44,9 +44,16 @@ const formulas = new Map<string, { svg: string; width: number; height: number }>
 export function formula(x: number, y: number, latex: string, color: string = INK.line, size = 17): string {
   const key = `${size}|${color}|${latex}`;
   let f = formulas.get(key);
-  if (!f) formulas.set(key, (f = latexToSvg(latex, { fontSize: size, color })));
+  if (!f) {
+    // numbers that are dragged give a new formula at every place
+    if (formulas.size > 300) formulas.clear();
+    formulas.set(key, (f = latexToSvg(latex, { fontSize: size, color })));
+  }
   return `<g transform="translate(${n(x)} ${n(y)})"><rect x="-5" y="-3" width="${n(f.width + 10)}" height="${n(f.height + 6)}" rx="4" fill="#ffffff" fill-opacity="0.85"/>${f.svg}</g>`;
 }
+
+/** 3 → ³, -19 → ⁻¹⁹ */
+export const raised = (n: number) => [...String(n)].map((c) => "⁻⁰¹²³⁴⁵⁶⁷⁸⁹"["-0123456789".indexOf(c)]).join("");
 
 /** Numbers inside a Hebrew sentence keep their own direction. */
 export const ltr = (s: string) => `\u2066${s}\u2069`;

@@ -57,6 +57,8 @@ import { slice } from "./space/slice";
 import { uvwSim } from "./space/uvwSim";
 import { spring } from "./spring";
 import { stairs } from "./stairs";
+import { crossSim } from "./space/crossSim";
+import { fourSim } from "./space/fourSim";
 import { sumSim } from "./sum";
 import { ltr, text } from "./svg";
 import { lagrangeSim, levelSim } from "./surfaces";
@@ -97,7 +99,7 @@ export const SIMS = {
   markov: markovSim, walk: walkSim,
   coverage, power: powerSim, regression: regressionSim,
   "two-triangles": twoTriangles, "two-bases": twoBases,
-  projection, det: detSim, "linear-map": linearMap, eigen: eigenSim, ellipse: ellipseSim, "power-steps": repeatSim,
+  projection, cross: crossSim, "four-spaces": fourSim, det: detSim, "linear-map": linearMap, eigen: eigenSim, ellipse: ellipseSim, "power-steps": repeatSim,
   level: levelSim, lagrange: lagrangeSim, sweep, work: workSim, flow: flowSim,
   slope, spring, phase,
   motion, "motion-graphs": motionGraphs, projectile: projectileSim, pendulum, collision: collisionSim, river,
@@ -126,7 +128,7 @@ export const SIM_GROUPS: { title: string; sims: SimId[] }[] = [
   { title: "חשמל ומגנטיות", sims: ["charges", "circuit", "rc", "cyclotron", "resonance"] },
   { title: "הסתברות", sims: ["grid-paths", "trials", "bayes", "poisson", "arrivals", "density", "slice", "normal", "sum", "bounds", "clt", "markov", "walk"] },
   { title: "סטטיסטיקה", sims: ["regression", "coverage", "p-value", "power"] },
-  { title: "וקטורים ולינארית", sims: ["projection", "gram", "det", "two-bases", "linear-map", "eigen", "power-steps", "ellipse"] },
+  { title: "וקטורים ולינארית", sims: ["projection", "cross", "gram", "det", "two-bases", "linear-map", "four-spaces", "eigen", "power-steps", "ellipse"] },
   { title: "גאומטריה במרחב", sims: ["body", "section", "cone-cut", "lines", "uvw"] },
   { title: "גאומטריה וטריגונומטריה", sims: ["inscribed", "two-triangles", "unit-wave", "locus"] },
 ];
@@ -151,6 +153,7 @@ const FIGURES: Record<string, string> = {
 };
 const lines = (what: string) => ({ sim: "lines" as const, state: { what, ...camFor({ ...linesSim.initial, what }) } });
 const solidFigure = (kind: Kind, state: Partial<BodyState>) => ({ sim: "body" as const, state: { kind, ...frontOf(kind), ...state } as SimState });
+const charge = { mode: "charge", a: "2, 0, 0", b: "0, 2, 0" };
 export const CARD_SIMS: Record<string, { sim: SimId; state?: SimState }> = {
   "space.angles/line-plane": { sim: "body" }, "space.angles/find": { sim: "body" }, "space.angles/perpendicular": solidFigure("pyramid4", { a: 6, b: 6, h: 4, show: "drop" }),
   "space.angles/planes": solidFigure("pyramid4", { a: 6, b: 6, h: 4, pick: "plane" }), "space.solids/box": { sim: "body" }, "space.solids/cube": { sim: "section" },
@@ -295,7 +298,10 @@ export const CARD_SIMS: Record<string, { sim: SimId; state?: SimState }> = {
   "mi.triple/spherical": { sim: "triple", state: { kind: "icecream", sys: "sph" } },
   "mi.polar/polar-area": { sim: "tracer", state: { kind: "polar", latex: "1+\\cos\\theta", from: "0", to: "2π", t: 2, tangent: false, area: true, wheel: "none" } },
   "linalg.det/2x2": { sim: "det" },
-  "linalg.maps/def": { sim: "linear-map" },
+  ...Object.fromEntries(["linalg.maps/def", "linalg.maps/ranknullity", "linalg.maps/ex-linmap"].map((card) => [card, { sim: "four-spaces" as const }])),
+  "vec.basics/cross": { sim: "cross" }, "vec.basics/cross-area": { sim: "cross" }, "vec.basics/triple": { sim: "cross", state: { a: "2, 0, 0", b: "0.5, 2, 0", c: "0.5, 0.5, 2", box: true } },
+  "em.magnetic/force-charge": { sim: "cross", state: charge }, "em.magnetic/right-hand": { sim: "cross", state: charge }, "em.magnetic/force-wire": { sim: "cross", state: { mode: "wire", a: "1.5, 1.5, 0", b: "0, 2, 0" } },
+  "me.rotation/angular": { sim: "cross", state: { mode: "momentum", a: "2, 0, 0", b: "0, 2, 0" } },
   "linalg.maps/changebasis": { sim: "two-bases" },
   "trig.plane/ambiguous": { sim: "two-triangles" },
   "trig.plane/sine-law": { sim: "two-triangles" },

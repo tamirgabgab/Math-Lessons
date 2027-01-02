@@ -33,6 +33,8 @@ export function SimBody({ id }: { id: string }) {
     const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.current!.getScreenCTM()!.inverse());
     return [p.x, p.y];
   };
+  /** While the mouse is held the picture keeps its height: a longer value under it must not move the picture away from the mouse. */
+  const hold = (on: boolean) => { if (svg.current) svg.current.style.flex = on ? `0 0 ${svg.current.clientHeight}px` : ""; };
   const nudge = (e: KeyboardEvent, handle: { id: string; x: number; y: number }) => {
     if (sim.tap && (e.key === "Enter" || e.key === " ")) {
       e.preventDefault();
@@ -41,7 +43,10 @@ export function SimBody({ id }: { id: string }) {
     const step = { ArrowLeft: [-7, 0], ArrowRight: [7, 0], ArrowUp: [0, -7], ArrowDown: [0, 7] }[e.key];
     if (!step) return;
     e.preventDefault();
-    set(sim.drag(state, handle.id, handle.x + step[0], handle.y + step[1]));
+    // where points stop at round values one step may be too short to move them
+    let next = state;
+    for (let k = 1; k <= 4 && Object.keys(state).every((key) => next[key] === state[key]); k++) next = sim.drag(state, handle.id, handle.x + k * step[0], handle.y + k * step[1]);
+    set(next);
   };
 
   return (
@@ -93,6 +98,8 @@ export function SimBody({ id }: { id: string }) {
           if (dragging.current && pressed.current && sim.tap) set(sim.tap(state, dragging.current));
           dragging.current = turning.current = pressed.current = null;
         }}
+        onGotPointerCapture={() => hold(true)}
+        onLostPointerCapture={() => hold(false)}
         onPointerCancel={() => { setStroke(null); dragging.current = turning.current = pressed.current = null; }}
       >
         <g dangerouslySetInnerHTML={{ __html: view.svg + (stroke ? poly(stroke, { color: INK.line, width: 3 }) : "") }} />
