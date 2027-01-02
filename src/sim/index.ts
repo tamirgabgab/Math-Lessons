@@ -68,6 +68,8 @@ import { sweep } from "./sweep";
 import { taylorSim } from "./taylorSim";
 import { areaRulesSim } from "./areaRules";
 import { river } from "./river";
+import { reflect } from "./reflect";
+import { motionCard, wordMotion } from "./wordMotion";
 import { rootsSim } from "./roots";
 import { fourierSim } from "./fourier";
 import { heatSim, stringSim } from "./separation";
@@ -108,7 +110,7 @@ export const SIMS = {
   body: bodySim, section: sectionSim, "cone-cut": coneSim, lines: linesSim, uvw: uvwSim, locus: locusSim, transform: transformSim, fourier: fourierSim, heat: heatSim, string: stringSim,
   roots: rootsSim, "area-rules": areaRulesSim,
   tracer: tracerSim, rates: ratesSim, triple: tripleSim,
-  improper, directional, density, converge, warp, "p-value": pValueSim, beam, gram, waves, circles, sandwich, "arc-length": arcLength, slice, mapping, "grid-paths": gridPaths,
+  improper, directional, density, converge, warp, "p-value": pValueSim, beam, gram, waves, circles, sandwich, "arc-length": arcLength, slice, mapping, "grid-paths": gridPaths, "word-motion": wordMotion, reflect,
   numberline,
   compare: compareSim,
 } as unknown as Record<SimId, Sim<SimState>>;
@@ -116,7 +118,7 @@ export const SIM_LIST = Object.values(SIMS);
 
 /** How the panel is divided. Dynamic geometry has a tool of its own. */
 export const SIM_GROUPS: { title: string; sims: SimId[] }[] = [
-  { title: "פונקציות וגרפים", sims: ["mapping", "transform", "compose", "tracer", "objective"] },
+  { title: "פונקציות וגרפים", sims: ["mapping", "transform", "compose", "tracer", "objective", "word-motion"] },
   { title: "גבולות, רציפות ונגזרות", sims: ["limit", "sandwich", "ivt", "uniform", "inverse", "secant", "slope-graph", "mean-value", "taylor", "roots", "optimum", "rates", "parameters"] },
   { title: "אינטגרלים", sims: ["riemann", "area-rules", "ftc", "improper", "arc-length", "solid"] },
   { title: "סדרות וטורים", sims: ["stairs", "series-area", "sequence", "cobweb", "integral-test", "converge", "fourier", "circles"] },
@@ -130,11 +132,11 @@ export const SIM_GROUPS: { title: string; sims: SimId[] }[] = [
   { title: "סטטיסטיקה", sims: ["regression", "coverage", "p-value", "power"] },
   { title: "וקטורים ולינארית", sims: ["projection", "cross", "gram", "det", "two-bases", "linear-map", "four-spaces", "eigen", "power-steps", "ellipse"] },
   { title: "גאומטריה במרחב", sims: ["body", "section", "cone-cut", "lines", "uvw"] },
-  { title: "גאומטריה וטריגונומטריה", sims: ["inscribed", "two-triangles", "unit-wave", "locus"] },
+  { title: "גאומטריה וטריגונומטריה", sims: ["inscribed", "two-triangles", "unit-wave", "locus", "reflect"] },
 ];
 
 /** What fits the program of 4 units. */
-export const FOUR_SIMS: readonly SimId[] = ["transform", "secant", "riemann", "optimum", "normal", "regression", "inscribed", "two-triangles"];
+export const FOUR_SIMS: readonly SimId[] = ["transform", "secant", "riemann", "optimum", "normal", "regression", "inscribed", "two-triangles", "word-motion"];
 
 /** Everything is revealed. Used where answers aren't covered. */
 export const ALL = "*";
@@ -164,6 +166,8 @@ export const CARD_SIMS: Record<string, { sim: SimId; state?: SimState }> = {
   "vec.lines/two-lines": lines("skew"), "vec.lines/angle": lines("skew"), "vec.lines/point-line": lines("off"), "vec.lines/point-line-f": lines("off"), "vec.lines/skew": lines("skew"), "vec.lines/skew-steps": lines("skew"), "space.angles/skew": lines("skew"),
   "vec.planes/line-plane": lines("cut"), "vec.planes/line-plane-angle": lines("cut"), "vec.planes/planes-angle": lines("planes"), "vec.planes/intersection": lines("planes"), "vec.planes/point-plane": lines("point"), "vec.planes/foot": lines("point"),
   "ana.parabola/equation": { sim: "cone-cut", state: { tilt: 45, beta: 45, h: 2 } }, "ana.ellipse/equation": { sim: "cone-cut" },
+  "ana.parabola/tangent": { sim: "reflect", state: { kind: "parabola", u: 4 } }, "ana.ellipse/tangent": { sim: "reflect" }, "ana.ellipse/radii": { sim: "reflect" },
+  "word.motion/meeting": { sim: "word-motion", state: motionCard("meeting") }, "word.motion/average": { sim: "word-motion", state: motionCard("round") }, "word.motion/river": { sim: "word-motion", state: motionCard("river") },
   "ana.locus/steps": { sim: "locus" }, "ana.locus/known": { sim: "locus" }, "ana.locus/midpoints": { sim: "locus", state: { kind: "chords", ax: 2, ay: 0, bx: 0, by: 0, k: 4, deg: 60 } },
   "ana.parabola/definition": { sim: "locus", state: { kind: "directrix", ax: 1, ay: 0, k: -1, px: 3, py: 1 } }, "ana.ellipse/definition": { sim: "locus", state: { kind: "sum", ax: -3, ay: 0, bx: 3, by: 0, k: 10, px: 2, py: 2 } },
   "cx.locus/steps": { sim: "locus", state: { kind: "z", cond: "|z-1|=|z+i|", px: 3, py: 2 } }, "cx.locus/bisector": { sim: "locus", state: { kind: "z", cond: "|z-1|=|z+i|", px: 3, py: 2 } }, "cx.locus/circle": { sim: "locus", state: { kind: "z", cond: "|z-3|=2|z|", px: 2, py: 3 } },

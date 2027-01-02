@@ -25,8 +25,8 @@ export interface Problem {
   drawing: Drawing;
 }
 
-type Column = "rate" | "time" | "amount";
-const COLUMNS: Column[] = ["rate", "time", "amount"];
+export type Column = "rate" | "time" | "amount";
+export const COLUMNS: readonly Column[] = ["rate", "time", "amount"];
 export const LETTERS: Record<Subject, Record<Column, string>> = {
   motion: { rate: "v", time: "t", amount: "s" }, work: { rate: "N", time: "t", amount: "A" },
   percent: { rate: "b", time: "k", amount: "a" }, trade: { rate: "p", time: "n", amount: "c" },
@@ -97,6 +97,8 @@ export interface Table {
   /** The cell of each row that was calculated. null when the row was full. */
   filled: (Column | null)[];
 }
+/** The table in numbers, when x and y are known. */
+export const valuesAt = (t: Table, vars: Record<string, number>) => t.cells.map((c) => Object.fromEntries(COLUMNS.map((x) => [x, evaluate(c[x], vars)])) as Record<Column, number>);
 export function complete(p: Problem): Table {
   const names = HEADERS[p.subject];
   if (p.rows.length < 1 || p.rows.length > 4) throw new NoWay("אפשר לכתוב עד 4 שורות");
@@ -144,7 +146,7 @@ export function readRelation(text: string, p: Problem): Relation {
   });
   return { L, R };
 }
-const eachSlot = (p: Problem, e: Expr, by: (row: number, c: Column) => Expr) =>
+export const eachSlot = (p: Problem, e: Expr, by: (row: number, c: Column) => Expr) =>
   p.rows.reduce<Expr>((s, _, i) => COLUMNS.reduce<Expr>((t, c) => substitute(t, slot(i, c), by(i, c)), s), e);
 
 /** The table as it's written on a board: the columns go from the right. */
@@ -157,7 +159,7 @@ export function tableTex(p: Problem, t: Table): string {
 /** 1.5 → 1:30, for hours that aren't whole. */
 export function clock(hours: number): string | null {
   const minutes = Math.round(hours * 60);
-  if (Math.abs(hours * 60 - minutes) > 1e-6 || Number.isInteger(hours) || hours <= 0) return null;
+  if (Math.abs(hours * 60 - minutes) > 1e-6 || minutes % 60 === 0 || hours <= 0) return null;
   const [h, m] = [Math.floor(minutes / 60), minutes % 60];
   const parts = [h === 1 ? "שעה" : h === 2 ? "שעתיים" : h ? `${h} שעות` : "", m === 1 ? "דקה" : `${m} דקות`].filter(Boolean);
   return parts.join(" ו-").replace("ו-דקה", "ודקה");
@@ -169,6 +171,8 @@ export interface WordSolution {
   verified: boolean;
   /** Every cell of the table in the solution that fits. */
   values: Record<Column, number>[] | null;
+  /** x and y in that solution. */
+  unknowns?: Record<string, number>;
   note?: string;
 }
 
@@ -217,7 +221,7 @@ export function solveProblem(p: Problem): WordSolution {
   const letters = [...used].sort();
   const valuesOf = (s: Record<string, { value: number }>) => {
     const vars = Object.fromEntries(letters.map((l) => [l, s[l].value]));
-    return t.cells.map((c) => Object.fromEntries(COLUMNS.map((x) => [x, evaluate(c[x], vars)])) as Record<Column, number>);
+    return valuesAt(t, vars);
   };
   const all = solved.solutions ?? [];
   // an emptying pipe has a negative rate, and then its amount is negative too
@@ -252,5 +256,5 @@ export function solveProblem(p: Problem): WordSolution {
   }).join(",\\ "));
   steps.push({ why: "בדיקה: כל הגדלים בטבלה אחרי ההצבה", latex: check.length === 1 ? check[0] : `\\begin{array}{l} ${check.join(" \\\\ ")} \\end{array}` });
   const product_ = values.every((v) => close(v.rate * v.time, v.amount));
-  return { table, steps, verified: solved.verified && product_, values, note: solved.note };
+  return { table, steps, verified: solved.verified && product_, values, unknowns: Object.fromEntries(letters.map((l) => [l, chosen[l].value])), note: solved.note };
 }

@@ -183,6 +183,7 @@ import { nextNumber, numberedIn } from "./numbers";
 import { OperateBar, operateOn } from "./OperateBar";
 import { RefLinks } from "./RefLinks";
 import { withDecimals } from "../calc/decimals";
+import { totalOf, valuesIn } from "../calc/total";
 import { changeIntegral } from "../substitute/integral";
 import { partsOf } from "../substitute/byParts";
 import { splitFrom, type Way } from "../substitute/fractions";
@@ -1176,6 +1177,16 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
     const [answer, equation] = [pair, [pair[1], pair[0]]].find(([a, b]) => solutionLines(api, a, b)) ?? [];
     return answer ? [{ id: "check", label: "בדוק פתרונות", icon: "check", title: "מציב כל פתרון במשוואה השנייה שמסומנת", onSelect: () => checkSolutions(answer, equation) }] : [];
   };
+  /** The sum and the product of the values of the selected lines. */
+  const totals = (lines: ExcalidrawElement[] | null): ContextAction[] => {
+    const values = lines && valuesIn(lines.map((el) => plainLatex(el)!));
+    if (!values) return [];
+    const write = (how: "sum" | "product") => insertSafely((a) => putUnder(a, a.getSceneElementsIncludingDeleted(), boxOf(everySelected()), [totalOf(values, how)]));
+    return [
+      { id: "sum", label: "סכום", icon: "plus", title: "מחבר את הערכים המסומנים, וכותב מתחתיהם את התוצאה", onSelect: () => write("sum") },
+      ...(values.degrees ? [] : [{ id: "product", label: "מכפלה", icon: "cross" as const, title: "מכפיל את הערכים המסומנים, וכותב מתחתיהם את התוצאה", onSelect: () => write("product") }]),
+    ];
+  };
   /** Graphs that are selected together and can show the same part of the plane. */
   const graphsIn = (items: ExcalidrawElement[]): ContextAction[] => {
     const graphs = items.filter(isPlaneGraph);
@@ -1213,6 +1224,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
             : { id: "brace", label: "סוגר עם הסבר", icon: "brace", title: withKeys("סוגר אחד גדול ליד כל הפריטים המסומנים, עם טקסט", "brace"), onSelect: braceSelected },
           ...(items.filter((el) => !isNote(el)).length === 2 && items.every((el) => isNote(el) || (getMathData(el) && !el.angle)) ? [{ id: "changes", label: "מה השתנה", icon: "marker" as const, title: withKeys("מסמן בשתי המשוואות את האיברים שהשתנו", "changes"), onSelect: compare }] : []),
           ...(selectedEquations(items) ? [{ id: "join", label: "חבר למערכת", icon: "brace" as const, title: "המשוואות המסומנות נעשות מערכת אחת עם סוגר מסולסל", onSelect: () => insertSafely((a) => joinLines(a, selectedEquations(items)!)) }] : []),
+          ...totals(selectedEquations(items)),
           ...answerAnd(items),
           ...graphsIn(items),
           { id: "tidy", label: "סדר", icon: "tidy", title: withKeys("רווחים שווים וסימני = זה מתחת לזה, רק בפריטים המסומנים", "tidy"), onSelect: tidyUp },
@@ -1991,6 +2003,7 @@ function Board({ boardId, page: firstPage = 1, onExit, onRestored, lastSave }: B
       inside: (body) => { if (tool?.replace === body) setTool(null); takePhysics({ body }); },
       editGraph,
       graphRows: bringRows,
+      lines: toBoard,
       graphPoints: (id) => setTool({ id: "graphs", key: Date.now(), replace: id, on: "points" }),
       graphTangent: (id) => setTool({ id: "graphs", key: Date.now(), replace: id, on: "tangent" }),
       graphArea: (id) => setTool({ id: "graphs", key: Date.now(), replace: id, on: "area" }),

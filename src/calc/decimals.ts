@@ -8,7 +8,7 @@ import { lettersIn } from "./read";
 
 const without = (tex: string, plus: string, minus: string) => tex.replace(/\\pm(?![a-zA-Z])/g, plus).replace(/\\mp(?![a-zA-Z])/g, minus).replace(/^\s*\+/, "");
 /** 1½ is a sum, and not 1 times ½. */
-const mixed = (tex: string) => tex.replace(/(?<![\d.^_])(\d+)\s*(\\[dt]?frac\{(\d+)\}\{(\d+)\})/g, (all, whole: string, part: string, a: string, b: string) => (Number(a) < Number(b) ? `\\left(${whole}+${part}\\right)` : all));
+export const mixed = (tex: string) => tex.replace(/(?<![\d.^_])(\d+)\s*(\\[dt]?frac\{(\d+)\}\{(\d+)\})/g, (all, whole: string, part: string, a: string, b: string) => (Number(a) < Number(b) ? `\\left(${whole}+${part}\\right)` : all));
 /** An angle that isn't inside a sine: its value is wanted in degrees, and it's calculated in radians. */
 const isAngle = (e: Expr): boolean =>
   e.t === "neg" ? isAngle(e.a) : e.t === "call" ? !/^(sin|cos|tan|cot)$/.test(e.fn) && e.args.some(isAngle) : e.t === "bin" && ((e.op === "/" && e.b.t === "num" && e.b.v === 180) || isAngle(e.a) || isAngle(e.b));

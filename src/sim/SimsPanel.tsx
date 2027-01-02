@@ -7,7 +7,7 @@ import { readFunction } from "../investigate/investigate";
 import { useFormula } from "../analysis/ui/useFormula";
 import { svgToDataURL } from "../math/latexToSvg";
 import { answersHidden } from "../settings";
-import { useFourUnits } from "../profiles/scope";
+import { useFourUnits, useUniversity } from "../profiles/scope";
 import { ToolPanel } from "../ui/ToolPanel";
 import { FOUR_SIMS, ALL, SIM_GROUPS, SIMS, simPicture } from "./index";
 import { ownDensity } from "./density";
@@ -73,7 +73,8 @@ export function SimsPanel({ board, onClose, selected, editing }: ToolProps) {
   const sim = SIMS[id];
   const onFunction = ON_FUNCTION[id];
   const [example, setExample] = useState(editing || selected ? OWN : "0");
-  const first = sim.controls(sim.initial)[0];
+  const more = useUniversity();
+  const first = sim.controls("more" in sim.initial ? { ...sim.initial, more } : sim.initial)[0];
   const examples = !editing && first?.kind === "choice" && first.label === "דוגמה" ? first : null;
   // a simulation without a function has nothing of the teacher's own
   const chosen = examples && (example !== OWN || !onFunction) ? examples.options.find(([value]) => value === example)?.[0] ?? "0" : OWN;

@@ -30,6 +30,8 @@ import { selectedFigure } from "../probability/materialize";
 import type { ToolId } from "../profiles/profiles";
 import { ofLines } from "../sim/circles/circlesSim";
 import { getSimData } from "../sim/simElement";
+import { linesTex } from "../sim/reflect";
+import { flushSims } from "../sim/store";
 import { loadSetting } from "../settings";
 import { solverFor } from "../steps/read";
 import { canCheckUnits } from "../units/check";
@@ -80,6 +82,8 @@ interface Handlers {
   editGraph: (id: string) => void;
   /** Writes the functions of a graph on the board. */
   graphRows: (id: string) => void;
+  /** Equations that come out of an item. */
+  lines: (latex: string[]) => void;
   graphPoints: (id: string) => void;
   graphTangent: (id: string) => void;
   /** Areas that are put on a graph by a click. */
@@ -343,6 +347,12 @@ function actionsOf(api: ExcalidrawImperativeAPI, el: ExcalidrawElement, on: Hand
     return [{ id: "thaw", label: "חזור לגרף חי", icon: "graph", title: "מה שציירת נשאר בלוח, מתחת לגרף", onSelect: () => thawGraph(api, el) }];
   if (getSimData(el)?.sim === "numberline")
     return [{ id: "sim", label: "ערוך תחומים", icon: "edit", title: "פותח את הכלי עם התחומים האלה", onSelect: () => on.editSim(el) }];
+  if (getSimData(el)?.sim === "reflect")
+    return [{ id: "sim", label: "משיק ונורמל ללוח", icon: "function", title: "כותב בלוח את המשוואות של המשיק ושל הנורמל בנקודת הפגיעה", onSelect: () => {
+      // what was dragged a moment ago isn't in the element yet
+      flushSims();
+      on.lines(linesTex(getSimData(api.getSceneElements().find((x) => x.id === el.id))!.state));
+    } }];
   if (getSimData(el)?.state?.latex !== undefined)
     return [{ id: "sim", label: "החלף פונקציה", icon: "edit", title: "פונקציה אחרת או קטע אחר, באותה הדמיה", onSelect: () => on.editSim(el) }];
   const photo = getPhotoData(el);

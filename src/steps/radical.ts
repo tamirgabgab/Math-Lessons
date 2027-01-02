@@ -1,6 +1,6 @@
 import { constant } from "../analysis/poly";
 import { num, parseExpr, type Expr } from "../investigate/expr";
-import { isLong, isSum, splitSquare, surd, tex } from "./common";
+import { fraction, isLong, isSum, splitSquare, surd, tex } from "./common";
 
 /** (p + k√m)/d, when v is the root of a quadratic with small whole coefficients. */
 export function radical(v: number): Expr | null {
@@ -21,12 +21,20 @@ export function radical(v: number): Expr | null {
   return null;
 }
 
+/** k√m/d, when the square of v is a fraction: 2√21/35, and not 1/√(175/12). */
+function root(v: number): Expr | null {
+  const square = fraction(v * v, 20000);
+  if (!square || !square[0]) return null;
+  const [k, m] = splitSquare(square[0] * square[1]);
+  return m <= 999 && square[1] / k <= 999 ? surd(0, v < 0 ? -k : k, m, square[1]) : null;
+}
+
 /** A number as it's written by hand. `exact` is false when only a rounded value is known. */
 export function written(v: number): { expr: Expr; exact: boolean } {
   const e = constant(v);
   const long = isLong(tex(e));
   // (1 + √17)/4 is one fraction, and not 1/4 + √17/4
-  const s = long || isSum(e) || (e.t === "neg" && isSum(e.a)) ? radical(v) : null;
+  const s = (long || isSum(e) || (e.t === "neg" && isSum(e.a)) ? radical(v) : null) ?? (long || /\\sqrt\{\\frac/.test(tex(e)) ? root(v) : null);
   // 1/e, and not e to a negative power
   const power = /^e\^\{-(\d+)\}$/.exec(tex(e));
   if (power) return { expr: parseExpr(power[1] === "1" ? "1/ℯ" : `1/ℯ^${power[1]}`), exact: true };

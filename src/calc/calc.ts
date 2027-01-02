@@ -143,8 +143,10 @@ export function calculate(raw: string, degrees: boolean, ans: Expr | null = null
     throw new Error(e instanceof Error && e.message.startsWith("לא מכיר") ? e.message : MESSAGE);
   }
   const e = ans ? substitute(typed, "Ans", ans) : typed;
-  const expression = toNotebook(degrees ? withDegreeSigns(e, toNotebook) : e);
-  const ready = degrees ? inDegrees(e) : e;
+  return resultOf(degrees ? inDegrees(e) : e, toNotebook(degrees ? withDegreeSigns(e, toNotebook) : e));
+}
+/** The value of an expression without letters. */
+export function resultOf(ready: Expr, expression = toNotebook(ready)): Result {
   // sin 30° isn't a fraction by its steps, but its value is one
   const v = evaluate(ready, {});
   const r = ratioOf(ready);

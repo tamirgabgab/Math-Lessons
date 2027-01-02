@@ -3,8 +3,9 @@ import type { ToolProps } from "../../board/boardActions";
 import { attempt, Choice, Field, Pick, Preview, Problem as Warning, useKept } from "../../draw/ui";
 import { StepList } from "../../linalg/ui/parts";
 import { ParaView } from "../../para/ParaView";
+import { stateOf } from "../../sim/wordMotion";
 import { ToolPanel } from "../../ui/ToolPanel";
-import { HEADERS, LETTERS, solveProblem, type Drawing, type Problem, type Row, type Subject } from "../model";
+import { COLUMNS, HEADERS, LETTERS, solveProblem, type Drawing, type Problem, type Row, type Subject } from "../model";
 import { COMMON, TEMPLATES } from "../templates";
 import { drawProblem } from "../track";
 
@@ -24,7 +25,6 @@ const TIPS: Record<Subject, string> = {
   mixture: "ריכוז כותבים 0.3 או 30%. למים הריכוז הוא 0. השורה האחרונה היא התערובת.",
   area: "אורך כפול רוחב הוא השטח. היקף או אלכסון כותבים במשוואה.",
 };
-const COLUMNS = ["rate", "time", "amount"] as const;
 const fresh = ({ subject, rows, relations, x, y, drawing }: Problem): Problem => ({ subject, rows, relations, x, y, drawing });
 const same = (a: Problem, b: Problem) => JSON.stringify(fresh(a)) === JSON.stringify(fresh(b));
 
@@ -42,7 +42,10 @@ export function WordsPanel({ board, onClose, editing }: ToolProps) {
     <ToolPanel
       title="בעיות מילוליות"
       onClose={onClose}
-      footer={<button className="btn primary" onClick={() => board.diagram(figure)}>{editing ? "עדכן את הסרטוט" : "הוסף את הסרטוט"}</button>}
+      footer={<>
+        <button className="btn primary" onClick={() => board.diagram(figure)}>{editing ? "עדכן את הסרטוט" : "הוסף את הסרטוט"}</button>
+        {p.subject === "motion" && value?.values && <button className="btn" title="הבעיה הזאת רצה על הכביש, עם גרף מכוסה ועם ניחוש של x" onClick={() => board.simulation("word-motion", stateOf(p))}>הוסף כהדמיה</button>}
+      </>}
     >
       <Choice label="הנושא" value={p.subject} onChange={(subject) => { if (subject !== p.subject) setP(fresh(TEMPLATES.find((t) => t.subject === subject)!)); }} options={[["motion", "תנועה"], ["work", "הספק"], ["percent", "אחוזים"], ["trade", "קנייה ומכירה"], ["mixture", "תערובות"], ["area", "גאומטריה"]]} />
       <div className="tool-row">

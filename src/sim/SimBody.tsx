@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { Fragment, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { Icon } from "../ui/icons";
 import { greyOf } from "./circles/grey";
 import { ALL, drawSim, isShown, SIMS } from "./index";
@@ -142,37 +142,38 @@ export function SimBody({ id }: { id: string }) {
         <button className="btn primary small sim-play" onClick={() => playSim(id, !open.playing)} title={sim.play} disabled={!view.svg}>
           <Icon name={open.playing ? "pause" : "play"} size={15} /> {open.playing ? "עצור" : "הפעל"}
         </button>
-        {controls.map((c) =>
-          c.kind === "choice" ? (
-            <label key={c.label} className="mini-field">
+        {controls.map((c, i) => (
+          // two controls may have the same label
+          <Fragment key={`${c.label}${controls.slice(0, i).filter((x) => x.label === c.label).length}`}>{c.kind === "choice" ? (
+            <label className="mini-field">
               {c.label}
               <select value={c.value} onChange={(e) => set(c.set(e.target.value))}>
                 {c.options.map(([value, title]) => <option key={value} value={value}>{title}</option>)}
               </select>
             </label>
           ) : c.kind === "slider" ? (
-            <label key={c.label} className="mini-field sim-slider">
+            <label className="mini-field sim-slider">
               {c.label}
               <input type="range" dir="ltr" min={c.min} max={c.max} step={c.step} value={c.value} onChange={(e) => set(c.set(Number(e.target.value)))} />
               {c.text && <output dir="ltr">{c.text}</output>}
             </label>
           ) : c.kind === "check" ? (
-            <label key={c.label} className="check-label"><input type="checkbox" checked={c.value} onChange={(e) => set(c.set(e.target.checked))} /> {c.label}</label>
+            <label className="check-label"><input type="checkbox" checked={c.value} onChange={(e) => set(c.set(e.target.checked))} /> {c.label}</label>
           ) : c.kind === "tools" ? (
-            <div key={c.label} className="chips sim-tools" role="group" aria-label={c.label}>
+            <div className="chips sim-tools" role="group" aria-label={c.label}>
               {c.options.map(([value, title]) => <button key={value} className={`chip-btn ${value === c.value ? "on" : ""}`} aria-pressed={value === c.value} onClick={() => set(c.set(value))}>{title}</button>)}
             </div>
           ) : c.kind === "text" ? (
-            <label key={c.label} className="mini-field">{c.label}<input className={`sim-text ${c.wide ? "wide" : ""}`} dir="auto" value={c.value} onChange={(e) => set(c.set(e.target.value))} /></label>
+            <label className="mini-field">{c.label}<input className={`sim-text ${c.wide ? "wide" : ""}`} dir="auto" value={c.value} onChange={(e) => set(c.set(e.target.value))} /></label>
           ) : c.kind === "picture" ? (
-            <span key={c.label}>
+            <span>
               <button className="btn small" onClick={(e) => (e.currentTarget.nextElementSibling as HTMLInputElement).click()}>{c.label}</button>
               <input type="file" accept="image/*" hidden aria-label={c.label} onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) greyOf(file).then((grey) => set(c.set(grey)), (why: Error) => setProblem(why.message)); }} />
             </span>
           ) : (
-            <button key={c.label} className="btn small" onClick={() => set(c.apply())}>{c.label}</button>
-          ),
-        )}
+            <button className="btn small" onClick={() => set(c.apply())}>{c.label}</button>
+          )}</Fragment>
+        ))}
       </div>
     </div>
   );
